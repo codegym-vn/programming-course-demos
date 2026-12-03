@@ -1,0 +1,39 @@
+/*{"title":"Chế tạo nam châm điện","height":620,"out":146,"label":"Ống dây quấn quanh lõi nối với pin và công tắc, hút ghim giấy, bên cạnh có kim nam châm"}*/
+(()=>{'use strict'; // tách tên biến khỏi base.js
+// ?on=1 ; n=số vòng ; pin=1..3 ; loi=sat|go|khong ; dao=1 ; ghi=40-1-sat,40-2-sat
+// I = 1,5p/(1 + 0,3p + 0,01N) A: điện trở của mạch, của pin và của dây quấn. Lực hút tỉ lệ với N.I; lõi sắt làm từ trường mạnh lên khoảng 40 lần.
+const TL={sat:'sắt',go:'gỗ',khong:'không'};let on=Q.get('on')==='1',n=+(Q.get('n')||30),pin=+(Q.get('pin')||1),loi=TL[Q.get('loi')]?Q.get('loi'):'sat',dao=+(Q.get('dao')||0),B=[],loiBao='',th=0,om=0,C=Array(20).fill(0),tg=0,da=on,xemDao=false;
+const NI=(n,p)=>1.5*p/(1+.3*p+.01*n)*n,ghim=(n,p,l)=>Math.min(20,Math.floor(NI(n,p)*(l==='sat'?1:1/40)*.17+.3));
+const st=document.createElement('style');st.textContent='#out table{border-collapse:collapse;width:100%;table-layout:fixed;margin:0 0 5px;font-size:14px;line-height:1.3;text-align:center}#out td,#out th{border:1px solid var(--line);font-weight:500;padding:0 1px}#out th{background:var(--soft);width:27%}#out tr:last-child{font-weight:700}#out tr:last-child td{font-weight:700}';document.head.append(st);
+const rn=range('Số vòng dây',10,50,10,n,v=>v,v=>{n=v;loiBao=''}),rp=range('Số pin',1,3,1,pin,v=>v,v=>{pin=v;loiBao=''});nhNua(110,rn,rp);
+const sl=seg('',[['sat','Đinh sắt'],['go','Que gỗ'],['khong','Không lõi']],loi,v=>{loi=v;loiBao=''}),bo=button('',()=>{on=!on;da=true;loiBao='';hien()},true),bd=button('Đảo cực pin',()=>{dao=1-dao;xemDao=true;loiBao=''}),bg=button('Ghi lại',ghi);
+function hien(){bo.textContent=on?'Ngắt điện':'Đóng điện'}hien();
+function ghi(){if(!on){loiBao='Đóng điện rồi mới đếm số ghim và ghi lại.';return}xemDao=false;const r=[n,pin,loi,ghim(n,pin,loi)],c=B.at(-1);if(c&&c.join()===r.join()){loiBao='Lần này giống hệt lần trước. Đổi một yếu tố rồi ghi tiếp.';return}if(B.length>4)B.shift();B.push(r);
+  if(!c){loiBao='Đã ghi lần đầu. Bây giờ chỉ đổi <b>một</b> yếu tố rồi ghi tiếp.';return}const k=[0,1,2].filter(i=>c[i]!==r[i]);
+  loiBao=k.length>1?'<span class="no">Em đổi hơn một yếu tố cùng lúc</span> nên không biết số ghim đổi do đâu. Mỗi lần chỉ đổi một thứ.':k[0]===0?`Chỉ đổi số vòng: ${c[0]} thành ${r[0]}, số ghim từ ${c[3]} thành ${r[3]}. ${r[3]===c[3]?'Không có lõi sắt thì lực hút quá yếu để thấy khác nhau.':'Nhiều vòng dây hơn thì nam châm điện mạnh hơn.'}`:k[0]===1?`Chỉ đổi số pin: ${c[1]} thành ${r[1]}, số ghim từ ${c[3]} thành ${r[3]}. ${r[3]===c[3]?'Không có lõi sắt thì lực hút quá yếu để thấy khác nhau.':'Dòng điện mạnh hơn thì nam châm điện mạnh hơn.'}`:`Chỉ đổi lõi, số ghim từ ${c[3]} thành ${r[3]}. ${r[3]===c[3]?'Gỗ không làm từ trường mạnh lên.':'Lõi sắt làm từ trường mạnh lên rất nhiều.'}`}
+(Q.get('ghi')||'').split(',').filter(Boolean).forEach(q=>{const[a,b,c]=q.split('-'),s=[n,pin,loi,on];n=+a;pin=+b;loi=c;on=true;ghi();[n,pin,loi,on]=s});
+// ghim giấy thẳng đứng, đỉnh (x,y), dài l
+function kep(x,y,l,a=0){g.save();g.translate(x,y);g.rotate(a);const r=l*.17;g.beginPath();g.moveTo(-r,l*.72);g.lineTo(-r,r);g.arc(0,r,r,Math.PI,0);g.lineTo(r,l-r*.8);g.arc(r*.2,l-r*.8,r*.8,0,Math.PI);g.lineTo(-r*.6,l*.3);g.strokeStyle='#475569';g.lineWidth=Math.max(1.2,l*.075);g.lineJoin='round';g.stroke();g.restore()}
+start((W,H,_,dt)=>{tg+=dt;const w=W>560,cy=H*(w?.27:.25),r=w?17:12,xa=W*(w?.33:.31),xb=W*(w?.64:.71),tip=W*(w?.76:.89),hd=xa-(w?26:13),by=H-(w?46:36),D='#b45309';
+  // dây nối: đầu trái ống dây -> pin -> công tắc -> đầu phải ống dây
+  const ch=w?22:15,cw=w?50:29,px0=W*(w?.3:.2),px1=px0+pin*cw,kx=W*(w?.55:.555),kx1=kx+(w?58:38);line([[xa+2,cy+r],[xa+2,cy+r+16],[px0-(w?26:14),cy+r+16],[px0-(w?26:14),by],[px0,by]],D,3);line([[px1,by],[kx,by]],D,3);line([[kx1,by],[xb-2>kx1+4?xb-2:kx1+8,by],[xb-2>kx1+4?xb-2:kx1+8,cy+r+(w?26:22)],[xb-2,cy+r+(w?26:22)],[xb-2,cy+r]],D,3);
+  for(let i=0;i<pin;i++){const x=px0+i*cw,d=dao?1:0;box(x+1,by-ch/2,cw-5,ch,2,'#1f2937');box(d?x+cw*.62:x+1,by-ch/2,cw*.33,ch,2,'#f59e0b');box(d?x+cw-4:x-3,by-ch*.2,4,ch*.4,1,'#cbd5e1','#475569',1);T('+',d?x+cw*.77:x+cw*.17,by+1,{s:w?17:14,w:800});T('−',d?x+cw*.2:x+cw*.72,by+1,{s:w?17:14,w:800,c:'#fff'})}
+  T(`${pin} pin`,(px0+px1)/2,by+ch/2+12,{s:13,c:K.mut});box(kx-5,by+3,kx1-kx+10,6,2,'#94a3b8','#475569',1);ball(kx,by,4,'#fbbf24');ball(kx1,by,4,'#fbbf24');const ka=on?0:-.6,kl=kx1-kx;line([[kx,by],[kx+Math.cos(ka)*kl,by+Math.sin(ka)*kl]],'#475569',5);ball(kx+Math.cos(ka)*kl,by+Math.sin(ka)*kl-(on?3:0),4.5,'#dc2626');T('công tắc',(kx+kx1)/2,by+21,{s:13,c:K.mut});
+  // lõi và ống nhựa
+  const co=loi!=='khong',q=w?7:5;if(loi==='sat'){box(hd-5,cy-r*.85,7,r*1.7,2,'#64748b','#1f2937',1.4);V3.poly([[hd,cy-q],[tip-10,cy-q],[tip,cy],[tip-10,cy+q],[hd,cy+q]],'#94a3b8','#1f2937',1.5);line([[hd+4,cy-q*.4],[tip-12,cy-q*.4]],'#e2e8f0',2)}if(loi==='go'){box(hd,cy-q,tip-hd,q*2,3,'#e0b074','#92400e',1.5);for(let i=0;i<3;i++)line([[hd+6,cy-q*.5+i*q*.5],[tip-8,cy-q*.5+i*q*.5]],'#c08a4a',1)}
+  box(xa-8,cy-r+3,xb-xa+16,2*r-6,3,co?'rgba(186,230,253,.55)':'#e0f2fe','#0284c7',1.4);
+  // vòng dây, phần ở mặt trước
+  const dx=(xb-xa)/n,lw=clamp(dx*.62,1.5,7);for(let i=0;i<n;i++){const x=xa+dx*i;line([[x+dx*.12,cy+r],[x+dx*.72,cy-r]],'#7c2d12',lw+.8);line([[x+dx*.12,cy+r],[x+dx*.72,cy-r]],'#ea8a3c',lw)}
+  const s=on?(dao?-1:1):0;if(on){for(const k of w?[.2,.5,.8]:[.25,.75]){const x=lerp(xa,xb,k);arrow(x,cy+s*r*.8,x,cy-s*r*.8,'#1e3a8a',3)}T(s>0?'N':'S',co?hd-(w?17:11):xa-(w?24:15),cy-(w?25:18),{s:20,w:800,c:s>0?K.red:K.blue,halo:true});T(s>0?'S':'N',co?tip+(w?2:-2):xb+(w?26:16),cy-(w?22:18),{s:20,w:800,c:s>0?K.blue:K.red,halo:true})}
+  T(`${n} vòng`,(xa+xb)/2,cy-r-13,{s:14,w:700});
+  // kim nam châm: bắc ở phía trên hình, lệch theo từ trường của ống dây
+  const R=w?37:21,kxm=w?W*.15:R+6,bc=s*NI(n,pin)*(loi==='sat'?.5:.02),mt=Math.atan(bc);for(let i=0;i<4;i++){om+=(-70*Math.sin(th+mt)*Math.hypot(1,Math.min(4,bc))-8*om)*dt/4;th+=om*dt/4}const c=[Math.sin(th),-Math.cos(th)];
+  ball(kxm,cy,R,'#fff','','','#475569');T('bắc',kxm,cy-R-10,{s:12,c:K.mut});for(const[e,f]of[[1,K.red],[-1,K.blue]])V3.poly([[kxm+e*c[0]*R*.84,cy+e*c[1]*R*.84],[kxm-c[1]*R*.22,cy+c[0]*R*.22],[kxm+c[1]*R*.22,cy-c[0]*R*.22]],f,'#1f2937',.8);ball(kxm,cy,2.6,'#fbbf24');T(w?'kim nam châm':'kim',kxm,cy+R+12,{s:13,c:K.mut});
+  // ghim giấy: bị hút thì treo thành chùm ở đầu lõi, không thì nằm trong khay
+  const G=on?ghim(n,pin,loi):0,l=w?25:17,cot=5,gx=w?19:11,x0=tip-(w?14:7)-gx*(cot-1)*.62,ty=H-9,tx=tip-gx*1.6;box(clamp(tx-(w?46:40),0,W-(w?140:92)),ty,w?136:90,7,3,'#cbd5e1','#64748b',1.2);
+  for(let i=0;i<20;i++){C[i]+=clamp((i<G?1:0)-C[i],-dt*3.2,dt*(2.4-i*.06));const k=ease(C[i]),cl=i%cot,h=Math.floor(i/cot),ax=x0+cl*gx*.8,ay=cy+q-1+h*l*.82,bx=clamp(tx-(w?46:40),0,W-(w?140:92))+(w?14:10)+(i%10)*(w?11.6:7.6),byy=ty-l*.36-Math.floor(i/10)*l*.3,a=(nhNg(i)-.5)*.35;kep(lerp(bx,ax,k),lerp(byy,ay,k),l,lerp(Math.PI/2*(i%2?1:-1)*.92,a,k))}
+  T(`hút được ${G} ghim`,w?tip+18:W*.44,w?cy+l*2.2:(cy+by)/2+8,{s:15,min:13,w:750,a:w?'left':'center',c:G?K.green:K.mut,halo:true});
+  const td=f=>[0,1,2,3,4].map(i=>`<td>${B[i]?f(B[i]):'&nbsp;'}</td>`).join('');
+  say(`<table><tr><th>Số vòng</th>${td(v=>v[0])}</tr><tr><th>Số pin</th>${td(v=>v[1])}</tr><tr><th>Lõi</th>${td(v=>TL[v[2]])}</tr><tr><th>Số ghim</th>${td(v=>v[3])}</tr></table><p>${loiBao||(!da&&!B.length?'Bấm <b>Đóng điện</b> xem ống dây làm được gì. Sau đó tìm cách hút được nhiều ghim nhất.':!on?'Ngắt điện thì từ trường mất: ghim rơi xuống, kim quay về hướng bắc.':xemDao?'Đảo cực pin thì dòng điện đổi chiều, hai cực của nam châm điện đổi chỗ nên kim quay ngược lại. Số ghim không đổi.':loi==='sat'?'Có dòng điện, ống dây và lõi sắt thành nam châm. Ghi lại rồi đổi <b>một</b> yếu tố để so sánh.':'Kim vẫn lệch nên vẫn có từ trường, nhưng không có lõi sắt thì lực hút quá yếu, không nhấc nổi ghim.')}</p>`)
+},{noPause:true});
+})();
