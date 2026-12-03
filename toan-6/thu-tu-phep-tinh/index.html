@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="440">
+<title>Thứ tự thực hiện phép tính: tính phép nào trước?</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--red:#b91c1c;--green:#15803d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;max-width:740px;margin:0 auto}
+#out{min-height:var(--out,48px)}
+#out p{margin:0}
+#out b{font-weight:650}
+.ok{color:var(--green);font-weight:650}.no{color:var(--red);font-weight:650}
+.q{white-space:nowrap;font-variant-numeric:tabular-nums}
+#stage{position:relative;flex:1 1 0;min-height:0}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end;min-height:var(--ctl,0)}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:14px;color:var(--muted)}
+.f.r{flex:1 1 150px}
+select,button.b{font:inherit;min-height:40px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 13px}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;min-height:38px;border:0;background:#fff;color:var(--ink);padding:4px 13px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+.t{position:absolute;left:0;top:0;display:grid;place-items:center;padding:0;border:0;background:none;color:inherit;font:inherit;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:transform .5s cubic-bezier(.3,.7,.3,1),width .5s,height .5s,opacity .35s,background-color .3s;animation:in .3s}
+button.t{cursor:pointer}
+.t.gone{opacity:0;pointer-events:none}
+@keyframes in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.t{transition:none;animation:none}}
+@media(max-width:480px){html,body{font-size:15px}body{padding:6px 4px 8px;gap:8px}#ctl{gap:8px}select,button.b{padding:5px 10px}.seg button{padding:4px 10px}}
+.ex{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:20px;font-variant-numeric:tabular-nums}
+.ex div{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.ex .old{color:#526074}
+.ex sup{font-size:.68em;line-height:1;align-self:flex-start}
+.ex .now{font-size:30px;font-weight:650;margin-top:6px;min-height:48px}
+.ex button{font:inherit;min-width:42px;height:44px;border:1.5px solid #93b4f8;border-radius:9px;background:#eef3fd;color:#1d4ed8;cursor:pointer;padding:0 6px}
+.ex button:hover{background:#dbeafe;border-color:#1d4ed8}
+.ex button.pw{margin-left:-4px;align-self:flex-start;min-width:32px;height:32px;font-size:26px;display:grid;place-items:center}
+.ex .old sup{margin-left:-5px}
+.bad{animation:bad .35s;border-color:#b91c1c!important;color:#b91c1c!important;background:#fef2f2!important}
+@keyframes bad{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media(max-width:480px){.ex{font-size:16px}.ex div{gap:3px}.ex .now{font-size:19px}.ex button{min-width:27px;height:40px;padding:0 2px}.ex button.pw{min-width:25px;height:29px;font-size:20px;margin-left:-2px}}
+@media(prefers-reduced-motion:reduce){.bad{animation:none}}
+</style>
+</head>
+<body style="--out:72px;--ctl:0px">
+<div id="out" aria-live="polite"></div>
+<div id="stage"></div>
+<div id="ctl"></div>
+<script>
+// Khung chung: lời nhắn, bộ điều khiển, và các mảnh (tile) tự trượt tới vị trí mới.
+const $=id=>document.getElementById(id),ctl=$('ctl'),stage=$('stage'),Q=new URLSearchParams(location.search);
+const M='−',neg=n=>n<0?M+-n:''+n,par=n=>n<0?`(${M}${-n})`:''+n,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const gcd=(a,b)=>b?gcd(b,a%b):a,factors=n=>{const r=[];for(let p=2;p*p<=n;p++)while(n%p===0){r.push(p);n/=p}if(n>1)r.push(n);return r};
+// [2,2,3] -> 2² · 3
+const powers=f=>{const m={};[...f].sort((a,b)=>a-b).forEach(p=>m[p]=(m[p]||0)+1);return Object.entries(m).map(([p,e])=>p+(e>1?`<sup>${e}</sup>`:'')).join(' · ')||'1'};
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+function field(label,el,cls){const r=/SELECT|INPUT/.test(el.tagName),d=document.createElement(r?'label':'div');d.className='f '+(cls||'');const s=document.createElement('span');s.textContent=label;if(label)d.append(s);if(!r){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.append(el);d.lab=s;ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v==val));s.onchange=()=>cb(s.value);s.box=field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,val,cb,fmt=neg){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step:1});r.value=val;const d=field(label,r,'r'),up=()=>{d.lab.innerHTML=`${label}: <b style="color:var(--ink)">${fmt(+r.value)}</b>`;r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.innerHTML=text;b.onclick=cb;ctl.append(b);return b}
+// draw(W,H) gọi put(khoá, {x,y,w,h,t,s,on}) cho từng mảnh; mảnh không được gọi lại sẽ biến mất.
+const tiles=new Map();let seen,svg='',drawFn;
+function put(k,o){let e=tiles.get(k);const tag=o.on?'BUTTON':'DIV';if(e&&(e.tagName!==tag)){e.remove();e=null}
+  if(!e){e=document.createElement(tag);if(o.on)e.type='button';stage.append(e);tiles.set(k,e)}
+  seen.add(k);e.className='t '+(o.c||'');e.style.cssText=`transform:translate(${o.x}px,${o.y}px);width:${o.w}px;height:${o.h}px;${o.s||''}`;
+  const t=o.t==null?'':''+o.t;if(e.txt!==t)e.innerHTML=e.txt=t;e.onclick=o.on||null;if(o.l)e.setAttribute('aria-label',o.l);return e}
+function ln(x1,y1,x2,y2,c='#94a3b8',w=2,d=''){svg+=`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}" stroke-linecap="round" fill="none"/>`}
+function redraw(){const W=stage.clientWidth,H=stage.clientHeight;if(W<50||!drawFn)return;seen=new Set;svg='';drawFn(W,H);stage.querySelector('svg').innerHTML=svg;
+  for(const[k,e]of tiles)if(!seen.has(k)){tiles.delete(k);e.classList.add('gone');e.onclick=null;setTimeout(()=>e.remove(),380)}}
+function start(f){stage.insertAdjacentHTML('afterbegin','<svg aria-hidden="true"></svg>');drawFn=f;new ResizeObserver(redraw).observe(stage);redraw()}
+// n chấm xếp vào các hộp b chấm trong bề rộng w. Trả vị trí chấm, khung hộp và chiều cao.
+function pack(n,b,w,s){const bw=b*s+8,bh=s+8,g=6,per=Math.max(1,Math.floor((w+g)/(bw+g))),dots=[],frames=[];for(let i=0;i<n;i++){const k=Math.floor(i/b),x=k%per*(bw+g),y=Math.floor(k/per)*(bh+g);if(i%b===0)frames.push({x,y,w:bw,h:bh,full:n-i>=b});dots.push({x:x+4+i%b*s,y:y+4,full:(k+1)*b<=n})}return{dots,frames,h:Math.ceil(Math.ceil(n/b)/per)*(bh+g)}}
+
+const E=['20 - 8 + 5','4 + 6 * 3','48 : 6 * 2','5 + 2 * 3 ^ 2','( 12 + 9 ) : 3','50 - 2 * ( 3 + 4 )','[ 30 - ( 2 ^ 3 + 4 ) ] : 6','{ 40 - 2 * [ 9 - ( 7 - 3 ) ] } : 5'];
+const P={'+':1,'-':1,'*':2,':':2,'^':3},S={'+':'+','-':M,'*':'·',':':':'},NAME={'+':'phép cộng','-':'phép trừ','*':'phép nhân',':':'phép chia','^':'phép nâng lên luỹ thừa'};
+let i=clamp((+Q.get('c')||1)-1,0,E.length-1),T,old,miss,clean=new Set;
+const box=document.createElement('div');box.className='ex';stage.append(box);
+const parse=s=>s.split(' ').map(x=>/\d/.test(x)?+x:x),num=x=>typeof x==='number';
+const calc=(a,o,b)=>o==='+'?a+b:o==='-'?a-b:o==='*'?a*b:o===':'?a/b:a**b;
+// vì sao chưa được tính phép ở vị trí k; rỗng là được tính
+function why(T,k){const o=T[k],l=T[k-2],r=T[k+2];if(!num(T[k-1])||!num(T[k+1]))return'Bên cạnh còn dấu ngoặc chưa tính xong. <b>Tính trong ngoặc trước.</b>';
+  if(P[r]>P[o])return`Ngay sau đó có ${NAME[r]}. <b>${P[r]===3?'Luỹ thừa':'Nhân và chia'} được tính trước.</b>`;
+  if(P[l]>P[o])return`Ngay trước đó có ${NAME[l]}. <b>${P[l]===3?'Luỹ thừa':'Nhân và chia'} được tính trước.</b>`;
+  if(P[l]===P[o])return`${NAME[l][0].toUpperCase()+NAME[l].slice(1)} và ${NAME[o]} ngang hàng nhau. <b>Tính lần lượt từ trái sang phải.</b>`;return''}
+function step(T,k){const R=[...T.slice(0,k-1),calc(T[k-1],T[k],T[k+1]),...T.slice(k+2)];const at=k-1;if('([{'.includes(R[at-1]??'x')&&')]}'.includes(R[at+1]??'x')){R.splice(at+1,1);R.splice(at-1,1)}return R}
+function html(T,live){let h='';T.forEach((x,k)=>{if(x==='^')return;if(T[k-1]==='^'){h+=live?`<button type="button" class="pw" data-k="${k-1}" aria-label="tính luỹ thừa, số mũ ${x}"><sup>${x}</sup></button>`:`<sup>${x}</sup>`;return}
+  h+=num(x)?`<span>${x}</span>`:P[x]?(live?`<button type="button" data-k="${k}" aria-label="${NAME[x]}">${S[x]}</button>`:`<span class="o">${S[x]}</span>`):`<span class="br">${x}</span>`});return h}
+function load(){T=parse(E[i]);old=[];miss=0;draw();say(`<p><b>Câu ${i+1}/${E.length}.</b> Bấm vào phép tính cần làm trước${E[i].includes('^')?' (với luỹ thừa, bấm vào số mũ)':''}.</p>`);nx.hidden=true}
+function draw(){const live=T.length>1;box.innerHTML=old.map((o,k)=>`<div class="old">${k?'= ':''}${html(o)}</div>`).join('')+`<div class="now">${old.length?'= ':''}${html(T,live)}</div>`}
+box.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.k,w=why(T,k);if(w){miss++;b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');return say(`<p><span class="no">Chưa đến lượt ${NAME[T[k]]} này.</span> ${w}</p>`)}
+  const t=T[k]==='^'?`${T[k-1]}<sup>${T[k+1]}</sup>`:`${T[k-1]} ${S[T[k]]} ${T[k+1]}`,v=calc(T[k-1],T[k],T[k+1]);old.push(T);T=step(T,k);draw();
+  if(T.length>1){say(`<p><span class="ok">Đúng:</span> <span class="q">${t} = ${v}</span>. Tiếp theo tính phép nào?</p>`);box.querySelector('.now button').focus({preventScroll:true})}
+  else{if(!miss)clean.add(i);const end=i===E.length-1;say(`<p><span class="ok">Kết quả là ${T[0]}.</span> ${miss?'Em đã tự sửa được thứ tự. ':'Em chọn đúng ngay mọi phép. '}${end?`Đúng ngay từ đầu: ${clean.size}/${E.length} câu.`:''}</p>`);nx.textContent=end?'Làm lại từ đầu':'Câu tiếp theo';nx.hidden=false;nx.focus({preventScroll:true})}};
+button('Làm lại câu này',()=>load());const nx=button('',()=>{if(i===E.length-1){i=0;clean.clear()}else i++;load()},true);
+load();(Q.get('s')||'').split(',').filter(Boolean).forEach(n=>box.querySelector(`button[data-k="${n}"]`)?.click());
+</script>
+</body>
+</html>

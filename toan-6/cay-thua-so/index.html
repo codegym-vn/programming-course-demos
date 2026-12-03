@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="540">
+<title>Sơ đồ cây: tách một số ra thừa số nguyên tố</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--red:#b91c1c;--green:#15803d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;max-width:740px;margin:0 auto}
+#out{min-height:var(--out,48px)}
+#out p{margin:0}
+#out b{font-weight:650}
+.ok{color:var(--green);font-weight:650}.no{color:var(--red);font-weight:650}
+.q{white-space:nowrap;font-variant-numeric:tabular-nums}
+#stage{position:relative;flex:1 1 0;min-height:0}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end;min-height:var(--ctl,0)}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:14px;color:var(--muted)}
+.f.r{flex:1 1 150px}
+select,button.b{font:inherit;min-height:40px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 13px}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;min-height:38px;border:0;background:#fff;color:var(--ink);padding:4px 13px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+.t{position:absolute;left:0;top:0;display:grid;place-items:center;padding:0;border:0;background:none;color:inherit;font:inherit;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:transform .5s cubic-bezier(.3,.7,.3,1),width .5s,height .5s,opacity .35s,background-color .3s;animation:in .3s}
+button.t{cursor:pointer}
+.t.gone{opacity:0;pointer-events:none}
+@keyframes in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.t{transition:none;animation:none}}
+@media(max-width:480px){html,body{font-size:15px}body{padding:6px 4px 8px;gap:8px}#ctl{gap:8px}select,button.b{padding:5px 10px}.seg button{padding:4px 10px}}
+</style>
+</head>
+<body style="--out:72px;--ctl:92px">
+<div id="out" aria-live="polite"></div>
+<div id="stage"></div>
+<div id="ctl"></div>
+<script>
+// Khung chung: lời nhắn, bộ điều khiển, và các mảnh (tile) tự trượt tới vị trí mới.
+const $=id=>document.getElementById(id),ctl=$('ctl'),stage=$('stage'),Q=new URLSearchParams(location.search);
+const M='−',neg=n=>n<0?M+-n:''+n,par=n=>n<0?`(${M}${-n})`:''+n,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const gcd=(a,b)=>b?gcd(b,a%b):a,factors=n=>{const r=[];for(let p=2;p*p<=n;p++)while(n%p===0){r.push(p);n/=p}if(n>1)r.push(n);return r};
+// [2,2,3] -> 2² · 3
+const powers=f=>{const m={};[...f].sort((a,b)=>a-b).forEach(p=>m[p]=(m[p]||0)+1);return Object.entries(m).map(([p,e])=>p+(e>1?`<sup>${e}</sup>`:'')).join(' · ')||'1'};
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+function field(label,el,cls){const r=/SELECT|INPUT/.test(el.tagName),d=document.createElement(r?'label':'div');d.className='f '+(cls||'');const s=document.createElement('span');s.textContent=label;if(label)d.append(s);if(!r){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.append(el);d.lab=s;ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v==val));s.onchange=()=>cb(s.value);s.box=field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,val,cb,fmt=neg){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step:1});r.value=val;const d=field(label,r,'r'),up=()=>{d.lab.innerHTML=`${label}: <b style="color:var(--ink)">${fmt(+r.value)}</b>`;r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.innerHTML=text;b.onclick=cb;ctl.append(b);return b}
+// draw(W,H) gọi put(khoá, {x,y,w,h,t,s,on}) cho từng mảnh; mảnh không được gọi lại sẽ biến mất.
+const tiles=new Map();let seen,svg='',drawFn;
+function put(k,o){let e=tiles.get(k);const tag=o.on?'BUTTON':'DIV';if(e&&(e.tagName!==tag)){e.remove();e=null}
+  if(!e){e=document.createElement(tag);if(o.on)e.type='button';stage.append(e);tiles.set(k,e)}
+  seen.add(k);e.className='t '+(o.c||'');e.style.cssText=`transform:translate(${o.x}px,${o.y}px);width:${o.w}px;height:${o.h}px;${o.s||''}`;
+  const t=o.t==null?'':''+o.t;if(e.txt!==t)e.innerHTML=e.txt=t;e.onclick=o.on||null;if(o.l)e.setAttribute('aria-label',o.l);return e}
+function ln(x1,y1,x2,y2,c='#94a3b8',w=2,d=''){svg+=`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}" stroke-linecap="round" fill="none"/>`}
+function redraw(){const W=stage.clientWidth,H=stage.clientHeight;if(W<50||!drawFn)return;seen=new Set;svg='';drawFn(W,H);stage.querySelector('svg').innerHTML=svg;
+  for(const[k,e]of tiles)if(!seen.has(k)){tiles.delete(k);e.classList.add('gone');e.onclick=null;setTimeout(()=>e.remove(),380)}}
+function start(f){stage.insertAdjacentHTML('afterbegin','<svg aria-hidden="true"></svg>');drawFn=f;new ResizeObserver(redraw).observe(stage);redraw()}
+// n chấm xếp vào các hộp b chấm trong bề rộng w. Trả vị trí chấm, khung hộp và chiều cao.
+function pack(n,b,w,s){const bw=b*s+8,bh=s+8,g=6,per=Math.max(1,Math.floor((w+g)/(bw+g))),dots=[],frames=[];for(let i=0;i<n;i++){const k=Math.floor(i/b),x=k%per*(bw+g),y=Math.floor(k/per)*(bh+g);if(i%b===0)frames.push({x,y,w:bw,h:bh,full:n-i>=b});dots.push({x:x+4+i%b*s,y:y+4,full:(k+1)*b<=n})}return{dots,frames,h:Math.ceil(Math.ceil(n/b)/per)*(bh+g)}}
+
+const isP=n=>factors(n).length===1;let n0=+Q.get('n')||60,root,sel,log;
+const mk=v=>({v,id:++mk.i});mk.i=0;
+const leaves=t=>t.k?t.k.flatMap(leaves):[t],depth=t=>t.k?1+Math.max(...t.k.map(depth)):0;
+const shape=t=>t.k?`${t.v}(${t.k.map(shape).sort()})`:t.v;
+function reset(clear){if(clear)log=[];root=mk(n0);sel=root;show()}
+function show(msg){const L=leaves(root),left=L.filter(t=>!isP(t.v)),pr=L.map(t=>t.v);
+  ctl.replaceChildren();
+  if(!left.length){const s=shape(root),same=log.includes(s);if(!same)log.push(s);
+    say(`<p><span class="ok">Xong!</span> Mọi nhánh đều kết thúc ở số nguyên tố: <b class="q">${n0} = ${powers(pr)}</b>.</p><p>${log.length<2?(same?'':'Em tách lại theo cách khác, kết quả có thay đổi không?'):same?'Cách tách này em đã làm rồi. Thử cách khác nữa nhé.':`Em đã tách theo ${log.length} cách khác nhau mà kết quả vẫn như nhau.`}</p>`);
+    button('Tách lại cách khác',()=>reset(false),true)}
+  else{if(!sel||sel.k||isP(sel.v))sel=left[0];say(msg||(sel===root?`<p>Chọn một cách tách số <b>${n0}</b> thành tích hai thừa số lớn hơn 1.</p>`:`<p><b>Số ${sel.v} là hợp số</b> nên còn tách được. Chọn cách tách, hoặc bấm vào hợp số khác trên cây.</p>`));
+    for(let d=2;d*d<=sel.v;d++)if(sel.v%d===0)button(`${sel.v} = ${d} · ${sel.v/d}`,()=>{sel.k=[mk(d),mk(sel.v/d)];const a=sel.k.find(t=>!isP(t.v));sel=a;show()},true)}
+  const s=select('',[24,36,60,72,84,90,100].map(n=>[n,'Số '+n]),n0,v=>{n0=+v;reset(true)});s.setAttribute('aria-label','Chọn số');s.box.style.marginLeft='auto';redraw()}
+log=[];root=mk(n0);start((W,H)=>{const L=leaves(root),D=4,r=Math.min(50,W/7,H/6.2),gy=(H-r-6)/D,gx=Math.min(W/L.length,r*2.1),x0=W/2-gx*(L.length-1)/2,pos=t=>t.k?(t.k.map(pos),t.x=(t.k[0].x+t.k[1].x)/2):t.x=x0+L.indexOf(t)*gx;pos(root);
+  const go=(t,d)=>{const y=3+d*gy,p=isP(t.v),cur=t===sel&&!t.k;if(t.k)t.k.forEach(c=>{ln(t.x,y+r/2,c.x,y+gy+r/2);go(c,d+1)});
+    put(t.id,{x:t.x-r/2,y,w:r,h:r,t:t.v,l:t.v+(p?', số nguyên tố':', hợp số'),on:t.k?null:()=>{if(p)show(`<p><b>${t.v} là số nguyên tố</b>, chỉ có ước là 1 và ${t.v}, nên không tách tiếp được.</p>`);else{sel=t;show()}},
+      s:`font-weight:650;font-size:${r*.4}px;border-radius:${p?'50%':'9px'};border:2px solid ${p?'#15803d':cur?'#1d4ed8':'#94a3b8'};background:${p?'#dcf3e2':cur?'#dbeafe':'#fff'};${cur?'box-shadow:0 0 0 3px #bfd3fb':''}`})};go(root,0);
+  if(L.length<2)return;put('lg',{x:0,y:H-20,w:210,h:20,t:'Hình tròn xanh: số nguyên tố',s:'font-size:13.5px;color:#526074;justify-items:start'})});
+reset(true);(Q.get('s')||'').split('').forEach(i=>ctl.querySelectorAll('.b')[+i]?.click());
+</script>
+</body>
+</html>

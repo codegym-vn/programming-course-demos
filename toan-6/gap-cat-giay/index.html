@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="540">
+<title>Gấp giấy, cắt và mở ra</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--red:#b91c1c;--green:#15803d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;max-width:740px;margin:0 auto}
+#out{min-height:var(--out,48px)}
+#out p{margin:0}
+#out b{font-weight:650}
+.ok{color:var(--green);font-weight:650}.no{color:var(--red);font-weight:650}
+.q{white-space:nowrap;font-variant-numeric:tabular-nums}
+#stage{position:relative;flex:1 1 0;min-height:0}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end;min-height:var(--ctl,0)}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:14px;color:var(--muted)}
+.f.r{flex:1 1 150px}
+select,button.b{font:inherit;min-height:40px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 13px}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;min-height:38px;border:0;background:#fff;color:var(--ink);padding:4px 13px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+.t{position:absolute;left:0;top:0;display:grid;place-items:center;padding:0;border:0;background:none;color:inherit;font:inherit;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:transform .5s cubic-bezier(.3,.7,.3,1),width .5s,height .5s,opacity .35s,background-color .3s;animation:in .3s}
+button.t{cursor:pointer}
+.t.gone{opacity:0;pointer-events:none}
+@keyframes in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.t{transition:none;animation:none}}
+@media(max-width:480px){html,body{font-size:15px}body{padding:6px 4px 8px;gap:8px}#ctl{gap:8px}select,button.b{padding:5px 10px}.seg button{padding:4px 10px}}
+</style>
+</head>
+<body style="--out:72px;--ctl:0px">
+<div id="out" aria-live="polite"></div>
+<div id="stage"></div>
+<div id="ctl"></div>
+<script>
+// Khung chung: lời nhắn, bộ điều khiển, và các mảnh (tile) tự trượt tới vị trí mới.
+const $=id=>document.getElementById(id),ctl=$('ctl'),stage=$('stage'),Q=new URLSearchParams(location.search);
+const M='−',neg=n=>n<0?M+-n:''+n,par=n=>n<0?`(${M}${-n})`:''+n,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const gcd=(a,b)=>b?gcd(b,a%b):a,factors=n=>{const r=[];for(let p=2;p*p<=n;p++)while(n%p===0){r.push(p);n/=p}if(n>1)r.push(n);return r};
+// [2,2,3] -> 2² · 3
+const powers=f=>{const m={};[...f].sort((a,b)=>a-b).forEach(p=>m[p]=(m[p]||0)+1);return Object.entries(m).map(([p,e])=>p+(e>1?`<sup>${e}</sup>`:'')).join(' · ')||'1'};
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+function field(label,el,cls){const r=/SELECT|INPUT/.test(el.tagName),d=document.createElement(r?'label':'div');d.className='f '+(cls||'');const s=document.createElement('span');s.textContent=label;if(label)d.append(s);if(!r){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.append(el);d.lab=s;ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v==val));s.onchange=()=>cb(s.value);s.box=field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,val,cb,fmt=neg){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step:1});r.value=val;const d=field(label,r,'r'),up=()=>{d.lab.innerHTML=`${label}: <b style="color:var(--ink)">${fmt(+r.value)}</b>`;r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.innerHTML=text;b.onclick=cb;ctl.append(b);return b}
+// draw(W,H) gọi put(khoá, {x,y,w,h,t,s,on}) cho từng mảnh; mảnh không được gọi lại sẽ biến mất.
+const tiles=new Map();let seen,svg='',drawFn;
+function put(k,o){let e=tiles.get(k);const tag=o.on?'BUTTON':'DIV';if(e&&(e.tagName!==tag)){e.remove();e=null}
+  if(!e){e=document.createElement(tag);if(o.on)e.type='button';stage.append(e);tiles.set(k,e)}
+  seen.add(k);e.className='t '+(o.c||'');e.style.cssText=`transform:translate(${o.x}px,${o.y}px);width:${o.w}px;height:${o.h}px;${o.s||''}`;
+  const t=o.t==null?'':''+o.t;if(e.txt!==t)e.innerHTML=e.txt=t;e.onclick=o.on||null;if(o.l)e.setAttribute('aria-label',o.l);return e}
+function ln(x1,y1,x2,y2,c='#94a3b8',w=2,d=''){svg+=`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}" stroke-linecap="round" fill="none"/>`}
+function redraw(){const W=stage.clientWidth,H=stage.clientHeight;if(W<50||!drawFn)return;seen=new Set;svg='';drawFn(W,H);stage.querySelector('svg').innerHTML=svg;
+  for(const[k,e]of tiles)if(!seen.has(k)){tiles.delete(k);e.classList.add('gone');e.onclick=null;setTimeout(()=>e.remove(),380)}}
+function start(f){stage.insertAdjacentHTML('afterbegin','<svg aria-hidden="true"></svg>');drawFn=f;new ResizeObserver(redraw).observe(stage);redraw()}
+// n chấm xếp vào các hộp b chấm trong bề rộng w. Trả vị trí chấm, khung hộp và chiều cao.
+function pack(n,b,w,s){const bw=b*s+8,bh=s+8,g=6,per=Math.max(1,Math.floor((w+g)/(bw+g))),dots=[],frames=[];for(let i=0;i<n;i++){const k=Math.floor(i/b),x=k%per*(bw+g),y=Math.floor(k/per)*(bh+g);if(i%b===0)frames.push({x,y,w:bw,h:bh,full:n-i>=b});dots.push({x:x+4+i%b*s,y:y+4,full:(k+1)*b<=n})}return{dots,frames,h:Math.ceil(Math.ceil(n/b)/per)*(bh+g)}}
+
+// Toạ độ giấy: tâm O = (0,0), tờ giấy mở rộng từ -100 đến 100. Khi gấp, phần còn lại là x >= 0 (và y <= 0 nếu gấp hai lần).
+const PRE={1:{'Chữ A':'M0 -78L14 -78L58 78L32 78L23 42L0 42ZM0 20L17 20L0 -38Z','Chữ T':'M0 -70L56 -70L56 -42L14 -42L14 72L0 72Z','Trái tim':'M0 -34C12 -74 74 -74 70 -24C67 12 28 42 0 72Z','Con bướm':'M0 -46L5 -46L5 -20C22 -78 84 -78 80 -36C77 -8 46 0 30 4C62 10 68 54 42 62C22 66 8 36 5 24L5 46L0 46Z'},
+ 2:{'Cỏ bốn lá':'M0 0C0 -34 2 -80 34 -80C50 -80 56 -66 52 -52C66 -56 80 -50 80 -34C80 -2 34 0 0 0Z','Ngôi sao':'M0 -84L18 -18L84 0L0 0Z','Hoa văn':'M0 -90L12 -70L0 -50ZM90 0L70 -12L50 0ZM22 -22L62 -34L70 -70L34 -62ZM0 -16L16 0L0 0Z'}};
+let f=Q.get('f')==='2'?2:1,cuts=[],u=1,v=1,rot=0,open=false,pts=null,raf;
+stage.innerHTML='<svg id="pp" viewBox="-112 -108 224 216" role="img" aria-label="Tờ giấy gấp, kéo để vẽ đường cắt"></svg>';const el=$('pp');
+el.style.cssText='touch-action:none;user-select:none;-webkit-user-select:none';
+const sf=seg('Gấp giấy',[[1,'1 lần'],[2,'2 lần']],f,x=>{f=x;fill();fold();cuts=[];draw()});
+const pre=select('Mẫu cắt',[],0,x=>{fold();cuts=x?[PRE[f][x]]:[];draw()});
+const bo=button('',()=>{open?(fold(),draw()):unfold()},true),br=button('Quay nửa vòng',()=>anim(800,t=>rot=180*t,()=>{rot=0;say('<p>Quay nửa vòng quanh O, hoa văn <b>chồng khít với chính nó</b>. Vậy O là tâm đối xứng.</p>')})),bc=button('Giấy mới',()=>{fold();cuts=[];pre.value='';draw()});
+bo.style.minWidth='94px';
+function fill(){pre.replaceChildren(new Option('Tự cắt',''),...Object.keys(PRE[f]).map(k=>new Option(k,k)))}
+function fold(){cancelAnimationFrame(raf);open=false;u=v=1;rot=0}
+function anim(ms,fn,end){cancelAnimationFrame(raf);if(matchMedia('(prefers-reduced-motion: reduce)').matches){fn(1);end&&end();return draw(1)}const t0=performance.now();(function g(n){const t=clamp((n-t0)/ms,0,1);fn(t*t*(3-2*t));if(t<1)raf=requestAnimationFrame(g);else end&&end();draw(1)})(t0)}
+function unfold(){open=true;const fin=()=>say(f===1?'<p>Nếp gấp <b>d</b> là trục đối xứng: hai nửa hai bên d chồng khít lên nhau khi gấp lại.</p>':'<p>Hai nếp gấp là hai trục đối xứng. <b>Giao điểm O của chúng có là tâm đối xứng không?</b> Bấm Quay nửa vòng để kiểm tra.</p>');
+  f===1?anim(900,t=>u=1-2*t,fin):anim(1700,t=>{v=1-2*clamp(t*2,0,1);u=1-2*clamp(t*2-1,0,1)},fin)}
+function draw(quiet){const H=f===2,paper=H?'M0 0H100V-100H0Z':'M0 -100H100V100H0Z',d=cuts.join('');
+  const q=`<g mask="url(#m)"><path d="${paper}" fill="#f4a9bb"/></g>`;
+  // lớp lật: scale đi từ 1 (đang gấp) tới -1 (đã mở)
+  const h=H?`<g>${q}</g><g transform="scale(1 ${v})">${q}</g>`:q,full=`<g>${h}</g><g transform="scale(${u} 1)">${h}</g>`,dash='stroke="#1d4ed8" stroke-width="1.3" stroke-dasharray="5 3.5"',tx=(x,y,t)=>`<text x="${x}" y="${y}" font-size="9" font-weight="700" fill="#1d4ed8" stroke="#fff" stroke-width="2.5" paint-order="stroke" text-anchor="middle">${t}</text>`;
+  const done=open&&u===-1;
+  el.innerHTML=`<defs><mask id="m" maskUnits="userSpaceOnUse" x="-110" y="-110" width="220" height="220"><path d="${paper}" fill="#fff"/><path d="${d||'M0 0'}" fill="#000" fill-rule="evenodd"/></mask></defs>`+(open?'':`<path d="M-100 -100H100V100H-100Z" fill="none" stroke="#cbd5e1" stroke-dasharray="3 4"/>`)+
+  `<g transform="rotate(${rot})">${full}${rot?'<circle cx="88" cy="-88" r="4" fill="#1d4ed8"/>':''}</g>`+`<path d="M0 -104V104" ${dash}/>`+(H?`<path d="M-104 0H104" ${dash}/>`:'')+(H?tx(-7,-4,'O'):tx(-6,-96,'d'))+
+  (pts?`<polyline points="${pts.map(p=>p.join()).join(' ')}" fill="none" stroke="#111827" stroke-width="1.6" stroke-linejoin="round"/>`:'');
+  bo.textContent=open?'Gấp lại':'Mở giấy';bo.disabled=!cuts.length;br.hidden=!(H);br.disabled=!done;
+  if(!quiet&&!open)say(cuts.length?`<p>Em đoán xem khi mở giấy ra sẽ thấy hình gì, rồi bấm <b>Mở giấy</b>. Có thể cắt thêm trước khi mở.</p>`:`<p>Giấy đã gấp ${H?'hai lần':'đôi'} theo nếp nét đứt. <b>Kéo trên phần giấy hồng để vẽ một đường cắt</b> bắt đầu và kết thúc ở nếp gấp, hoặc chọn mẫu cắt.</p>`)}
+const P=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(el.getScreenCTM().inverse()),x=clamp(p.x,0,100),y=clamp(p.y,-100,f===2?0:100);return[Math.round((x<6?0:x)*10)/10,Math.round((f===2&&y>-6?0:y)*10)/10]};
+el.addEventListener('pointerdown',e=>{if(open)return;el.setPointerCapture(e.pointerId);pts=[P(e)]});
+el.addEventListener('pointermove',e=>{if(!pts)return;const p=P(e),q=pts[pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>2){pts.push(p);draw(1)}});
+const up=()=>{if(!pts)return;const p=pts,q=[p[0],p[p.length-1]];pts=null;let s=0;p.forEach((a,i)=>{const b=p[(i+1)%p.length];s+=a[0]*b[1]-a[1]*b[0]});
+  if(f===2&&((q[0][0]===0&&q[1][1]===0)||(q[0][1]===0&&q[1][0]===0)))p.push([0,0]);
+  if(Math.abs(s)>80||p.length>6&&p[p.length-1][0]===0&&p[p.length-1][1]===0)cuts.push('M'+p.map(a=>a.join(' ')).join('L')+'Z');draw()};
+el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{pts=null;draw()});
+fill();const k0=Q.get('k')||Object.keys(PRE[f])[f===1?2:0];if(k0!=='0'){pre.value=k0;cuts=[PRE[f][k0]]}draw();if(Q.get('o')){open=true;u=-1;v=f===2?-1:1;draw()}
+</script>
+</body>
+</html>

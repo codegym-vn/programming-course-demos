@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="460">
+<title>Cộng, trừ số nguyên bằng thẻ +1 và thẻ -1</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--red:#b91c1c;--green:#15803d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;max-width:740px;margin:0 auto}
+#out{min-height:var(--out,48px)}
+#out p{margin:0}
+#out b{font-weight:650}
+.ok{color:var(--green);font-weight:650}.no{color:var(--red);font-weight:650}
+.q{white-space:nowrap;font-variant-numeric:tabular-nums}
+#stage{position:relative;flex:1 1 0;min-height:0}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end;min-height:var(--ctl,0)}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:14px;color:var(--muted)}
+.f.r{flex:1 1 150px}
+select,button.b{font:inherit;min-height:40px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 13px}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;min-height:38px;border:0;background:#fff;color:var(--ink);padding:4px 13px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+.t{position:absolute;left:0;top:0;display:grid;place-items:center;padding:0;border:0;background:none;color:inherit;font:inherit;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:transform .5s cubic-bezier(.3,.7,.3,1),width .5s,height .5s,opacity .35s,background-color .3s;animation:in .3s}
+button.t{cursor:pointer}
+.t.gone{opacity:0;pointer-events:none}
+@keyframes in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.t{transition:none;animation:none}}
+@media(max-width:480px){html,body{font-size:15px}body{padding:6px 4px 8px;gap:8px}#ctl{gap:8px}select,button.b{padding:5px 10px}.seg button{padding:4px 10px}}
+</style>
+</head>
+<body style="--out:72px;--ctl:0px">
+<div id="out" aria-live="polite"></div>
+<div id="stage"></div>
+<div id="ctl"></div>
+<script>
+// Khung chung: lời nhắn, bộ điều khiển, và các mảnh (tile) tự trượt tới vị trí mới.
+const $=id=>document.getElementById(id),ctl=$('ctl'),stage=$('stage'),Q=new URLSearchParams(location.search);
+const M='−',neg=n=>n<0?M+-n:''+n,par=n=>n<0?`(${M}${-n})`:''+n,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const gcd=(a,b)=>b?gcd(b,a%b):a,factors=n=>{const r=[];for(let p=2;p*p<=n;p++)while(n%p===0){r.push(p);n/=p}if(n>1)r.push(n);return r};
+// [2,2,3] -> 2² · 3
+const powers=f=>{const m={};[...f].sort((a,b)=>a-b).forEach(p=>m[p]=(m[p]||0)+1);return Object.entries(m).map(([p,e])=>p+(e>1?`<sup>${e}</sup>`:'')).join(' · ')||'1'};
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+function field(label,el,cls){const r=/SELECT|INPUT/.test(el.tagName),d=document.createElement(r?'label':'div');d.className='f '+(cls||'');const s=document.createElement('span');s.textContent=label;if(label)d.append(s);if(!r){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.append(el);d.lab=s;ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v==val));s.onchange=()=>cb(s.value);s.box=field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,val,cb,fmt=neg){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step:1});r.value=val;const d=field(label,r,'r'),up=()=>{d.lab.innerHTML=`${label}: <b style="color:var(--ink)">${fmt(+r.value)}</b>`;r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.innerHTML=text;b.onclick=cb;ctl.append(b);return b}
+// draw(W,H) gọi put(khoá, {x,y,w,h,t,s,on}) cho từng mảnh; mảnh không được gọi lại sẽ biến mất.
+const tiles=new Map();let seen,svg='',drawFn;
+function put(k,o){let e=tiles.get(k);const tag=o.on?'BUTTON':'DIV';if(e&&(e.tagName!==tag)){e.remove();e=null}
+  if(!e){e=document.createElement(tag);if(o.on)e.type='button';stage.append(e);tiles.set(k,e)}
+  seen.add(k);e.className='t '+(o.c||'');e.style.cssText=`transform:translate(${o.x}px,${o.y}px);width:${o.w}px;height:${o.h}px;${o.s||''}`;
+  const t=o.t==null?'':''+o.t;if(e.txt!==t)e.innerHTML=e.txt=t;e.onclick=o.on||null;if(o.l)e.setAttribute('aria-label',o.l);return e}
+function ln(x1,y1,x2,y2,c='#94a3b8',w=2,d=''){svg+=`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}" stroke-linecap="round" fill="none"/>`}
+function redraw(){const W=stage.clientWidth,H=stage.clientHeight;if(W<50||!drawFn)return;seen=new Set;svg='';drawFn(W,H);stage.querySelector('svg').innerHTML=svg;
+  for(const[k,e]of tiles)if(!seen.has(k)){tiles.delete(k);e.classList.add('gone');e.onclick=null;setTimeout(()=>e.remove(),380)}}
+function start(f){stage.insertAdjacentHTML('afterbegin','<svg aria-hidden="true"></svg>');drawFn=f;new ResizeObserver(redraw).observe(stage);redraw()}
+// n chấm xếp vào các hộp b chấm trong bề rộng w. Trả vị trí chấm, khung hộp và chiều cao.
+function pack(n,b,w,s){const bw=b*s+8,bh=s+8,g=6,per=Math.max(1,Math.floor((w+g)/(bw+g))),dots=[],frames=[];for(let i=0;i<n;i++){const k=Math.floor(i/b),x=k%per*(bw+g),y=Math.floor(k/per)*(bh+g);if(i%b===0)frames.push({x,y,w:bw,h:bh,full:n-i>=b});dots.push({x:x+4+i%b*s,y:y+4,full:(k+1)*b<=n})}return{dots,frames,h:Math.ceil(Math.ceil(n/b)/per)*(bh+g)}}
+
+let mode=Q.get('m')||'cong',a=+(Q.get('a')??(mode==='tru'?5:-5)),b=+(Q.get('b')??(mode==='tru'?-3:3)),k=+Q.get('k')||0;
+seg('Phép tính',[['cong','Cộng'],['tru','Trừ']],mode,v=>{mode=v;k=0;upd()});
+range('Số thứ nhất',-6,6,a,v=>{a=v;k=0;upd()});range('Số thứ hai',-6,6,b,v=>{b=v;k=0;upd()});
+const bt=button('',()=>{k=k>=end()?0:k+1;upd()},true);bt.style.minWidth='158px';
+const A=Math.abs,th=(n,s)=>`${n} thẻ <b>${s>0?'+1':M+'1'}</b>`,desc=n=>n?th(A(n),n):'không có thẻ nào';
+// trừ: số cặp (+1; -1) phải thêm để đủ thẻ lấy đi
+const need=()=>b===0?0:Math.max(0,A(b)-(a*b>0?A(a):0)),pairs=()=>a*b<0?Math.min(A(a),A(b)):0;
+const end=()=>mode==='cong'?(pairs()?1:0):(b?(need()?2:1):0);
+function upd(){const c=mode==='cong',r=c?a+b:a-b,ex=`<b class="q">${par(a).replace(/^\((.*)\)$/,'($1)')} ${c?'+':M} ${par(b)}</b>`,E=end();let t,l;
+  if(c){if(k<E){t=`<p>${ex}: ${desc(a)} và ${desc(b)}.</p><p>Một thẻ +1 và một thẻ ${M}1 có tổng bằng 0. <b>Em đoán xem còn lại thẻ nào?</b></p>`;l='Bỏ các cặp bằng 0'}
+    else t=pairs()?`<p>Bỏ đi ${pairs()} cặp có tổng bằng 0, ${r?`còn ${desc(r)}`:'không còn thẻ nào'}.</p><p>${ex}<b class="q"> = ${neg(r)}</b></p>`:`<p>${a*b>0?`Hai số cùng dấu nên không có cặp nào bằng 0. Gộp lại được ${desc(r)}.`:'Cộng với 0 thì số thẻ không đổi.'}</p><p>${ex}<b class="q"> = ${neg(r)}</b></p>`}
+  else{const n=need();if(k===E)t=b?`<p>Lấy đi ${desc(b)}, ${r?`còn ${desc(r)}`:'không còn thẻ nào'}.</p><p>${ex}<b class="q"> = ${neg(r)}</b>, bằng đúng kết quả của <b class="q">${par(a)} + ${par(-b)}</b>.</p>`:`<p>Không lấy đi thẻ nào.</p><p>${ex}<b class="q"> = ${neg(r)}</b></p>`;
+    else if(n&&k===0){t=`<p>${ex}: đang có ${desc(a)}, cần lấy đi ${desc(b)}.</p><p>Chưa đủ thẻ để lấy! Thêm các cặp có tổng bằng 0 thì giá trị không đổi.</p>`;l=`Thêm ${n} cặp bằng 0`}
+    else{t=`<p>${n?`Giá trị vẫn là ${neg(a)}, nhưng giờ đã đủ thẻ.`:`${ex}: đang có ${desc(a)}.`} Hãy lấy đi ${desc(b)}.</p>`;l=`Lấy đi ${A(b)} thẻ ${b>0?'+1':M+'1'}`}}
+  bt.textContent=l||'Xem lại';bt.disabled=!E;say(t);redraw()}
+start((W,H)=>{const c=mode==='cong',x0=W<480?40:100,most=c?Math.max(A(a),A(b),a*b>0?A(a)+A(b):0,6):Math.max(A(a),A(b),A(a)+need(),6),sp=Math.min(48,(W-x0)/most),d=sp-Math.min(5,sp*.15),y1=H*.27-d/2,y2=H*.73-d/2,row=s=>s>0?y1:y2;
+  put('lp',{x:0,y:y1,w:x0-8,h:d,t:W<480?'+1':'Thẻ +1',s:'font-size:15px;color:#1d4ed8;font-weight:650;justify-items:start'});put('ln',{x:0,y:y2,w:x0-8,h:d,t:W<480?M+'1':`Thẻ ${M}1`,s:'font-size:15px;color:#b91c1c;font-weight:650;justify-items:start'});
+  ln(0,H/2,W,H/2,'#d5dbe5',1.5);
+  const chip=(key,s,j,o={})=>put(key,{x:x0+j*sp,y:row(s)+(o.dy||0),w:d,h:d,t:d<26?(s>0?'+':M):s>0?'+1':M+'1',s:`border-radius:50%;font-weight:700;font-size:${d<26?d*.75:d*.42}px;color:#fff;background:${s>0?'#2563eb':'#c62828'};${o.s||''}`});
+  const link=j=>ln(x0+j*sp+d/2,y1+d,x0+j*sp+d/2,y2,'#15803d',2.5,'5 5');
+  if(c){const p=pairs(),off=k===1?p:0;for(let j=off;j<A(a);j++)chip('a'+j,a,j);const st=a*b>0?A(a):0;for(let j=off;j<A(b);j++)chip('b'+j,b,st+j,a*b>0?{s:'box-shadow:0 0 0 2px #fff,0 0 0 4px #94a3b8'}:{});if(!k)for(let j=0;j<p;j++)link(j)}
+  else{const n=need(),E=end(),added=n&&k>=1,gone=b&&k===E,s=Math.sign(a)||1;const tot={[1]:(a>0?a:0)+(added?n:0),[-1]:(a<0?-a:0)+(added?n:0)};
+    for(const q of[1,-1])for(let j=0;j<tot[q];j++){const mine=q*a>0&&j<A(a),take=q*b>0&&j>=tot[q]-A(b);if(gone&&take)continue;chip(`s${q}_${j}`,q,j,{s:(b&&take&&(added||!n)?'outline:3px dashed #f59e0b;outline-offset:1px;':'')+(mine?'':'opacity:.82')})}
+    if(added&&!gone)for(let j=0;j<n;j++){const u=(a>0?a:0)+j,v=(a<0?-a:0)+j;ln(x0+u*sp+d/2,y1+d,x0+v*sp+d/2,y2,'#15803d',2,'5 5')}}});upd();
+</script>
+</body>
+</html>
