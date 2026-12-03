@@ -14,7 +14,7 @@ const C1=document.createElement('canvas'),C2=document.createElement('canvas');co
 function anh(C,key,w,h,f){if(C.key===key)return C;C.key=key;C.width=w;C.height=h;const c=C.getContext('2d'),I=c.createImageData(w,h);for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k+=4){const m=mau(f((i+.5)/w,(j+.5)/h));I.data[k]=m[0];I.data[k+1]=m[1];I.data[k+2]=m[2];I.data[k+3]=255}c.putImageData(I,0,0);return C}
 const tia=(p,c)=>{line(p,c,1.8);const[a,b]=p,m=.42,X=lerp(a[0],b[0],m),Y=lerp(a[1],b[1],m),t=Math.atan2(b[1]-a[1],b[0]-a[0]);g.beginPath();for(const[k,r]of[[0,7],[2.6,7],[-2.6,7]])g.lineTo(X+r*Math.cos(t+k),Y+r*Math.sin(t+k));g.fillStyle=c;g.fill()};
 let hs=[];drags(()=>hs);
-function veBong(W,H){const w=W>560,a=n/2,fw=w?190:136,x0=w?58:30,S=w?(W-fw-x0-34)/DN:(W-x0-14)/DN,hp=w?H-8:Math.min(H*.6,200),cy=4+hp/2,X=v=>x0+v*S,Y=v=>cy-v*S,hv=hp/2/S;
+function veBong(W,H){const w=W>560,a=n/2,fw=w?215:136,x0=w?58:30,S=w?(W-fw-x0-34)/DN:(W-x0-14)/DN,hp=w?H-8:Math.min(H*.6,200),cy=4+hp/2,X=v=>x0+v*S,Y=v=>cy-v*S,hv=hp/2/S;
   g.save();g.beginPath();g.roundRect(2,4,X(DN)-2,hp,8);g.clip();g.fillStyle='#fef0b2';g.fillRect(0,0,W,H);
   g.drawImage(anh(C1,['b',a,d,hv|0,w].join(),240,160,(u,v)=>thay(u*DN,(1-2*v)*hv,a,BV,d)),X(0),4,DN*S,hp);g.restore();
   // tia giới hạn
