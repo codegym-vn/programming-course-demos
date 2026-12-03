@@ -22,3 +22,5 @@ Nhúng vào bài đọc của khoá Hoá học lớp 12 (Explora Learn, course 2
 Sửa trong `_src/` (`base.css`, `base.js` dùng chung; mỗi minh hoạ một tệp `.js`), rồi chạy `python3 _src/build.py`. Đừng sửa thẳng `index.html`.
 
 Thế điện cực chuẩn và tên chất theo đúng số liệu của khoá học.
+
+Thêm `?k=` vào đường dẫn để mở sẵn một trạng thái: `dien-phan` (nc, cu, na, ag, cc, so), `an-mon-dien-hoa` (C, Cu, Sn, Zn, Mg), `tinh-bot-cellulose` (a, i, p, c), `trung-hop-trung-ngung` (h, n), `tinh-the-kim-loai` (k, d).

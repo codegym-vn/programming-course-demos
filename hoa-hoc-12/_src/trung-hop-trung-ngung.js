@@ -1,6 +1,6 @@
 /*{"title":"Trùng hợp và trùng ngưng","height":540,"out":74,"label":"Các monomer lần lượt nối vào mạch polymer"}*/
 // n: số monomer đã đưa vào; p: tiến độ của lần nối đang chạy; cx: tâm khung nhìn (theo đơn vị mắt xích)
-let k='h',n=1,p=1,q=0,cx=0;
+let k=pick(['h','n'],'h'),n=1,p=1,q=0,cx=0;
 const reset=()=>{n=1;p=1;q=0;cx=0;info()};
 seg('Phản ứng',[['h','Trùng hợp ethylene'],['n','Trùng ngưng tạo capron']],k,v=>{k=v;reset()});
 button('Nối thêm 1 phân tử',()=>{q=Math.min(q+1,4)},true);button('Làm lại',reset);

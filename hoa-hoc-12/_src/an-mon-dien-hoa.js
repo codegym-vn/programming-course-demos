@@ -1,6 +1,6 @@
 /*{"title":"Ăn mòn điện hoá: kim loại nào bị mòn?","height":560,"out":96,"label":"Thép tiếp xúc với kim loại khác dưới lớp nước, electron đi từ kim loại bị ăn mòn sang kim loại kia"}*/
 const X={C:{n:'Không gắn gì (thép có lẫn carbon)',l:'C',c:'#39424f',e:9},Cu:{n:'Gắn đồng (+0,340 V)',l:'Cu',c:'#c2622d',e:.34},Sn:{n:'Gắn thiếc (−0,137 V)',l:'Sn',c:'#b9c0c9',e:-.137},Zn:{n:'Gắn kẽm (−0,762 V)',l:'Zn',c:'#9aa3b0',e:-.762},Mg:{n:'Gắn magnesium (−2,356 V)',l:'Mg',c:'#c9cfd8',e:-2.356}};
-let k='C',wet=true,t=0,w=0;
+let k=pick(Object.keys(X),'C'),wet=true,t=0,w=0;
 select('Thép (Fe, −0,44 V)',Object.entries(X).map(([a,b])=>[a,b.n]),k,v=>{k=v;w=0;info()});
 seg('Bề mặt',[[1,'Ướt'],[0,'Khô']],1,v=>{wet=!!v;info()});button('Làm lại',()=>w=0);
 function info(){const x=X[k],fe=x.e>-.44;if(!wet)return say('<p>Không có dung dịch chất điện li nên không tạo thành pin. Ăn mòn điện hoá không xảy ra.</p>');

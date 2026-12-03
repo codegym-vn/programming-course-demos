@@ -7,7 +7,7 @@ const D={
  ag:{n:'dung dịch AgNO₃',c:'#e6f1fa',A:['NO₃⁻','H₂O'],aw:1,K:['Ag⁺','H₂O'],kw:0,ae:'2H₂O → O₂ + 4H⁺ + 4e',ke:'Ag⁺ + 1e → Ag',ap:'O₂',kp:'Ag',dep:'#c3cad5',s:'4AgNO₃ + 2H₂O → 4Ag + O₂ + 4HNO₃'},
  cc:{n:'dung dịch CuCl₂',c:'#9bd6d3',A:['Cl⁻','H₂O'],aw:0,K:['Cu²⁺','H₂O'],kw:0,ae:'2Cl⁻ → Cl₂ + 2e',ke:'Cu²⁺ + 2e → Cu',ap:'Cl₂',kp:'Cu',dep:'#c2622d',s:'CuCl₂ → Cu + Cl₂'},
  so:{n:'dung dịch Na₂SO₄',c:'#e6f1fa',A:['SO₄²⁻','H₂O'],aw:1,K:['Na⁺','H₂O'],kw:1,ae:'2H₂O → O₂ + 4H⁺ + 4e',ke:'2H₂O + 2e → H₂ + 2OH⁻',ap:'O₂',kp:'H₂',s:'2H₂O → 2H₂ + O₂'}};
-let k='nc',on=true,t=0,dep=0,ions=[];
+let k=pick(Object.keys(D),'nc'),on=true,t=0,dep=0,ions=[];
 const r0=rng(7);
 function reset(){dep=0;const d=D[k];ions=[];for(let i=0;i<12;i++){const an=i%2;ions.push({an,l:an?d.A[0]:d.K[0],x:d.mem&&an?.06+.36*r0():.1+.8*r0(),y:r0(),p:r0()*9})}info()}
 function info(){const d=D[k],why=(L,w)=>L.length<2?`Chỉ có ${L[0]}`:`Có ${L[0]} và ${L[1]}: <b>${L[w]}</b> phản ứng trước`;

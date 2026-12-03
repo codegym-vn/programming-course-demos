@@ -1,10 +1,10 @@
 /*{"title":"Bên trong một mẩu kim loại","height":520,"out":70,"label":"Ion dương kim loại ở nút mạng và electron tự do chuyển động xung quanh"}*/
-let mode='k',push=0,volt=true;const R=rng(5),E=Array.from({length:34},(_,i)=>{const a=R()*TAU,v=.12+.12*R();return{x:(i*.618)%1,y:(i*.381+.07)%1,u:Math.cos(a)*v,w:Math.sin(a)*v*1.5}});
+let mode=pick(['k','d'],'k'),push=0,volt=true;const R=rng(5),E=Array.from({length:34},(_,i)=>{const a=R()*TAU,v=.12+.12*R();return{x:(i*.618)%1,y:(i*.381+.07)%1,u:Math.cos(a)*v,w:Math.sin(a)*v*1.5}});
 // electron bay thẳng, dội ở mép; khi có điện áp thì trôi thêm theo một chiều
 function move(dt,drift){E.forEach(e=>{e.x+=(e.u+drift)*dt;e.y+=e.w*dt;if(drift)e.x=(e.x+1)%1;else if(e.x<0||e.x>1){e.x=clamp(e.x,0,1);e.u=-e.u}if(e.y<0||e.y>1){e.y=clamp(e.y,0,1);e.w=-e.w}})}
 seg('Thử làm gì?',[['k','Đẩy lệch lớp trên'],['d','Nối với nguồn điện']],mode,v=>{mode=v;sl.parentNode.style.display=v==='k'?'':'none';vo.box.style.display=v==='d'?'':'none';info()});
 const sl=range('Lực đẩy',0,1,.01,0,v=>v?Math.round(v*100)+'%':'chưa đẩy',v=>{push=v;info()});
-const vo=seg('Nguồn điện',[[1,'Nối'],[0,'Ngắt']],1,v=>{volt=!!v;info()});vo.box.style.display='none';
+const vo=seg('Nguồn điện',[[1,'Nối'],[0,'Ngắt']],1,v=>{volt=!!v;info()});vo.box.style.display=mode==='d'?'':'none';sl.parentNode.style.display=mode==='k'?'':'none';
 function info(){say(mode==='k'?(push<.35?'<p>Kéo thanh lực đẩy để so sánh tinh thể kim loại với tinh thể ion.</p>':push<.7?'<p>Trong tinh thể ion, các ion <b>cùng dấu</b> đang đến gần nhau và đẩy nhau.</p>':'<p><b>Kim loại:</b> lớp ion dương trượt đi nhưng vẫn nằm giữa các electron tự do, nên không tách rời. <b>Tinh thể ion:</b> vỡ ra.</p>')
  :volt?'<p>Electron tự do di chuyển thành dòng <b>từ cực âm về cực dương</b>. Ion dương chỉ dao động tại nút mạng.</p>':'<p>Chưa nối nguồn: electron chuyển động hỗn loạn theo mọi hướng, không tạo thành dòng.</p>')}info();
 let t=0;

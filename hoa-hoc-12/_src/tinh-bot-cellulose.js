@@ -1,6 +1,6 @@
 /*{"title":"Hình dạng mạch tinh bột và cellulose","height":520,"out":74,"label":"Mô hình 3D mạch amylose, amylopectin, cellulose, kéo để xoay"}*/
 const S={a:'<p><b>Amylose:</b> các đơn vị α-glucose nối bằng liên kết α-1,4-glycoside, mạch không nhánh và cuộn xoắn.</p>',i:'<p><b>Amylose và iodine:</b> các phân tử I₂ nằm gọn trong lòng chuỗi xoắn, tạo màu <b>xanh tím</b>. Khi đun nóng, màu mất đi.</p>',p:'<p><b>Amylopectin:</b> mạch phân nhánh. Ở mỗi chỗ rẽ có một liên kết <b class="an">α-1,6-glycoside</b> (màu đỏ).</p>',c:'<p><b>Cellulose:</b> các đơn vị β-glucose nối bằng liên kết β-1,4-glycoside, mạch duỗi thẳng. Các mạch giữ nhau bằng <b class="ca">liên kết hydrogen</b> (nét đứt).</p>'};
-let k='a';cam.yaw=.35;cam.pitch=-.3;
+let k=pick(['a','i','p','c'],'a');cam.yaw=.35;cam.pitch=-.3;
 seg('Phân tử',[['a','Amylose'],['i','Amylose + iodine'],['p','Amylopectin'],['c','Cellulose']],k,v=>{k=v;cam.auto=true;cam.yaw=v==='c'?.2:.35;cam.pitch=-.3;say(S[v])});say(S[k]);
 const add=(a,b,s=1)=>a.map((x,i)=>x+b[i]*s),sub=(a,b)=>a.map((x,i)=>x-b[i]),nrm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 // mỗi mắt xích: tâm p, trục dọc mạch u, trục ngang w
