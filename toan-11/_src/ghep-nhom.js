@@ -1,0 +1,15 @@
+/*{"title":"Độ dài nhóm làm thay đổi bảng ghép nhóm thế nào?","height":500,"out":74}*/
+// ?m=tb: dồn số liệu về giá trị đại diện để thấy vì sao số trung bình chỉ là xấp xỉ
+const F={129:1,130:2,133:1,134:1,135:1,136:2,138:3,141:3,142:4,143:5,144:2,145:5},D=Object.entries(F).flatMap(([v,n])=>Array(n).fill(+v)),X0=127.5,avg=a=>a.reduce((s,t)=>s+t,0)/a.length,tb=Q.get('m')==='tb';
+let h=clamp(+Q.get('h')||(tb?3:1),1,9),drop=Q.get('d')==='1';
+if(tb)seg('Vị trí các chấm',[['0','Số liệu gốc'],['1','Dồn về giá trị đại diện']],drop?'1':'0',v=>{drop=v==='1';upd()});
+range('Độ dài mỗi nhóm',1,9,h,v=>{h=v;upd()},v=>v+' phút');
+const num=()=>Math.ceil(18/h),gi=v=>Math.floor((v-X0)/h),rep=g=>X0+h*(g+.5),cnt=()=>{const c=Array(num()).fill(0);D.forEach(v=>c[gi(v)]++);return c};
+function upd(){const c=cnt(),k=c.length,z=c.filter(n=>!n).length;
+  if(tb){const a=avg(D),b=avg(D.map(v=>rep(gi(v)))),e=Math.abs(a-b);say(drop&&h===1?`<p>Mỗi nhóm chỉ chứa một giá trị, đúng bằng giá trị đại diện, nên số trung bình không đổi.</p><p>Tăng độ dài nhóm để thấy sai lệch xuất hiện.</p>`:drop?`<p>Mỗi nhóm bị coi như mọi số liệu đều bằng giá trị đại diện, nên số trung bình đổi từ <b class="q">≈ ${vn(a)}</b> thành <b class="q">≈ ${vn(b)}</b> phút.</p><p>Lệch khoảng <b class="q">${vn(e)}</b> phút. Thử độ dài nhóm khác xem sai lệch đổi ra sao.</p>`:`<p>Mỗi chấm là một vận động viên. Số trung bình của số liệu gốc là <b class="q">≈ ${vn(a)}</b> phút.</p><p><b>Đoán xem:</b> nếu chỉ còn bảng ghép nhóm thì tính ra có đúng số này không? Bấm "Dồn về giá trị đại diện".</p>`)}
+  else say(`<p>30 số liệu, <b>${k} nhóm</b>${z?`, trong đó ${z} nhóm có tần số 0`:', nhóm nào cũng có số liệu'}.</p><p>${k>9?'<b>Quá nhiều nhóm:</b> bảng dài, nhiều nhóm không có số liệu. Tăng độ dài nhóm tới khi bảng gọn.':k>6?'Bảng vẫn còn khá dài, nhiều nhóm chỉ có vài số liệu.':k>3?'<b>Vừa phải:</b> bảng gọn mà vẫn thấy số liệu dồn về phía nào.':'<b>Quá ít nhóm:</b> bảng rất gọn nhưng không còn biết số liệu dồn vào đoạn nào trong mỗi nhóm.'}</p>`);redraw()}
+start((W,H)=>{const c=cnt(),k=c.length,L=8,R=W-8,xe=Math.max(145.5,X0+h*k),s=(R-L)/(xe-X0),X=v=>L+(v-X0)*s,by=H-44,mx=Math.max(...c,5),u=Math.min(30,(by-22)/mx),w=Math.min(u-1.5,s*.82,15);
+  c.forEach((n,g)=>{const a=X(X0+g*h),b=X(X0+g*h+h);poly([[a,by],[a,by-n*u],[b,by-n*u],[b,by]],{f:g%2?'#93c5fd':'#bfdbfe',fo:.75,c:'#1d4ed8',w:1.4});if(b-a>13)txt((a+b)/2,by-n*u-11,n,{s:b-a<20?12:15,c:C.blue});if(tb&&drop&&!(h===1))poly([[X(rep(g)),by+1],[X(rep(g))-5,by+9],[X(rep(g))+5,by+9]],{f:C.org,c:C.org,w:1})});
+  ln(L,by,R,by,C.ink,2);const st={},need=W<480?44:50;let last=-99;for(let g=0;g<=k;g++){const x=X(X0+g*h);ln(x,by,x,by+5,C.ink,1.5);const q=clamp(x,L+16,R-16);if(q-last>=need&&(g===k||R-16-q>=need||q===R-16)){txt(q,by+(tb?21:17),vn(X0+g*h,1),{s:13,c:C.mut});last=q}}
+  txt(W/2,H-8,'Thời gian chạy (phút)',{s:13,c:C.mut,w:500});
+  D.forEach((v,i)=>{const p=drop?rep(gi(v)):v,j=st[p]=(st[p]||0)+1;put('d'+i,{x:X(p)-w/2,y:by-(j-.5)*u-w/2,w,h:w,s:'border-radius:50%;background:#b45309;border:1px solid #fff'})})});upd();
