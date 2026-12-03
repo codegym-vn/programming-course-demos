@@ -1,9 +1,9 @@
 /*{"title":"Sàng Eratosthenes từ 1 đến 50","height":430,"out":70}*/
-const C={2:'#dbeafe',3:'#fde9c8',5:'#dcf3e2',7:'#eadffb'},N=50;let by,prime,done;
+const CO={2:'#dbeafe',3:'#fde9c8',5:'#dcf3e2',7:'#eadffb'},N=50;let by,prime,done;
 const grid=document.createElement('div');grid.className='grid';stage.append(grid);
 const cell=[...Array(N)].map((_,i)=>{const b=document.createElement('button');b.type='button';b.onclick=()=>hit(i+1);grid.append(b);return b});
 const next=()=>{for(let n=2;n<=N;n++)if(!by[n]&&!prime.has(n))return n};
-function paint(){cell.forEach((b,i)=>{const n=i+1,k=by[n];b.className=prime.has(n)?'p':k?'x':'';b.style.background=prime.has(n)?'':k?C[k]||'#e5e7eb':'';b.style.transitionDelay=k?`${n*9}ms`:'0ms';b.innerHTML=n+(k>1?`<i>${k}</i>`:'');b.setAttribute('aria-label',n+(prime.has(n)?', đã khoanh':k?', đã gạch':''))})}
+function paint(){cell.forEach((b,i)=>{const n=i+1,k=by[n];b.className=prime.has(n)?'p':k?'x':'';b.style.background=prime.has(n)?'':k?CO[k]||'#e5e7eb':'';b.style.transitionDelay=k?`${n*9}ms`:'0ms';b.innerHTML=n+(k>1?`<i>${k}</i>`:'');b.setAttribute('aria-label',n+(prime.has(n)?', đã khoanh':k?', đã gạch':''))})}
 function reset(){by={1:1};prime=new Set;done=false;paint();say('<p>Số 1 đã bị gạch vì không là số nguyên tố. <b>Em hãy bấm vào số nhỏ nhất chưa bị gạch</b> để khoanh nó, rồi xem những số nào bị gạch theo.</p>')}
 function hit(n){const k=by[n],w=next();
   if(n===1)return say('<p>1 chỉ có một ước là chính nó nên không là số nguyên tố.</p>');

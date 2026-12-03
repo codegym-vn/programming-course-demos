@@ -16,4 +16,4 @@ Nhúng vào bài đọc của khoá Toán 6 (tập một) trên Explora Learn (c
 | [gap-cat-giay](gap-cat-giay/) | Gấp giấy, cắt và mở ra | 540 | 2134, 2140 |
 
 ## Sửa
-Sửa trong `_src/`, chạy `python3 _src/build.py [thư mục]`, rồi xem ảnh bằng `python3 _src/chup.py <thư mục ảnh> <thư mục>`. Đừng sửa thẳng `index.html`.
+Sửa trong `_src/` (khung chung ở `toan-chung/`), rồi chạy `python3 toan-chung/build.py toan-6 [thư mục]`. Đừng sửa thẳng `index.html`.
