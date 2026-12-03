@@ -53,7 +53,7 @@ start((W,H,dt)=>{const Tk=60/nhip,cham=zoom?1/4:1;ph=(ph+dt*cham/Tk)%1;const[a,v
   if(zoom){const e=wide?1:0;t(e?'Tâm nhĩ phải':'Nhĩ\nphải',151,e?168:170,{c:'#fff',halo:0});t(e?'Tâm nhĩ trái':'Nhĩ\ntrái',249,e?168:170,{c:'#fff',halo:0});t(e?'Tâm thất phải':'Thất\nphải',e?167:168,230,{c:'#fff',halo:0});t(e?'Tâm thất trái':'Thất\ntrái',e?232:230,230,{c:'#fff',halo:0});
     const lab=(s,x,y,x2,y2,al)=>{line([[X(x),Y(y)],[X(x2),Y(y2)]],'#fff',3.6);line([[X(x),Y(y)],[X(x2),Y(y2)]],K.ink,1.2);t(s,x,y,{a:al})};
     if(e){lab('Van nhĩ thất',113,212,143,204,'right');lab('Van nhĩ thất',291,212,257,204,'left');lab('Van động mạch',117,149,181,151,'right')}else{lab('van\nđộng mạch',200,112,200,147,'center');lab('van nhĩ thất',148,300,153,207,'center')}
-    T(`Quay chậm 4 lần`,W-6,H-10,{a:'right',s:13,min:12,c:K.mut,halo:true});
+    T('Quay chậm 4 lần',wide?X(320):W-6,H-10,{a:'right',s:13,min:12,c:K.mut,halo:true});
     say('<p>'+(ph<a?'<b>Tâm nhĩ co:</b> van nhĩ thất mở, máu bị đẩy nốt xuống tâm thất.':thatCo?'<b>Tâm thất co:</b> van nhĩ thất đóng nên máu không chảy ngược; van động mạch mở, máu ra khỏi tim.':'<b>Tim dãn:</b> van động mạch đóng, van nhĩ thất mở, máu từ tĩnh mạch chảy vào tim. Thử nhịp 150: pha này ngắn đi.')+'</p>')}
   else{const o=wide?348:0;if(wide){t('Động mạch chủ',350,230,{a:'left'});t('Tĩnh mạch chủ',50,230,{a:'right'});t('Động mạch phổi',112,92,{a:'right'});t('Tĩnh mạch phổi',288,78,{a:'left'});t('Phổi',108,40,{a:'right',s:16});t('Các cơ quan',284,448,{a:'left',s:16});t('Vòng tuần hoàn nhỏ',30,128,{a:'right',c:K.blue,s:16,w:750});t('Vòng tuần hoàn lớn',30,340,{a:'right',c:K.blue,s:16,w:750});
       for(const[i,c,s]of[[0,TUOI,'máu giàu O₂'],[1,SAM,'máu nghèo O₂']]){ball(W-124,16+i*22,6,c);T(s,W-112,16+i*22,{a:'left',s:14})}}

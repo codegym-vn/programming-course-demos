@@ -2,7 +2,7 @@
 // ?che-do=nhiem|vaccine ; n=ngày đang xem (0..100)
 // Lần đầu: kháng thể xuất hiện sau khoảng 5 ngày, nhiều nhất khoảng ngày 14. Lần sau (đã có tế bào nhớ): sau khoảng 1,5 ngày, cao gấp 4.
 // Mầm bệnh dM/dt = M(1,1(1 - M) - 5A). Đơn vị tương đối; thật ra lần sau có thể cao hơn nữa.
-const TM=100,L2=50,dap=(x,d,p,a,q)=>{const y=x-d;return y<=0?0:y<p?a*ease(y/p):a*(.15+.85*Math.exp(-(y-p)/q))},KTHE=t=>dap(t,5,9,1,16)+dap(t-L2,1.5,7,4,45);
+const TM=100,L2=50,dap=(x,d,p,a,q)=>{const y=x-d;return y<=0?0:y<p?a*ease(y/p):a*(.08+.92*Math.exp(-(y-p)/q))},KTHE=t=>dap(t,5,9,1,16)+dap(t-L2,1.5,7,4,45);
 function tinh(vac){const M=[],h=.05;let m=vac?0:.01;for(let i=0;i<=TM/h;i++){const t=i*h;if(Math.abs(t-L2)<h/2)m+=.01;if(i%5===0)M.push(m);m=Math.max(0,m+h*m*(1.1*(1-m)-5*KTHE(t)));if(m<1e-4)m=0}return t=>{const i=clamp(t/.25,0,M.length-1),a=Math.floor(i);return lerp(M[a],M[Math.min(a+1,M.length-1)],i-a)}}
 const MB={nhiem:tinh(0),vaccine:tinh(1)};
 let mode=Q.get('che-do')==='vaccine'?'vaccine':'nhiem',n=+(Q.get('n')||0),den=n,tg=0,xong={nhiem:0,vaccine:0};
@@ -18,7 +18,7 @@ start((W,H,dt,rd)=>{tg+=dt;if(den>n)n=Math.min(den,n+rd*9);if(n>=TM)xong[mode]=1
   g.save();g.beginPath();g.roundRect(bx,2,bw,th-4,14);g.clip();g.fillStyle='#fff0ea';g.fillRect(bx,2,bw,th);
   const c=wide?1:.62,at=(i,k)=>[bx+14+(bw-28)*((nhNg(i*7+k)+tg*.012*(1+nhNg(i+k)))%1),18+(th-42)*nhNg(i*13+k*3+5)+Math.sin(tg*1.2+i*2+k)*4];
   if(v&&n>0&&n<16)for(let i=0;i<8*c*(1-n/16)+.5;i++)mam(...at(i,90),wide?9:7.5,i,1);
-  const nm=Math.ceil(M*20*c-.08);for(let i=0;i<nm;i++)mam(...at(i,40),wide?9.5:8,i+tg*.3);
+  const nm=n>0?Math.ceil(M*20*c-.08):0;for(let i=0;i<nm;i++)mam(...at(i,40),wide?9.5:8,i+tg*.3);
   const na=Math.round(Math.min(34,A*9)*c);for(let i=0;i<na;i++)ytv(...at(i,1),wide?9:7.5,i*2.1+tg*.4);
   if(coNho)for(let i=0;i<(n>L2+8?5:3)*(wide?1:.7);i++)nho(...at(i,170),wide?12:9.5);g.restore();box(bx,2,bw,th-4,14,'','#d98b7a',1.6);T('trong máu',bx+bw-8,th-13,{a:'right',s:13,min:12,c:K.mut,halo:'#fff0ea'});
   // chú giải
