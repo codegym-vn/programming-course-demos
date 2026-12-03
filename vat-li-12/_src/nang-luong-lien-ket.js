@@ -1,0 +1,49 @@
+/*{"title":"Năng lượng liên kết riêng","height":620,"out":66,"label":"Đồ thị năng lượng liên kết riêng theo số khối, cân so khối lượng nucleon rời với hạt nhân, và các phản ứng ghép hoặc tách hạt nhân"}*/
+// ?che-do=do-thi|phan-ung ; hn=Fe56 ; pu=0..6 ; chon=toa|thu
+// Khối lượng nguyên tử theo AME2020 (amu) trừ khối lượng electron ra khối lượng hạt nhân, làm tròn 5 chữ số thập phân.
+const R0='H1 1 1.007825 H2 1 2.014102 H3 1 3.016049 He3 2 3.016029 He4 2 4.002603 Li6 3 6.015123 Li7 3 7.016003 Be9 4 9.012183 B11 5 11.009305 C12 6 12 N14 7 14.003074 O16 8 15.994915 F19 9 18.998403 Ne20 10 19.992440 Mg24 12 23.985042 Al27 13 26.981538 Si28 14 27.976927 S32 16 31.972071 Ar40 18 39.962383 Ti48 22 47.947941 Fe56 26 55.934936 Ni62 28 61.928345 Cu63 29 62.929597 Kr84 36 83.911498 Zr90 40 89.904699 Ag107 47 106.905092 Sn120 50 119.902202 I127 53 126.904472 Ba138 56 137.905247 Gd158 64 157.924112 W184 74 183.950931 Au197 79 196.966570 Pb208 82 207.976652 Th232 90 232.038054 U235 92 235.043928 U238 92 238.050787 * Al28 13 27.981910 Kr92 36 91.926173 Sr94 38 93.915356 Xe140 54 139.921646 Ba141 56 140.914404'.split(' ');
+const TEN={H:'hydrogen',He:'helium',Li:'lithium',Be:'beryllium',B:'boron',C:'carbon',N:'nitrogen',O:'oxygen',F:'fluorine',Ne:'neon',Mg:'magnesium',Al:'nhôm',Si:'silicon',S:'lưu huỳnh',Ar:'argon',Ti:'titanium',Fe:'sắt',Ni:'nickel',Cu:'đồng',Kr:'krypton',Zr:'zirconium',Ag:'bạc',Sn:'thiếc',I:'iodine',Ba:'barium',Gd:'gadolinium',W:'tungsten',Au:'vàng',Pb:'chì',Th:'thorium',U:'uranium'};
+const DS=[],X={};let phu=0;for(let i=0;i<R0.length;){if(R0[i]==='*'){phu=1;i++;continue}const id=R0[i],A=+id.replace(/\D/g,''),Z=+R0[i+1],m=Math.round((+R0[i+2]-Z*.000549)*1e5)/1e5,tong=Z*1.00728+(A-Z)*1.00866,dm=A===1?0:Math.round((tong-m)*1e5)/1e5,E=dm*931.5,o={id,s:id.replace(/\d/g,''),A,Z,m,tong,dm,E,r:E/A};X[id]=o;if(!phu)DS.push(o);i+=3}
+X.n={id:'n',s:'n',A:1,Z:0,E:0,r:0,m:1.00866};
+const PU=[['Ghép H-2 và H-3',['H2','H3'],['He4','n']],['Tách U-235',['n','U235'],['Ba141','Kr92','n','n','n']],['Tách Fe-56',['Fe56'],['Al28','Al28']],['Ghép ba He-4',['He4','He4','He4'],['C12']],['Tách C-12',['C12'],['He4','He4','He4']],['Ghép hai H-2',['H2','H2'],['He3','n']]];
+// năng lượng toả ra = chênh lệch khối lượng hai vế
+const toa=p=>{const f=l=>l.reduce((a,i)=>a+X[i].m,0);return(f(p[1])-f(p[2]))*931.5};
+const sup=n=>String(n).replace(/\d/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]),kh=i=>i==='n'?'n':sup(X[i].A)+X[i].s,gop=l=>{const o={};l.forEach(i=>o[i]=(o[i]||0)+1);return Object.entries(o).map(([i,c])=>(c>1?c+' ':'')+kh(i)).join(' + ')};
+const show=(e,on)=>(e.closest('.f')||e).style.display=on?'':'none';
+let che=Q.get('che-do')==='phan-ung'?'phan-ung':'do-thi',idx=Math.max(0,DS.findIndex(o=>o.id===(Q.get('hn')||'He4'))),pu=+(Q.get('pu')||0),chon=Q.get('chon')||'',k=chon?1:0,nghieng=.2;
+seg('Xem',[['do-thi','Từng hạt nhân'],['phan-ung','Ghép và tách']],che,v=>{che=v;ui()});
+const rh=range('Hạt nhân',0,DS.length-1,1,idx,v=>`${TEN[DS[v].s]}-${DS[v].A}`,v=>idx=v);
+const sp=select('Phản ứng',PU.map((p,i)=>[''+i,p[0]]),''+pu,v=>{pu=+v;chon='';k=0;ui()});
+const bt=button('Toả',()=>doan('toa')),bh=button('Thu',()=>doan('thu'));
+function doan(v){chon=v;k=0;ui()}
+function ui(){const p=che==='phan-ung';show(rh,!p);for(const e of[sp,bt,bh])show(e,p);bt.disabled=bh.disabled=!!chon}ui();
+const cum=(x,y,A,Z,q)=>{const n=Math.min(A,60),R=q*Math.cbrt(A),b=Math.max(2,n<5?q*.72:R/Math.sqrt(n)*.98),rd=rng(A),zz=Math.round(n*Z/A);const P=[],pr=[...Array(n).keys()].map(i=>[rd(),i]).sort((a,b)=>a[0]-b[0]).slice(0,zz).map(a=>a[1]);for(let i=0;i<n;i++){const a=i*2.4+.6,r=n===1?0:Math.max(0,R-b*.75)*Math.sqrt((i+.5)/n);P.push([x+r*Math.cos(a),y+r*Math.sin(a),pr.includes(i)])}P.reverse().forEach(p=>ball(p[0],p[1],b,p[2]?'#ef4444':'#94a3b8','','','rgba(31,41,55,.5)'))};
+function dothi(x,y,w,h,sel){const X0=A=>x+A/245*w,Y=v=>y+h-v/9.4*h,nho=w<330;for(let v=0;v<=8;v+=2){line([[x,Y(v)],[x+w,Y(v)]],'#e5e9f0',1);T(''+v,x-9,Y(v),{s:12,min:11,c:K.mut})}for(let a=0;a<=240;a+=nho?60:40)T(''+a,X0(a),y+h+11,{s:12,min:11,c:K.mut});
+  arrow(x,y+h,x+w+6,y+h,K.line,1.6);arrow(x,y+h,x,y-12,K.line,1.6);T('Năng lượng liên kết riêng (MeV/nucleon)',x+8,y-11,{a:'left',s:13,min:12,w:600,halo:true});T('số khối A',x+w,y+h-11,{a:'right',s:13,c:K.mut,halo:true});
+  line(DS.map(o=>[X0(o.A),Y(o.r)]),'#a78bfa',2);DS.forEach(o=>ball(X0(o.A),Y(o.r),sel&&DS[idx]===o?7:3,sel&&DS[idx]===o?K.red:'#7c3aed','','','#fff'));return{X:X0,Y}}
+let hs=[];drags(()=>hs);
+start((W,H,dt,real)=>{const w=W>560,p=che==='phan-ung',gx=w?30:24,gy=26,gw=(w?W*.55:W)-gx-14,gh=w?H-gy-34:H*(p?.46:.44)-gy,D=dothi(gx,gy,gw,gh,!p),px=w?W*.6:0,pw=W-px,py=w?0:H*(p?.46:.44)+26,ph=H-py;
+  if(!p){const o=DS[idx],ox=D.X(o.A),oy=D.Y(o.r),lo=o.A>25;line([[ox,gy+gh],[ox,oy]],'#fca5a5',1.6,[4,4]);T(`${kh(o.id)}: ${vn(o.r,2)}`,clamp(ox+(lo?0:14),gx+14,gx+gw-40),lo?oy+20:Math.max(gy+14,oy+(o.A<5?0:20)),{a:lo?'center':'left',s:16,w:700,c:K.red,halo:true});
+    hs=[{x:ox,y:oy,r:40,on:(x)=>{const a=(x-gx)/gw*245;let b=1e9;DS.forEach((q,i)=>{const d=Math.abs(q.A-a);if(d<b){b=d;idx=i}});rh.put(idx)}}];
+    // cân đòn: bên trái nucleon rời, bên phải hạt nhân
+    const cx=px+pw/2,top=py+(w?ph*.2:20),L0=Math.min(pw*.28,112),goal=o.A===1?0:.13;nghieng+=(goal-nghieng)*Math.min(1,real*5);const c=Math.cos(nghieng),s=Math.sin(nghieng),base=top+(w?ph*.36:ph*.52),xl=cx-L0*c,yl=top+L0*s,xr=cx+L0*c,yr=top-L0*s,day=w?ph*.2:ph*.27,pr=Math.min(L0*.72,66);
+    box(cx-4,top,8,base-top,2,'#94a3b8','#475569',1);box(cx-40,base-3,80,8,4,'#64748b','#334155',1);line([[xl,yl],[xr,yr]],'#475569',6);ball(cx,top,6,'#e2e8f0');
+    const q=Math.min(pr*.62,day*.31)*(o.A/238)**.2/Math.cbrt(o.A);for(const[x,y,roi]of[[xl,yl,1],[xr,yr,0]]){const b=y+day;line([[x-pr,b],[x,y],[x+pr,b]],'#94a3b8',1.4);if(roi){const n=Math.min(o.A,21),z=Math.round(n*o.Z/o.A),r=Math.min(clamp(pr*.11+20/n,4.4,9),day*.085),m=Math.min(7,Math.max(4,Math.ceil(n/3)));let d=0;for(let i=0;i<n;i++){const P=Math.floor((i+1)*z/n)>d;if(P)d++;const ro=Math.floor(i/m),tr=Math.min(m,n-ro*m);ball(x+(i%m-(tr-1)/2)*r*2.35,b-r-1-ro*r*2.3,r,P?'#ef4444':'#94a3b8','','','rgba(31,41,55,.5)')}}else cum(x,b-q*Math.cbrt(o.A)-1,o.A,o.Z,q);g.beginPath();g.moveTo(x-pr,b);g.quadraticCurveTo(x,b+16,x+pr,b);g.closePath();g.fillStyle='#cbd5e1';g.fill();g.strokeStyle='#475569';g.lineWidth=1.4;g.stroke()}
+    const ty=w?base+42:base+18,f=w?25:18;if(w){T('Vẽ phóng đại, thật ra chỉ lệch dưới 1%.',cx,base+22,{s:12,c:K.mut});T('nucleon rời',xl,yl+day+25,{s:13,w:600,halo:true});T('hạt nhân',xr,yr+day+25,{s:13,w:600,halo:true})}
+    [[`${o.Z} p + ${o.A-o.Z} n rời`,o.tong,K.ink],['Hạt nhân '+kh(o.id),o.m,K.ink],['Độ hụt khối Δm',o.dm,K.red]].forEach(([a,v,cc],i)=>{const y=ty+(w?26:0)+i*f,x1=w?px+6:24,x2=w?W-8:W-24;T(a,x1,y,{a:'left',s:15,min:13,c:cc,w:i>1?700:500});T(vn(v,5)+' amu',x2,y,{a:'right',s:15,min:13,c:cc,w:i>1?700:600})});if(w)line([[px+6,ty+26+f*1.5],[W-8,ty+26+f*1.5]],'#94a3b8',1.2);
+    say(o.A===1?'<p>Hạt nhân hydrogen chỉ có một proton nên không có gì để liên kết: năng lượng liên kết bằng 0.</p>':`<p>E<sub>lk</sub> = Δm·c² = ${vn(o.dm,5)} · 931,5 ≈ <b>${vn(o.E,1)} MeV</b>; chia cho ${o.A} nucleon được <b>${vn(o.r,2)} MeV/nucleon</b>. ${o.A>=56&&o.A<=63?'<span class="ok">Vùng đỉnh: các hạt nhân bền vững nhất.</span>':'Tìm vùng hạt nhân bền vững nhất.'}</p>`)
+  }else{hs=[];const P=PU[pu],q=toa(P),n=P[1].reduce((a,i)=>a+X[i].A,0);if(chon)k=Math.min(1,k+real*.8);const e=ease(k),ra=q>0;
+    const tb=l=>l.reduce((a,i)=>a+X[i].E,0)/n,r1=tb(P[1]),r2=tb(P[2]);
+    const U1=[...new Set(P[1])].filter(i=>i!=='n'),U2=[...new Set(P[2])].filter(i=>i!=='n');
+    for(const i of U1){const x=D.X(X[i].A),y=D.Y(X[i].r);if(chon)for(const j of U2){const a=D.X(X[j].A),b=D.Y(X[j].r),d=Math.hypot(a-x,b-y);if(d>14)arrow(x,y,lerp(x,a,e*(1-6/d)),lerp(y,b,e*(1-6/d)),ra?K.org:K.blue,2.6)}ball(x,y,6,K.blue,'','','#fff')}
+    for(const i of U1)T(kh(i),clamp(D.X(X[i].A)+(X[i].A<20?24:0),0,gx+gw-14),D.Y(X[i].r)+(X[i].A<20?X[i].A===12?-12:P[2][0]==='C12'?24:X[i].s==='He'||X[i].id==='H3'?-3:8:20),{s:14,w:700,c:K.blue,halo:true});
+    if(k>.6)for(const i of U2){const o=X[i],x=D.X(o.A),y=D.Y(o.r),tr=o.A<20;ball(x,y,6,K.org,'','','#fff');T(kh(i),x+(tr?o.A===12?28:26:o.A===28?16:0),y+(tr?(o.A===12?10:U1[0]==='C12'?16:-6):22),{s:14,w:700,c:K.org,halo:true})}
+    // hình minh hoạ phản ứng
+    const cx=px+pw/2,my=py+ph*(w?.3:.36),rong=Math.min(pw-20,260),ph2=k<.5?P[1]:P[2],s=Math.min(15,rong*.78/ph2.reduce((a,i)=>a+2*Math.cbrt(X[i].A),0)),R=ph2.map(i=>s*Math.cbrt(X[i].A)+4),tot=R.reduce((a,b)=>a+2*b,0),gap=ph2.length>1?clamp((rong-tot)/(ph2.length-1),-2,26):0,sh=k<.5?1-k*1.6:.2+(k-.5)*1.6;
+    if(chon&&k>.5){const rx=pw/2-9,ry=Math.min(ph*.27,w?115:66),f=.45+.55*(k-.5)*2;for(let i=0;i<14;i++){const a=(i+.5)/14*TAU,c=Math.cos(a),d=Math.sin(a),u=ra?f-.2:1,v=ra?f:1-f*.2;arrow(cx+c*rx*u,my+d*ry*u,cx+c*rx*v,my+d*ry*v,ra?'#f59e0b':'#3b82f6',2.4)}}
+    let x=-(tot+gap*(ph2.length-1))/2;ph2.forEach((i,j)=>{cum(cx+(x+R[j])*sh,my+(ph2.length>3&&j>1?(j-3)*20:0)*sh,X[i].A,X[i].Z,s);x+=2*R[j]+gap});
+    const ty=py+ph*(w?.62:.76),f=w?28:21;T(`${gop(P[1])} → ${gop(P[2])}`,cx,ty,{s:18,min:15,w:700});
+    if(k>=.98){const m=vn(Math.abs(q)/n,2);T(`${ra?'Toả':'Thu'} ${vn(Math.abs(q),1)} MeV${w?'':` (${m} MeV/nucleon)`}`,cx,ty+f,{s:19,min:15,w:750,c:ra?K.org:K.blue});if(w)T(`tức ${m} MeV cho mỗi nucleon`,cx,ty+f*1.9,{s:14,min:13,c:K.mut})}
+    const dung=chon===(ra?'toa':'thu');
+    say(!chon?'<p>Nhìn vị trí trên đồ thị và đoán: phản ứng này <b>toả</b> hay <b>thu</b> năng lượng?</p>':k<.98?'<p>Đang so khối lượng trước và sau phản ứng...</p>':`<p>${dung?'<span class="ok">Đúng.</span>':'<span class="no">Chưa đúng.</span>'} ${ra?'Sau phản ứng, các nucleon liên kết chặt hơn (lên cao trên đồ thị), khối lượng giảm nên năng lượng toả ra.':'Sau phản ứng, các nucleon liên kết lỏng hơn (xuống thấp trên đồ thị), khối lượng tăng nên phải cấp năng lượng.'}</p>`)}
+},{noPause:true});
