@@ -2,9 +2,9 @@
 // ?che-do=thong-khi|phe-nang|te-bao ; tho=thuong|sau ; v=1,5..5 (lít, giữ yên) ; muc=0..100
 const CD={'thong-khi':'tk','phe-nang':'pn','te-bao':'tb'};let mode=CD[Q.get('che-do')]||'tk',tho=Q.get('tho')||'sau',t=2.2,tay=Q.has('v')?+Q.get('v'):0,muc=+(Q.get('muc')||100),V=tay||2.4,hist=[],dir=1,tg=0,Vc=0;
 // thể tích khí trong phổi người lớn (lít): thở thường 2,4 đến 2,9; thở sâu 1,8 đến 4,6
-const TH={thuong:[2.4,.5,4],sau:[1.8,2.8,6]},the=(k,t)=>{const[a,b,T]=TH[k],p=(t/T)%1,h=.42;return a+b*(p<h?ease(p/h):1-ease((p-h)/(1-h)))};
+const TH={thuong:[2.4,.5,5],sau:[1.8,2.8,8]},the=(k,t)=>{const[a,b,T]=TH[k],p=(t/T)%1,h=.42;return a+b*(p<h?ease(p/h):1-ease((p-h)/(1-h)))};
 seg('',[['tk','Hít vào, thở ra'],['pn','Ở phế nang'],['tb','Ở tế bào']],mode,v=>{mode=v;P=null;muc=100;rm.put(100);hien()});
-const st=seg('',[['sau','Thở sâu'],['thuong','Thở thường']],tho,v=>{tho=v;tay=0;t=0}),rv=range('Tự hít thở',1.5,5,.05,2.4,v=>vn(v,1)+' lít',v=>{tay=v}),rm=range('Mức',20,100,5,muc,v=>(mode==='pn'?'O₂ trong phế nang ':'tế bào hoạt động ')+v+'%',v=>muc=v);
+const st=seg('',[['sau','Thở sâu'],['thuong','Thở thường']],tho,v=>{tho=v;tay=0;t=0}),rv=range('Tự hít thở',1.5,5,.05,V,v=>vn(v,1)+' lít',v=>{tay=v}),rm=range('Mức',20,100,5,muc,v=>(mode==='pn'?'O₂ trong phế nang ':'tế bào hoạt động ')+v+'%',v=>muc=v);
 function hien(){nhHien(mode==='tk',st,rv);nhHien(mode!=='tk',rm);rm.put(muc);rm.setAttribute('aria-label',mode==='pn'?'Oxygen trong phế nang':'Mức hoạt động của tế bào')}hien();
 const IM=new Image();
 // ---- khuếch tán: hạt đi ngẫu nhiên, qua vách tự do; máu chảy từ trái sang phải ----
@@ -35,7 +35,7 @@ function thongKhi(W,H,dt,wide){t+=dt;const T0=V;V=tay?V+(tay-V)*Math.min(1,(dt||
   // thân: đầu, cổ, vai
   const f=1+.05*e,nen=new Path2D(`M-22 88 C-22 100 -30 106 -52 112 C-96 122 -128 130 -${138*f} 168 L-${146*f} 366 L${146*f} 366 L${138*f} 168 C128 130 96 122 52 112 C30 106 22 100 22 88 C40 74 46 54 42 34 C38 8 20 0 0 0 C-20 0 -38 8 -42 34 C-46 54 -40 74 -22 88 Z`);g.fillStyle='#fdebdd';g.fill(nen);g.strokeStyle='#cfa78d';g.lineWidth=2;g.stroke(nen);
   // đường dẫn khí từ mũi
-  g.strokeStyle='#3c7f9d';g.lineWidth=12;g.lineCap='round';const kq=new Path2D('M0 44 C0 60 0 80 -2 98 C-5 112 -12 124 -18 138');g.stroke(kq);g.strokeStyle='#b5dcec';g.lineWidth=9;g.stroke(kq);g.beginPath();g.moveTo(0,30);g.quadraticCurveTo(10,48,7,52);g.lineTo(-7,52);g.quadraticCurveTo(-10,48,0,30);g.fillStyle='#f6c6a8';g.fill();g.strokeStyle='#a8673f';g.lineWidth=1.4;g.stroke();
+  g.strokeStyle='#0b5568';g.lineWidth=11;g.lineCap='round';const kq=new Path2D('M0 44 C0 60 0 80 -2 98 C-4 112 -8 124 -11 140');g.stroke(kq);g.strokeStyle='#1d7f98';g.lineWidth=8;g.stroke(kq);g.beginPath();g.moveTo(0,30);g.quadraticCurveTo(10,48,7,52);g.lineTo(-7,52);g.quadraticCurveTo(-10,48,0,30);g.fillStyle='#f6c6a8';g.fill();g.strokeStyle='#a8673f';g.lineWidth=1.4;g.stroke();
   g.lineCap='round';for(const[c,w]of[['#b7996a',7],['#eadbb4',4.6]])for(let i=0;i<7;i++)for(const d of[-1,1]){const y=142+i*21-e*7,w0=(62+Math.min(i,5)*10.5)*(1+.1*e);g.beginPath();g.moveTo(d*8,y-12);g.quadraticCurveTo(d*w0*.35,y-19-e*2,d*w0*.62,y-10-e*2);g.strokeStyle=c;g.lineWidth=w;g.stroke()}
   // phổi: đỉnh cố định, đáy hạ xuống theo cơ hoành
   const sx=.43*(.93+.14*e),sy=.36*(.86+.36*e),top=132-5,by=top+60*sy+380*sy;if(!IM.src.startsWith('data'))IM.src=ANH.hh;if(IM.complete&&IM.width){g.imageSmoothingQuality='high';g.drawImage(IM,-233*sx+6*sx,top,445*sx,450*sx*sy/sx)}
