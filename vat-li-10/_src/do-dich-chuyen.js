@@ -1,5 +1,5 @@
 /*{"title":"Quãng đường và độ dịch chuyển","height":560,"out":70,"label":"Bản đồ ô phố nhìn từ trên xuống: người đi theo đường phố để lại vết đường đi, mũi tên độ dịch chuyển nối điểm đầu với vị trí hiện tại"}*/
-const NX=7,NY=innerWidth<480?6:4,S=[3,NY/2],D={B:[0,1],N:[0,-1],Đ:[1,0],T:[-1,0]};
+const NX=7,NY=innerWidth<480?6:4,S=[3,NY===4?1:3],D={B:[0,1],N:[0,-1],Đ:[1,0],T:[-1,0]};
 let path=[S],pos=[...S],ch=0,won=false;
 const CH=[['Đi 400 m mà độ dịch chuyển bằng 0.',(s,x,y)=>s===4&&!x&&!y,'Em đi 400 m rồi về đúng chỗ cũ, vị trí không đổi nên d = 0.'],
  ['Đi 300 m sao cho độ dịch chuyển cũng dài 300 m.',(s,x,y)=>s===3&&Math.hypot(x,y)===3,'Đi thẳng, không đổi chiều thì độ lớn độ dịch chuyển bằng quãng đường.'],

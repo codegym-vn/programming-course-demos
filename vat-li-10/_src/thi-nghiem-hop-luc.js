@@ -5,15 +5,15 @@ const AB=30,PN=.49;// hai móc cách nhau 30 cm, mỗi quả 50 g
 seg('',[['dq','Đồng quy'],['ss','Song song']],mode,v=>{mode=v;buoc=1;sB.set(1);sB1();doi()});
 const sB=seg('',[[1,'Bước 1'],[2,'Bước 2']],buoc,v=>{buoc=v;doi()});
 const ch=f=>v=>{f(v);sB1()},r1=range('Lực F₁',1,5,.5,F1,v=>vn(v,1)+' N',ch(v=>F1=v)),r2=range('Lực F₂',1,5,.5,F2,v=>vn(v,1)+' N',ch(v=>F2=v)),r3=range('Góc α',30,120,10,al,v=>v+'°',ch(v=>al=v)),
- r4=range('Kéo một lực kế',0,10,.1,F,v=>'',v=>F=v),r5=range('Số quả ở A',1,5,1,n1,v=>v,ch(v=>n1=v)),r6=range('Số quả ở B',1,5,1,n2,v=>v,ch(v=>n2=v)),r7=range('Móc treo O cách A',0,AB,.5,o,v=>vn(v,1)+' cm',v=>o=v);
+ r4=range('Kéo một lực kế',0,10,.1,F,v=>'',v=>{F=v;bao=''}),r5=range('Số quả ở A',1,5,1,n1,v=>v,ch(v=>n1=v)),r6=range('Số quả ở B',1,5,1,n2,v=>v,ch(v=>n2=v)),r7=range('Móc treo O cách A',0,AB,.5,o,v=>vn(v,1)+' cm',v=>{o=v;bao=''});
 half(r1,r2,r3,r4,r5,r6,r7);const bG=button('Ghi kết quả',ghi,true),bX=button('Xoá bảng',()=>{ds[mode]=[];bao=''});
 function sB1(){lech=(rd()-.5);bao=''}function doi(){const d=mode==='dq',b=buoc===1;show(d&&b,r1,r2,r3);show(d&&!b,r4);show(!d&&b,r5,r6);show(!d&&!b,r7);show(!b,bG);show(!b&&0||ds[mode].length>0&&!b,bX);bao=''}
 const hop=(a,b,q)=>Math.sqrt(a*a+b*b+2*a*b*Math.cos(q*Math.PI/180)),Fd=()=>hop(F1,F2,al)+lech*.3,// dấu đánh tay lệch chút ít
  OA=()=>AB*n2/(n1+n2),Od=()=>OA()+lech*.5;
 const trung=()=>mode==='dq'?Math.abs(F-Fd())<.08:Math.abs(o-Od())<.36;
 function ghi(){if(!trung()){bao=mode==='dq'?'Đầu dây cao su chưa trùng dấu A₁ nên chưa ghi được.':'Thanh chưa trùng vị trí đã đánh dấu nên chưa ghi được.';return}
-  const r=mode==='dq'?[vn(F1,1),vn(F2,1),al+'°',vn(F,1),vn(hop(F1,F2,al),1)]:[vn(n1*PN,2),vn(n2*PN,2),vn((n1+n2)*PN,2),vn(o,1),vn(OA(),1)],k=r.slice(0,3).join();
-  ds[mode]=[...ds[mode].filter(q=>q.slice(0,3).join()!==k),r].slice(-3);show(true,bX);bao=`<span class="ok">Đã ghi lần ${ds[mode].length}.</span> ${ds[mode].length<3?'Quay lại bước 1, đổi số liệu và đo tiếp.':'Đủ ba lần đo: so sánh hai cột cuối.'}`}
+  const r=mode==='dq'?[vn(F1,1),vn(F2,1),al+'°',vn(F,1),vn(hop(F1,F2,al),1)]:[vn(n1*PN,2),vn(n2*PN,2),vn((n1+n2)*PN,2),vn(o,1),vn(OA(),1)],k=r.slice(0,3).join()+lech;r.k=k;
+  ds[mode]=[...ds[mode].filter(q=>q.k!==k),r].slice(-3);show(true,bX);bao=`<span class="ok">Đã ghi lần ${ds[mode].length}.</span> ${ds[mode].length<3?'Quay lại bước 1, chọn số liệu và đo tiếp.':'Đủ ba lần đo: so sánh hai cột cuối.'}`}
 function luc(x,y,dx,dy,f,k,nm){// lực kế nằm dọc hướng (dx,dy), đầu móc tại (x,y)
   const a=Math.atan2(dy,dx),e=f/10*20*k;g.save();g.translate(x,y);g.rotate(a);line([[0,0],[12*k+e,0]],K.line,1.8);box(12*k+e-e*.0,-9*k,78*k,18*k,5,'#fde68a','#a16207',1.5);const p=[];for(let i=0;i<=12;i++)p.push([20*k+e+(50*k-e)*i/12,(i%2?4:-4)*k]);line(p,'#64748b',1.2);for(let i=0;i<6;i++)line([[22*k+e+i*10*k,-9*k],[22*k+e+i*10*k,-5*k]],'#a16207',1);line([[90*k+e,0],[98*k+e,0]],K.line,2);ball(103*k+e,0,6*k,'#e2e8f0');g.restore();return 108*k+e}
 function nhan(nm,f,x,y,al2){const w=L(nm,x,y,{v:true,c:K.red,a:al2||'left'})+6;T(`${vn(f,1)} N`,al2==='right'?x-w:x+w,y,{a:al2||'left',s:14,w:650,halo:true})}
