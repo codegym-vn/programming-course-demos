@@ -10,7 +10,7 @@ const bg=button('',ghi,true),ba=button('Bật tiếng',()=>{if(os){tat();return}
 function tat(){if(os){os.stop();os=null;ba.textContent='Bật tiếng'}}document.addEventListener('visibilitychange',()=>{if(document.hidden)tat()});
 function lai(){d=[];l1=0;loi='';lab()}
 function lab(){bg.textContent=d.length>2?'Đo lại từ đầu':`Ghi ℓ${l1?'₂':'₁'} lần ${d.length+1}`}
-function ghi(){if(d.length>2){lai();return}loi='';const n=nhac(),i=n.findIndex(x=>Math.abs(x-l)<1.6),doc=Math.round((l+(R()+R()-1)*.25)*10)/10;
+function ghi(){if(d.length>2){lai();return}loi='';const n=nhac(),i=n.findIndex(x=>Math.abs(x-l)<.8),doc=Math.round((l+(R()+R()-1)*.25)*10)/10;
   if(i<0){loi='Chỗ này chưa phải to nhất. Dịch pit-tông chậm, tìm nơi thang độ to lên cao nhất rồi mới ghi.';return}
   if(!l1){l1=[doc,i]}
   else if(i===l1[1]){loi='Vẫn là vị trí ℓ₁. Kéo pit-tông ra xa loa tới lần to tiếp theo.';return}
