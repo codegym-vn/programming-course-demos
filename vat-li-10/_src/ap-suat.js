@@ -44,5 +44,5 @@ function hop(W,H){
   const g1=wide?56:33;cot(px,f1,K.blue,'F_1');cot(px+g1,f2,K.red,'F_2');const xa=px+2*g1;if(1){box(xa-9,yb-fa*K1,18,fa*K1,1,K.vio);L('F_A',xa,yb+15,{v:true,c:K.vio});T(vn(fa,1)+' N',xa,yb-fa*K1-13,{s:13,w:650,c:K.vio,halo:true})}
   if(f1>1.5)arrow(cx-a*.2,yt,cx-a*.2,yt+f1*k,K.blue,3);if(hh>2)L('F_1',cx-a*.2,yt-13,{v:true,c:K.blue});arrow(cx+a*.2,yt+a,cx+a*.2,yt+a-f2*k,K.red,3);L('F_2',cx+a*.2,yt+a+14,{v:true,c:K.red});
   hs=[{x:cx,y:yt+a/2,r:a*.7,on:(_,y)=>{hh=clamp(Math.round((y-a/2-y0)/s),0,28);r5.put(hh)}}];
-  say(`<p>Lực ép lên ở mặt dưới lớn hơn lực ép xuống ở mặt trên: F<sub>A</sub> = F<sub>2</sub> − F<sub>1</sub> = ${vn(fa,1)} N. Nhấn hộp xuống sâu hơn, lực đẩy F<sub>A</sub> có đổi không?</p>`)}
+  say(`<p>Lực ép lên ở mặt dưới lớn hơn lực ép xuống ở mặt trên: F<sub>A</sub> = F<sub>2</sub> − F<sub>1</sub> = ${vn(fa,1)} N. Nhấn hộp xuống sâu hơn, F<sub>A</sub> có đổi không? (Chưa kể áp suất khí quyển.)</p>`)}
 start((W,H,_,dt)=>(mode==='ran'?ran:mode==='long'?long:hop)(W,H,dt),{noPause:true});
