@@ -1,0 +1,41 @@
+/*{"title":"Bón phân cho cà chua","height":600,"out":66,"label":"Cây cà chua với lá, rễ, quả thay đổi theo lượng phân đạm, lân, kali; ao cá bên cạnh ruộng"}*/
+// ?dat=0..2 ; N, P, K = % nhu cầu bón thêm ; mua=0..1 (đã mưa)
+// Đất có sẵn một phần; đủ khi tổng từ 90% tới 115% nhu cầu. Mưa cuốn phần vượt 115% ra ao; N và P dư làm tảo nở hoa. Mô hình minh hoạ.
+const DAT=[[40,30,60],[70,20,30],[30,60,50]],TEN=['Đạm','Lân','Kali'],KH=['N','P','K'];let dt_=+(Q.get('dat')||0),F=['N','P','K'].map(k=>+(Q.get(k)||0)),mua=+(Q.get('mua')||0),dang=mua>0,tg=0;
+const R=TEN.map((n,i)=>range(n,0,120,10,F[i],v=>v+'%',v=>{F[i]=v;mua=0;dang=false;nut()}));nhNua(95,...R);
+const b1=button('Mưa lớn',()=>{mua=0;dang=true;if(!running)$('pause').click();nut()},true),b2=button('Ruộng khác',()=>{dt_=(dt_+1)%DAT.length;F=[0,0,0];R.forEach(r=>r.put(0));mua=0;dang=false;nut()});function nut(){b1.textContent=dang?'Mưa lần nữa':'Mưa lớn'}nut();
+const tong=i=>DAT[dt_][i]+F[i],thieu=x=>clamp((90-x)/60,0,1),thua=x=>clamp((x-115)/60,0,1);
+const S=[0,1,2].map(i=>[thieu(tong(i)),thua(tong(i))]);let tao=mua===1?clamp((Math.max(0,tong(0)-115)+Math.max(0,tong(1)-115))/75,0,1):0;
+const mauLa=(n,x,p)=>{let c=[72,160,66];const to=(d,k)=>c=c.map((v,i)=>lerp(v,d[i],k));to([222,205,78],n*.9);to([18,92,42],x*.9);to([44,112,74],p*.6);return c};
+// Lá cà chua: cuống tại (x,y), hướng a, dài l; chay: mép lá cháy khi thiếu kali
+let tim=0;function la(x,y,a,l,c,ch){g.save();g.translate(x,y);g.rotate(a);line([[0,0],[l*.9,0]],`rgb(${c.map(v=>Math.round(v*.72))})`,Math.max(1.4,l*.03));const ph=(u,v,r,s)=>{g.save();g.translate(u,v);g.rotate(r);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(s*.25,-s*.42,s*.7,-s*.36,s,0);g.bezierCurveTo(s*.7,s*.36,s*.25,s*.42,0,0);g.fillStyle=`rgb(${c.map(Math.round)})`;g.fill();g.strokeStyle=ch>.12?`rgba(146,78,24,${Math.min(1,ch*1.5)})`:tim>.2?`rgb(${[126,58,150].map((v,i)=>Math.round(lerp(c[i]*.7,v,tim)))})`:`rgb(${c.map(v=>Math.round(v*.7))})`;g.lineWidth=ch>.12?1+ch*3.2:1.1+tim*.7;g.stroke();g.restore()};
+  for(const[k,s]of[[.3,.34],[.58,.38]]){ph(l*k,0,-1,l*s);ph(l*k,0,1,l*s)}ph(l*.8,0,0,l*.46);g.restore()}
+function ca(x,y,s,m,c,lat){g.save();g.translate(x,y);g.scale(m,lat?-1:1);g.beginPath();g.moveTo(-s*.5,0);g.quadraticCurveTo(-s*.1,-s*.42,s*.5,0);g.quadraticCurveTo(-s*.1,s*.42,-s*.5,0);g.moveTo(-s*.44,0);g.lineTo(-s*.82,-s*.26);g.lineTo(-s*.74,0);g.lineTo(-s*.82,s*.26);g.closePath();g.fillStyle=c;g.fill();g.strokeStyle='#7c2d12';g.lineWidth=1.1;g.stroke();ball(s*.27,-s*.06,s*.05,'#111');g.restore()}
+start((W,H,dt,dr)=>{tg+=dt;const w=W>560;if(dang&&mua<1)mua=Math.min(1,mua+dt/5);
+ for(let i=0;i<3;i++){const T0=tong(i);S[i][0]+=(thieu(T0)-S[i][0])*(1-Math.exp(-dr*4));S[i][1]+=(thua(T0)-S[i][1])*(1-Math.exp(-dr*4))}
+ const [[n,nx],[p,px],[k,kx]]=S,duN=Math.max(0,tong(0)-115),duP=Math.max(0,tong(1)-115),dt2=dang?clamp((duN+duP)/75,0,1)*clamp((mua-.35)/.65,0,1):0;tao+=(dt2-tao)*(1-Math.exp(-dr*5));
+ // ba thanh dinh dưỡng
+ const cw=W/3,bh=w?18:15,by=w?24:21,mx=200;for(let i=0;i<3;i++){const x=i*cw+(w?30:20),bw=cw-(w?46:26),q=v=>bw*v/mx,tg_=tong(i),st=tg_<90?['thiếu','#b45309']:tg_>115?['thừa','#b91c1c']:['đủ','#15803d'];T(KH[i],x-(w?14:9),by+bh/2+1,{s:18,min:14,w:700});box(x,by,bw,bh,3,'#f1f5f9','#94a3b8',1.2);box(x,by,q(DAT[dt_][i]),bh,[3,0,0,3],'#a9744a');if(F[i])box(x+q(DAT[dt_][i]),by,Math.min(q(F[i]),bw-q(DAT[dt_][i])),bh,0,'#60a5fa');line([[x+q(100),by-5],[x+q(100),by+bh+5]],K.ink,2);T(`${tg_}% ${st[0]}`,x+bw/2,by-(w?12:11),{s:15,min:12.5,w:700,c:st[1]})}
+ const ly=by+bh+(w?16:14),c0=w?W*.2:4;box(c0,ly-5,10,10,1,'#a9744a');T('có sẵn trong đất',c0+14,ly+.5,{s:13,min:12,a:'left'});const c1=w?c0+160:W*.385;box(c1,ly-5,10,10,1,'#60a5fa');T('phân bón',c1+14,ly+.5,{s:13,min:12,a:'left'});const c2=w?c1+110:W*.65;line([[c2+4,ly-6],[c2+4,ly+6]],K.ink,2);T('nhu cầu của cây',c2+(w?12:10),ly+.5,{s:13,min:12,a:'left'});
+ // cảnh: trời, đất, ao
+ const top=ly+12,gy=top+(H-top)*.64,ax=W*(w?.6:.6),xam=dang&&mua<1?1:0;box(0,top,W,H-top,8,xam?'#c3ced9':'#dff1fd');g.save();g.beginPath();g.roundRect(0,top,W,H-top,8);g.clip();
+ const wy=gy+(H-gy)*.2,dat=()=>{g.beginPath();g.moveTo(0,H);g.lineTo(0,gy);g.lineTo(ax-18,gy);g.quadraticCurveTo(ax+10,gy+2,ax+22,H-22);g.quadraticCurveTo(ax+30,H-8,ax+48,H-8);g.lineTo(W,H-8);g.lineTo(W,H)};
+ g.fillStyle=`rgb(${[150,205,240].map((v,i)=>Math.round(lerp(v,[96,160,72][i],tao)))})`;g.fillRect(ax-10,wy,W,H);dat();g.closePath();g.fillStyle='#9a6a42';g.fill();for(let i=0;i<60;i++){g.fillStyle=i%2?'#7f5433':'#b58459';g.fillRect(nhNg(i)*(ax-24),gy+6+nhNg(i+50)*(H-gy-10),3,2)}line([[0,gy],[ax-18,gy]],'#5f8f3a',4);
+ // ao
+ line([[ax+8,wy],[W,wy]],tao>.3?'#3f7d2c':'#3b82c4',2);if(tao>.03)for(let i=0;i<70*tao;i++)ball(ax+18+nhNg(i)*(W-ax-20),wy+nhNg(i+20)*(H-wy-16)*(.15+.6*nhNg(i+9)),2.2+nhNg(i+3)*2.5,'#4d8f2f','','','rgba(40,90,20,.5)');
+ for(let i=0;i<(w?3:2);i++){const aw=W-ax-70,s=w?30:22,z=Math.sin(tg*.5*(1-tao*.8)+i*2.1),x=ax+50+aw*(.5+.48*z*(1-tao*.5)),y=lerp(lerp(wy+18,H-20,(i+.6)/3.2),wy+7,tao>.5?ease((tao-.5)*2):0);ca(x,y,s,Math.cos(tg*.5+i*2.1)>0?1:-1,'#f59e4b',tao>.85&&i===0)}
+ T('ao cá',w?W-34:W-24,wy-11,{s:15,min:12.5,w:650,c:'#1e4d78'});
+ // cây cà chua; thiếu lân thì lá tím ở mép
+ tim=p;const px0=W*(w?.28:.3),sk=1-.42*Math.max(n,p*.75,k*.55),hc=(gy-top-12)*sk*(.8+nx*.05),c=mauLa(n,nx,p),re=(H-gy-8)*(1-p*.68),lR=w?90:56;
+ for(let i=0;i<9;i++){const a=(i-4)/4,l=re*(1-Math.abs(a)*.35),sx=a*lR*(1-p*.6);g.beginPath();g.moveTo(px0,gy);g.bezierCurveTo(px0+sx*.3,gy+l*.3,px0+sx*.9,gy+l*.45,px0+sx,gy+l);g.strokeStyle='#f3dfb8';g.lineWidth=i===4?3:1.8;g.stroke();if(p<.55)for(const u of[.45,.7])line([[px0+sx*u,gy+l*u*.9],[px0+sx*u+(i%2?9:-9),gy+l*u*.9+8]],'#f3dfb8',1.1)}
+ const cong=k*hc*.16,sx=u=>px0+Math.sin(u*2.2)*cong;g.beginPath();g.moveTo(px0,gy);for(let i=1;i<=10;i++)g.lineTo(sx(i/10),gy-hc*.93*i/10);g.strokeStyle=`rgb(${c.map(v=>Math.round(v*.75))})`;g.lineWidth=(w?6:4.5)*(1-.35*Math.max(k,n));g.stroke();
+ const ll=Math.min(w?84:58,hc*.48)*(1-n*.35)*(1+nx*.18),nl=n>.5?5:7;for(let i=0;i<nl;i++){const u=.16+.76*i/(nl-1),s=i%2?1:-1,gia=clamp(1-u*1.1,0,1),cc=mauLa(clamp(n*(.65+gia*.8),0,1),nx,p);la(sx(u),gy-hc*.93*u,s>0?-.35-u*.35+k*.4:Math.PI+.35+u*.35-k*.4,ll*(1.05-u*.4),cc,k*(.5+gia*.7))}la(sx(1),gy-hc*.92,-Math.PI/2,ll*.5,c,k*.5);
+ const nq=Math.round(7*(1-Math.max(n*.8,p*.95,k*.45))*(1-nx*.65)),rq=(w?11:8)*(1-k*.4);for(let i=0;i<nq;i++){const u=.3+.085*i,s=i%2?-1:1,x=sx(u)+s*(w?19:13),y=gy-hc*.93*u+(w?14:10);line([[sx(u),gy-hc*.93*u],[x,y-rq]],'#3f7a34',1.8);ball(x,y,rq,i>4&&k<.1?'#f2953a':k>.4?'#f2953a':'#dc2626','','','#7f1d1d');ball(x-rq*.3,y-rq*.3,rq*.2,'rgba(255,255,255,.8)','','','rgba(0,0,0,0)');line([[x-rq*.4,y-rq],[x,y-rq*.72],[x+rq*.4,y-rq]],'#3f7a34',2)}
+ // mưa và phân trôi
+ if(dang&&mua<1){for(let i=0;i<60;i++){const z=(tg*1.7+nhNg(i))%1,x=nhNg(i+9)*W;line([[x,top+z*(gy-top)],[x-3,top+z*(gy-top)+11]],'rgba(59,110,170,.65)',1.6)}const nd=Math.round(clamp((duN+duP+Math.max(0,tong(2)-115))/5,0,24));for(let i=0;i<nd;i++){const z=(tg*.5+nhNg(i+4))%1,q=along([[px0,gy-3],[ax-16,gy-2],[ax+14,wy+4],[ax+60,wy+20]],z);ball(q[0],q[1]+nhNg(i)*4,3,'#60a5fa','','','#1d4ed8')}}
+ g.restore();
+ const th=[0,1,2].filter(i=>tong(i)<90),tu=[0,1,2].filter(i=>tong(i)>115),TR=['Lá vàng và nhỏ, cây thấp: cây thiếu <b>đạm (N)</b>.','Rễ ngắn, ít quả, lá ngả tím: cây thiếu <b>lân (P)</b>.','Mép lá cháy nâu, thân yếu: cây thiếu <b>kali (K)</b>.'],TX=['Thừa đạm: lá xanh đậm um tùm mà ít quả.','Thừa lân: cây không dùng hết, phí phân.','Thừa kali: cây không dùng hết, phí phân.'];let s;
+ if(dang&&mua<1)s=tu.length?'Nước mưa cuốn phần phân thừa (chấm xanh) chảy ra ao.':'Mưa lớn, nhưng đất không có phân thừa để cuốn đi.';
+ else if(dang)s=duN+duP>0?'Đạm và lân thừa trôi ra ao làm tảo nở hoa. Tảo chết bị phân huỷ dùng hết oxygen nên cá ngạt. Hãy giảm lượng bón.':tu.length?'Kali thừa bị rửa trôi, lãng phí. Hãy bón vừa đủ.':th.length?'Ao vẫn trong, nhưng cây còn thiếu chất. '+TR[th[0]]:'<span class="ok">Bón đúng.</span> Cây khoẻ, nhiều quả mà ao vẫn trong. Nhớ tránh bón ngay trước mưa lớn. Thử ruộng khác.';
+ else s=F.every(v=>!v)?'Cây đang thiếu chất. Kéo ba loại phân để mỗi thanh vừa tới vạch nhu cầu, rồi thử với mưa lớn.':tu.length?TX[tu[0]]+' Bấm <b>Mưa lớn</b> xem phần thừa đi đâu.':th.length?TR[th[0]]:'Cây đủ chất: lá xanh, rễ dài, nhiều quả. Bấm <b>Mưa lớn</b> để kiểm tra ao cá.';
+ say('<p>'+s+'</p>')});

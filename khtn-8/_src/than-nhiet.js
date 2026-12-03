@@ -1,0 +1,42 @@
+/*{"title":"Da điều hoà thân nhiệt","height":575,"out":64,"label":"Một học sinh ngoài trời, nhiệt kế đo thân nhiệt và lát cắt da với mạch máu, tuyến mồ hôi, lông"}*/
+// Cân bằng nhiệt hai lớp (lõi và da) của người 50 kg mặc áo mỏng. Đơn vị W, °C, giây. ?t=-5..45 ; ?gio=0|1 ; ?vd=0|1|2 ; ?phut=số phút đã ở đó
+const C=50*3470,DT=1.5,MV=[90,250,480],psat=T=>.6108*Math.exp(17.27*T/(T+237.3));
+let Ta=+(Q.get('t')??27),gio=+(Q.get('gio')||0),vd=+(Q.get('vd')||0),s={T:36.9,Ts:34.5,p:0},tt=1,hong=0;
+function cb(){const e=s.T-36.9,dan=clamp(.35+e*2.2+(s.Ts-33)*.1,0,1),run=vd>1?0:clamp((-e-.05)*500+(30-s.Ts)*14,0,165),hc=[3.2,8.5][gio]+[0,2.5,7][vd],kho=DT/(1/(hc+4.7)+.045)*(s.Ts-Ta),Em=DT*16.5*hc*.85*Math.max(0,psat(s.Ts)-Math.min(.7*psat(Ta),2.6)),mh=Math.min(clamp((e-.05)*900+(s.Ts-34)*60,0,450),Em);
+  return{dan,run,kho,mh,sinh:MV[vd]+run,q:lerp(13,75,dan)*DT*(s.T-s.Ts)}}
+function buoc(h){const b=cb();s.T+=(b.sinh-12-b.q)*h/C;s.Ts+=(b.q-b.kho-b.mh)*h/(C*.06);s.p+=h/60}
+for(let i=0;i<360;i++){const a=[Ta,gio,vd];Ta=27;gio=vd=0;buoc(5);[Ta,gio,vd]=a}s.p=0;for(let i=0,n=+(Q.get('phut')||0)*12;i<n;i++)buoc(5);let hien=Object.assign({},cb());
+seg('Gió',[[0,'Lặng'],[1,'Mạnh']],gio,v=>{gio=v;moi()});seg('Vận động',[[0,'Nghỉ'],[1,'Đi bộ'],[2,'Chạy']],vd,v=>{vd=v;moi()});
+const bn=button('Làm lại',()=>{s={T:36.9,Ts:34.5,p:0}});const rt=range('Môi trường',-5,45,1,Ta,v=>vn(v,0)+' °C',v=>{Ta=v;moi()});nhNua(170,rt);function moi(){s.p=0}
+function nguoi(x,y,h,b){const k=h/200,u=tt*[0,5,10.5][vd],am=[0,.42,.85][vd],da=b.dan>.6?'#f2a58c':b.dan<.08?'#f3d9c8':'#f3c2a0',L=(p,c,w)=>line(p.map(q=>[x+q[0]*k,y+q[1]*k]),c,w*k),run=b.run>45?Math.sin(tt*55)*1.6*k:0;x+=run;
+  const chan=(s1,c)=>{const a=Math.sin(u+s1)*am,g0=vd?Math.max(0,Math.sin(u+s1+1.9))*am*1.15:0,kx=Math.sin(a)*42,ky=-84+Math.cos(a)*42,ax=kx+Math.sin(a-g0)*40,ay=ky+Math.cos(a-g0)*40;L([[0,-84],[kx,ky],[ax,ay]],da,15);L([[0,-84],[kx*.8,-84+(ky+84)*.8]],c,21);L([[ax-2,ay+2],[ax+11,ay+3]],'#334155',9)};
+  const tay=(s1)=>{const a=b.run>45?.55:Math.sin(u+s1)*am*.9,f=b.run>45?1.9:[.12,.35,1.5][vd],ex=Math.sin(a)*30,ey=-136+Math.cos(a)*30;L([[0,-137],[ex,ey],[ex+Math.sin(a+f)*28,ey+Math.cos(a+f)*28]],da,11);L([[0,-137],[ex*.6,-136+(ey+136)*.6]],'#1d4ed8',15)};
+  tay(0);chan(Math.PI,'#1e3a5f');L([[0,-138],[0,-92]],'#2563eb',31);chan(0,'#27496d');L([[2,-158],[2,-148]],da,12);ball(x+4*k,y-174*k,20*k,da,'','','rgba(31,41,55,.5)');g.beginPath();g.arc(x+2*k,y-178*k,21*k,Math.PI*.82,Math.PI*1.92);g.quadraticCurveTo(x+8*k,y-182*k,x-15*k,y-166*k);g.fillStyle='#2b1d14';g.fill();ball(x+15*k,y-174*k,2.1*k,'#1f2937');tay(Math.PI);
+  if(b.mh>60){const n=Math.min(7,2+b.mh/70|0);for(let i=0;i<n;i++){const q=(tt*.5+i*.37)%1;giot(x+[16,-8,20,-16,12,-18,4][i]*k,y+(lerp(-182,-150,q)+[0,4,-4,30,36,50,60][i])*k,4.4*k+1)}}}
+function giot(x,y,r){g.beginPath();g.moveTo(x,y-r*1.7);g.quadraticCurveTo(x+r*1.3,y,x,y+r*.9);g.quadraticCurveTo(x-r*1.3,y,x,y-r*1.7);g.fillStyle='#7cc4f5';g.fill();g.strokeStyle='#2b7fc0';g.lineWidth=1;g.stroke()}
+function da(x,y,w,h,b,W){const n=w<300,m=y+h*.3,e=h*.1,X=q=>x+q*w,fs={s:13,min:11,w:600,halo:true};g.save();g.beginPath();g.roundRect(x,y,w,h,8);g.clip();g.fillStyle=nhMau((Ta+5)/50,.14);g.fillRect(x,y,w,h);
+  g.fillStyle='#f3b99b';g.fillRect(x,m,w,h);g.fillStyle='#e7a07f';g.fillRect(x,m,w,e);g.fillStyle='#f7d98a';g.fillRect(x,y+h*.86,w,h);for(let i=0;i<14;i++){g.beginPath();g.arc(X((i+.5)/14),y+h*.94,w/30,0,TAU);g.strokeStyle='#d8ad4a';g.lineWidth=1.2;g.stroke()}line([[x,m],[x+w,m]],'#a8694a',2);
+  // mạch máu: ống chính ở dưới và các quai lên sát mặt da, rộng hẹp theo mức dãn
+  const vr=lerp(n?2.6:3.5,n?9:14,b.dan),yv=y+h*.78,Q0=[[x-8,yv]];for(const c of[.12,.5,.88]){Q0.push([X(c-.075),yv]);for(let i=0;i<=12;i++){const a=Math.PI*(1-i/12);Q0.push([X(c)+Math.cos(a)*w*.05,m+e+h*.13-Math.sin(a)*h*.08])}Q0.push([X(c+.075),yv])}Q0.push([x+w+8,yv]);line(Q0,'#7f1d1d',vr+2.6);line(Q0,'#dc2626',vr);const c0=Math.round(6+b.dan*18);for(let i=0;i<c0;i++){const q=along(Q0,(tt*lerp(.02,.06,b.dan)+i/c0)%1);g.beginPath();g.ellipse(q[0],q[1],Math.max(1.4,vr*.3),Math.max(1.2,vr*.22),0,0,TAU);g.fillStyle='#fecaca';g.fill()}
+  // lông và cơ co chân lông; lạnh thì lông dựng
+  const dg=clamp((31-s.Ts)/3,0,1);{const a=lerp(.75,.03,dg),l=h*.5,f=Math.sin(a*.35)*h*.36,r=[X(.285)+f,y+h*.66];line([[X(.285)-w*.055,m+e+3],[lerp(r[0],r[0]-f,.42),lerp(r[1],m,.42)]],'#b4433a',lerp(3,6,dg));line([r,[r[0]-Math.sin(a*.35)*h*.36,m]],'#8a4b2a',n?7:10);line([r,[r[0]-Math.sin(a*.35)*h*.36,m],[r[0]-Math.sin(a*.35)*h*.36-Math.sin(a)*l*.42,m-Math.cos(a)*l*.42]],'#2b1d14',2.2)}
+  // tuyến mồ hôi
+  const tx=X(.69),ty=y+h*.64,P=[];for(let i=0;i<=40;i++){const a=i*.62,r=(n?9:13)*(1-i/90);P.push([tx+Math.cos(a)*r,ty+Math.sin(a*1.37)*r*.8])}P.push([tx,ty-14],[tx-3,m+e*1.8],[tx+3,m+e],[tx-2,m+e*.5],[tx,m]);line(P,'#1d4f7a',n?4.4:6);line(P,b.mh>15?'#7cc4f5':'#cfdbe6',n?2.4:3.6);
+  if(b.mh>15){const q=Math.min(6,1+Math.floor(b.mh/60));for(let i=0;i<q;i++){const o=(i-(q-1)/2)*(n?11:17),z=(tt*.35+i*.29)%1;giot(tx+o,m-4,n?3.4:4.8);line(Array.from({length:7},(_,j)=>[tx+o+Math.sin(j*1.3)*1.8,m-11-j*2.4-z*h*.12]),`rgba(43,127,192,${.9-z*.8})`,1.5)}}
+  // nhiệt qua da
+  const kk=clamp(b.kho/300,-.3,1),d=Math.abs(kk)*h*.2+8;if(Math.abs(b.kho)>12)for(const c of[.07,.17,.45,.55,.85,.95]){const u=(Math.sin(tt*4+c*9)*2);if(kk>0)arrow(X(c),m-3+u,X(c),m-3-d+u,K.red,1.8+kk*3);else arrow(X(c),m-5-d+u,X(c),m-5+u,K.red,2.4)}
+  if(gio)for(let i=0;i<4;i++){const z=((tt*.8+i*.27)%1)*(w+90)-60,yy=y+h*(.05+i*.06);line([[x+z,yy],[x+z+44,yy]],'rgba(71,85,105,.6)',1.8)}
+  g.restore();box(x,y,w,h,8,null,'#94a3b8',1.4);
+  T(b.dan>.6?'mạch máu dãn':b.dan<.12?'mạch máu co':'mạch máu',X(.5),y+h*.92,{...fs,c:'#991b1b'});T(b.mh>15?'mồ hôi tiết ra':'tuyến mồ hôi',X(.69),y+h*.72+(n?5:0),{...fs,c:'#1d4f7a'});T(dg>.5?'lông dựng':'lông',X(.31),y+h*.71+(n?5:0),{...fs,a:'center',c:'#4a2c17'})}
+function thanh(x,y,w,ten,P,S){T(ten,x,y,{a:'left',s:13,min:12,w:650});let q=x+(W0>560?112:72);const k=(w-(q-x))/S;for(const[v,c,t]of P){if(v<4)continue;const l=v*k;box(q,y-10,l,20,2,c,'#fff',1);g.font=`600 ${Math.max(11,12.5*U)}px system-ui`;if(t&&g.measureText(t).width<l-6)T(t,q+l/2,y+1,{s:12.5,min:11,w:600,c:'#fff'});q+=l}}
+let W0=0;
+start((W,H,dt)=>{W0=W;tt+=dt;hong=s.T<34.2||s.T>40.6;if(dt&&!hong){const n=Math.ceil(dt*240/4);for(let i=0;i<n;i++)buoc(dt*240/n)}const b=cb();for(const k in b)hien[k]+=(b[k]-hien[k])*(dt?Math.min(1,dt*5):1);const c=hien,w=W>560,hb=w?58:58,pw=w?W*.31:W*.35,ph=H-hb-4;
+  box(2,2,pw-4,ph,8,nhMau((Ta+5)/50,.14),'#94a3b8',1.4);g.fillStyle='#cfe3b4';g.fillRect(3,ph-16,pw-6,17);const nh=Math.min(ph*.66,pw*(w?1.2:1.35));g.save();g.beginPath();g.rect(3,3,pw-6,ph);g.clip();nguoi(pw*(w?.42:.47),ph-12,nh,c);g.restore();
+  if(gio)for(let i=0;i<4;i++){const z=((tt*.7+i*.27)%1)*(pw-50);line([[6+z,40+i*ph*.15],[40+z,40+i*ph*.15]],'rgba(71,85,105,.55)',1.8)}
+  const tc=s.T<35||s.T>38?K.red:K.green;T(w?`Thân nhiệt ${vn(s.T,1)} °C`:vn(s.T,1)+' °C',pw/2,20,{s:w?18:17,min:15,w:700,c:tc,halo:true});if(w)nhNhietKe(pw-26,44,ph-84,(s.T-33)/9,6,tc);
+  da(pw+4,2,W-pw-6,ph,c,W);
+  const nhan=Math.max(0,-c.kho),ra=Math.max(0,c.kho),S=Math.max(300,c.sinh+nhan,ra+c.mh+12)*1.02;thanh(4,H-hb+20,W-8,'Nhiệt vào',[[MV[vd]*(c.sinh-c.run)/MV[vd],'#ea580c','cơ thể sinh ra'],[c.run,'#9333ea','run'],[nhan,'#b45309','môi trường']],S);thanh(4,H-hb+45,W-8,'Nhiệt ra',[[ra,'#dc2626','qua da'],[c.mh+12,'#2b7fc0','mồ hôi']],S);
+  say('<p>'+(s.T>38?`<span class="no">Thân nhiệt ${vn(s.T,1)} °C, quá nóng.</span> Mồ hôi bay hơi không kịp mang nhiệt đi: dừng vận động, vào chỗ mát, uống nước. Lơ mơ hay ngất thì gọi 115.`:s.T<35?`<span class="no">Thân nhiệt ${vn(s.T,1)} °C, quá lạnh.</span> Nhiệt mất nhanh hơn nhiệt sinh ra: vào nơi kín gió, thay đồ khô, ủ ấm và gọi 115.`:
+   s.T>37.6&&b.sinh-b.kho-b.mh>30&&vd?'Nhiệt vào nhiều hơn nhiệt ra nên thân nhiệt đang tăng. Nếu không nghỉ, cơ thể sẽ quá nóng.':s.T<36.4?'Đã co mạch và run mà nhiệt ra vẫn nhiều hơn nhiệt vào, thân nhiệt đang giảm. Cần mặc ấm, tránh gió.':
+   c.mh>40?'Mạch máu dưới da <b>dãn</b> để đưa nhiệt ra da, mồ hôi <b>bay hơi</b> mang nhiệt đi. Nhờ vậy thân nhiệt vẫn quanh 37 °C.':c.run>45?'Mạch máu dưới da <b>co</b> để giữ nhiệt, cơ <b>run</b> để sinh thêm nhiệt. Thử thêm gió mạnh rồi chờ xem.':c.dan<.12?'Trời mát: mạch máu dưới da <b>co lại</b>, máu ra da ít hơn nên bớt mất nhiệt. Giảm nhiệt độ thêm nữa.':'Cơ thể đang giữ thân nhiệt quanh 37 °C. Kéo môi trường xuống 5 °C, rồi lên 40 °C: da thay đổi ra sao?')+(w?' <span style="color:#526074">(1 giây trên hình là 4 phút)</span>':'')+'</p>')
+});
