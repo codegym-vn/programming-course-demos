@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="616">
+<title>Đọc phổ hồng ngoại</title>
+<style>
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#d5dae1;--soft:#f3f6f9;--pri:#0f766e;--pri-ink:#fff;--pri-soft:#d9f2ee;--red:#c0262d;--blue:#1d5fd0;--amber:#b45309;--purple:#6d3bd1;--green:#15803d;--ok:#15803d;--bad:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acba;--line:#374151;--soft:#1b2534;--pri:#2dd4bf;--pri-ink:#06211e;--pri-soft:#12403b;--red:#f87171;--blue:#7cabff;--amber:#fbbf24;--purple:#b79bff;--green:#4ade80;--ok:#4ade80;--bad:#f87171}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:12px}
+.lead{margin:0 0 10px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
+button{font:inherit;min-height:38px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button.pri,button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--pri)}
+label{display:block;font-weight:600}
+output,.num{font-variant-numeric:tabular-nums}
+.say{margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--pri-soft);min-height:3.6em}
+svg text{font-family:inherit;fill:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+select{font:inherit;min-height:38px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);max-width:100%}
+select:focus-visible,#sp:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#sp{display:block;width:100%;height:200px;margin:6px 0;touch-action:pan-y;cursor:crosshair;border-radius:6px}
+.two{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:12px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+td,th{border-bottom:1px solid var(--line);padding:2px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td span{border-radius:4px;padding:1px 4px;display:inline-block}
+td span.on{background:var(--pri);color:var(--pri-ink);font-weight:700}
+td span.mo{box-shadow:inset 0 0 0 1.5px var(--pri)}
+tr.on td:first-child{font-weight:700}
+td:first-child{white-space:nowrap}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.ans button{padding:4px 6px;font-size:14px}
+.ans button.ok{background:var(--ok);border-color:var(--ok);color:var(--bg);font-weight:700;opacity:1}
+.ans button.sai{text-decoration:line-through;opacity:.6}
+#hq{margin:0}
+@media (max-width:560px){.two{grid-template-columns:minmax(0,1fr)}body{display:flex;flex-direction:column}.two{display:contents}table{order:1}.say{order:2;margin:8px 0}.hoi{order:3}td:first-child{white-space:normal}}
+</style>
+</head>
+<body>
+<p class="lead">Rê trên phổ (hoặc dùng phím ← →) tới chỗ đường phổ tụt xuống, rồi đối chiếu với bảng.</p>
+<div class="row"><select id="sel" aria-label="Chọn chất"></select><b id="ct"></b><button id="tr">← Tín hiệu</button><button id="ke">Tín hiệu →</button></div>
+<svg id="sp" role="slider" tabindex="0" aria-label="Vạch đọc số sóng trên phổ hồng ngoại" aria-valuemin="500" aria-valuemax="4000"></svg>
+<div class="two">
+<table><thead><tr><th>Nhóm chức</th><th>Số sóng (cm⁻¹)</th></tr></thead><tbody id="tb"></tbody></table>
+<div class="hoi"><p id="hq"></p><div class="ans" id="ans"></div></div>
+</div>
+<div class="say" aria-live="polite" id="say"></div>
+<script>
+// ---- Dữ liệu và hàm tính (thuần) ----
+// bảng số sóng đúng như bài đọc
+const BANG=[
+ {k:'alc',t:'–OH (alcohol)',n:'Alcohol',r:[[3500,3200,'']]},
+ {k:'ami',t:'–NH (amine)',n:'Amine',r:[[3300,3000,'']]},
+ {k:'ald',t:'–CHO (aldehyde)',n:'Aldehyde',r:[[2830,2695,'C–H'],[1740,1685,'C=O']]},
+ {k:'ket',t:'>C=O (ketone)',n:'Ketone',r:[[1715,1666,'']]},
+ {k:'aci',t:'–COOH (carboxylic acid)',n:'Carboxylic acid',r:[[3300,2500,'OH'],[1760,1690,'C=O']]},
+ {k:'est',t:'–COO– (ester)',n:'Ester',r:[[1750,1715,'C=O']]}];
+// tín hiệu: [số sóng, độ hấp thụ ở đỉnh, nửa bề rộng]
+const CHAT=[
+ {t:'Butan-1-ol',f:'C₄H₁₀O',k:'alc',s:[[3335,1.5,120],[2960,1.1,28],[2875,.75,24],[1466,.45,20],[1380,.35,16],[1073,.95,24]]},
+ {t:'Acetone',f:'C₃H₆O',k:'ket',s:[[2965,.12,30],[1715,1.9,17],[1420,.4,20],[1363,.9,13],[1222,.9,14],[530,.4,14]]},
+ {t:'Ethyl acetate',f:'C₄H₈O₂',k:'est',s:[[2984,.3,24],[1743,1.8,16],[1374,.65,16],[1241,1.6,24],[1048,.9,18]]},
+ {t:'Chất 1',x:'propanal',f:'C₃H₆O',k:'ald',s:[[2982,.6,26],[2820,.35,20],[2720,.4,18],[1733,1.8,17],[1460,.3,18],[1395,.3,14],[850,.3,18]],
+  d:'C=O ở 1 733 đi cùng C–H ở 2 820 và 2 720, đúng cặp tín hiệu của –CHO.'},
+ {t:'Chất 2',x:'methyl acetate',f:'C₃H₆O₂',k:'est',s:[[2955,.2,24],[1748,1.8,16],[1437,.5,16],[1370,.6,14],[1247,1.6,24],[1048,.8,17]],
+  d:'Có C=O ở 1 748, công thức có hai O và không có vùng OH.'},
+ {t:'Chất 3',x:'cyclohexanol',f:'C₆H₁₂O',k:'alc',s:[[3345,1.2,115],[2932,1.5,26],[2855,.95,20],[1452,.55,15],[1365,.3,18],[1068,.9,16],[968,.45,13]],
+  d:'Tín hiệu rộng ở 3 345 là của –OH, và không có tín hiệu C=O nào.'},
+ {t:'Chất 4',x:'propanoic acid',f:'C₃H₆O₂',k:'aci',s:[[3050,.85,170],[2700,.42,130],[2985,.3,22],[1716,1.8,20],[1466,.4,16],[1417,.5,16],[1240,.8,28],[934,.45,32]],
+  d:'Vùng tụt rất rộng từ 3 300 đến 2 500 là OH, đi cùng C=O ở 1 716.'},
+ {t:'Chất 5',x:'diethylamine',f:'C₄H₁₁N',k:'ami',s:[[3280,.16,38],[2967,1.3,26],[2814,.65,24],[1453,.5,18],[1378,.45,14],[1143,.9,18],[730,.6,60]],
+  d:'Tín hiệu N–H nhỏ ở 3 280, công thức có N và không có O. Tín hiệu 2 814 không phải của –CHO vì phổ không có C=O.'}];
+function truyen(c,x){let a=.02;for(const[p,h,w]of c.s)a+=h*Math.exp(-Math.LN2*((x-p)/w)**2);return 100*10**-a}
+const khop=x=>BANG.flatMap(b=>b.r.map((r,i)=>x<=r[0]&&x>=r[1]?{b,i}:0).filter(Boolean));
+const coTH=(c,x)=>truyen(c,x)<88;
+// vì sao nhóm chức em chọn chưa đúng
+function viSao(c,g){
+  const O=c.f.includes('O')?(c.f.endsWith('₂')?2:1):0,k=c.k;
+  if(g==='ami')return'Công thức phân tử không có nguyên tử N.';
+  if(!O)return'Công thức phân tử không có nguyên tử O.';
+  if(O<2&&(g==='aci'||g==='est'))return'Nhóm này cần hai nguyên tử O, công thức chỉ có một.';
+  if(k==='alc')return'Phổ không có tín hiệu trong vùng 1 760 đến 1 666 của C=O.';
+  if(k==='aci')return g==='est'||g==='ket'?'Nhóm này không có OH, còn phổ có một vùng tụt rất rộng từ 3 300 đến 2 500.':g==='alc'?'Phổ còn có tín hiệu C=O, alcohol thì không.':'Nhóm –CHO chỉ có tín hiệu hẹp ở 2 830 đến 2 695, còn phổ này tụt rất rộng.';
+  if(g==='alc')return'Phổ không có tín hiệu trong vùng 3 500 đến 3 200.';
+  if(g==='aci')return'Phổ không có vùng tụt rộng từ 3 300 đến 2 500 của OH.';
+  if(g==='ald')return'Phổ không có tín hiệu trong vùng 2 830 đến 2 695.';
+  return k==='ald'?'Ketone không có tín hiệu trong vùng 2 830 đến 2 695, phổ này lại có.':'Tín hiệu C=O nằm ngoài vùng 1 715 đến 1 666, và công thức có hai O.';
+}
+// ---- Giao diện ----
+const $=s=>document.getElementById(s), nf=x=>x>=1000?Math.floor(x/1000)+' '+String(x%1000).padStart(3,'0'):''+x;
+const noi=t=>{$('say').textContent=t.replace(/(\d) (?=\d{3})/g,'$1\u00a0')};
+let c=CHAT[0],x=3700,xong={},W,H;
+const XM=4000,XN=500,L=42,R=10,T=24,B=36;
+const px=v=>L+(XM-v)/(XM-XN)*(W-L-R), py=t=>T+(100-t)/100*(H-T-B);
+$('sel').innerHTML=`<optgroup label="Làm quen">${CHAT.slice(0,3).map((a,i)=>`<option value="${i}">${a.t}</option>`).join('')}</optgroup><optgroup label="Thử thách">${CHAT.slice(3).map((a,i)=>`<option value="${i+3}">${a.t}: nhóm chức nào?</option>`).join('')}</optgroup>`;
+$('tb').innerHTML=BANG.map((b,i)=>`<tr id="r${i}"><td>${b.t}</td><td>${b.r.map((r,j)=>`<span id="r${i}_${j}">${nf(r[0])} đến ${nf(r[1])}${r[2]?` (${r[2]})`:''}</span>`).join(' ')}</td></tr>`).join('');
+function ve(){
+  const b=$('sp').getBoundingClientRect();W=b.width;H=b.height;$('sp').setAttribute('viewBox',`0 0 ${W} ${H}`);
+  let s='';const buoc=W<500?1000:500;
+  for(let t=0;t<=100;t+=25)s+=`<line x1="${L}" x2="${W-R}" y1="${py(t)}" y2="${py(t)}" stroke="var(--line)" stroke-width="${t?.6:1.4}"/><text x="${L-5}" y="${py(t)+4}" font-size="11" text-anchor="end">${t}</text>`;
+  for(let v=4000;v>=500;v-=buoc)s+=`<line x1="${px(v)}" x2="${px(v)}" y1="${py(0)}" y2="${py(0)+4}" stroke="var(--muted)"/><text x="${px(v)}" y="${py(0)+16}" font-size="11" text-anchor="middle">${nf(v)}</text>`;
+  s+=`<text x="${(W+L)/2}" y="${H-5}" font-size="12" text-anchor="middle">Số sóng (cm⁻¹)</text><text transform="translate(11 ${(H-B+T)/2}) rotate(-90)" font-size="12" text-anchor="middle">Độ truyền qua (%)</text>`;
+  let d='';for(let v=XM;v>=XN;v-=4)d+=(d?'L':'M')+px(v).toFixed(1)+' '+py(truyen(c,v)).toFixed(1);
+  s+=`<path d="${d}" fill="none" stroke="var(--red)" stroke-width="2" stroke-linejoin="round"/><g id="cur"></g>`;
+  $('sp').innerHTML=s;con();
+}
+function con(){
+  const t=truyen(c,x),X=px(x),r=Math.max(30,Math.min(W-30,X));
+  $('cur').innerHTML=`<line x1="${X}" x2="${X}" y1="${T}" y2="${py(0)}" stroke="var(--blue)" stroke-width="1.6"/><circle cx="${X}" cy="${py(t)}" r="5" fill="var(--blue)" stroke="var(--bg)" stroke-width="2"/><rect x="${r-28}" y="1" width="56" height="19" rx="5" fill="var(--blue)"/><text x="${r}" y="15" font-size="13" font-weight="700" text-anchor="middle" style="fill:var(--bg)">${nf(x)}</text>`;
+  const m=khop(x),co=coTH(c,x);
+  BANG.forEach((b,i)=>{let h=0;b.r.forEach((_,j)=>{const k=m.some(q=>q.b===b&&q.i===j);h|=k;$(`r${i}_${j}`).className=k?(co?'on':'mo'):''});$('r'+i).className=h&&co?'on':''});
+  const ten=[...new Set(m.map(q=>q.b.n.toLowerCase()))].join(', ');
+  let s;
+  const hep=c.k!=='aci'&&x<=3010&&x>=2840;
+  if(!co)s=m.length?`Ở ${nf(x)} đường phổ không tụt, nên phổ không có tín hiệu tại vùng này của ${ten}.`:`Ở ${nf(x)} đường phổ gần như không tụt: bức xạ đi qua mẫu, không bị hấp thụ.`;
+  else if(hep)s=`Tín hiệu hẹp quanh ${nf(x)} là của C–H thông thường, hầu như chất hữu cơ nào cũng có. OH của carboxylic acid phải là một vùng tụt rất rộng.`;
+  else if(c.k==='aci'&&x>=2400&&x<=3500)s=`Đường phổ tụt liền một vùng rất rộng quanh ${nf(x)}. Hãy so độ rộng này với các vùng ${ten?'của '+ten:'trong bảng'}.`;
+  else if(m.length)s=`Tín hiệu ở ${nf(x)} nằm trong vùng của ${ten}. ${new Set(m.map(q=>q.b)).size>1?'Nhiều nhóm cùng khớp, nên em phải tìm thêm tín hiệu khác và xem công thức phân tử.':'Em kiểm tra tiếp các tín hiệu còn lại.'}`;
+  else s=x<1600?`Tín hiệu ở ${nf(x)} không có trong bảng. Vùng dưới 1 500 có nhiều tín hiệu của cả khung phân tử nên khó dùng để tìm nhóm chức.`:`Tín hiệu ở ${nf(x)} nằm ngoài các vùng trong bảng, có thể là phần rìa của một tín hiệu gần đó.`;
+  noi(s);
+  $('sp').setAttribute('aria-valuenow',x);$('sp').setAttribute('aria-valuetext',`${x} cm⁻¹, ${co?'có tín hiệu':'không có tín hiệu'}`);
+}
+function chon(i){
+  c=CHAT[i];$('ct').textContent=c.f;x=3700;
+  const la=c.x;
+  if(!la){const n=BANG.find(b=>b.k===c.k);$('hq').innerHTML=`<b>${c.t}</b> thuộc loại ${n.n.toLowerCase()}. Em tìm tín hiệu của nhóm ${n.t.split(' (')[0].replace('>','&gt;')} trên phổ, rồi sang phần Thử thách ở ô chọn chất.<br><small>Phổ mô phỏng theo số sóng thực của chất.</small>`;$('ans').innerHTML=''}
+  else{$('hq').innerHTML=`<b>${c.t} có nhóm chức của loại nào?</b>`;$('ans').innerHTML=BANG.map(b=>`<button data-k="${b.k}">${b.n}</button>`).join('');if(xong[i])dung(i)}
+  ve();
+}
+function dung(i){for(const b of $('ans').children){b.disabled=true;if(b.dataset.k===c.k){b.className='ok';b.textContent='✓ '+BANG.find(q=>q.k===c.k).n}}}
+$('ans').onclick=e=>{
+  const k=e.target.dataset.k;if(!k)return;const i=CHAT.indexOf(c);
+  if(k===c.k){xong[i]=1;dung(i);const n=Object.keys(xong).length;noi(`Đúng, đây là ${c.x}. ${c.d} ${n<5?`Em đã xong ${n}/5 chất.`:'Em đã đọc được cả 5 phổ.'}`)}
+  else{e.target.className='sai';noi('Chưa đúng. '+viSao(c,k))}
+};
+function nhay(h){const p=c.s.map(a=>a[0]).sort((a,b)=>b-a);const q=h>0?p.find(v=>v<x):p.reverse().find(v=>v>x);if(q){x=q;con()}}
+$('tr').onclick=()=>nhay(-1);$('ke').onclick=()=>nhay(1);
+$('sel').onchange=e=>chon(+e.target.value);
+function tro(e){
+  const b=$('sp').getBoundingClientRect();let v=XM-(e.clientX-b.left-L)/(W-L-R)*(XM-XN);
+  v=Math.max(XN,Math.min(XM,v));const g=c.s.map(a=>a[0]).sort((a,b)=>Math.abs(a-v)-Math.abs(b-v))[0];
+  x=Math.abs(px(g)-px(v))<(e.pointerType==='touch'?7:4)?g:Math.round(v/5)*5;con();
+}
+$('sp').onpointerdown=$('sp').onpointermove=tro;
+$('sp').onkeydown=e=>{const d={ArrowLeft:10,ArrowRight:-10,ArrowUp:10,ArrowDown:-10,PageUp:100,PageDown:-100}[e.key];if(!d)return;e.preventDefault();x=Math.max(XN,Math.min(XM,Math.round(x/5)*5+d));con()};
+addEventListener('resize',ve);
+const q0=+new URLSearchParams(location.search).get('chat');chon(CHAT[q0]?q0:0);$('sel').value=CHAT.indexOf(c);
+</script>
+</body>
+</html>

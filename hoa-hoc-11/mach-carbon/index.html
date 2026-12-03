@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="520">
+<title>Mạch carbon</title>
+<style>
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#d5dae1;--soft:#f3f6f9;--pri:#0f766e;--pri-ink:#fff;--pri-soft:#d9f2ee;--red:#c0262d;--blue:#1d5fd0;--amber:#b45309;--purple:#6d3bd1;--green:#15803d;--ok:#15803d;--bad:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acba;--line:#374151;--soft:#1b2534;--pri:#2dd4bf;--pri-ink:#06211e;--pri-soft:#12403b;--red:#f87171;--blue:#7cabff;--amber:#fbbf24;--purple:#b79bff;--green:#4ade80;--ok:#4ade80;--bad:#f87171}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:12px}
+.lead{margin:0 0 10px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
+button{font:inherit;min-height:38px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button.pri,button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--pri)}
+label{display:block;font-weight:600}
+output,.num{font-variant-numeric:tabular-nums}
+.say{margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--pri-soft);min-height:3.6em}
+svg text{font-family:inherit;fill:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+button{min-width:38px}
+.chem{flex:1 1 360px;min-width:0}
+.side{flex:1 1 250px;min-width:0}
+.main{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+svg.board{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);touch-action:manipulation}
+svg [role=button]{cursor:pointer}
+svg [role=button]:focus{outline:none}
+svg [role=button]:focus-visible .foc{stroke:var(--blue);stroke-width:3}
+.found{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.found li{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:14px;min-height:34px;overflow-wrap:anywhere}
+.found li.hit{border:2px solid var(--amber);background:var(--soft)}
+.found li b{color:var(--pri)}
+.ten{font-size:19px;font-weight:700;min-height:1.5em;border-bottom:2px solid var(--line);padding-bottom:4px;overflow-wrap:anywhere}
+.ten i{font-style:normal;color:var(--muted);font-weight:400}
+.buoc{margin:10px 0 0;padding:0;list-style:none}
+.buoc li{padding:4px 0 4px 26px;position:relative;color:var(--muted)}
+.buoc li::before{content:"○";position:absolute;left:4px}
+.buoc li.nay{color:var(--ink);font-weight:600}.buoc li.nay::before{content:"●";color:var(--pri)}
+.buoc li.xong::before{content:"✓";color:var(--ok)}
+.chon{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="say" id="say" aria-live="polite"></div>
+<script id="core">
+// Mạch carbon là một cây: adj[i] = danh sách carbon nối với carbon i.
+function tao(n,bonds){const a=Array.from({length:n},()=>[]);bonds.forEach(([i,j])=>{a[i].push(j);a[j].push(i)});return a}
+function ma(adj,r,p){return'('+adj[r].filter(x=>x!==p).map(x=>ma(adj,x,r)).sort().join('')+')'}
+// Dạng chuẩn: mã nhỏ nhất khi lấy lần lượt từng carbon làm gốc.
+function chuan(adj){return adj.map((_,i)=>ma(adj,i,-1)).sort()[0]}
+function duong(adj,a,b,p=-1){if(a===b)return[a];for(const x of adj[a])if(x!==p){const d=duong(adj,x,b,a);if(d)return[a,...d]}return null}
+function co(adj,r,p){return 1+adj[r].filter(x=>x!==p).reduce((s,x)=>s+co(adj,x,r),0)}
+function tenNhanh(adj,r,p){const n=co(adj,r,p);if(n===1)return'methyl';if(n===2)return'ethyl';if(n===3)return adj[r].length===2?'propyl':'isopropyl';return'alkyl'}
+function nhanh(adj,d){const o=[];d.forEach((c,k)=>adj[c].forEach(x=>{if(!d.includes(x))o.push({vt:k+1,ten:tenNhanh(adj,x,c)})}));return o}
+function so(a,b){for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]!==b[i])return a[i]-b[i];return a.length-b.length}
+const vts=l=>l.map(x=>x.vt).sort((a,b)=>a-b);
+function soSanhChieu(x,y){const c=so(vts(x),vts(y));if(c)return c;
+  const f=l=>[...l].sort((a,b)=>a.ten<b.ten?-1:a.ten>b.ten?1:a.vt-b.vt).map(e=>e.vt);return so(f(x),f(y))}
+function cacMach(adj){const o=[];for(let i=0;i<adj.length;i++)for(let j=0;j<adj.length;j++)if(i!==j||adj.length===1)o.push(duong(adj,i,j));return o}
+// Mạch chính: dài nhất, nhiều nhánh nhất, vị trí nhánh nhỏ nhất.
+function machChinh(adj){return cacMach(adj).sort((p,q)=>q.length-p.length||nhanh(adj,q).length-nhanh(adj,p).length||soSanhChieu(nhanh(adj,p),nhanh(adj,q)))[0]}
+const NEN=['','meth','eth','prop','but','pent','hex','hept','oct'],BOI=['','','di','tri','tetra'];
+function tienTo(nh){const g={};nh.forEach(x=>(g[x.ten]=g[x.ten]||[]).push(x.vt));
+  return Object.keys(g).sort().map(t=>g[t].sort((a,b)=>a-b).join(',')+'-'+BOI[g[t].length]+t).join('-')}
+const nen=n=>NEN[n]+'ane';
+function goiTen(adj){const d=machChinh(adj);return tienTo(nhanh(adj,d))+nen(d.length)}
+function dongPhan(n){let s=new Map([['()',[[]]]]);for(let k=1;k<n;k++){const t=new Map();for(const a of s.values())a.forEach((v,i)=>{if(v.length<4){const b=a.map(x=>[...x]);b[i].push(k);b.push([i]);t.set(chuan(b),b)}});s=t}return s}
+const SUB='₀₁₂₃₄₅₆₇₈₉',sub=n=>String(n).replace(/\d/g,c=>SUB[c]);
+const nhom=h=>'C'+(h?'H'+(h>1?sub(h):''):'');
+function thuGon(adj){const d=machChinh(adj);return d.map(c=>{const k=adj[c].filter(x=>!d.includes(x)).length;return nhom(4-adj[c].length)+(k?'(CH₃)'+(k>1?sub(k):''):'')}).join('–')}
+const CHAT=[
+ {a:[[1,2],[2,2],[3,2],[4,2],[5,2],[2,1],[2,0]],b:[[0,1],[1,2],[2,3],[3,4],[1,5],[5,6]]},
+ {a:[[1,2],[2,2],[3,2],[4,2],[5,2],[3,1],[4,3]],b:[[0,1],[1,2],[2,3],[3,4],[2,5],[3,6]]},
+ {a:[[1,2],[2,2],[3,2],[4,2],[5,2],[3,1],[3,0],[4,1]],b:[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[5,7]]},
+ {a:[[1,2],[2,2],[3,2],[4,2],[5,2],[2,1],[4,1],[4,3]],b:[[0,1],[1,2],[2,3],[3,4],[1,5],[3,6],[3,7]]},
+ {a:[[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[2,1],[2,0],[4,3]],b:[[0,1],[1,2],[2,3],[3,4],[4,5],[2,6],[6,7],[4,8]]}];
+</script>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),noi=t=>$('#say').textContent=t;
+const W=7,H=5,O=52,px=x=>x*O+O/2;
+// Vẽ bàn: atoms [[x,y]], bonds, opt {cong:[ô thêm], sel:[], mach:[...], so:bool, loai:'amber'|'pri'}
+function ve(atoms,bonds,opt){
+  const adj=tao(atoms.length,bonds),m=opt.mach||[],mau=opt.sai?'var(--amber)':'var(--pri)';let s='';
+  for(let x=0;x<W;x++)for(let y=0;y<H;y++)if(opt.luoi)s+=`<circle cx="${px(x)}" cy="${px(y)}" r="2" fill="var(--line)"/>`;
+  bonds.forEach(([i,j])=>{const tr=m.some((c,k)=>(c===i&&m[k+1]===j)||(c===j&&m[k+1]===i));
+    s+=`<line x1="${px(atoms[i][0])}" y1="${px(atoms[i][1])}" x2="${px(atoms[j][0])}" y2="${px(atoms[j][1])}" stroke="${tr?mau:'var(--ink)'}" stroke-width="${tr?8:2.5}" ${tr&&opt.sai?'stroke-dasharray="7 4"':''}/>`});
+  atoms.forEach(([x,y],i)=>{const k=m.indexOf(i),on=(opt.sel||[]).includes(i),t=nhom(4-adj[i].length),h=opt.hit?opt.hit.includes(i):true;
+    s+=`<g ${h?'role="button" tabindex="0"':''} data-k="a${i}" ${on?'aria-pressed="true"':''} aria-label="Carbon ${t}, cột ${x+1}, hàng ${y+1}${opt.so&&k>=0?', số '+(k+1):''}"><rect x="${x*O}" y="${y*O}" width="${O}" height="${O}" fill="transparent"/><rect class="foc" x="${px(x)-19}" y="${px(y)-14}" width="38" height="28" rx="9" fill="${on?'var(--pri-soft)':'var(--bg)'}" stroke="${on||k>=0?mau:'var(--line)'}" stroke-width="${on?3:k>=0?2:1}"/><text x="${px(x)}" y="${px(y)+5.5}" text-anchor="middle" font-size="15.5" font-weight="600">${t}</text>${opt.so&&k>=0?`<circle cx="${px(x)+17}" cy="${px(y)-15}" r="9" fill="${mau}"/><text x="${px(x)+17}" y="${px(y)-10.8}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--pri-ink)">${k+1}</text>`:''}</g>`});
+  (opt.cong||[]).forEach(([x,y])=>s+=`<g role="button" tabindex="0" data-k="o${x},${y}" aria-label="Thêm carbon ở cột ${x+1}, hàng ${y+1}"><rect x="${x*O}" y="${y*O}" width="${O}" height="${O}" fill="transparent"/><circle class="foc" cx="${px(x)}" cy="${px(y)}" r="15" fill="var(--bg)" stroke="var(--pri)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${px(x)}" y="${px(y)+6}" text-anchor="middle" font-size="18" style="fill:var(--pri)">+</text></g>`);
+  return s}
+function dat(svg,html){const f=svg.contains(document.activeElement)&&document.activeElement.dataset.k;svg.innerHTML=html;if(f){const e=svg.querySelector(`[data-k="${f}"]`)||svg.querySelector('[aria-pressed=true]');e&&e.focus&&e.focus({preventScroll:true})}}
+function nghe(svg,fn){const g=e=>{const t=e.target.closest('[role=button]');t&&fn(t.dataset.k)};svg.addEventListener('click',g);svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g(e)}})}
+const BAN=`<svg class="board" viewBox="0 0 ${W*O} ${H*O}" role="group" aria-label="Mạch carbon"></svg>`;
+
+function cheDoDongPhan(){
+  app.innerHTML=`<p class="lead">Chạm dấu + để nối carbon vào carbon đang chọn, H tự điền. Em tìm đủ các chất khác nhau.</p>
+  <div class="row" id="n">${[4,5,6].map(n=>`<button data-n="${n}">C${sub(n)}H${sub(2*n+2)}</button>`).join('')}</div>
+  <div class="main"><div class="chem">${BAN}<div class="row" style="margin-top:8px"><button class="pri" id="ghi">Ghi chất này</button><button id="bot">Bớt carbon</button><button id="lai">Vẽ lại</button></div></div>
+  <div class="side"><div class="row" style="justify-content:space-between"><b id="dem"></b><button id="du">Đã đủ chưa?</button></div><ol class="found" id="ds"></ol></div></div>`;
+  const svg=$('svg'),luu={4:[],5:[],6:[]},biet={};let n=6,A,B,sel,mach=null,hit=-1;
+  const moi=()=>{A=[[1,2]];B=[];sel=0;mach=null;hit=-1};
+  const trong=(x,y)=>x>=0&&x<W&&y>=0&&y<H&&!A.some(a=>a[0]===x&&a[1]===y);
+  // Carbon đang chọn chạm mép: dời cả mạch vào trong nếu phía kia còn chỗ.
+  function doi(){for(const[k,M]of[[0,W],[1,H]]){const v=A.map(a=>a[k]),lo=Math.min(...v),hi=Math.max(...v);
+    if(A[sel][k]===0&&hi<M-1)A.forEach(a=>a[k]++);else if(A[sel][k]===M-1&&lo>0)A.forEach(a=>a[k]--)}}
+  function hien(){
+    const adj=tao(A.length,B);let cong=[];
+    if(A.length<n&&adj[sel].length<4)cong=[[1,0],[0,-1],[0,1],[-1,0]].map(([i,j])=>[A[sel][0]+i,A[sel][1]+j]).filter(c=>trong(...c));
+    dat(svg,ve(A,B,{luoi:1,cong,sel:[sel],mach,so:!!mach}));
+    document.querySelectorAll('#n button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n==n));
+    $('#ghi').disabled=A.length!==n;
+    $('#dem').textContent=`Đã tìm: ${luu[n].length}${biet[n]?' / '+dongPhan(n).size:''} chất`;
+    $('#ds').innerHTML=luu[n].map((c,i)=>`<li class="${i===hit?'hit':''}"><b>${i+1}.</b> ${c.ct}${i===hit?' <b>(trùng)</b>':''}</li>`).join('')||'<li style="color:var(--muted)">Chưa ghi chất nào.</li>'}
+  const tt=()=>{const adj=tao(A.length,B),d=adj[sel].length,con=n-A.length;
+    if(con===0)return`Đủ ${n} carbon. Mỗi C có 4 liên kết nên chất này có ${2*n+2} H. Em ghi lại, rồi dời một carbon để thử mạch khác.`;
+    if(d===4)return'Carbon này đã nối với 4 carbon khác nên hết hoá trị, không còn H và không nhận thêm nhánh. Em chọn carbon khác.';
+    return`Carbon đang chọn nối với ${d} carbon nên mang ${4-d} H. Còn thiếu ${con} carbon.`};
+  nghe(svg,k=>{mach=null;hit=-1;
+    if(k[0]==='a')sel=+k.slice(1);
+    else{A.push(k.slice(1).split(',').map(Number));B.push([sel,A.length-1]);sel=A.length-1}
+    doi();hien();noi(tt())});
+  $('#bot').onclick=()=>{mach=null;hit=-1;const adj=tao(A.length,B);
+    if(A.length===1)return noi('Phải còn ít nhất một carbon để nối tiếp.');
+    if(adj[sel].length>1){hien();return noi('Carbon này nằm giữa mạch, bớt đi thì mạch đứt đôi. Em chạm chọn một carbon ở đầu mạch (CH₃) rồi bớt.')}
+    const i=sel,p=adj[i][0];A.splice(i,1);B=B.filter(b=>!b.includes(i)).map(b=>b.map(x=>x>i?x-1:x));sel=p>i?p-1:p;doi();hien();noi(tt())};
+  $('#lai').onclick=()=>{moi();hien();noi(tt())};
+  $('#ghi').onclick=()=>{const adj=tao(A.length,B),key=chuan(adj);mach=machChinh(adj);const nh=nhanh(adj,mach),
+      mt=`mạch dài nhất có ${mach.length} carbon, `+(nh.length?`nhánh CH₃ ở carbon số ${vts(nh).join(' và ')}`:'không có nhánh');
+    hit=luu[n].findIndex(c=>c.key===key);
+    if(hit>=0)noi(`Trùng với chất ${hit+1}. Đọc theo các số trên hình: ${mt}, giống hệt chất đã ghi. Vẽ khác đi không làm thay đổi thứ tự nối.`);
+    else{luu[n].push({key,ct:thuGon(adj)});const het=luu[n].length===dongPhan(n).size&&biet[n];
+      noi(`Chất mới: ${mt}. `+(het?'Em đã tìm đủ tất cả các chất.':'Không chất nào đã ghi có cách nối này.'))}
+    hien()};
+  $('#du').onclick=()=>{const tat=dongPhan(n),co=luu[n].map(c=>c.key);
+    if(!co.length)return noi('Em ghi ít nhất một chất trước đã.');
+    biet[n]=1;const thieu=[...tat].filter(([k])=>!co.includes(k)).map(([,a])=>machChinh(a).length);hien();
+    noi(thieu.length?`Chưa đủ, còn ${thieu.length} chất. Em xem lại các mạch có mạch dài nhất gồm ${Math.max(...thieu)} carbon.`:`Đủ rồi: ${tat.size} chất. Bớt thêm carbon ở mạch chính chỉ cho lại những chất đã có.`)};
+  document.querySelectorAll('#n button').forEach(b=>b.onclick=()=>{n=+b.dataset.n;moi();hien();noi(tt())});
+  moi();hien();noi(tt())}
+
+function cheDoGoiTen(){
+  app.innerHTML=`<p class="lead" id="ld">Gọi tên từng chất: làm theo bước đang sáng, chạm ngay trên phân tử.</p>
+  <div class="row" id="n">${CHAT.map((_,i)=>`<button data-n="${i}">Chất ${i+1}</button>`).join('')}</div>
+  <div class="main"><div class="chem">${BAN}</div><div class="side"><div class="ten" id="ten" aria-label="Tên đang ghép"></div>
+  <ol class="buoc"><li>Mạch chính: chạm hai carbon ở hai đầu mạch</li><li>Đánh số: chạm đầu mạch làm C số 1</li><li>Tên nhánh: chọn cách viết đúng</li></ol><div class="chon" id="chon"></div><div class="row" style="margin-top:8px"><button id="lai">Làm lại chất này</button></div></div></div>`;
+  const svg=$('svg'),xong=new Set();let q=0,b,dau,mach,sai,so1,A,B,adj,du;
+  function mo(i){q=i;A=CHAT[i].a;B=CHAT[i].b;adj=tao(A.length,B);b=0;dau=null;mach=null;sai=false;so1=false;du=null;hien();noi('Mạch chính là mạch carbon dài nhất, có thể rẽ góc. Em chạm carbon ở một đầu mạch.')}
+  function luaChon(){const nh=nhanh(adj,mach),dung=tienTo(nh),v=vts(nh),t=[...new Set(nh.map(x=>x.ten))];let o;
+    if(nh.length===1)o=[[t[0],'Thiếu số chỉ vị trí, nên chưa biết nhánh gắn vào carbon nào.'],[v[0]+'-'+(t[0]==='methyl'?'ethyl':'methyl'),'Em đếm lại số carbon của nhánh: 1 carbon là methyl, 2 carbon là ethyl.']];
+    else if(t.length===1)o=[[[...new Set(v)].slice(0,nh.length-1).join(',')+'-'+BOI[nh.length]+t[0],`Có ${nh.length} nhánh thì phải có ${nh.length} số chỉ vị trí, kể cả khi hai nhánh cùng ở một carbon.`],[v.join(',')+'-'+t[0],`Có ${nh.length} nhánh giống nhau nên phải thêm "${BOI[nh.length]}" trước tên nhánh.`]];
+    else{const k=[...nh].sort((x,y)=>x.ten<y.ten?1:-1);o=[[k.map(x=>x.vt+'-'+x.ten).join('-'),'Các nhánh khác nhau viết theo thứ tự bảng chữ cái: e đứng trước m, dù số chỉ vị trí lớn hơn.'],[v.join(',')+'-'+[...t].sort().join(''),'Mỗi nhánh phải có số chỉ vị trí đứng ngay trước tên nhánh đó.']]}
+    o.splice([1,0,2,1,0][q],0,[dung,null]);return o}
+  function hien(){
+    const hit=b===0?null:b===1?[mach[0],mach[mach.length-1]]:[];
+    dat(svg,ve(A,B,{sel:b===0&&dau!==null?[dau]:b===1&&!so1?hit:[],mach,so:so1||b>1,sai,hit}));
+    document.querySelectorAll('#n button').forEach((e,i)=>{e.setAttribute('aria-pressed',i===q);e.textContent=`Chất ${i+1}`+(xong.has(i)?' ✓':'')});
+    document.querySelectorAll('.buoc li').forEach((e,i)=>e.className=i<b?'xong':i===b?'nay':'');
+    $('#ten').innerHTML=b===3?tienTo(nhanh(adj,mach))+nen(mach.length):b?`<i>${b===2?'số-nhánh':'?'} + </i>${nen(mach.length)}`:'<i>? + ?</i>';
+    $('#chon').innerHTML='';if(b===2)luaChon().forEach(([t,l])=>{const e=document.createElement('button');e.textContent=t;e.onclick=()=>{if(l)return noi(l);b=3;xong.add(q);hien();
+      noi(`Đúng, tên chất là ${goiTen(adj)}: nhánh viết liền với tên mạch chính. `+(xong.size===CHAT.length?`Em đã gọi tên đủ ${CHAT.length} chất.`:`Em đã xong ${xong.size}/${CHAT.length} chất.`))};$('#chon').append(e)})}
+  nghe(svg,k=>{const i=+k.slice(1);
+    if(b===0){
+      if(dau===null||dau===i){mach=null;sai=false;dau=dau===i?null:i;hien();return noi(dau===null?'Đã bỏ chọn. Em chạm carbon ở một đầu mạch.':'Đây là một đầu. Em chạm carbon ở đầu còn lại của mạch.')}
+      mach=duong(adj,dau,i);dau=null;const tot=machChinh(adj),L=mach.length,nn=nhanh(adj,mach).length,tn=nhanh(adj,tot).length;sai=true;
+      if(adj[mach[0]].length>1||adj[i].length>1)noi(`Mạch này có ${L} carbon nhưng còn kéo dài được, vì một đầu vẫn nối tiếp với carbon khác. Em chọn lại hai đầu.`);
+      else if(L<tot.length)noi(`Mạch này có ${L} carbon, chưa phải dài nhất. Em thử một mạch rẽ góc.`);
+      else if(nn<tn)noi(`Đủ ${L} carbon nhưng mạch này chỉ có ${nn} nhánh. Có mạch khác dài bằng mà nhiều nhánh hơn, phải chọn mạch đó.`);
+      else{sai=false;b=1;noi(`Đúng, mạch chính có ${L} carbon nên phần cuối của tên là ${nen(L)}. Bây giờ em chọn đầu để đánh số.`)}
+      return hien()}
+    if(b===1){if(mach[0]!==i)mach.reverse();so1=true;const x=nhanh(adj,mach),y=nhanh(adj,[...mach].reverse());
+      if(soSanhChieu(x,y)>0){sai=true;hien();return noi(`Từ đầu này, nhánh ở carbon số ${vts(x).join(', ')}. Đánh số từ đầu kia thì nhánh có số nhỏ hơn.`)}
+      sai=false;b=2;hien();noi(`Đúng, nhánh ở carbon số ${vts(x).join(', ')}, nhỏ hơn khi đếm từ đầu kia. Em chọn cách viết tên nhánh.`)}});
+  document.querySelectorAll('#n button').forEach(e=>e.onclick=()=>mo(+e.dataset.n));$('#lai').onclick=()=>mo(q);mo(0)}
+(new URLSearchParams(location.search).get('che-do')==='goi-ten'?cheDoGoiTen:cheDoDongPhan)();
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="570">
+<title>Quy tắc cộng và tách</title>
+<style>
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#d5dae1;--soft:#f3f6f9;--pri:#0f766e;--pri-ink:#fff;--pri-soft:#d9f2ee;--red:#c0262d;--blue:#1d5fd0;--amber:#b45309;--purple:#6d3bd1;--green:#15803d;--ok:#15803d;--bad:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acba;--line:#374151;--soft:#1b2534;--pri:#2dd4bf;--pri-ink:#06211e;--pri-soft:#12403b;--red:#f87171;--blue:#7cabff;--amber:#fbbf24;--purple:#b79bff;--green:#4ade80;--ok:#4ade80;--bad:#f87171}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:12px}
+.lead{margin:0 0 10px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
+button{font:inherit;min-height:38px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button.pri,button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--pri)}
+label{display:block;font-weight:600}
+output,.num{font-variant-numeric:tabular-nums}
+.say{margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--pri-soft);min-height:3.6em}
+svg text{font-family:inherit;fill:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+svg{display:block;width:100%;height:auto}
+svg [role=button]{cursor:pointer;touch-action:manipulation}
+svg [role=button]:focus{outline:none}
+svg [role=button]:focus-visible .foc{stroke:var(--blue);stroke-width:3}
+.de{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:10px}
+.de>.hinh{flex:1 1 300px;max-width:400px}
+.de>.ben{flex:1 1 200px}
+.ben p{margin:0 0 6px}
+.ben .tn{font-size:18px;font-weight:700}
+.sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.sp .card{padding:8px 10px;min-height:152px;display:flex;flex-direction:column}
+.sp .hinh{flex:1;display:flex;align-items:center;justify-content:center}
+.sp svg{width:auto;max-width:100%}
+.sp .cho{color:var(--muted);align-items:center;justify-content:center;text-align:center;border-style:dashed}
+.nh{font-weight:700}.nh.c{color:var(--ok)}.nh.p{color:var(--amber)}
+.say{min-height:4.9em}
+@media (max-width:560px){.sp .card{min-height:0}.sp .cho{padding:14px}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<p class="lead" id="lead"></p>
+<div class="row" id="chat"></div>
+<div class="de"><div class="card hinh"><svg id="de" role="group" aria-label="Phân tử ban đầu"></svg></div><div class="ben" id="ben"></div></div>
+<div class="sp" id="sp"></div>
+<div class="say" id="say" aria-live="polite"></div>
+<script id="core">
+// Phân tử: a = [{x,y,s:số trên mạch chính,X:nhóm không phải carbon}], b = [[i,j,bậc liên kết]]
+const SUB='₀₁₂₃₄₅₆₇₈₉',LA=['0','I','II','III','IV'];
+const ke=(m,i)=>m.b.filter(b=>b[0]===i||b[1]===i).map(b=>({j:b[0]===i?b[1]:b[0],o:b[2]}));
+const soH=(m,i)=>m.a[i].X?0:4-ke(m,i).reduce((s,k)=>s+k.o,0);
+const bac=(m,i)=>ke(m,i).filter(k=>!m.a[k.j].X).length;
+const nhan=(m,i)=>{if(m.a[i].X)return m.a[i].X;const h=soH(m,i);return'C'+(h?'H'+(h>1?SUB[h]:''):'')};
+const chep=m=>({a:m.a.map(x=>({...x})),b:m.b.map(x=>[...x])});
+const cay=(m,i,p)=>'('+nhan(m,i)+ke(m,i).filter(k=>k.j!==p).map(k=>k.o+cay(m,k.j,i)).sort().join('')+')';
+const chuan=m=>m.a.map((_,i)=>cay(m,i,-1)).sort()[0];
+const boi=m=>{const b=m.b.find(b=>b[2]>1);return b?[b[0],b[1]]:null};
+// Cộng H–X: H vào carbon h, X vào carbon còn lại của liên kết bội.
+function cong(m,h,X){const n=chep(m),d=boi(m),c=d[0]===h?d[1]:d[0],b=n.b.find(b=>b[2]>1);b[2]--;
+  const o=[[0,-1],[0,1],[1,0],[-1,0]].map(([i,j])=>[n.a[c].x+i,n.a[c].y+j]).find(([x,y])=>!n.a.some(a=>a.x===x&&a.y===y));
+  n.a.push({x:o[0],y:o[1],X});n.b.push([c,n.a.length-1,1]);n.moi=h;return n}
+// Tách H–X: bỏ X, bỏ H ở carbon h, tạo liên kết đôi.
+function mangX(m){const x=m.a.findIndex(a=>a.X);return ke(m,x)[0].j}
+function tach(m,h){const n=chep(m),x=n.a.findIndex(a=>a.X),c=mangX(m);n.b=n.b.filter(b=>!b.includes(x));
+  n.b.find(b=>b.includes(c)&&b.includes(h))[2]++;n.b=n.b.map(([i,j,o])=>[i>x?i-1:i,j>x?j-1:j,o]);n.a.splice(x,1);return n}
+// Các carbon có thể chọn và điểm ưu tiên của quy tắc.
+function ungVien(m,kieu){return kieu==='m'?boi(m).map(i=>({i,d:soH(m,i)})):ke(m,mangX(m)).filter(k=>!m.a[k.j].X&&soH(m,k.j)>0).map(k=>({i:k.j,d:bac(m,k.j)}))}
+function phanLoai(m,kieu,h,X='Br'){const u=ungVien(m,kieu),f=i=>chuan(kieu==='m'?cong(m,i,X):tach(m,i));
+  if(new Set(u.map(e=>f(e.i))).size===1)return'duy';return u.find(e=>e.i===h).d===Math.max(...u.map(e=>e.d))?'chinh':'phu'}
+const M=(n,s,doi,nh=[],nguoc)=>{const a=[],b=[];for(let i=0;i<n;i++){a.push({x:nguoc?n-1-i:i,y:1,s:i+1});if(i)b.push([i-1,i,doi&&doi[0]===i?doi[1]:1])}
+  nh.forEach(([c,y,X])=>{a.push({x:a[c-1].x,y,...(X?{X}:{})});b.push([c-1,a.length-1,1])});return{ten:s,a,b}};
+const CONG=[M(5,'pent-1-ene',[1,2]),M(5,'3-methylpent-2-ene',[2,2],[[3,0]]),M(5,'2-methylpent-1-ene',[1,2],[[2,0]],1),M(6,'hex-3-ene',[3,2]),M(4,'but-1-yne',[1,3],[],1)];
+const TACH=[M(6,'2-bromohexane',0,[[2,0,'Br']]),M(5,'3-bromo-2-methylpentane',0,[[2,2],[3,0,'Br']]),M(5,'3-chloro-2,3-dimethylpentane',0,[[2,2],[3,2],[3,0,'Cl']],1),M(4,'3-bromo-2,2-dimethylbutane',0,[[2,0],[2,2],[3,0,'Br']]),M(5,'1-bromo-2-methylpentane',0,[[2,2],[1,0,'Br']])];
+// Tên sản phẩm tách theo carbon mất H (chỉ số trong mảng a).
+const TEN=[{0:'hex-1-ene',2:'hex-2-ene'},{1:'2-methylpent-2-ene',3:'4-methylpent-2-ene'},{1:'2,3-dimethylpent-2-ene',3:'3,4-dimethylpent-2-ene',6:'2-ethyl-3-methylbut-1-ene'},{3:'3,3-dimethylbut-1-ene'},{1:'2-methylpent-1-ene'}];
+</script>
+<script>
+const $=s=>document.querySelector(s),noi=t=>$('#say').textContent=t;
+const kieu=new URLSearchParams(location.search).get('che-do')==='zaitsev'?'z':'m',DS=kieu==='m'?CONG:TACH;
+const DX=58,DY=44;
+function ve(m,o={}){const xs=m.a.map(a=>a.x),ys=m.a.map(a=>a.y),x0=Math.min(...xs),y0=Math.min(...ys),w=(o.rong||Math.max(...xs)-x0+1)*DX,top=o.de?14:2,h=(Math.max(...ys)-y0)*DY+32+top+(o.de?16:2);
+  const le=o.rong?(o.rong-(Math.max(...xs)-x0+1))*DX/2:0,X=a=>(a.x-x0)*DX+DX/2+le,Y=a=>(a.y-y0)*DY+16+top;let s='';
+  m.b.forEach(([i,j,n])=>{const p=m.a[i],q=m.a[j],d=n===1?[0]:n===2?[-3.5,3.5]:[-5.5,0,5.5],v=p.x===q.x;
+    d.forEach(k=>s+=`<line x1="${X(p)+(v?k:0)}" y1="${Y(p)+(v?0:k)}" x2="${X(q)+(v?k:0)}" y2="${Y(q)+(v?0:k)}" stroke="${n>1?'var(--pri)':'var(--ink)'}" stroke-width="${n>1?2.8:2}"/>`)});
+  m.a.forEach((a,i)=>{const t=nhan(m,i),w=t.length>2?38:t.length>1?28:22,x=X(a),y=Y(a),moi=m.moi===i,on=o.chon===i;
+    const nd=`<rect class="foc" x="${x-w/2}" y="${y-13}" width="${w}" height="26" rx="8" fill="${on||moi?'var(--pri-soft)':'var(--bg)'}" stroke="${on||moi?'var(--pri)':o.de&&!a.X?'var(--line)':'none'}" stroke-width="${on?2.5:1.2}"/><text x="${x}" y="${y+5.5}" text-anchor="middle" font-size="16" font-weight="600" ${a.X?'style="fill:var(--amber)"':''}>${t}</text>`;
+    if(!o.de){s+=nd;return}
+    const so=a.s?`<text x="${x-w/2-1}" y="${y-13}" text-anchor="end" font-size="12" style="fill:var(--muted)">${a.s}</text>`:'';
+    const g=o.tag&&o.tag[i]?`<rect x="${x-21}" y="${y+14}" width="42" height="15" rx="4" fill="var(--bg)"/><text x="${x}" y="${y+26}" text-anchor="middle" font-size="12.5" font-weight="700" style="fill:var(--blue)">${o.tag[i]}</text>`:'';
+    s+=a.X?nd:`<g role="button" tabindex="0" data-i="${i}" aria-label="${a.s?'Carbon số '+a.s:'Nhánh'} ${t}"><rect x="${x-DX/2}" y="${y-DY/2}" width="${DX}" height="${DY}" fill="transparent"/>${nd}${so}${g}</g>`});
+  return{w,h,s}}
+let q=0,X='Br',thu=[],diem={},chon=null;
+const goi=(m,i)=>m.a[i].s?'carbon số '+m.a[i].s:'nhóm CH₃ ở nhánh',hoa=s=>s[0].toUpperCase()+s.slice(1);
+const TN={Br:'H–Br',Cl:'H–Cl',OH:'H–OH'};
+function hien(){const m=DS[q],f=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.i,tag={};
+  if(thu.length)ungVien(m,kieu).forEach(u=>tag[u.i]=kieu==='m'?u.d+' H':'bậc '+LA[u.d]);
+  const v=ve(m,{de:1,chon,tag,rong:6}),S=$('#de');S.setAttribute('viewBox',`0 0 ${v.w} ${v.h}`);S.innerHTML=v.s;
+  if(f!=null){const e=S.querySelector(`[data-i="${f}"]`);e&&e.focus({preventScroll:true})}
+  document.querySelectorAll('#chat button').forEach((e,i)=>{e.setAttribute('aria-pressed',i===q);e.textContent=`Chất ${i+1}`+(diem[i]===1?' ✓':diem[i]===0?' ✗':'')});
+  const d=Object.values(diem),ketqua=`<p>Đoán đúng ngay lần đầu: <b>${d.filter(x=>x).length}/${DS.length}</b> chất</p>`;
+  $('#ben').innerHTML=`<p class="tn">${m.ten}</p>`+(kieu==='m'?`<div class="row" style="margin-bottom:8px">${['Br','Cl','OH'].map(x=>`<button data-x="${x}" aria-pressed="${x===X}" ${x==='OH'&&m===CONG[4]?'disabled':''}>${TN[x]}</button>`).join('')}</div>`:`<p>NaOH trong ethanol, đun nóng</p>`)+ketqua;
+  $('#ben').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{X=e.dataset.x;thu=[];chon=null;hien();$(`[data-x=${X}]`).focus();noi(X==='OH'?'Cộng nước (xúc tác H₃PO₄, đun nóng): coi H₂O là H–OH, nhóm OH đóng vai trò X.':'Đổi tác nhân, liên kết đôi vẫn là chỗ phản ứng. Em chọn carbon nhận H.')});
+  const u=ungVien(m,kieu),duy=u.length&&phanLoai(m,kieu,u[0].i,X)==='duy';
+  let h=thu.map(i=>{const p=kieu==='m'?cong(m,i,X):tach(m,i),l=phanLoai(m,kieu,i,X),g=ve(p);
+    return`<div class="card"><div><span class="nh ${l==='phu'?'p':'c'}">${l==='duy'?'Sản phẩm duy nhất':l==='chinh'?'Sản phẩm chính':'Sản phẩm phụ'}</span><br><small><span style="white-space:nowrap">H ${kieu==='m'?'vào':'tách ở'} ${goi(m,i)}</span>${kieu==='z'?', tạo <b style="white-space:nowrap">'+TEN[q][i]+'</b>':''}</small></div><div class="hinh"><svg width="${g.w}" viewBox="0 0 ${g.w} ${g.h}" role="img" aria-label="Công thức sản phẩm">${g.s}</svg></div></div>`}).join('');
+  if(thu.length<u.length)h+=`<div class="card cho">${thu.length?'Chạm carbon khác để xem sản phẩm còn lại':'Sản phẩm hiện ở đây'}</div>`;
+  $('#sp').innerHTML=h}
+function cham(i){const m=DS[q],u=ungVien(m,kieu),e=u.find(x=>x.i===i);
+  if(!e){chon=null;
+    if(kieu==='m')noi('Carbon này chỉ có liên kết đơn nên không nhận thêm H. Phản ứng cộng xảy ra ở hai carbon của liên kết bội.');
+    else{const c=mangX(m);noi(i===c?'Đây là carbon mang halogen. H phải lấy từ carbon bên cạnh thì hai carbon mới nối đôi với nhau được.':ke(m,c).some(k=>k.j===i)?`${hoa(goi(m,i))} có bậc IV nên không còn H để tách, dù bậc của nó cao nhất.`:'Carbon này không nằm cạnh carbon mang halogen nên không tạo được liên kết đôi với carbon đó.')}
+    return hien()}
+  chon=i;const l=phanLoai(m,kieu,i,X);if(!(q in diem))diem[q]=l==='phu'?0:1;if(!thu.includes(i))thu.push(i);
+  const k=u.filter(x=>x.i!==i);let t;
+  if(kieu==='m'){const o=k[0];
+    t=l==='duy'?`Hai carbon của liên kết đôi đều có ${e.d} H và hai nửa phân tử giống nhau, nên H vào bên nào cũng cho một chất.`:
+    l==='chinh'?`${hoa(goi(m,i))} có ${e.d} H, nhiều hơn ${goi(m,o.i)} (${o.d} H). H ưu tiên vào carbon nhiều H hơn, ${X} vào carbon kia, nên đây là sản phẩm chính.`:
+    `${hoa(goi(m,i))} ${e.d?`chỉ có ${e.d} H`:'không có H nào'}, ít hơn ${goi(m,o.i)} (${o.d} H). H ít khi vào hướng này, nên chất này vẫn tạo ra nhưng là sản phẩm phụ.`}
+  else{const mx=Math.max(...u.map(x=>x.d));
+    t=l==='duy'?`Chỉ ${goi(m,i)} vừa nằm cạnh carbon mang halogen vừa còn H, nên phản ứng tạo một alkene duy nhất. Không cần so sánh bậc.`:
+    l==='chinh'?`${hoa(goi(m,i))} nối với ${e.d} carbon khác (bậc ${LA[e.d]}), cao hơn ${k.map(x=>goi(m,x.i)+' (bậc '+LA[x.d]+')').join(' và ')}. H ưu tiên tách ở đây, nên đây là sản phẩm chính.`:
+    `${hoa(goi(m,i))} có bậc ${LA[e.d]}, trong khi một carbon bên cạnh khác có bậc ${LA[mx]}. H ưu tiên tách ở carbon bậc cao hơn, nên đây là sản phẩm phụ.`}
+  if(Object.keys(diem).length===DS.length&&thu.length===1){const d=Object.values(diem).filter(x=>x).length;t+=` Em đoán đúng ngay lần đầu ${d}/${DS.length} chất.`}
+  noi(t);hien()}
+function mo(i){q=i;thu=[];chon=null;if(kieu==='m'&&i===4&&X==='OH')X='Br';hien();
+  noi(kieu==='m'?(i===4?'Alkyne cộng một phân tử HX, còn lại một liên kết đôi. H sẽ vào carbon nào của liên kết ba?':'H vào một carbon của liên kết đôi, phần còn lại của tác nhân vào carbon kia. Em chọn carbon nhận H.'):'Halogen tách ra cùng một H ở carbon bên cạnh. Em chọn carbon mất H.')}
+$('#lead').textContent=kieu==='m'?'Chạm carbon mà em nghĩ H sẽ cộng vào để tạo sản phẩm chính.':'Chạm carbon mà em nghĩ sẽ mất H để tạo sản phẩm chính (không xét cis, trans).';
+DS.forEach((_,i)=>{const b=document.createElement('button');b.onclick=()=>mo(i);$('#chat').append(b)});
+const bam=e=>{const t=e.target.closest('[data-i]');t&&cham(+t.dataset.i)};
+$('#de').addEventListener('click',bam);$('#de').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();bam(e)}});
+mo(0);
+</script>
+</body>
+</html>
