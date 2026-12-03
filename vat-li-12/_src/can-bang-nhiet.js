@@ -1,7 +1,7 @@
 /*{"title":"Cân bằng nhiệt","height":600,"out":62,"label":"Khối kim loại nóng và cốc nước, hai nhiệt kế, đồ thị hai nhiệt độ tiến tới nhau"}*/
 // Cốc cách nhiệt: C1 dT1 = -k(T1 - T2)dt = -C2 dT2, k = 12 W/K. Nước ban đầu 20 °C.
 // ?che-do=tinh (đòi sai số 0,5 °C) ; chat=nhom|sat|dong ; m1, t1, m2, doan ; t=giây đã thả
-const CHAT={nhom:['nhôm',880,'#cbd5e1','#64748b',2700],sat:['sắt',460,'#94a3b8','#334155',7870],dong:['đồng',380,'#d08a52','#7c3f12',8930]},TI=Q.get('che-do')==='tinh',TN=20,TM=180;
+const CHAT={nhom:['nhôm',880,'#cbd5e1','#64748b',2700],sat:['sắt',440,'#94a3b8','#334155',7870],dong:['đồng',380,'#d08a52','#7c3f12',8930]},TI=Q.get('che-do')==='tinh',TN=20,TM=180;
 let ch=Q.get('chat')||'dong',m1=+(Q.get('m1')||.5),t1=+(Q.get('t1')||90),m2=+(Q.get('m2')||.3),doan=+(Q.get('doan')||50),t=Q.has('t')?+Q.get('t'):-1,ha=t>=0?1:0,tg=0;
 const cb=()=>{const a=m1*CHAT[ch][1],b=m2*4200;return(a*t1+b*TN)/(a+b)},hai=s=>{const a=m1*CHAT[ch][1],b=m2*4200,f=cb(),e=Math.exp(-12*(1/a+1/b)*Math.max(0,s));return[f+(t1-f)*e,f+(TN-f)*e]};
 const moi=()=>{t=-1;ha=0;nt.textContent='Thả vật'};
