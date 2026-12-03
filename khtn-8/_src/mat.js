@@ -12,7 +12,7 @@ const rg=range('Vật cách mắt',0,100,1,u,chu,v=>u=v);nhNua(140,rg);
 let canh;function taoCanh(){canh=document.createElement('canvas');canh.width=canh.height=300;const g0=g;g=canh.getContext('2d');g.fillStyle='#dff0fc';g.fillRect(0,0,300,300);g.fillStyle='#b7d99a';g.fillRect(0,214,300,90);svVe('thong',150,140,170);svVe('tho',232,232,48);g=g0}
 function nhin(x,y,r,b,doc){if(!canh)taoCanh();g.save();g.beginPath();g.arc(x,y,r,0,TAU);g.clip();const n=b<.4?1:26;for(let i=0;i<n;i++){const q=Math.sqrt(i/n)*b,a=i*2.39996;g.globalAlpha=1/(i+1);g.drawImage(canh,x-r+(doc?0:Math.cos(a)*q),y-r+(doc?(i/(n-1||1)*2-1)*b*((i%2)*2-1):Math.sin(a)*q),2*r,2*r)}g.restore();g.beginPath();g.arc(x,y,r,0,TAU);g.lineWidth=3;g.strokeStyle='#475569';g.stroke()}
 let hs=[];drags(()=>hs);
-start((W,H,_,dt)=>{const w=W>560,r=w?Math.min(H*.34,124):Math.min(H*.24,W*.185),ex=w?W*.55:W*.66,cy=w?H*.5:H*.66,x1=w?34:20,x2=ex-r*1.12-(w?66:38);xd+=(u-xd)*Math.min(1,dt*9);if(Q.has('tinh'))xd=u;
+start((W,H,_,dt)=>{const w=W>560,r=w?Math.min(H*.34,124):Math.min(H*.25,W*.205),ex=w?W*.55:W*.66,cy=w?H*.5:H*.64,x1=w?34:20,x2=ex-r*1.12-(w?66:38);xd+=(u-xd)*Math.min(1,dt*9);if(Q.has('tinh'))xd=u;
   const q=tinh(m,k,kc(u)),ox=lerp(x2,x1,xd/100),h=r*.36,co=ex-r*1.13,lx=ex-r*.74,nx=ex-r*.62,rr=r*.95;if(ac<0)ac=q.a;ac+=(q.a-ac)*Math.min(1,dt*8);
   hs=[{x:ox,y:cy,r:40,on:x=>{u=clamp(Math.round((x2-x)/(x2-x1)*100),0,100);rg.put(u)}}];
   // cầu mắt
