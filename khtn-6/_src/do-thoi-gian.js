@@ -1,0 +1,30 @@
+/*{"title":"Bấm đồng hồ đo thời gian","height":500,"label":"Viên bi lăn trên máng nghiêng hoặc con lắc, đồng hồ bấm giây và bảng các lần đo"}*/
+// ?che-do=con-lac ; ?bam=s,e: mở ở lần đo vừa xong, bấm lúc s và e (giây) ; ?lan=2.9,2.7 các lần trước ; ?t=giây đang chạy
+kaCho(46,64);const nums=k=>(Q.get(k)||'').split(',').filter(Boolean).map(Number);
+// Bi lăn từ nghỉ, gia tốc 0,15 m/s², vạch đầu cách chỗ thả 0,15 m, hai vạch cách nhau 1,2 m. Con lắc dây 1 m, đo 5 lần đung đưa.
+const GT=.15,tb=x=>Math.sqrt(2*x/GT),Tc=TAU*Math.sqrt(1/G),M=[{t0:tb(.15),t1:tb(1.35),het:tb(1.5),vat:'bi',a:'bi tới vạch xanh',b:'bi tới vạch đỏ'},{t0:Tc,t1:6*Tc,het:7.4*Tc,vat:'con lắc',a:'quả nặng về bên phải',b:'đủ 5 lần đung đưa'}];
+let cd=Q.get('che-do')==='con-lac'?1:0,ph=0,t=0,s=0,e=0,D=[nums('lan'),[]],ls='';if(cd)D.reverse();const bm=nums('bam');
+const dung=()=>M[cd].t1-M[cd].t0;
+const sg=seg('',[[0,'Viên bi lăn'],[1,'Con lắc']],cd,v=>{cd=v;ph=0;t=0}),bb=button('',()=>{},true);bb.style.cssText='flex:1 1 150px;min-height:46px;font-size:17px';
+function bam(){if(ph===0||ph===3){ph=1;t=0}else if(ph===1){ph=2;s=t}else if(t-s>.25){e=t;xong()}}
+function xong(){ph=3;if(D[cd].length>=5)D[cd].shift();D[cd].push(Math.round((e-s)*100)/100)}
+bb.onpointerdown=v=>{if(v.button===0)bam()};bb.onclick=v=>{if(v.detail===0)bam()};
+if(bm.length){ph=2;s=bm[0];e=bm[1];t=e;xong()}else if(Q.get('t')){ph=2;t=+Q.get('t');s=M[cd].t0+.1}
+function dongHo(x,y,r,v){box(x-r*.14,y-r*1.34,r*.28,r*.3,3,'#64748b','#1f2937',1.4);g.save();g.translate(x,y);g.rotate(.7);box(-r*.1,-r*1.2,r*.2,r*.22,2,'#dc2626','#7f1d1d',1.3);g.restore();ball(x,y,r,'#f59e0b','','','#92400e');ball(x,y,r*.86,'#1f2937');box(x-r*.7,y-r*.3,r*1.4,r*.6,4,'#d9f2d0','#475569',1.5);T(vn(v,2),x,y+1,{s:21,min:16,w:750,c:'#14532d'});T('giây',x,y+r*.52,{s:12,min:11,c:'#e2e8f0'})}
+start((W,H,dt,ui)=>{const w=W>560,m=M[cd];if(ph===1||ph===2){t+=ui;if(t>m.het+2.5){if(ph===2){e=t;xong();ls='quen'}else{ph=0;ls='quen'}}}if(ph===1||ph===2&&t<m.het)ls='';
+  const n=['Thả '+m.vat,'Bắt đầu tính giờ','Dừng','Đo lại'][ph];if(bb.textContent!==n)bb.textContent=n;bb.style.background=ph===1?K.green:ph===2?K.red:'';bb.style.borderColor=ph===1?K.green:ph===2?K.red:'';
+  if(ph===3)t+=ui;const hv=H-(w?172:142);
+  if(!cd){const x0=w?40:16,x1=W-(w?40:16),y1=hv-34,y0=Math.max(w?34:30,y1-(x1-x0)*.28),u=(x1-x0)/1.72,P=x=>[x0+(x+.1)*u,lerp(y0,y1,(x+.1)/1.72)],A=Math.atan2(y1-y0,x1-x0),r=w?13:10,q=ph?Math.min(GT*t*t/2,1.5):0,x=q,[bx0,by0]=P(x);
+    line([P(.02),[P(.02)[0],hv-4]],'#64748b',7);line([P(1.55),[P(1.55)[0],hv-4]],'#64748b',7);line([[x0-8,hv-2],[x1+8,hv-2]],'#94a3b8',3);line([P(-.1),P(1.62)],'#8a5a2b',9);line([P(-.1),P(1.62)],'#c98e54',5);const c=P(1.62);line([[c[0],c[1]],[c[0]+Math.sin(A)*24,c[1]-24]],'#8a5a2b',6);
+    for(const[v,k,z]of[[.15,K.green,'bắt đầu'],[1.35,K.red,'dừng']]){const p=P(v);line([[p[0],p[1]+10],[p[0],p[1]-r*2-12]],k,3);T(z,p[0],p[1]+25,{s:14,min:12,w:700,c:k,halo:true})}
+    const bx=bx0+Math.sin(A)*(r+4.5),by=by0-Math.cos(A)*(r+4.5);ball(bx,by,r,'#60a5fa','','','#1e3a8a');const an=q*u/r;line([[bx-Math.cos(an)*r*.7,by-Math.sin(an)*r*.7],[bx+Math.cos(an)*r*.7,by+Math.sin(an)*r*.7]],'#1e3a8a',2)}
+  else{const cx=w?W*.3:W*.36,y0=12,l=hv-(w?46:40),an=.3*Math.cos(TAU*(ph?t:0)/Tc),x=cx+Math.sin(an)*l,y=y0+Math.cos(an)*l,r=w?16:13;ground(cx-50,cx+50,y0,true);line([[cx,y0],[cx,y0+l+8]],'#cbd5e1',1.3,[5,5]);const px=cx+Math.sin(.3)*l,py=y0+Math.cos(.3)*l;line([[px+r+3,py-22],[px+r+3,py+22]],K.green,3);T('mốc đếm',px+r+8,py,{s:14,min:12,a:'left',w:700,c:K.green});line([[cx,y0],[x,y]],'#475569',1.8);ball(x,y,r,'#60a5fa','','','#1e3a8a');
+    const k=Math.floor(t/Tc+.02)-1;T(ph===0||ph===3?'':k<0?'chuẩn bị':`đã đung đưa ${Math.min(k,9)} lần`,w?W*.68:W*.7,y0+22,{s:17,min:13,w:700,c:k===4?K.red:K.ink});if(w)kaChu('Một lần đung đưa: từ mốc sang trái rồi về lại mốc',W*.68,y0+64,210,20,{s:14,c:K.mut})}
+  // đồng hồ + so sánh lần vừa đo + bảng
+  const r=w?58:38,hx=w?r+24:r+6,tb_=w?H-58:H-50,hy=w?(hv+H)/2+10:(hv+tb_)/2+12;dongHo(hx,hy,r,ph===2?t-s:ph===3?e-s:0);
+  const gx=hx+r+(w?74:52),gw=W-gx-(w?20:8),gy=hv+(w?36:20),A=.35,ta=m.t0-A,tz=m.t1+A,X=v=>gx+clamp((v-ta)/(tz-ta),0,1)*gw,hh=w?20:15;
+  if(ph===3){const R=[['thật',m.t0,m.t1,'#94a3b8'],['em bấm',s,e,'#2563eb']];R.forEach(([z,p,q,c],i)=>{const y=gy+i*(hh+(w?9:6));T(z,gx-5,y+hh/2,{s:13,min:11,a:'right',w:600,c:i?K.blue:K.mut});box(X(p),y,Math.max(3,X(q)-X(p)),hh,3,i?c:'#64748b');T(vn(q-p,2)+' s',(X(p)+X(q))/2,y+hh/2+.5,{s:13,min:11,w:700,c:'#fff'})});line([[X(m.t0),gy-4],[X(m.t0),gy+2*hh+14]],K.green,1.8,[4,3]);line([[X(m.t1),gy-4],[X(m.t1),gy+2*hh+14]],K.red,1.8,[4,3])}
+  else kaChu(`Bấm bắt đầu khi ${m.a}, bấm dừng khi ${m.b}.`,gx-(w?40:40)+(gw+40)/2,gy+hh+4,gw+(w?20:36),w?20:17,{s:15,min:12,c:K.mut});
+  const L=D[cd],nc=6,bx0=w?gx-56:4,bw=W-bx0-(w?20:4),cw=bw/nc,by=w?H-50:H-42,bh=w?48:40;for(let i=0;i<6;i++){const X0=bx0+i*cw,z=i===5;box(X0+1.5,by,cw-3,bh,5,z?'#eef3fd':'#f8fafc',z?K.blue:'#cbd5e1',1.2);T(z?'TB':'lần '+(i+1),X0+cw/2,by+bh*.27,{s:12,min:11,c:K.mut});const v=z?(L.length>1?L.reduce((a,b)=>a+b,0)/L.length:null):L[i];T(v==null?'':vn(v,2),X0+cw/2,by+bh*.68,{s:16,min:13,w:700,c:z?K.blue:K.ink})}
+  const a=s-m.t0,b=e-m.t1,f=v=>`${v<0?'sớm':'muộn'} <b>${vn(Math.abs(v),2)} s</b>`,T0=dung(),av=L.reduce((x,y)=>x+y,0)/(L.length||1),o=Math.abs(a)>Math.abs(b);
+  say('<p>'+(ls==='quen'&&ph!==1&&ph!==2?'<span class="no">Hết lượt.</span> Em chưa bấm kịp. Đo lại và nhìn thật kĩ hai mốc.':ph===0?`Bấm <b>Thả ${m.vat}</b>, đặt sẵn tay lên nút. Khi ${m.a} thì bấm <b>Bắt đầu</b>.`:ph===1?`Chuẩn bị! Bấm <b>Bắt đầu</b> đúng lúc ${m.a}.`:ph===2?`Đồng hồ đang chạy. Bấm <b>Dừng</b> đúng lúc ${m.b}.`:L.length>=3?`Các lần đo lệch nhau vì tay bấm sớm hoặc muộn. Trung bình ${vn(av,2)} s, thời gian thật ${vn(T0,2)} s${cd?`, vậy mỗi lần đung đưa ${vn(av/5,2)} s`:''}.`:Math.max(Math.abs(a),Math.abs(b))<.08?`<span class="ok">Rất chuẩn.</span> Đo đủ 3 lần rồi lấy trung bình để chắc chắn hơn.`:`Em bấm ${o?'bắt đầu':'dừng'} ${f(o?a:b)} nên kết quả ${(o?-a:b)>0?'dài':'ngắn'} hơn thật. Đo đủ 3 lần rồi lấy trung bình.`)+'</p>')},{noPause:true});
