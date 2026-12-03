@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""build.py [slug ...]: ghép base.css + base.js + <slug>.js thành ../<slug>/index.html (một tệp độc lập).
+"""build.py <toan-N> [slug ...]: ghép toan-chung/base.* + toan-N/_src/<slug>.js thành toan-N/<slug>/index.html (một tệp độc lập).
 Dòng đầu mỗi <slug>.js: /*{"title": "...", "height": 520, "out": 48, "ctl": 0}*/ ; tuỳ chọn <slug>.css"""
 import json, pathlib, html, sys
-S = pathlib.Path(__file__).resolve().parent
-css, js = (S/'base.css').read_text(), (S/'base.js').read_text()
+B = pathlib.Path(__file__).resolve().parent
+S = B.parent/sys.argv[1]/'_src'; want = sys.argv[2:]
+css, js = (B/'base.css').read_text(), (B/'base.js').read_text()
 for f in sorted(S.glob('*.js')):
-    if f.name == 'base.js' or (sys.argv[1:] and f.stem not in sys.argv[1:]): continue
+    if want and f.stem not in want: continue
     head, body = f.read_text().split('\n', 1)
     m = json.loads(head.strip()[2:-2]); own = S/(f.stem+'.css')
     out = S.parent/f.stem/'index.html'; out.parent.mkdir(exist_ok=True)
