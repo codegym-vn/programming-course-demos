@@ -17,7 +17,7 @@ const vt=s=>along(D[Math.floor(s)],s%1),mau=s=>{const k=Math.floor(s),f=s%1,m=CH
 let zoom=Q.get('che-do')==='tim',nhip=+(Q.get('nhip')||70),s0=clamp(+(Q.get('s')||.1),0,9.99),ph=+(Q.get('pha')||.3),keo=0,cam=null;
 seg('',[['v','Hai vòng tuần hoàn'],['t','Phóng to tim']],zoom?'t':'v',v=>{zoom=v==='t';hien()});
 seg('Nhịp tim mỗi phút',[[70,'Nghỉ: 70'],[100,'Đi bộ: 100'],[150,'Chạy: 150']],nhip,v=>nhip=v);
-const rg=range('Giọt máu',0,9.99,.01,s0,v=>CH[Math.floor(v)][0],v=>s0=v);function hien(){nhHien(!zoom,rg)}hien();
+const rg=range('Giọt máu',0,9.99,.01,s0,v=>CH[Math.floor(v)][0],v=>{s0=v;keo=1.5});function hien(){nhHien(!zoom,rg)}hien();
 const N=64,H0=Array.from({length:N},(_,i)=>{let d=(i+.35)/N*TONG,k=0;while(d>LEN[k]){d-=LEN[k];k++}return k+d/LEN[k]});
 // phần của chu kì tim: nhĩ co, thất co, dãn chung. Nhịp nhanh thì pha dãn ngắn lại nhiều nhất.
 const pha=()=>{const T=60/nhip,a=Math.min(.1,T*.15)/T,v=Math.min(.3,T*.52)/T;return[a,v]};
@@ -38,7 +38,7 @@ function timVe(nc,tc){// nc, tc: mức co của tâm nhĩ, tâm thất 0..1
   const mo=1-tc,V=(x1,x2,y,o,up)=>{const m=(x1+x2)/2,h=up?-1:1,w=(x2-x1)/2;for(const[a,d]of[[x1,1],[x2,-1]]){const px=lerp(m,a+d*1.5,o),py=y+h*(up?lerp(2,9,o):lerp(5,14,o));line([[a,y],[lerp(a,px,.55),lerp(y,py,.35)],[px,py]],'#fff7e0',3.2);line([[a,y],[lerp(a,px,.55),lerp(y,py,.35)],[px,py]],'#f0c96a',1.7)}};
   V(141,165,199,mo,0);V(235,259,199,mo,0);V(179,195,150,tc,1);V(205,221,150,tc,1)}
 start((W,H,dt)=>{const Tk=60/nhip,cham=zoom?1/4:1;ph=(ph+dt*cham/Tk)%1;const[a,v]=pha(),nc=ph<a?Math.sin(ph/a*Math.PI):0,thatCo=ph>=a&&ph<a+v,tc=thatCo?Math.min(1,Math.sin((ph-a)/v*Math.PI)*1.5):0;
-  const d=dt*TONG/22*nhip/70*(zoom?.5:1);for(let i=0;i<N;i++)H0[i]=buoc(H0[i],d,thatCo,v);if(dt&&document.activeElement!==rg||dt){s0=buoc(s0,d*(zoom?1:.9),thatCo,v);if(!zoom)rg.put(s0)}
+  const d=dt*TONG/22*nhip/70*(zoom?.5:1);for(let i=0;i<N;i++)H0[i]=buoc(H0[i],d,thatCo,v);keo=Math.max(0,keo-dt);if(dt&&!keo){s0=buoc(s0,d*(zoom?1:.9),thatCo,v);if(!zoom)rg.put(s0)}
   const wide=W>560,dich=zoom?[200,212,wide?214:250]:[200,240,486];cam=cam&&dt?cam.map((c,i)=>c+(dich[i]-c)*Math.min(1,dt*5)):cam||dich.slice();if(!dt)cam=dich.slice();
   const k=Math.min(H/cam[2],W/(zoom?190:332)),X=x=>W/2+(x-cam[0])*k,Y=y=>H/2+(y-cam[1])*k;
   g.save();g.translate(W/2-cam[0]*k,H/2-cam[1]*k);g.scale(k,k);
@@ -51,12 +51,12 @@ start((W,H,dt)=>{const Tk=60/nhip,cham=zoom?1/4:1;ph=(ph+dt*cham/Tk)%1;const[a,v
   if(!zoom){const p=vt(s0);ball(p[0],p[1],10.5,'#fff','','','#1d4ed8');ball(p[0],p[1],7.4,mau(s0),'','','rgba(0,0,0,.3)')}g.restore();
   const t=(s,x,y,o={})=>s.split('\n').forEach((l,i,A)=>T(l,X(x),Y(y)+(i-(A.length-1)/2)*(wide?16:14),{s:14,min:12,w:650,halo:true,...o}));
   if(zoom){const e=wide?1:0;t(e?'Tâm nhĩ phải':'Nhĩ\nphải',151,e?168:170,{c:'#fff',halo:0});t(e?'Tâm nhĩ trái':'Nhĩ\ntrái',249,e?168:170,{c:'#fff',halo:0});t(e?'Tâm thất phải':'Thất\nphải',e?167:168,230,{c:'#fff',halo:0});t(e?'Tâm thất trái':'Thất\ntrái',e?232:230,230,{c:'#fff',halo:0});
-    const lab=(s,x,y,x2,y2,al)=>{line([[X(x),Y(y)],[X(x2),Y(y2)]],K.ink,1.2);t(s,x,y,{a:al})};
-    if(e){lab('Van nhĩ thất',104,214,143,204,'right');lab('Van động mạch',104,134,181,150,'right');lab('Van nhĩ thất',296,214,257,204,'left');lab('Van động mạch',296,134,219,150,'left')}else{lab('van\nđộng mạch',200,112,200,147,'center');lab('van nhĩ thất',148,300,153,207,'center')}
+    const lab=(s,x,y,x2,y2,al)=>{line([[X(x),Y(y)],[X(x2),Y(y2)]],'#fff',3.6);line([[X(x),Y(y)],[X(x2),Y(y2)]],K.ink,1.2);t(s,x,y,{a:al})};
+    if(e){lab('Van nhĩ thất',113,212,143,204,'right');lab('Van nhĩ thất',291,212,257,204,'left');lab('Van động mạch',117,149,181,151,'right')}else{lab('van\nđộng mạch',200,112,200,147,'center');lab('van nhĩ thất',148,300,153,207,'center')}
     T(`Quay chậm 4 lần`,W-6,H-10,{a:'right',s:13,min:12,c:K.mut,halo:true});
     say('<p>'+(ph<a?'<b>Tâm nhĩ co:</b> van nhĩ thất mở, máu bị đẩy nốt xuống tâm thất.':thatCo?'<b>Tâm thất co:</b> van nhĩ thất đóng nên máu không chảy ngược; van động mạch mở, máu ra khỏi tim.':'<b>Tim dãn:</b> van động mạch đóng, van nhĩ thất mở, máu từ tĩnh mạch chảy vào tim. Thử nhịp 150: pha này ngắn đi.')+'</p>')}
   else{const o=wide?348:0;if(wide){t('Động mạch chủ',350,230,{a:'left'});t('Tĩnh mạch chủ',50,230,{a:'right'});t('Động mạch phổi',112,92,{a:'right'});t('Tĩnh mạch phổi',288,78,{a:'left'});t('Phổi',108,40,{a:'right',s:16});t('Các cơ quan',284,448,{a:'left',s:16});t('Vòng tuần hoàn nhỏ',30,128,{a:'right',c:K.blue,s:16,w:750});t('Vòng tuần hoàn lớn',30,340,{a:'right',c:K.blue,s:16,w:750});
       for(const[i,c,s]of[[0,TUOI,'máu giàu O₂'],[1,SAM,'máu nghèo O₂']]){ball(W-124,16+i*22,6,c);T(s,W-112,16+i*22,{a:'left',s:14})}}
-    else{t('Động mạch\nchủ',330,322,{a:'right',c:'#8f1620'});t('Tĩnh mạch\nchủ',74,322,{a:'left',c:SAM});t('Phổi',96,18);t('Các cơ quan',200,390);t('vòng nhỏ',338,44,{c:K.blue});t('vòng lớn',338,440,{c:K.blue});t('Động mạch\nphổi',82,72,{});t('Tĩnh mạch\nphổi',318,78,{})}
+    else{t('Động mạch\nchủ',316,322,{a:'right',c:'#8f1620'});t('Tĩnh mạch\nchủ',84,322,{a:'left',c:SAM});t('Phổi',96,18);t('Các cơ quan',200,390);t('vòng nhỏ',338,44,{c:K.blue});t('vòng lớn',338,440,{c:K.blue});t('Động mạch\nphổi',82,72,{});t('Tĩnh mạch\nphổi',318,78,{})}
     say(`<p><b>${CH[Math.floor(s0)][0]}.</b> ${CH[Math.floor(s0)][3]}</p>`)}
 });
