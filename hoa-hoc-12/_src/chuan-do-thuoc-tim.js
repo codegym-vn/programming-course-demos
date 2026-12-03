@@ -21,6 +21,6 @@ start((W,H,_,dt)=>{const cx=W*.46,bw=Math.max(22,26*U),bt=10,bh=H*.5,tip=bt+bh+2
  g.save();path();g.closePath();g.clip();g.fillStyle=c?'#fff':'#eef4ee';g.fillRect(0,sy,W,H);if(c){g.fillStyle=`rgba(224,40,150,${c})`;g.fillRect(0,sy,W,H)}
  if(flash>0&&!c){const q=1-flash,gr=g.createRadialGradient(cx,sy+6,2,cx,sy+10,10+fw*.45*q);gr.addColorStop(0,`rgba(150,30,160,${.75*flash})`);gr.addColorStop(1,'rgba(150,30,160,0)');g.fillStyle=gr;g.fillRect(0,sy,W,H)}g.restore();
  path();g.strokeStyle=K.line;g.lineWidth=2.5;g.stroke();line([[cx-wl,sy],[cx+wl,sy]],'#7b8ba1',1);
- T('FeSO₄ + H₂SO₄',cx+fw/2+10,fb-30,{a:'left',s:15,w:600});T('5,0 mL FeSO₄',cx+fw/2+10,fb-10,{a:'left',s:13,c:K.mut});
+ if(W<330){T('FeSO₄',cx+fw/2+6,fb-44,{a:'left',s:15,w:600});T('+ H₂SO₄',cx+fw/2+6,fb-28,{a:'left',s:15,w:600})}else T('FeSO₄ + H₂SO₄',cx+fw/2+10,fb-30,{a:'left',s:15,w:600});T(W<330?'5,0 mL':'5,0 mL FeSO₄',cx+fw/2+(W<330?6:10),fb-10,{a:'left',s:13,c:K.mut});
  fall=fall.filter(d=>{d.y+=dt*2.4;if(d.y>=1){v=+(v+d.d).toFixed(2);flash=1;info();return false}const y=lerp(tip,sy,d.y*d.y);ball(cx,y,d.d>=1?6:d.d>.1?4.5:3.2,'#7a1fa2','','','#5b1480');return true})
 },{noPause:true});

@@ -30,6 +30,6 @@ start((W,H,_,dt)=>{
   for(let i=1;i<6;i++)ball(P['C'+i][0],P['C'+i][1],r,i===1?'#dbe7ff':'#eef1f5',''+i,i===1?K.blue:K.ink,i===1?K.blue:K.line);
   if(wide<.5){g.globalAlpha=1-2*wide;ball(P.C6[0],P.C6[1],r,'#eef1f5','6',K.ink,K.line);T('CH₂OH',P.C6[0],P.C6[1]+r+12,{s:15,w:700});g.globalAlpha=1}else{g.globalAlpha=2*wide-1;lab('C6','CH₂OH');g.globalAlpha=1}
   lab('O2','OH');lab('O3','OH');lab('O4','OH');lab('O5','O',K.red);lab('O1','O',K.blue);
-  const f=clamp(s*.24,13,20);T('H',P.H5[0],P.H5[1],{s:f/U,w:700,c:K.red,halo:true});
+  const f=clamp(s*.24,13,20);const ow=P.H5[0]+Math.max(0,f*.78-s*.25);T('H',ow,P.H5[1],{s:f/U,w:700,c:K.red,halo:p<1});
   if(c<.98){g.globalAlpha=1-c;T('H',P.H1[0],P.H1[1],{s:f/U,w:700,halo:true});g.globalAlpha=1}
 },{noPause:true});
