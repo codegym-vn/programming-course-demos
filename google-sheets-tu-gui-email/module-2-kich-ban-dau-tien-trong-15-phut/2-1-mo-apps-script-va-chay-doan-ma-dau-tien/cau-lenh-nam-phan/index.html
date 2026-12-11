@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Trình ghép câu lệnh năm phần nhờ AI viết kịch bản</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --paper:#fffdf8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --paper:#1b1f27;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .fields{display:flex;flex-direction:column;gap:6px;height:520px;overflow-y:auto;padding-right:4px}
+  label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px}
+  label .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px}
+  label .st{margin-left:auto;font-size:12px;font-weight:600}
+  textarea,input{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;resize:vertical}
+  textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .hint{font-size:12.5px;color:var(--muted);margin:-2px 0 2px}
+  .out{height:360px;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;line-height:1.5}
+  .out b{color:var(--accent)}
+  .meter{display:flex;gap:4px;margin:8px 0 4px}
+  .meter span{flex:1;height:8px;border-radius:4px;background:var(--line)}
+  .meter span.on{background:var(--ok)}
+  .status{font-size:13px;min-height:40px;max-height:96px;overflow-y:auto}
+  .status .ok{color:var(--ok);font-weight:600}
+  .status .warn{color:var(--warn);font-weight:600}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .h{font-weight:700;font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .fields{height:auto;max-height:none}
+    .out{height:260px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Sửa năm ô cho khớp với bảng của bạn. Bên phải là câu lệnh hoàn chỉnh, bấm <b>Sao chép</b> rồi dán vào Gemini hoặc ChatGPT. <span class="tag">Mẫu của anh Minh Quân, dữ liệu giả lập</span></p>
+  <div class="grid">
+    <div class="card">
+      <p class="h">Tên hàm muốn AI đặt</p>
+      <input id="name" aria-label="Tên hàm">
+      <p class="h" style="margin-top:8px">Câu lệnh năm phần</p>
+      <div class="fields" id="fields"></div>
+    </div>
+    <div class="card">
+      <p class="h">Câu lệnh sẽ gửi cho AI</p>
+      <div class="out" id="out" aria-live="polite"></div>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <div class="status" id="status"></div>
+      <div class="btns">
+        <button class="btn primary" id="copy">Sao chép</button>
+        <button class="btn" id="sample">Dùng lại mẫu</button>
+        <button class="btn" id="clear">Xoá hết</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// Mẫu câu lệnh năm phần của anh Minh Quân, công ty Sao Mai (giả lập). Khoá B04, bài 2.1.
+const PARTS = [
+  {k:'bang', t:'Bảng có gì', hint:'Tên trang tính, các cột, dữ liệu bắt đầu từ dòng mấy. Chép nguyên dòng tiêu đề từ bảng.',
+   v:'Trang tính tên "Theo dõi việc". Dòng 1 là tiêu đề, dữ liệu từ dòng 2. Các cột: Việc, Người phụ trách, Email, Hạn (kiểu ngày), Trạng thái (Chưa làm / Đang làm / Xong), Đã nhắc, Ghi chú.'},
+  {k:'viec', t:'Cần làm gì', hint:'Kịch bản làm việc gì, cho ai.',
+   v:'Gửi email nhắc người phụ trách những việc sắp tới hạn.'},
+  {k:'dieukien', t:'Điều kiện', hint:'Dòng nào được xử lý, dòng nào bỏ qua.',
+   v:'Chỉ gửi khi Trạng thái khác "Xong", cột "Đã nhắc" còn trống, và Hạn còn từ 3 ngày trở xuống (kể cả việc đã quá hạn). Bỏ qua dòng thiếu Email hoặc Hạn.'},
+  {k:'thu', t:'Nội dung thư', hint:'Tiêu đề, lời chào, thông tin lấy từ cột nào (viết {{Tên cột}}).',
+   v:'Tiêu đề "Nhắc việc: {{Việc}}". Thân thư chào {{Người phụ trách}}, nêu tên việc, hạn dạng ngày/tháng/năm, còn bao nhiêu ngày hoặc đã quá hạn bao nhiêu ngày, nhờ ghi "Xong" vào cột Trạng thái khi làm xong.'},
+  {k:'antoan', t:'An toàn', hint:'Công tắc chạy thử và cách đánh dấu để không gửi trùng.',
+   v:'Đặt biến CHAY_THU = true ở đầu mã. Khi true, mọi thư gửi về email của chính tôi, tiêu đề thêm "[CHẠY THỬ]" và không ghi gì vào bảng. Khi false, gửi thật và ghi ngày giờ gửi vào cột "Đã nhắc" để lần sau không gửi trùng. Tìm cột theo tên tiêu đề, không theo số thứ tự cột. Ghi nhật ký mỗi thư đã gửi.'},
+];
+const NAME = 'nhacViec';
+const HEAD = 'Bạn là người viết Google Apps Script cho người không biết lập trình.\nHãy viết một kịch bản gắn với bảng tính đang mở.';
+const tail = fn => `Yêu cầu: dùng MailApp, đặt tên hàm là ${fn || '...'}, chú thích tiếng Việt cho từng khối, đặt các giá trị cần sửa (tên trang, CHAY_THU, số ngày) ở đầu mã. Sau đoạn mã, hướng dẫn tôi dán và chạy từng bước.`;
+const $ = id => document.getElementById(id);
+const fields = $('fields');
+PARTS.forEach((p,i) => {
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<label for="f-${p.k}"><span class="n">${i+1}</span>${p.t}<span class="st" id="st-${p.k}"></span></label>
+    <p class="hint">${p.hint}</p><textarea id="f-${p.k}" rows="4"></textarea>`;
+  fields.appendChild(wrap);
+});
+const meter = $('meter');
+PARTS.forEach(() => meter.appendChild(document.createElement('span')));
+function fill(sample){
+  $('name').value = sample ? NAME : '';
+  PARTS.forEach(p => $('f-'+p.k).value = sample ? p.v : '');
+  render();
+}
+function esc(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function text(){
+  const body = PARTS.map((p,i) => { const v = $('f-'+p.k).value.trim(); return v ? `${i+1}. ${p.t}: ${v}` : ''; }).filter(Boolean).join('\n\n');
+  return body ? `${HEAD}\n\n${body}\n\n${tail($('name').value.trim())}` : '';
+}
+function warnings(){
+  const w = [];
+  const all = PARTS.map(p => $('f-'+p.k).value).join(' ');
+  if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(all)) w.push('Có vẻ bạn đã dán một địa chỉ email. AI chỉ cần tên cột, đừng đưa email thật của đồng nghiệp hay khách.');
+  const at = $('f-antoan').value;
+  if (at.trim() && !/CHAY_THU|chạy thử/i.test(at)) w.push('Phần An toàn chưa nhắc tới công tắc chạy thử (CHAY_THU).');
+  if (at.trim() && !/đã nhắc|đã gửi|đánh dấu/i.test(at)) w.push('Phần An toàn chưa nói cách đánh dấu để không gửi trùng.');
+  const dk = $('f-dieukien').value;
+  if (dk.trim() && !/xong/i.test(dk)) w.push('Phần Điều kiện chưa nói bỏ qua việc đã "Xong".');
+  return w;
+}
+function render(){
+  let html = '', done = 0;
+  PARTS.forEach((p,i) => {
+    const v = $('f-'+p.k).value.trim();
+    const ok = v.length >= 15;
+    if (ok) done++;
+    $('st-'+p.k).innerHTML = ok ? '<span style="color:var(--ok)">✓ đủ</span>' : (v ? '<span style="color:var(--warn)">hơi ngắn</span>' : '<span style="color:var(--warn)">còn trống</span>');
+    meter.children[i].className = ok ? 'on' : '';
+    if (v) html += `<b>${i+1}. ${p.t}:</b> ${esc(v)}\n\n`;
+  });
+  $('out').innerHTML = html
+    ? `${esc(HEAD)}\n\n${html}${esc(tail($('name').value.trim()))}`
+    : '<span style="color:var(--muted)">Điền vào các ô bên trái, câu lệnh sẽ hiện ở đây.</span>';
+  const missing = PARTS.filter(p => $('f-'+p.k).value.trim().length < 15).map(p => p.t);
+  const name = $('name').value.trim();
+  const w = warnings();
+  let s = (missing.length === 0 && name)
+    ? `<span class="ok">Đủ năm phần.</span> Sao chép, gửi cho AI, rồi kiểm tên trang, tên cột, CHAY_THU = true và hàm ${esc(name)} trong câu trả lời.`
+    : `<span class="warn">Còn thiếu:</span> ${[!name ? 'tên hàm' : '', ...missing].filter(Boolean).join(', ')}.`;
+  if (w.length) s += '<br>' + w.map(x => `<span class="warn">Lưu ý:</span> ${esc(x)}`).join('<br>');
+  $('status').innerHTML = s;
+}
+fields.addEventListener('input', render);
+$('name').addEventListener('input', render);
+$('sample').onclick = () => fill(true);
+$('clear').onclick = () => fill(false);
+$('copy').onclick = async () => {
+  const t = text();
+  if (!t) { $('status').innerHTML = '<span class="warn">Chưa có gì để sao chép.</span>'; return; }
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Đã sao chép ✓'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent = 'Đã bôi đen, bấm Ctrl+C'; }
+  setTimeout(() => $('copy').textContent = 'Sao chép', 2500);
+};
+fill(true);
+</script>
+</body>
+</html>

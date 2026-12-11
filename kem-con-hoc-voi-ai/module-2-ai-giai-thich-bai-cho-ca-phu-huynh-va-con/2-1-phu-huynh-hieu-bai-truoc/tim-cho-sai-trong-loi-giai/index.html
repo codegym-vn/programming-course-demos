@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Tìm chỗ sai trong lời giải của AI</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309; --warn-soft:#fef3c7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3a1414; --warn:#fbbf24; --warn-soft:#3a2e0b;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .de{background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:14px;margin-bottom:8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .card .h{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .ln{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:15px;padding:7px 8px;border-radius:8px;cursor:pointer;min-height:40px}
+  .ln:hover{background:var(--accent-soft)}
+  .ln .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--line);color:var(--text);margin-top:1px}
+  .ln.no{background:var(--warn-soft);border-color:var(--warn)}
+  .ln.yes{background:var(--bad-soft);border-color:var(--bad)}
+  .ln.yes .n{background:var(--bad);color:#fff}
+  .fb{margin-top:8px;border-radius:10px;padding:8px 10px;font-size:14px;min-height:44px;border:1px solid var(--line);background:var(--card)}
+  .fb.no{border-color:var(--warn);background:var(--warn-soft)}
+  .fb.yes{border-color:var(--ok);background:var(--ok-soft)}
+  .fb p{margin:0 0 4px}
+  .bar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .count{color:var(--muted);font-size:13px;align-self:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Lời giải dưới đây do AI viết và có <b>một dòng sai</b>. Bấm vào dòng bạn nghĩ là chỗ <b>bắt đầu sai</b>. Dùng máy tính điện thoại để thử lại nếu cần. <span class="tag">Giao diện mô phỏng, lời giải là ví dụ</span></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="de" id="de"></div>
+  <div class="card"><div class="h">Lời giải của trợ giảng AI</div><div id="lines"></div></div>
+  <div class="fb" id="fb" aria-live="polite"></div>
+  <div class="bar"><button class="btn" id="reset">Làm lại</button><span class="count" id="count"></span></div>
+</div>
+<script>
+// Ví dụ giả lập. Mỗi bài có đúng một dòng wrong:true (dòng bắt đầu sai).
+const CASES = [
+ {
+  "tab": "Bài 1: đi chợ (lớp 4)",
+  "de": "Mẹ mua 2 kg táo, giá 45 000 đồng một ki-lô-gam, và 3 kg cam, giá 32 000 đồng một ki-lô-gam. Mẹ đưa cô bán hàng 200 000 đồng. Hỏi cô trả lại mẹ bao nhiêu tiền?",
+  "lines": [
+   {
+    "t": "Số tiền mua táo là: 2 × 45 000 = 90 000 (đồng)",
+    "fb": "Dòng này đúng: 2 × 45 000 = 90 000. Thử dòng khác."
+   },
+   {
+    "t": "Số tiền mua cam là: 3 × 32 000 = 86 000 (đồng)",
+    "wrong": true,
+    "fb": "Đúng rồi, sai ở đây! 3 × 32 000 = 96 000, không phải 86 000. Mọi dòng sau đều sai theo."
+   },
+   {
+    "t": "Mẹ phải trả tất cả là: 90 000 + 86 000 = 176 000 (đồng)",
+    "fb": "Phép cộng này tự nó đúng (90 000 + 86 000 = 176 000). Cái sai bắt đầu từ trước đó: kiểm lại từng phép tính từ trên xuống."
+   },
+   {
+    "t": "Cô trả lại mẹ là: 200 000 − 176 000 = 24 000 (đồng)",
+    "fb": "Phép trừ này tự nó đúng. Đây là lý do thử lại chỉ bước cuối không phát hiện được lỗi."
+   },
+   {
+    "t": "Đáp số: 24 000 đồng",
+    "fb": "Đáp số sai, nhưng đây không phải chỗ bắt đầu sai. Tìm dòng đầu tiên có phép tính sai."
+   }
+  ],
+  "check": "Thử lại cả đề: 90 000 + 96 000 + 24 000 = 210 000 đồng, nhiều hơn 200 000 đồng mẹ đưa. Vậy đáp số 24 000 đồng sai.",
+  "fix": "Lời giải đúng: tiền cam 3 × 32 000 = 96 000 đồng; tổng 90 000 + 96 000 = 186 000 đồng; trả lại 200 000 − 186 000 = 14 000 đồng."
+ },
+ {
+  "tab": "Bài 2: chu vi (lớp 3)",
+  "de": "Một mảnh vườn hình chữ nhật có chiều dài 8 m, chiều rộng 5 m. Tính chu vi mảnh vườn đó.",
+  "lines": [
+   {
+    "t": "Mảnh vườn có chiều dài 8 m, chiều rộng 5 m.",
+    "fb": "Dòng này chỉ chép lại đề, đúng. Thử dòng khác."
+   },
+   {
+    "t": "Chu vi mảnh vườn là: 8 × 5 = 40 (m)",
+    "wrong": true,
+    "fb": "Đúng rồi, sai ở đây! 8 × 5 là cách tính diện tích. Chu vi là độ dài đi một vòng quanh mảnh vườn."
+   },
+   {
+    "t": "Đáp số: 40 m",
+    "fb": "Đáp số sai, nhưng cái sai bắt đầu từ dòng phép tính phía trên."
+   }
+  ],
+  "check": "Thử lại bằng cách \"đi một vòng\": 8 + 5 + 8 + 5 = 26 m, không phải 40 m. AI đã nhầm chu vi với diện tích.",
+  "fix": "Lời giải đúng: chu vi mảnh vườn là (8 + 5) × 2 = 26 (m). Đáp số: 26 m."
+ }
+];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let cur = 0, tries = 0, solved = false;
+CASES.forEach((c,i) => { const b = document.createElement('button'); b.textContent = c.tab; b.setAttribute('role','tab'); b.onclick = () => { cur = i; reset(); }; $('tabs').appendChild(b); });
+function reset(){
+  const c = CASES[cur]; tries = 0; solved = false;
+  [...$('tabs').children].forEach((b,i) => b.setAttribute('aria-selected', i === cur));
+  $('de').innerHTML = '<b>Đề bài:</b> ' + esc(c.de);
+  $('lines').innerHTML = c.lines.map((l,i) => `<button class="ln" data-i="${i}"><span class="n">${i+1}</span><span>${esc(l.t)}</span></button>`).join('');
+  [...$('lines').children].forEach(b => b.onclick = () => pick(+b.dataset.i, b));
+  $('fb').className = 'fb'; $('fb').innerHTML = '<p>Gợi ý: kiểm lại từng phép tính từ trên xuống, đừng chỉ nhìn đáp số.</p>';
+  $('count').textContent = '';
+}
+function pick(i, el){
+  if (solved) return;
+  const c = CASES[cur], l = c.lines[i]; tries++;
+  $('count').textContent = 'Số lần chọn: ' + tries;
+  if (l.wrong){
+    solved = true; el.classList.add('yes');
+    $('fb').className = 'fb yes';
+    $('fb').innerHTML = `<p><b>${esc(l.fb)}</b></p><p><b>Cách phát hiện:</b> ${esc(c.check)}</p><p>${esc(c.fix)}</p>`;
+  } else {
+    el.classList.add('no');
+    $('fb').className = 'fb no'; $('fb').innerHTML = '<p>' + esc(l.fb) + '</p>';
+  }
+}
+$('reset').onclick = reset;
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && CASES[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+if (sp.get('chon')) { const k = +sp.get('chon') - 1; const b = $('lines').children[k]; if (b) pick(k, b); }
+</script>
+</body>
+</html>

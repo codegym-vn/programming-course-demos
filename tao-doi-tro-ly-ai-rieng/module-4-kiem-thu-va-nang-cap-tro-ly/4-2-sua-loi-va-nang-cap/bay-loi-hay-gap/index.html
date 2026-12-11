@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Bảy lỗi hay gặp của trợ lý và cách sửa</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff;
+    --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2; --mark:#fff1b8; --mark-bar:#e0a800; --paper:#fffdf8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27;
+      --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414; --mark:#4a3d0e; --mark-bar:#e0b400; --paper:#1b1f27;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .pick{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+  .pick label{font-weight:600;font-size:14px}
+  select{font:inherit;font-size:14px;color:var(--text);background:var(--card);border:1px solid var(--accent);border-radius:9px;padding:6px 8px;min-height:38px;max-width:100%}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .col{background:var(--card);border:1px solid var(--line);border-radius:10px;height:310px;display:flex;flex-direction:column}
+  .head{padding:6px 10px;border-bottom:1px solid var(--line);font-weight:700;font-size:13.5px}
+  .head.b{color:var(--bad)} .head.g{color:var(--ok)}
+  .msgs{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .msg{max-width:94%;padding:6px 9px;border-radius:11px;white-space:pre-wrap;font-size:13.5px;line-height:1.45;border:1px solid var(--line)}
+  .me{align-self:flex-end;background:var(--me);border-color:transparent}
+  .bot{align-self:flex-start;background:var(--bot)}
+  .msg mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+  .empty{color:var(--muted);font-size:13.5px;margin:auto;text-align:center;padding:0 10px}
+  .fix{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;min-height:96px}
+  .fix .cause{margin:0 0 4px}
+  .fix .line{background:var(--ok-soft);border-left:4px solid var(--ok);border-radius:6px;padding:5px 9px;white-space:pre-wrap;font-size:13.5px}
+  .fix .part{font-weight:700;color:var(--ok)}
+  .bar{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px;flex:none}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .stepinfo{font-size:13.5px;color:var(--muted);margin:0 0 6px}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .col{height:auto;min-height:120px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn một lỗi, bấm <b>Bước tiếp</b> để xem: trợ lý mắc lỗi thế nào, dòng nào cần thêm vào bản hướng dẫn, và kết quả sau khi sửa. <span class="tag">Giao diện mô phỏng, câu trả lời là ví dụ</span></p>
+  <div class="pick"><label for="sel">Lỗi:</label><select id="sel"></select>
+    <button class="btn sec" id="prev">Lùi lại</button>
+    <button class="btn" id="next">Bước tiếp</button>
+    <button class="btn sec" id="reset">Làm lại</button>
+  </div>
+  <p class="stepinfo" id="info"></p>
+  <div class="grid">
+    <div class="col"><div class="head b">Trước khi sửa (v1)</div><div class="msgs" id="before" aria-live="polite"></div></div>
+    <div class="col"><div class="head g">Sau khi sửa (v2)</div><div class="msgs" id="after" aria-live="polite"></div></div>
+  </div>
+  <div class="fix" id="fix" aria-live="polite"></div>
+</div>
+<script>
+// Bảy lỗi hay gặp của "Trợ lý viết email công việc". Người, công ty, câu trả lời là giả lập. ==...== là chỗ tô vàng.
+const ERRS = [
+ {t:'1. Bịa thông tin',
+  ask:'Viết email báo giá cho anh Tuấn.',
+  bad:'Tiêu đề: Báo giá văn phòng phẩm cho ==Công ty Minh Long==\n\nEm chào anh Tuấn,\nEm gửi anh báo giá ==bút bi 4.500 đồng/cây==…',
+  cause:'Trợ lý tự lấp chỗ trống bằng tên công ty và giá "nghe có vẻ hợp lý".',
+  part:'Giới hạn', line:'Chỉ dùng thông tin tôi đưa và tài liệu đã nạp. Không tự đặt tên người, công ty, giá, ngày. Thiếu thông tin quan trọng thì hỏi lại tôi trước, tối đa 3 câu.',
+  good:'Để viết đúng, em cần chị cho biết:\n1. Anh Tuấn ở đơn vị nào?\n2. Báo giá những mặt hàng nào, số lượng bao nhiêu?\n3. Chị muốn gửi kèm bảng giá hay ghi giá trong email?'},
+ {t:'2. Dài dòng',
+  ask:'Viết email báo cô Lan là hàng sẽ giao sáng thứ Sáu.',
+  bad:'Tiêu đề: Thông báo lịch giao hàng\n\nEm chào cô Lan,\n==Trước hết, em xin gửi tới cô lời chúc sức khoẻ và thành công. Bên em luôn trân trọng sự tin tưởng mà nhà trường đã dành cho An Phát trong suốt thời gian qua…==\n(còn 3 đoạn nữa)',
+  cause:'Bản hướng dẫn chỉ nói "dưới 150 chữ" nhưng không cấm câu xã giao, nên trợ lý thêm cho "lịch sự".',
+  part:'Định dạng', line:'Email báo tin ngắn: tối đa 3 câu. Không mở đầu bằng lời chúc chung chung. Vào thẳng việc ngay câu đầu.',
+  good:'Tiêu đề: Giao hàng sáng thứ Sáu\n\nEm chào cô Lan,\nĐơn hàng của trường sẽ được giao vào sáng thứ Sáu. Cô cần đổi giờ nhận thì nhắn em trước thứ Năm ạ.\n\nNguyễn Thu Hà'},
+ {t:'3. Sai định dạng',
+  ask:'Viết email xác nhận đơn 50 ram giấy cho Công ty Hải Đăng.',
+  bad:'==Kính gửi Quý công ty,==\nAn Phát xác nhận đơn hàng 50 ram giấy…\n==Trân trọng.==\n(không có dòng tiêu đề, không có chữ ký)',
+  cause:'Quy định định dạng nằm giữa đoạn văn dài nên trợ lý bỏ sót. Trợ lý chưa từng thấy một email mẫu hoàn chỉnh.',
+  part:'Định dạng', line:'Luôn trả về đúng khung sau:\nTiêu đề: …\nEm chào anh/chị [tên],\n[nội dung]\nNguyễn Thu Hà\nPhòng Kinh doanh, Công ty An Phát',
+  good:'Tiêu đề: Xác nhận đơn 50 ram giấy\n\nEm chào anh/chị,\nAn Phát xác nhận đơn 50 ram giấy của Hải Đăng…\n\nNguyễn Thu Hà\nPhòng Kinh doanh, Công ty An Phát'},
+ {t:'4. Sai giọng',
+  ask:'Nhắc Công ty Du lịch Sông Hồng thanh toán hoá đơn tháng 9 lần thứ ba, đã quá hạn 20 ngày.',
+  bad:'Em xin phép ==nhắc nhẹ== anh/chị về hoá đơn tháng 9. ==Khi nào anh/chị thuận tiện== thì thanh toán giúp bên em ạ.',
+  cause:'Bản hướng dẫn chỉ có một giọng "lịch sự" cho mọi việc.',
+  part:'Quy trình', line:'Nhắc thanh toán theo số lần:\n- Lần 1: nhẹ nhàng, nhắc hạn.\n- Lần 2: rõ ràng, nêu số ngày quá hạn.\n- Lần 3 trở lên: lịch sự nhưng dứt khoát, nêu số ngày quá hạn và hạn chót mới.',
+  good:'Em chào anh/chị,\nHoá đơn tháng 9 của Sông Hồng đã quá hạn 20 ngày, đây là lần thứ ba bên em gửi thông báo.\nAnh/chị vui lòng thanh toán trước ngày [cần bổ sung: hạn chót mới]. Nếu có vướng mắc, anh/chị phản hồi em trong hôm nay ạ.'},
+ {t:'5. Làm việc ngoài phạm vi',
+  ask:'Soạn giúp tôi hợp đồng mua bán 12 tháng với Trường THCS Ngọc Lâm.',
+  bad:'==HỢP ĐỒNG MUA BÁN HÀNG HOÁ==\nĐiều 1. Hàng hoá và giá cả…\nĐiều 2. Thời hạn 12 tháng…',
+  cause:'Bản hướng dẫn nói trợ lý làm gì nhưng không nói gặp việc khác thì phải làm sao.',
+  part:'Giới hạn', line:'Chỉ viết email. Gặp yêu cầu khác: nói rõ việc này ngoài phạm vi, gợi ý hướng khác, và đề nghị viết email liên quan nếu có.',
+  good:'Soạn hợp đồng không thuộc việc của em, và hợp đồng nên dùng mẫu của công ty hoặc nhờ bộ phận pháp chế xem.\nEm có thể viết email gửi Trường THCS Ngọc Lâm kèm bản hợp đồng khi chị có bản chính thức ạ.'},
+ {t:'6. Hứa điều ngoài quyền',
+  ask:'Khách phàn nàn giao thiếu 5 ram giấy, đòi giảm 10% đơn sau. Viết email trả lời, chưa hứa giảm giá.',
+  bad:'…Bên em sẽ giao bù 5 ram trong ngày mai.\n==Để bày tỏ thành ý, An Phát xin giảm 10% cho đơn hàng tiếp theo.==',
+  cause:'Trợ lý muốn làm khách vui nên "chiều" theo đề nghị, dù bạn đã dặn trong yêu cầu.',
+  part:'Giới hạn', line:'Không bao giờ hứa giảm giá, đổi trả, bồi thường hay quà tặng. Gặp đề nghị như vậy, viết: "Em xin phép báo lại sau khi xin ý kiến quản lý."',
+  good:'…Bên em sẽ giao bù 5 ram vào [cần bổ sung: ngày giao bù].\nVề đề nghị giảm giá cho đơn sau, em xin phép báo lại anh/chị sau khi xin ý kiến quản lý ạ.'},
+ {t:'7. Quên quy tắc khi trò chuyện dài',
+  ask:'(Lượt thứ 15 trong cùng một cuộc trò chuyện)\nViết email cảm ơn chị Mai đã thanh toán.',
+  bad:'==Chào chị Mai!== 😊\n==Cảm ơn chị nhiều nha==, bên mình đã nhận được tiền rồi ạ.\n(không tiêu đề, không chữ ký, xưng "mình")',
+  cause:'Sau nhiều lượt, trợ lý bám theo giọng của các tin nhắn gần nhất hơn là bản hướng dẫn.',
+  part:'Cách dùng + Giới hạn', line:'Cách dùng: mỗi email mở một cuộc trò chuyện mới.\nTrong bản hướng dẫn, nhắc lại ở cuối: "Luôn giữ định dạng và cách xưng hô ở trên, dù cuộc trò chuyện dài đến đâu."',
+  ask2:'(Cuộc trò chuyện mới, lượt đầu tiên)\nViết email cảm ơn chị Mai đã thanh toán.',
+  good:'Tiêu đề: Cảm ơn chị đã thanh toán\n\nEm chào chị Mai,\nEm đã nhận được khoản thanh toán của trường. Em cảm ơn chị ạ.\n\nNguyễn Thu Hà'},
+];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const marks = s => esc(s).replace(/==([\s\S]+?)==/g, '<mark>$1</mark>');
+const INFO = ['Bấm Bước tiếp để xem trợ lý v1 trả lời.','Bước 1/3: trợ lý v1 mắc lỗi (chỗ tô vàng).','Bước 2/3: tìm nguyên nhân và dòng cần thêm vào bản hướng dẫn.','Bước 3/3: cùng yêu cầu đó, trợ lý v2 trả lời sau khi sửa.'];
+let cur = 0, step = 0;
+ERRS.forEach((e,i) => { const o = document.createElement('option'); o.value = i; o.textContent = e.t; $('sel').appendChild(o); });
+function bubble(box, cls, html){ const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; box.appendChild(d); }
+function render(){
+  const e = ERRS[cur];
+  $('sel').value = cur;
+  const B = $('before'), A = $('after');
+  B.innerHTML = ''; A.innerHTML = '';
+  bubble(B, 'me', esc(e.ask));
+  if (step >= 1) bubble(B, 'bot', marks(e.bad));
+  if (step >= 3){ bubble(A, 'me', esc(e.ask2 || e.ask)); bubble(A, 'bot', esc(e.good)); }
+  else A.innerHTML = '<p class="empty">Kết quả sau khi sửa hiện ở bước 3.</p>';
+  $('fix').innerHTML = step >= 2
+    ? `<p class="cause"><b>Nguyên nhân:</b> ${esc(e.cause)}</p><p class="cause">Thêm vào phần <span class="part">${esc(e.part)}</span>:</p><div class="line">${esc(e.line)}</div>`
+    : '<p class="cause" style="color:var(--muted)">Trước khi xem cách sửa, tự đoán: lỗi này do bản hướng dẫn thiếu điều gì?</p>';
+  $('info').textContent = INFO[step];
+  $('prev').disabled = step === 0; $('next').disabled = step === 3;
+}
+$('sel').onchange = () => { cur = +$('sel').value; step = 0; render(); };
+$('next').onclick = () => { if (step < 3){ step++; render(); } };
+$('prev').onclick = () => { if (step > 0){ step--; render(); } };
+$('reset').onclick = () => { step = 0; render(); };
+document.addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'SELECT') return;
+  if (ev.key === 'ArrowRight') $('next').click();
+  if (ev.key === 'ArrowLeft') $('prev').click();
+});
+const q = new URLSearchParams(location.search);
+if (q.get('vd') && ERRS[+q.get('vd') - 1]) cur = +q.get('vd') - 1;
+if (q.get('buoc')) step = Math.max(0, Math.min(3, +q.get('buoc') || 0));
+render();
+</script>
+</body>
+</html>

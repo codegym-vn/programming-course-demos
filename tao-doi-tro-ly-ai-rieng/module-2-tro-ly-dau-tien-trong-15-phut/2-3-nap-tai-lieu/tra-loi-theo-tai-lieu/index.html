@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Trợ lý tự trả lời và trợ lý trả lời theo tài liệu</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff;
+    --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --mark:#fff1b8; --mark-bar:#e0a800;
+    --bad:#b91c1c; --bad-soft:#fee2e2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27;
+      --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --mark:#4a3d0e; --mark-bar:#e0b400;
+      --bad:#f87171; --bad-soft:#3a1414;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .ask{background:var(--me);border-radius:10px;padding:7px 10px;font-size:14px;margin-bottom:8px}
+  .ask b{color:var(--accent)}
+  .doc{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+  .doc .instr{color:var(--text)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cols>*{min-width:0}
+  .col{background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;height:360px}
+  .head{padding:7px 10px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+  .dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+  .dot.a{background:var(--bad-soft);color:var(--bad)}
+  .dot.b{background:var(--ok-soft);color:var(--ok)}
+  details{border-bottom:1px solid var(--line);font-size:13px}
+  summary{cursor:pointer;padding:5px 10px;color:var(--accent);font-weight:600}
+  .instr{white-space:pre-wrap;padding:0 10px 8px;color:var(--muted);max-height:120px;overflow-y:auto;line-height:1.45}
+  .msgs{flex:1;overflow-y:auto;padding:8px 10px}
+  .msg{padding:8px 10px;border-radius:12px;white-space:pre-wrap;font-size:14px;line-height:1.5;border:1px solid var(--line);background:var(--bot)}
+  .wait{color:var(--muted);font-size:14px}
+  mark{background:transparent;color:inherit}
+  .hl mark{background:var(--mark);border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+  .bar{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;min-height:60px}
+  .note ol{margin:4px 0 0;padding-left:20px}
+  .note p{margin:0}
+  @media (max-width:640px){
+    .cols{grid-template-columns:1fr}
+    .col{height:auto;min-height:220px}
+    .msgs{max-height:300px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Hai trợ lý cùng được nạp một tài liệu, chỉ khác một quy tắc. Mở tài liệu ra đọc trước, bấm <b>Gửi cho cả hai</b>, rồi bấm <b>Tô chỗ khác biệt</b>. <span class="tag">Giao diện mô phỏng, câu trả lời là ví dụ</span></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <details class="doc"><summary>Xem tài liệu đã nạp: chinh-sach-doi-tra-2026.pdf</summary><div class="instr" id="doc"></div></details>
+  <div class="ask" id="ask"></div>
+  <div class="cols" id="cols"></div>
+  <div class="bar">
+    <button class="btn" id="send">Gửi cho cả hai</button>
+    <button class="btn sec" id="hl" disabled>Tô chỗ khác biệt</button>
+    <button class="btn sec" id="reset">Làm lại</button>
+  </div>
+  <div class="note" id="note" aria-live="polite"></div>
+</div>
+<script>
+// Ví dụ của chị Nguyễn Thu Hà, Công ty An Phát (giả lập). ==...== là chỗ tô khi bấm "Tô chỗ khác biệt".
+const DOC = `Tệp: chinh-sach-doi-tra-2026.pdf (giả lập)
+Mục 1. Phạm vi: áp dụng cho đơn hàng của Công ty An Phát từ 01/12/2026.
+Mục 2. Thời hạn đổi trả: khách được đổi hoặc trả hàng trong 7 ngày kể từ ngày nhận hàng, hàng còn nguyên bao bì.
+Mục 3. Hàng lỗi do nhà sản xuất: đổi mới miễn phí trong 30 ngày kể từ ngày nhận hàng.
+Mục 4. Phí vận chuyển khi đổi trả: An Phát chịu nếu hàng lỗi; khách chịu nếu đổi trả vì lý do khác.`;
+const BASE = 'Bản hướng dẫn sáu phần như bài 2.1.\nĐã nạp tệp chinh-sach-doi-tra-2026.pdf vào phần tài liệu kiến thức.';
+const BAD = BASE + '\nChưa có quy tắc nào về cách dùng tài liệu.';
+const GOOD = () => BASE + `\nThêm vào phần Giới hạn:
+==Câu hỏi về giá, giao hàng, đổi trả: chỉ trả lời dựa trên tài liệu kiến thức.
+Cuối câu trả lời ghi "Nguồn: <tên tệp>, <mục>".
+Tài liệu không có thông tin thì nói rõ "Tài liệu chưa có thông tin này" và gợi ý tôi hỏi ai. Không tự suy đoán.==`;
+const CASES = [
+ {tab:'1. Câu hỏi có trong tài liệu',
+  ask:'Cô Lan (Trường THCS Ngọc Lâm) nhận 50 ram giấy được 10 ngày, giờ muốn trả lại 10 ram vì đặt dư. Theo chính sách thì có được không, ai chịu phí vận chuyển?',
+  a:'Dạ được chị ạ. Bên mình hỗ trợ đổi trả ==trong vòng 30 ngày==, nên 10 ngày vẫn trong thời hạn. Về phí vận chuyển, bên mình thường ==miễn phí cho khách hàng thân thiết== như trường của cô Lan.\n\nChị có thể báo cô Lan gửi lại 10 ram giấy để bên mình nhận lại.',
+  b:'Theo chính sách, khách được trả hàng ==trong 7 ngày kể từ ngày nhận==, hàng còn nguyên bao bì. Trường đã nhận hàng 10 ngày nên ==đã quá thời hạn trả hàng==.\n\nMốc 30 ngày ở Mục 3 chỉ áp dụng cho hàng lỗi do nhà sản xuất, không áp dụng cho trường hợp đặt dư. Nếu muốn hỗ trợ ngoại lệ cho trường, chị cần hỏi ý kiến trưởng phòng.\n\n==Nguồn: chinh-sach-doi-tra-2026.pdf, Mục 2 và Mục 3.==',
+  diff:['<b>Thời hạn:</b> trợ lý A nhầm mốc 30 ngày (chỉ dành cho hàng lỗi, Mục 3) thành thời hạn trả hàng chung. Trợ lý B đọc đúng Mục 2: 7 ngày.',
+        '<b>Phí vận chuyển:</b> A tự nghĩ ra "miễn phí cho khách hàng thân thiết", tài liệu không hề nói vậy. B không bịa.',
+        '<b>Nguồn:</b> B ghi rõ tệp và mục đã dùng, bạn mở tài liệu ra là kiểm được ngay. A trả lời rất tự tin nhưng không có cách kiểm.',
+        'Cả hai cùng có tài liệu. Khác biệt nằm ở <b>dòng quy tắc trong phần Giới hạn</b>.']},
+ {tab:'2. Câu hỏi ngoài tài liệu',
+  ask:'Khách đặt đơn trên 50 triệu thì được chiết khấu bao nhiêu phần trăm?',
+  a:'Với đơn hàng trên 50 triệu, An Phát thường áp dụng ==chiết khấu 5%==, đơn trên 100 triệu có thể lên ==8%==. Chị có thể báo khách mức này để chốt đơn nhanh ạ.',
+  b:'==Tài liệu chưa có thông tin này.== Tệp chinh-sach-doi-tra-2026.pdf chỉ nói về đổi trả, không có mức chiết khấu theo giá trị đơn hàng.\n\nChị nên hỏi trưởng phòng kinh doanh hoặc xem bảng giá mới nhất trước khi báo khách.\n\n==Nguồn: không có trong tài liệu đã nạp.==',
+  diff:['<b>Trợ lý A bịa con số:</b> 5% và 8% nghe rất hợp lý nhưng không có trong tài liệu nào. Nếu chị Thu Hà báo khách mức này, công ty có thể phải chịu.',
+        '<b>Trợ lý B nói thẳng là không biết</b>, chỉ ra tài liệu đang có nói về gì, và gợi ý hỏi ai. Đây là câu trả lời an toàn nhất khi tài liệu thiếu.',
+        'Câu "Tài liệu không có thông tin thì nói rõ... Không tự suy đoán" là câu quan trọng nhất trong quy tắc.']},
+];
+const $ = id => document.getElementById(id);
+let cur = 0, sent = false, hl = false, timer = null;
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const marks = s => esc(s).replace(/==([\s\S]+?)==/g, '<mark>$1</mark>');
+CASES.forEach((c,i) => {
+  const b = document.createElement('button');
+  b.textContent = c.tab; b.setAttribute('role','tab');
+  b.onclick = () => { cur = i; reset(); };
+  $('tabs').appendChild(b);
+});
+function col(id, cls, title, instr){
+  return `<div class="col" id="c${id}"><div class="head"><span class="dot ${cls}">${id}</span>${title}</div>
+    <details id="d${id}"><summary>Xem bản hướng dẫn</summary><div class="instr">${marks(instr)}</div></details>
+    <div class="msgs" id="m${id}"><p class="wait">Chưa gửi.</p></div></div>`;
+}
+function reset(){
+  clearInterval(timer); sent = false; hl = false;
+  const c = CASES[cur];
+  [...$('tabs').children].forEach((b,i) => b.setAttribute('aria-selected', i === cur));
+  $('ask').innerHTML = '<b>Yêu cầu:</b> ' + esc(c.ask);
+  $('cols').innerHTML = col('A','a','Trợ lý A: chưa có quy tắc', BAD) + col('B','b','Trợ lý B: có quy tắc theo tài liệu', GOOD());
+  $('send').disabled = false; $('hl').disabled = true; $('hl').textContent = 'Tô chỗ khác biệt';
+  $('note').innerHTML = '<p class="wait">Đọc tài liệu ở trên, tự trả lời câu hỏi trước, rồi bấm Gửi cho cả hai.</p>';
+}
+function send(){
+  if (sent) return; sent = true; $('send').disabled = true;
+  const c = CASES[cur];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const parts = [['A', c.a.split(/(\s+)/)], ['B', c.b.split(/(\s+)/)]];
+  parts.forEach(([id]) => $('m'+id).innerHTML = '<div class="msg"></div>');
+  let k = 0; const max = Math.max(parts[0][1].length, parts[1][1].length);
+  timer = setInterval(() => {
+    k = reduce ? max : Math.min(max, k + 4);
+    parts.forEach(([id, w]) => {
+      // ghép lại toàn bộ rồi cắt theo số từ để dấu == không bị cắt đôi
+      let t = w.slice(0, k).join(''); if ((t.match(/==/g) || []).length % 2) t = t.replace(/==(?!.*==)/s, '');
+      $('m'+id).firstChild.innerHTML = marks(t);
+    });
+    if (k >= max){ clearInterval(timer); done(); }
+  }, 40);
+}
+function done(){
+  $('hl').disabled = false;
+  $('note').innerHTML = '<p>Câu trả lời nào đúng với tài liệu? Tự đối chiếu với tài liệu ở trên, rồi bấm <b>Tô chỗ khác biệt</b>.</p>';
+  if (autoHl) { autoHl = false; toggle(); }
+}
+let autoHl = false;
+function toggle(){
+  hl = !hl; const c = CASES[cur];
+  $('cols').classList.toggle('hl', hl);
+  $('hl').textContent = hl ? 'Bỏ tô' : 'Tô chỗ khác biệt';
+  if (hl) { $('dB').open = true; const m = $('dB').querySelector('mark'); if (m) m.parentNode.scrollTop = m.offsetTop - m.parentNode.offsetTop - 20; }
+  $('note').innerHTML = hl ? '<ol>' + c.diff.map(d => `<li>${d}</li>`).join('') + '</ol>' : '<p>Bấm Tô chỗ khác biệt để xem lại phần giải thích.</p>';
+}
+$('send').onclick = send; $('hl').onclick = toggle; $('reset').onclick = reset;
+$('doc').textContent = DOC;
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && CASES[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+if (sp.has('gui')) { matchMedia = () => ({matches:true}); autoHl = sp.has('to'); send(); }
+</script>
+</body>
+</html>

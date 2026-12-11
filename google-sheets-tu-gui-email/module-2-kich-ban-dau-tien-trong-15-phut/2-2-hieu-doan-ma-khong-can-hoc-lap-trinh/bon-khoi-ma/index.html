@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Đọc đoạn mã nhắc việc theo bốn khối</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --hl:#fff4c2; --hl-bar:#e0a800;
+    --code-bg:#f8fafc; --com:#6b7280; --str:#047857; --kw:#7c3aed;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --hl:#3d3410; --hl-bar:#e0b400;
+      --code-bg:#11151c; --com:#8b95a5; --str:#6ee7b7; --kw:#c4b5fd;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1.45fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .code{position:relative;background:var(--code-bg);border:1px solid var(--line);border-radius:10px;height:520px;overflow:auto;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:6px 0}
+  .ln{display:flex;white-space:pre;padding:0 8px 0 0;border-left:3px solid transparent;opacity:.55;transition:background .2s,opacity .2s}
+  .ln .n{width:30px;text-align:right;color:var(--muted);padding-right:8px;flex:none;user-select:none}
+  .code.all .ln{opacity:1}
+  .ln.on{background:var(--hl);border-left-color:var(--hl-bar);opacity:1}
+  .com{color:var(--com)} .str{color:var(--str)} .kw{color:var(--kw)}
+  .side{display:flex;flex-direction:column;gap:8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .steps{display:flex;flex-wrap:wrap;gap:4px}
+  .steps button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:3px 9px;cursor:pointer;min-height:32px}
+  .steps button[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .t{font-weight:700;font-size:15px;margin:0 0 6px}
+  .x{font-size:14px;margin:0}
+  .bar{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .cnt{color:var(--muted);font-size:13px;align-self:center;margin-left:auto}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .code{height:300px}
+    .side{order:-1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm <b>Bước tiếp</b> (hoặc phím →) để tô sáng lần lượt phần cấu hình và bốn khối của đoạn mã nhắc việc. <span class="tag">Đoạn mã mẫu của khoá học</span></p>
+  <div class="grid">
+    <div class="code" id="code" tabindex="0" aria-label="Đoạn mã nhắc việc"></div>
+    <div class="side">
+      <div class="card"><div class="steps" id="steps"></div></div>
+      <div class="card" aria-live="polite"><p class="t" id="t"></p><p class="x" id="x"></p></div>
+      <div class="bar">
+        <button class="btn sec" id="prev">← Lùi lại</button>
+        <button class="btn" id="next">Bước tiếp →</button>
+        <button class="btn sec" id="reset">Làm lại</button>
+        <span class="cnt" id="cnt"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const LINES = ["// Kịch bản nhắc việc cơ bản (khoá B04, Module 2)", "// Đọc trang \"Theo dõi việc\", gửi thư nhắc những việc", "// chưa xong, sắp tới hạn hoặc đã quá hạn.", "", "// ===== CẤU HÌNH: chỉ cần sửa ở đây =====", "const TEN_TRANG = 'Theo dõi việc';", "const CHAY_THU = true; // true: mọi thư gửi về bạn", "const NHAC_TRUOC = 3;  // nhắc khi còn <= 3 ngày", "", "function nhacViec() {", "  // ----- KHỐI 1: LẤY DỮ LIỆU -----", "  const trang = SpreadsheetApp.getActiveSpreadsheet()", "    .getSheetByName(TEN_TRANG);", "  const duLieu = trang.getDataRange().getValues();", "  const tieuDe = duLieu[0];", "  const timCot = (ten) => {", "    const so = tieuDe.indexOf(ten);", "    if (so === -1) {", "      throw new Error('Không thấy cột \"' + ten + '\"');", "    }", "    return so;", "  };", "  const cot = {", "    viec: timCot('Việc'),", "    nguoi: timCot('Người phụ trách'),", "    email: timCot('Email'),", "    han: timCot('Hạn'),", "    trangThai: timCot('Trạng thái'),", "    daNhac: timCot('Đã nhắc')", "  };", "  const homNay = new Date();", "  homNay.setHours(0, 0, 0, 0);", "  const emailCuaBan = Session.getActiveUser().getEmail();", "  let soThu = 0;", "", "  for (let i = 1; i < duLieu.length; i++) {", "    const dong = duLieu[i];", "", "    // ----- KHỐI 2: LỌC DÒNG CẦN NHẮC -----", "    if (dong[cot.trangThai] === 'Xong') continue;", "    if (dong[cot.daNhac] !== '') continue;", "    const han = dong[cot.han];", "    if (!dong[cot.email] || !(han instanceof Date)) {", "      continue;", "    }", "    const conLai = Math.round(", "      (han - homNay) / (24 * 60 * 60 * 1000));", "    if (conLai > NHAC_TRUOC) continue;", "", "    // ----- KHỐI 3: SOẠN NỘI DUNG THƯ -----", "    const ngayHan = Utilities.formatDate(", "      han, 'GMT+7', 'dd/MM/yyyy');", "    const tinhTrang = conLai >= 0", "      ? 'còn ' + conLai + ' ngày'", "      : 'đã quá hạn ' + (-conLai) + ' ngày';", "    let tieuDeThu = 'Nhắc việc: ' + dong[cot.viec];", "    const noiDung =", "      'Chào ' + dong[cot.nguoi] + ',\\n\\n' +", "      'Việc \"' + dong[cot.viec] + '\" có hạn ' +", "      ngayHan + ' (' + tinhTrang + ').\\n' +", "      'Xong việc, bạn ghi \"Xong\" vào cột Trạng thái ' +", "      'trong bảng \"Theo dõi việc\" giúp mình nhé.\\n\\n' +", "      'Thư tự động từ bảng \"Theo dõi việc\".';", "", "    // ----- KHỐI 4: GỬI THƯ VÀ ĐÁNH DẤU -----", "    let nguoiNhan = dong[cot.email];", "    if (CHAY_THU) {", "      nguoiNhan = emailCuaBan;", "      tieuDeThu = '[CHẠY THỬ] ' + tieuDeThu;", "    }", "    MailApp.sendEmail(nguoiNhan, tieuDeThu, noiDung);", "    if (!CHAY_THU) {", "      trang.getRange(i + 1, cot.daNhac + 1)", "        .setValue(new Date());", "    }", "    soThu++;", "    Logger.log('Đã gửi dòng ' + (i + 1) + ' tới ' +", "      nguoiNhan + ': ' + tieuDeThu);", "  }", "  Logger.log('Xong. Số thư đã gửi: ' + soThu +", "    (CHAY_THU ? ' (chạy thử, chưa đánh dấu)' : ''));", "}"];
+const STEPS = [{"t": "Toàn cảnh", "r": [], "x": "Đoạn mã có một phần cấu hình ở đầu và một hàm tên nhacViec. Bên trong hàm là bốn khối, mỗi khối mở đầu bằng dòng chú thích \"// ----- KHỐI ...\". Bấm Bước tiếp để đi qua từng phần."}, {"t": "Phần cấu hình", "r": [[5, 8]], "x": "Ba giá trị bạn được sửa thoải mái: tên trang tính, công tắc chạy thử, số ngày nhắc trước hạn. Chữ trong dấu nháy sửa được, nhớ giữ nguyên hai dấu nháy. Dòng bắt đầu bằng // là chú thích, máy bỏ qua."}, {"t": "Khối 1: lấy dữ liệu", "r": [[11, 34]], "x": "Mở trang tính theo tên TEN_TRANG, đọc cả bảng một lần, tìm vị trí từng cột theo tên tiêu đề. Không thấy cột nào thì dừng và báo \"Không thấy cột ...\". Cuối khối: ghi nhớ ngày hôm nay và email của bạn."}, {"t": "Khối 2: lọc dòng cần nhắc", "r": [[36, 37], [39, 48]], "x": "Dòng for đi qua từng dòng của bảng, bắt đầu từ dòng 2. Bốn câu hỏi: đã Xong? đã nhắc? thiếu email hoặc ô Hạn không phải ngày? còn hơn NHAC_TRUOC ngày? Chỉ cần một câu \"có\", lệnh continue bỏ qua dòng này."}, {"t": "Khối 3: soạn nội dung thư", "r": [[50, 63]], "x": "Đổi ngày hạn sang dạng ngày/tháng/năm, viết \"còn N ngày\" hoặc \"đã quá hạn N ngày\", rồi ghép tiêu đề và thân thư. Dấu + nối các mảnh chữ, \\n là xuống dòng. Muốn đổi câu chữ trong thư: sửa ở đây."}, {"t": "Khối 4: gửi thư và đánh dấu", "r": [[65, 81]], "x": "Nếu CHAY_THU bật: người nhận đổi thành bạn, tiêu đề thêm \"[CHẠY THỬ]\". MailApp.sendEmail gửi thư. Chỉ khi chạy thật mới ghi ngày giờ vào ô \"Đã nhắc\". Logger.log ghi một dòng vào nhật ký thực thi."}];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function hi(line){
+  // tô màu đơn giản: chú thích, chuỗi, từ khoá
+  const ci = line.indexOf('//');
+  let code = line, com = '';
+  if (ci >= 0 && !/'[^']*\/\/[^']*'/.test(line)) { code = line.slice(0, ci); com = line.slice(ci); }
+  let h = esc(code).replace(/('[^']*'|"[^"]*")/g, '<span class="str">$1</span>')
+    .replace(/\b(const|let|function|for|if|continue|return|throw|new|true|false)\b(?![^<]*<\/span>)/g, '<span class="kw">$1</span>');
+  return h + (com ? '<span class="com">' + esc(com) + '</span>' : '');
+}
+$('code').innerHTML = LINES.map((l, i) => `<div class="ln" data-i="${i+1}"><span class="n">${i+1}</span><span>${hi(l) || ' '}</span></div>`).join('');
+STEPS.forEach((s, i) => { const b = document.createElement('button'); b.textContent = i === 0 ? 'Toàn cảnh' : s.t.split(':')[0]; b.onclick = () => go(i); $('steps').appendChild(b); });
+let cur = 0, first0 = true;
+function go(i){
+  cur = Math.max(0, Math.min(STEPS.length - 1, i));
+  const s = STEPS[cur];
+  const on = new Set(); s.r.forEach(([a, b]) => { for (let k = a; k <= b; k++) on.add(k); });
+  $('code').classList.toggle('all', s.r.length === 0);
+  let first = null;
+  [...$('code').children].forEach(el => { const k = +el.dataset.i; const v = on.has(k); el.classList.toggle('on', v); if (v && first === null) first = el; });
+  if (first) $('code').scrollTo({ top: first.offsetTop - 12, behavior: (first0 || matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth' });
+  else $('code').scrollTo({ top: 0 });
+  $('t').textContent = s.t; $('x').textContent = s.x;
+  [...$('steps').children].forEach((b, k) => b.setAttribute('aria-current', k === cur));
+  $('prev').disabled = cur === 0; $('next').disabled = cur === STEPS.length - 1;
+  $('cnt').textContent = `Bước ${cur}/${STEPS.length - 1}`;
+  first0 = false;
+}
+$('next').onclick = () => go(cur + 1); $('prev').onclick = () => go(cur - 1); $('reset').onclick = () => go(0);
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });
+const sp = new URLSearchParams(location.search);
+go(+(sp.get('buoc') || 0));
+</script>
+</body>
+</html>

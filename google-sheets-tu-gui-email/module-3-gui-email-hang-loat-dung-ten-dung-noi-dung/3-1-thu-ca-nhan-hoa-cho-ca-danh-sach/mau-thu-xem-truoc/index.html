@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng xem trước mẫu thư có chỗ trống ghép với danh sách</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7;
+    --bad:#b91c1c; --bad-soft:#fee2e2; --con:#111827; --con-text:#e5e7eb; --con-muted:#9ca3af;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b;
+      --bad:#f87171; --bad-soft:#3b1515; --con:#05070b; --con-text:#e5e7eb; --con-muted:#9ca3af;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
+  select,input[type=text],textarea{font:inherit;font-size:14px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  select{min-height:38px}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn.sm{min-height:30px;padding:2px 8px;font-size:12.5px;font-weight:500}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .h{font-weight:700;font-size:13.5px;margin:0 0 6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .tbl{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:2px 5px;text-align:left;white-space:nowrap}
+  th{background:var(--bg);font-weight:600}
+  .b{display:inline-block;border-radius:6px;padding:0 6px;font-weight:600;font-size:12px}
+  .b.send{background:var(--ok-soft);color:var(--ok)}
+  .b.skip{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+  td.new{background:var(--warn-soft);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .grid>*{min-width:0}
+  .empty{color:var(--muted);font-size:13px}
+  .note{font-size:13.5px;margin-top:8px;min-height:22px}
+  .err{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:6px 8px;font-size:13px;margin-top:6px}
+  .okm{background:var(--ok-soft);color:var(--ok);border-radius:8px;padding:6px 8px;font-size:13px;margin-top:6px}
+  .ph{background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 3px;font-weight:600}
+  .ph.bad{background:var(--bad-soft);color:var(--bad)}
+
+  .ed{display:flex;flex-direction:column;gap:6px}
+  .ed label{font-size:12.5px;color:var(--muted)}
+  .ed textarea{width:100%;height:190px;resize:vertical;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .ed input{width:100%;font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .chips{display:flex;flex-wrap:wrap;gap:4px}
+  .mail{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13.5px;background:var(--card)}
+  .mail .to{color:var(--muted);font-size:12px}
+  .mail .sub{font-weight:700;margin:2px 0 6px}
+  .mail .body{white-space:pre-wrap;border-top:1px dashed var(--line);padding-top:6px}
+  .mail .v{background:var(--warn-soft);border-radius:3px}
+  tr.sel td{background:var(--accent-soft)}
+  tr.pick{cursor:pointer}
+  @media (max-width:640px){ .grid{grid-template-columns:1fr} .ed textarea{height:150px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Sửa mẫu thư bên trái, bấm một dòng trong danh sách để xem thư của người đó. Chỗ trống <span class="ph">{{...}}</span> phải trùng tên cột từng chữ. <span class="tag">Mô phỏng, dữ liệu giả lập</span></p>
+  <div class="card tbl"><p class="h">Trang "Danh sách" (bấm một dòng để xem thư)</p><table id="tbl"></table></div>
+  <div class="grid">
+    <div class="card ed">
+      <p class="h">Trang "Mẫu thư" <button class="btn sec sm" id="reset">Dùng lại mẫu</button></p>
+      <label for="sub">Ô B1: tiêu đề</label>
+      <input type="text" id="sub">
+      <label for="body">Ô B2: nội dung</label>
+      <textarea id="body"></textarea>
+      <div class="chips" id="chips" aria-label="Chèn chỗ trống"></div>
+    </div>
+    <div>
+      <p class="h">Thư sẽ gửi cho <span id="who"></span></p>
+      <div id="out"></div>
+    </div>
+  </div>
+</div>
+<script>
+// Cách điền chỗ trống giống hệt gui-thu-hang-loat.gs của khoá học (KHỐI 1).
+const HEAD = ['Tên','Email','Phòng','Ngày khám','Ca','Hạn','Đã gửi'];
+const ROWS = [
+  ['Lê Thu Trang','trang.le@saomai.example','Hành chính – Nhân sự','2026-12-21','sáng','2026-12-17',''],
+  ['Phạm Văn Hùng','hung.pham@saomai.example','Kinh doanh','2026-12-21','chiều','2026-12-17',''],
+  ['Đỗ Thị Hạnh','hanh.do@saomai.example','Kế toán','2026-12-22','sáng','2026-12-18',''],
+  ['Trần Quốc Bảo','bao.tran@saomai.example','Kỹ thuật','2026-12-22','chiều','2026-12-18',''],
+  ['Vũ Mai Anh','maianh.vu@saomai.example','Kinh doanh','2026-12-23','sáng','2026-12-19',''],
+  ['Bùi Thanh Tùng','','Kỹ thuật','2026-12-23','chiều','2026-12-19',''],
+];
+const SUB0 = 'Lịch khám sức khoẻ của bạn: ngày {{Ngày khám}}';
+const BODY0 = 'Chào {{Tên}},\n\nPhòng Hành chính – Nhân sự gửi bạn lịch khám sức khoẻ định kỳ năm 2026:\n- Ngày khám: {{Ngày khám}}, ca {{Ca}}\n- Địa điểm: tầng 3, toà nhà Sao Mai\n\nNếu cần đổi ngày, bạn trả lời thư này trước {{Hạn}}.\n\nCảm ơn bạn,\nMinh Quân – Phòng HC-NS';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isDate = j => j === 3 || j === 5;
+const fmt = s => { const [y,m,d] = s.split('-'); return d + '/' + m + '/' + y; };
+const val = (r, j) => isDate(j) && r[j] ? fmt(r[j]) : String(r[j]);
+let sel = 0, lastFocus = 'body';
+function draw(){
+  let h = '<tr><th>Dòng</th>' + HEAD.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr>';
+  ROWS.forEach((r,i) => { h += `<tr class="pick ${i===sel?'sel':''}" data-i="${i}" tabindex="0"><td>${i+2}</td>` + r.map((v,j) => '<td>' + esc(val(r,j)) + '</td>').join('') + '</tr>'; });
+  $('tbl').innerHTML = h;
+  $('tbl').querySelectorAll('tr.pick').forEach(tr => {
+    const go = () => { sel = +tr.dataset.i; draw(); };
+    tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
+  preview();
+}
+function fill(text, r, mark){
+  // Tách chữ thường và chỗ trống, điền giá trị theo tên cột
+  return text.split(/({{[^}]+}})/g).map(part => {
+    const m = part.match(/^{{([^}]+)}}$/);
+    if (!m) return esc(part);
+    const j = HEAD.indexOf(m[1]);
+    return mark ? '<span class="v">' + esc(val(r, j)) + '</span>' : esc(val(r, j));
+  }).join('');
+}
+function preview(){
+  const sub = $('sub').value, body = $('body').value;
+  const r = ROWS[sel];
+  $('who').textContent = r[0] + ' (dòng ' + (sel+2) + ')';
+  const all = (sub + body).match(/{{[^}]+}}/g) || [];
+  const bad = all.filter(c => HEAD.indexOf(c.slice(2,-2)) === -1);
+  let h = '';
+  if (bad.length){
+    h += '<div class="err"><b>Kịch bản dừng ngay, không gửi thư nào.</b><br>Lỗi: Chỗ trống ' + esc(bad[0]) + ' không khớp tên cột nào' +
+      (bad.length > 1 ? '<br>Sửa xong chỗ này, kịch bản còn báo tiếp: ' + bad.slice(1).map(esc).join(', ') : '') +
+      '<br><span style="color:var(--muted)">Tên cột đang có: ' + HEAD.map(esc).join(', ') + '</span></div>';
+  } else if (!r[1]){
+    h += '<div class="err">Dòng ' + (sel+2) + ' không có Email: kịch bản bỏ qua dòng này, không gửi.</div>';
+  } else {
+    h += `<div class="mail"><div class="to">Tới: ${esc(r[1])}</div><div class="sub">${fill(sub, r, true)}</div><div class="body">${fill(body, r, true)}</div></div>`;
+    h += '<div class="okm">Mọi chỗ trống đều khớp tên cột (' + all.length + ' chỗ). Phần tô vàng là giá trị lấy từ dòng ' + (sel+2) + '.</div>';
+  }
+  $('out').innerHTML = h;
+}
+function chips(){
+  $('chips').innerHTML = '<span class="empty" style="align-self:center">Chèn:</span>' + HEAD.filter(c => c !== 'Email' && c !== 'Đã gửi').map(c => `<button class="btn sec sm" data-c="${esc(c)}">{{${esc(c)}}}</button>`).join('');
+  $('chips').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const el = $(lastFocus), t = '{{' + b.dataset.c + '}}';
+    const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? el.value.length;
+    el.value = el.value.slice(0, s) + t + el.value.slice(e);
+    el.focus(); el.selectionStart = el.selectionEnd = s + t.length; preview();
+  });
+}
+function reset(){ $('sub').value = SUB0; $('body').value = BODY0; preview(); }
+['sub','body'].forEach(id => { $(id).addEventListener('input', preview); $(id).addEventListener('focus', () => lastFocus = id); });
+$('reset').onclick = reset;
+const sp = new URLSearchParams(location.search);
+$('sub').value = SUB0; $('body').value = BODY0;
+if (sp.get('sai')) $('body').value = BODY0.replace('{{Tên}}', '{{' + sp.get('sai') + '}}');
+if (sp.get('dong')) sel = Math.max(0, Math.min(ROWS.length-1, +sp.get('dong') - 2));
+chips(); draw();
+</script>
+</body>
+</html>

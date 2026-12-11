@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Một tuần nhắc việc: làm tay và để bảng tính tự nhắc</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309; --warn-soft:#fef3c7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3b1414; --warn:#fbbf24; --warn-soft:#3a2e0b;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .day{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:9px;padding:5px 12px;min-height:38px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .day[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .day[aria-selected="true"]{color:#0f1218} }
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;height:330px}
+  .card.man{border-top:4px solid var(--bad)}
+  .card.auto{border-top:4px solid var(--ok)}
+  .h{font-weight:700;font-size:15px;margin:0;display:flex;justify-content:space-between;gap:8px}
+  .h .m{font-variant-numeric:tabular-nums}
+  .man .h .m{color:var(--bad)} .auto .h .m{color:var(--ok)}
+  .list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px}
+  .it{display:flex;gap:8px;align-items:flex-start;font-size:14px;border-bottom:1px dashed var(--line);padding-bottom:4px}
+  .it .t{flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12.5px;min-width:52px;padding-top:1px}
+  .it .x{flex:1}
+  .it .mm{flex:none;font-weight:600;font-variant-numeric:tabular-nums;font-size:13px}
+  .note{border-radius:8px;padding:5px 8px;font-size:13.5px}
+  .note.bad{background:var(--bad-soft)} .note.ok{background:var(--ok-soft)} .note.warn{background:var(--warn-soft)}
+  .bars{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+  .bar{display:grid;grid-template-columns:120px 1fr 64px;gap:8px;align-items:center;font-size:13.5px}
+  .bar .tr{height:16px;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .bar .fi{height:100%;border-radius:8px;transition:width .4s}
+  .bar .v{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+  .foot{margin-top:8px;font-size:13.5px;color:var(--muted)}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .card{height:auto}
+    .list{max-height:220px}
+    .bar{grid-template-columns:96px 1fr 56px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn một ngày để so sánh việc anh Minh Quân phải làm. Chọn <b>Cả tuần</b> để xem tổng thời gian. <span class="tag">Giao diện mô phỏng, số phút là ước tính giả lập</span></p>
+  <div class="days" role="tablist" id="days"></div>
+  <div class="grid">
+    <div class="card man"><p class="h"><span>Nhắc tay</span><span class="m" id="mMan"></span></p><div class="list" id="lMan"></div></div>
+    <div class="card auto"><p class="h"><span>Bảng tính tự nhắc</span><span class="m" id="mAuto"></span></p><div class="list" id="lAuto"></div></div>
+  </div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+// Một tuần (14–18/12/2026) của anh Minh Quân, công ty Sao Mai (giả lập). Khoá B04, bài 1.1.
+// Số phút là ước tính minh hoạ, không phải số liệu đo.
+const DAYS = [
+  {k:'T2', d:'Thứ Hai 14/12',
+   man:[['08:00','Mở bảng, dò 12 việc xem việc nào sắp tới hạn',15],['08:15','Soạn và gửi 3 thư nhắc, từng thư một',12],['08:27','Nhắn Zalo thêm cho người chưa đọc thư',5]],
+   auto:[['08:00','Kịch bản tự chạy, gửi 3 thư nhắc đúng người',0],['09:00','Anh Quân xem nhật ký thực thi: 3 thư, không lỗi',3]]},
+  {k:'T3', d:'Thứ Ba 15/12',
+   man:[['08:00','Dò lại bảng',10],['08:10','Gửi 1 thư nhắc việc đã quá hạn',4]],
+   auto:[['08:00','Kịch bản gửi 1 thư nhắc việc quá hạn',0],['09:00','Xem nhật ký thực thi',2]]},
+  {k:'T4', d:'Thứ Tư 16/12',
+   man:[['08:00','Dò lại bảng',10],['08:10','Gửi 2 thư nhắc',8],['10:30','Một người hỏi lại vì thư ghi nhầm ngày hạn, gửi thư đính chính',6]],
+   auto:[['08:00','Kịch bản gửi 2 thư, ngày hạn lấy thẳng từ bảng',0],['09:00','Xem nhật ký thực thi',2]]},
+  {k:'T5', d:'Thứ Năm 17/12', off:true,
+   man:[['cả ngày','Anh Quân nghỉ phép, không ai nhắc',0]],
+   manNote:['bad','2 việc có hạn hôm nay không được nhắc và bị trễ.'],
+   auto:[['08:00','Kịch bản vẫn chạy trên máy chủ của Google, gửi 2 thư',0]],
+   autoNote:['ok','Anh Quân nghỉ nhưng việc nhắc không bị gián đoạn.']},
+  {k:'T6', d:'Thứ Sáu 18/12',
+   man:[['08:00','Dò bảng, nhắc bù 2 việc trễ hôm qua',14],['08:14','Gửi 2 thư nhắc mới',8],['16:00','Đếm việc xong, việc trễ, viết thư tổng hợp gửi chị Thanh Hương',20]],
+   auto:[['08:00','Kịch bản gửi 2 thư nhắc',0],['08:01','Kịch bản gửi thư tổng hợp cho chị Thanh Hương (Module 4)',0],['09:00','Xem nhật ký thực thi',3]]},
+];
+const $ = id => document.getElementById(id);
+const sum = a => a.reduce((s,x) => s + x[2], 0);
+const fmt = m => m >= 60 ? Math.floor(m/60) + ' giờ ' + (m%60 ? (m%60) + ' phút' : '') : m + ' phút';
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const tabs = DAYS.map(d => d.k).concat(['Cả tuần']);
+let cur = 0;
+tabs.forEach((t,i) => {
+  const b = document.createElement('button');
+  b.className = 'day'; b.textContent = t; b.setAttribute('role','tab');
+  b.onclick = () => show(i);
+  $('days').appendChild(b);
+});
+function items(list, note){
+  let h = list.map(([t,x,m]) => `<div class="it"><span class="t">${t}</span><span class="x">${esc(x)}</span><span class="mm">${m ? m + "'" : '0'}</span></div>`).join('');
+  if (note) h += `<div class="note ${note[0]}">${esc(note[1])}</div>`;
+  return h;
+}
+function show(i){
+  cur = i;
+  [...$('days').children].forEach((b,j) => b.setAttribute('aria-selected', j === i));
+  if (i < DAYS.length){
+    const d = DAYS[i];
+    $('mMan').textContent = fmt(sum(d.man)); $('mAuto').textContent = fmt(sum(d.auto));
+    $('lMan').innerHTML = `<div class="it"><b>${d.d}</b></div>` + items(d.man, d.manNote);
+    $('lAuto').innerHTML = `<div class="it"><b>${d.d}</b></div>` + items(d.auto, d.autoNote);
+    $('foot').textContent = 'Bấm ← → để chuyển ngày.';
+  } else {
+    const tm = DAYS.reduce((s,d) => s + sum(d.man), 0), ta = DAYS.reduce((s,d) => s + sum(d.auto), 0);
+    $('mMan').textContent = fmt(tm); $('mAuto').textContent = fmt(ta);
+    const bars = (key, color) => DAYS.map(d => { const v = sum(d[key]); return `<div class="bar"><span>${d.d}</span><span class="tr"><span class="fi" style="display:block;width:${Math.max(v/tm*100*2.2, v ? 4 : 0)}%;background:${color}"></span></span><span class="v">${v}'</span></div>`; }).join('');
+    $('lMan').innerHTML = `<div class="bars">${bars('man','var(--bad)')}</div><div class="note bad">Cộng cả tuần khoảng ${fmt(tm)}, chưa kể 2 việc bị trễ hôm anh nghỉ phép và một lần gửi nhầm ngày.</div>`;
+    $('lAuto').innerHTML = `<div class="bars">${bars('auto','var(--ok)')}</div><div class="note ok">Cộng cả tuần khoảng ${ta} phút, chủ yếu là đọc nhật ký. Quy tắc nhắc áp dụng giống nhau mọi ngày.</div><div class="note warn">Chưa tính thời gian dựng kịch bản một lần (chính là phần bạn học trong khoá này).</div>`;
+    $('foot').textContent = 'Số phút là ước tính của anh Quân cho phòng mình, chỉ để minh hoạ. Hãy ước tính cho việc của bạn.';
+  }
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') show(Math.min(cur + 1, tabs.length - 1));
+  if (e.key === 'ArrowLeft') show(Math.max(cur - 1, 0));
+});
+const q = new URLSearchParams(location.search).get('ngay');
+show(q ? Math.min(Math.max(parseInt(q,10) - 1 || 0, 0), tabs.length - 1) : 0);
+</script>
+</body>
+</html>
