@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Quy trình hộp thư mỗi sáng: bộ lọc, hỏi Gemini, mẫu thư, bảng việc</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --paper:#fffdf8; --mark:#fff1b8; --mark-bar:#e0a800;
+    --a:#7c3aed; --a-soft:#ede9fe;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --paper:#1b1f27; --mark:#4a3d0e; --mark-bar:#e0b400;
+      --a:#b197fc; --a-soft:#2a2140;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .flow{display:flex;align-items:stretch;gap:4px;margin-bottom:8px}
+  .node{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 6px;text-align:center;font-size:12.5px;line-height:1.3;transition:all .2s}
+  .node .ic{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .node.bot{border-style:solid;border-width:2px;border-color:var(--a-soft)}
+  .node.bot .ic{color:var(--a)}
+  .node.me{border-style:dashed}
+  .node.done{opacity:.75}
+  .node.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent);opacity:1}
+  .node.bot.on{border-color:var(--a);background:var(--a-soft);box-shadow:0 0 0 2px var(--a)}
+  .arr{align-self:center;color:var(--muted);font-weight:700;flex:none}
+  .stage{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .stage>*{min-width:0}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;height:340px;display:flex;flex-direction:column}
+  .box h3{margin:0 0 6px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+  .box h3 .who{font-size:12px;font-weight:600;border-radius:999px;padding:0 8px;background:var(--accent-soft);color:var(--accent)}
+  .box h3 .who.a{background:var(--a-soft);color:var(--a)}
+  .data{flex:1;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;line-height:1.5}
+  .data.empty{color:var(--muted);display:grid;place-items:center;text-align:center;white-space:normal}
+  .data table{border-collapse:collapse;width:100%;font-size:13px;white-space:normal;margin:2px 0 6px}
+  .data th,.data td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top}
+  .data th{background:var(--accent-soft)}
+  .data mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar);padding:0 2px}
+  .data .fix{background:var(--ok-soft);color:var(--ok);font-weight:700;border-radius:3px;padding:0 3px}
+  .data b.h{color:var(--accent)}
+  .data .lb{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;background:var(--a-soft);color:var(--a)}
+  .data .ad{color:var(--muted);text-decoration:line-through}
+  .explain{margin:8px 0 0;font-size:14px;min-height:44px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:6px 10px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .step{margin-left:auto;font-size:13px;color:var(--muted)}
+  @media (max-width:640px){
+    .flow{flex-wrap:wrap}
+    .node{flex:1 1 40%}
+    .arr{display:none}
+    .stage{grid-template-columns:1fr}
+    .box{height:250px}
+    .step{margin-left:0;width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm <b>Bước tiếp</b> để xem 30 thư sáng thứ Sáu 11/12 đi qua quy trình 3 bước: hỏi hộp thư, trả lời thư gấp, gom việc vào bảng. <span class="tag">Giao diện mô phỏng, câu trả lời là ví dụ</span></p>
+  <div class="flow" id="flow" aria-hidden="true"></div>
+  <div class="stage">
+    <div class="box"><h3>Đầu vào <span class="who" id="inWho"></span></h3><div class="data" id="inData"></div></div>
+    <div class="box"><h3>Đầu ra <span class="who" id="outWho"></span></h3><div class="data" id="outData" aria-live="polite"></div></div>
+  </div>
+  <p class="explain" id="explain" aria-live="polite"></p>
+  <div class="btns">
+    <button class="btn sec" id="back">← Lùi lại</button>
+    <button class="btn" id="next">Bước tiếp →</button>
+    <button class="btn sec" id="all">Chạy hết</button>
+    <button class="btn sec" id="reset">Làm lại</button>
+    <button class="btn sec" id="copy">Sao chép câu hỏi mẫu</button>
+    <span class="step" id="stepNo"></span>
+  </div>
+</div>
+<script>
+// Hộp thư luyện tập Phần C của bộ khởi đầu khoá B11 (CodeGym giả định). Câu trả lời của Gemini là ví dụ viết sẵn, cần thay bằng kết quả chạy thật.
+const NODES = [
+  {k:'in', ic:'Dữ liệu', t:'Hộp thư 30 thư'},
+  {k:'f', ic:'Tự động', t:'Bộ lọc gắn nhãn'},
+  {k:'q', ic:'Bước 1', t:'Hỏi hộp thư', bot:true},
+  {k:'r', ic:'Bước 2', t:'Trả lời bằng mẫu thư', bot:true},
+  {k:'me', ic:'Bạn', t:'Kiểm trước khi gửi', me:true},
+  {k:'t', ic:'Bước 3', t:'Gom việc vào bảng', bot:true},
+];
+const INBOX = `Chưa đọc: 30 thư (7–11/12/2026)
+- Đăng ký lớp Excel ứng dụng cho văn phòng tháng 1
+- Hoá đơn điện tử cước Internet tháng 11/2026
+- Ưu đãi cuối năm: giảm 30% phần mềm kế toán đám mây
+- Mời họp: Khảo sát địa điểm hội thảo 18/3/2027
+- Đăng ký học Chăm sóc khách hàng chuyên nghiệp – Hải Âu
+- Flash sale ghế công thái học chỉ hôm nay
+- Hỏi giá màn hình tương tác cho phòng họp
+- Nhắc gửi báo cáo doanh thu tháng 11 cho kế toán
+- Chưa nhận được chứng nhận khoá Chăm sóc khách hàng
+- … và 21 thư khác`;
+const FILTERED = `<span class="lb">Quảng cáo</span> 4 thư, bỏ qua hộp thư đến
+<span class="lb">Đăng ký khoá</span> 10 thư
+<span class="lb">Hoá đơn</span> 3 thư
+
+Hộp thư đến còn 26 thư, 13 thư đã có nhãn.
+<span class="ad">Ưu đãi cuối năm: giảm 30%…</span>
+<span class="ad">Flash sale ghế công thái học…</span>`;
+const QUESTION = 'Trong hộp thư, thư nào có việc phải làm hoặc hạn chót từ hôm nay 11/12 đến hết 18/12/2026? Bỏ qua thư quảng cáo. Với mỗi thư: việc cần làm, hạn (ngày, giờ), người gửi. Dùng ngày ghi trong nội dung thư. Sắp theo hạn, hạn gần nhất lên đầu.';
+const ANSWER = `<b class="h">Hôm nay 11/12</b>
+- 17h: gửi báo cáo doanh thu tháng 11 (chị Ngọc Lan, còn thiếu TP.HCM)
+
+<b class="h">Đến 18/12</b>
+- 15/12: thanh toán in ấn đợt 2, 18.400.000 đ (In ấn Trường Phát)
+- 8h30 thứ Ba 15/12: giao ban dời lịch (chị Thu Hà)
+- 9h00 thứ Tư 16/12: khảo sát Hội trường Sen Vàng (anh Đức Minh)
+- 18/12: đổi mật khẩu, bật xác minh 2 bước (Bộ phận IT)
+- 18/12: phản hồi dự thảo hợp đồng bản 2 (Hoa Sen Xanh)
+
+<span style="color:var(--muted)">Nguồn: 6 thư, bấm từng thẻ thư để mở thư gốc.</span>`;
+const TEMPLATE = `<b class="h">Mẫu thư "Xác nhận đăng ký lớp"</b>
+Chào anh/chị [Tên người gửi],
+
+CodeGym đã nhận đăng ký của [Công ty]: [Số người] học viên, lớp [Mã lớp] – [Tên khoá], khai giảng [Ngày], lịch học [Lịch học].
+Học phí: [Học phí] đ/học viên (đã gồm thuế).
+Anh/chị vui lòng gửi danh sách học viên (họ tên, email, số điện thoại) trước [Hạn] để CodeGym giữ chỗ.
+
+Trân trọng,
+[Chữ ký]`;
+const DRAFT = (fix) => `Chào anh Lộc,
+
+CodeGym đã nhận đăng ký của Logistics Hải Âu: 8 học viên, lớp CSK-DN-01 – Chăm sóc khách hàng chuyên nghiệp, khai giảng 25/1/2027, lịch học ${fix ? '<span class="fix">chiều thứ Hai, Tư (14h00–17h00)</span>' : '<mark>tối thứ Ba, Năm</mark>'}.
+Học phí: 2.100.000 đ/học viên (đã gồm thuế).
+Anh vui lòng gửi danh sách học viên (họ tên, email, số điện thoại) trước <mark>[Hạn – bạn quyết]</mark> để CodeGym giữ chỗ.
+
+Trân trọng,
+Phòng Kinh doanh CodeGym`;
+const TABLE = `<table><tr><th>Việc</th><th>Hạn</th><th>Phụ trách</th><th>Thư</th></tr>
+<tr><td>Gửi báo cáo doanh thu tháng 11</td><td>17h 11/12</td><td>Chi nhánh TP.HCM</td><td>Nhắc gửi báo cáo…</td></tr>
+<tr><td>Thanh toán in ấn đợt 2 (18.400.000 đ)</td><td>15/12</td><td>Kế toán</td><td>Đề nghị thanh toán…</td></tr>
+<tr><td>Dự giao ban (dời lịch)</td><td>8h30 15/12</td><td>Cả phòng</td><td>Dời giao ban…</td></tr>
+<tr><td>Khảo sát Hội trường Sen Vàng</td><td>9h00 16/12</td><td>Anh Đức Minh</td><td>Mời họp: Khảo sát…</td></tr>
+<tr><td>Đổi mật khẩu, bật xác minh 2 bước</td><td>18/12</td><td>Mọi người</td><td>Yêu cầu đổi mật khẩu…</td></tr>
+<tr><td>Phản hồi hợp đồng bản 2</td><td>18/12</td><td>Anh Đức Minh</td><td>Hoa Sen Xanh gửi…</td></tr>
+<tr><td>Trả lời 10 thư đăng ký</td><td>hôm nay</td><td>Bạn</td><td>nhãn Đăng ký khoá</td></tr></table>Bảng mở được trong Sheets, cột cuối có liên kết về thư gốc.`;
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const STEPS = [
+  {on:['in'], inWho:'', inD:esc(INBOX), outWho:'', outD:null,
+   ex:'8h sáng thứ Sáu 11/12: 30 thư chưa đọc, lẫn đăng ký khoá học, hoá đơn, lịch họp, quảng cáo, nhắc việc. Đọc lần lượt từ trên xuống thì dễ sót thư có hạn hôm nay.'},
+  {on:['f'], done:['in'], inWho:'', inD:esc(INBOX), outWho:'Bộ lọc của Gmail', outD:FILTERED,
+   ex:'Phần chạy không cần bạn: ba bộ lọc đã tạo từ trước tự gắn nhãn khi thư đến. Bộ lọc không phải AI, nó làm theo đúng điều kiện bạn đặt (tiêu đề chứa "Đăng ký", "Hoá đơn"…). Bộ lọc mới chỉ áp cho thư đến sau, trừ khi bạn tick ô áp dụng cho thư hiện có.'},
+  {on:['q'], done:['in','f'], inWho:'Bạn hỏi Gemini', inD:esc(QUESTION), outWho:'Gemini trả lời', outA:true, outD:ANSWER,
+   ex:'Bước 1 (khoảng 3 phút): hỏi khung Gemini trong Gmail một câu có phạm vi ngày, việc cần lấy và điều loại trừ. Câu trả lời kèm danh sách thư nguồn: mở 1–2 thư để chắc Gemini không đọc nhầm ngày.'},
+  {on:['r'], done:['in','f','q'], inWho:'Mẫu thư đã lưu', inD:TEMPLATE, outWho:'Bản nháp từ mẫu', outA:true, outD:DRAFT(false),
+   ex:'Bước 2 (khoảng 10 phút cho 10 thư đăng ký): mở thư, chèn mẫu thư đã lưu, rồi dùng "Giúp tôi viết" điền chỗ trống theo thư của khách và lịch khai giảng. Gemini có thể điền sai lịch học nếu không đọc đúng tệp lịch.'},
+  {on:['me'], done:['in','f','q','r'], inWho:'Bản nháp', inD:DRAFT(false), outWho:'Sau khi bạn sửa', outD:DRAFT(true),
+   ex:'Điểm kiểm bắt buộc: đối chiếu tên, lớp, số người, học phí, lịch học với thư khách và tệp lịch khai giảng. Ở đây lịch học bị điền nhầm sang lớp khác; hạn gửi danh sách là chỗ bạn tự quyết, không để Gemini tự đặt.'},
+  {on:['t'], done:['in','f','q','r','me'], inWho:'Bạn nhờ Gemini', inD:esc('Từ các thư có việc phải làm đến 18/12, tạo bảng tính theo dõi gồm cột: Việc, Hạn, Phụ trách, Thư nguồn. Không đưa thư quảng cáo vào.'), outWho:'Gemini tạo bảng', outA:true, outD:TABLE,
+   ex:'Bước 3 (khoảng 5 phút): gom việc vào một bảng theo dõi trong Sheets ngay từ khung Gemini (nếu tài khoản có; không có thì chép kết quả vào Sheets). Đối chiếu từng dòng với thư gốc trước khi giao việc cho người khác.'},
+];
+const $ = id => document.getElementById(id);
+NODES.forEach((n,i) => {
+  if (i) { const a = document.createElement('span'); a.className = 'arr'; a.textContent = '→'; $('flow').appendChild(a); }
+  const d = document.createElement('div'); d.className = 'node' + (n.bot ? ' bot' : '') + (n.me ? ' me' : ''); d.id = 'n-' + n.k;
+  d.innerHTML = `<span class="ic">${n.ic}</span>${n.t}`; $('flow').appendChild(d);
+});
+let i = 0;
+function render(){
+  const s = STEPS[i];
+  NODES.forEach(n => { const d = $('n-' + n.k); d.classList.toggle('on', s.on.includes(n.k)); d.classList.toggle('done', (s.done||[]).includes(n.k)); });
+  $('inWho').textContent = s.inWho; $('inWho').style.display = s.inWho ? '' : 'none';
+  $('outWho').textContent = s.outWho; $('outWho').style.display = s.outWho ? '' : 'none';
+  $('outWho').className = 'who' + (s.outA ? ' a' : '');
+  $('inData').innerHTML = s.inD; $('inData').className = 'data';
+  if (s.outD === null) { $('outData').className = 'data empty'; $('outData').innerHTML = 'Chưa có. Bấm Bước tiếp để bộ lọc chạy.'; }
+  else { $('outData').className = 'data'; $('outData').innerHTML = s.outD; }
+  $('inData').scrollTop = 0; $('outData').scrollTop = 0;
+  $('explain').textContent = s.ex;
+  $('stepNo').textContent = `Bước ${i + 1} / ${STEPS.length}`;
+  $('back').disabled = i === 0; $('next').disabled = $('all').disabled = i === STEPS.length - 1;
+}
+const go = n => { i = Math.max(0, Math.min(STEPS.length - 1, n)); render(); };
+$('next').onclick = () => go(i + 1);
+$('back').onclick = () => go(i - 1);
+$('all').onclick = () => go(STEPS.length - 1);
+$('reset').onclick = () => go(0);
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); });
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(QUESTION); $('copy').textContent = 'Đã sao chép ✓'; }
+  catch { go(2); const r = document.createRange(); r.selectNodeContents($('inData')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent = 'Đã bôi đen, bấm Ctrl+C'; }
+  setTimeout(() => $('copy').textContent = 'Sao chép câu hỏi mẫu', 2500);
+};
+const b = parseInt(new URLSearchParams(location.search).get('buoc'), 10);
+go(b >= 1 ? b - 1 : 0);
+</script>
+</body>
+</html>

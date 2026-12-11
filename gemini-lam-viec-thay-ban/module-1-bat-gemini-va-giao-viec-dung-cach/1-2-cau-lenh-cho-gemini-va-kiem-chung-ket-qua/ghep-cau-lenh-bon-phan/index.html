@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Trình ghép câu lệnh bốn phần cho Gemini</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --paper:#fffdf8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --paper:#1b1f27;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .fields{display:flex;flex-direction:column;gap:6px;height:520px;overflow-y:auto;padding-right:4px}
+  label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px}
+  label .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px}
+  label .st{margin-left:auto;font-size:12px;font-weight:600}
+  textarea,input{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;resize:vertical}
+  textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .hint{font-size:12.5px;color:var(--muted);margin:-2px 0 2px}
+  .out{height:400px;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;line-height:1.5}
+  .out b{color:var(--accent)}
+  .meter{display:flex;gap:4px;margin:8px 0 4px}
+  .meter span{flex:1;height:8px;border-radius:4px;background:var(--line)}
+  .meter span.on{background:var(--ok)}
+  .status{font-size:13.5px;min-height:40px}
+  .status .ok{color:var(--ok);font-weight:600}
+  .status .warn{color:var(--warn);font-weight:600}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .h{font-weight:700;font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .fields{height:auto;max-height:none}
+    .out{height:260px}
+  }
+  .fields{height:auto;max-height:520px}
+  .chips{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 2px}
+  .chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:12.5px;padding:3px 9px;min-height:30px;border-radius:999px;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .out{height:300px}
+  .ex{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .opt{display:flex;align-items:flex-start;gap:6px;font-weight:400;font-size:13px;margin-top:4px;color:var(--muted)}
+  .opt input{width:auto;margin-top:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn một ví dụ hoặc tự gõ vào bốn ô. Câu lệnh hoàn chỉnh hiện bên phải: bấm <b>Sao chép</b> rồi dán vào khung Gemini. <span class="tag">Giao diện mô phỏng, dữ liệu CodeGym giả định</span></p>
+  <div class="ex" id="ex" role="group" aria-label="Chọn ví dụ"></div>
+  <div class="grid">
+    <div class="card"><div class="fields" id="fields"></div></div>
+    <div class="card">
+      <p class="h">Câu lệnh sẽ gửi cho Gemini</p>
+      <div class="out" id="out" aria-live="polite"></div>
+      <label class="opt"><input type="checkbox" id="tail" checked> Thêm 3 câu nên có ở cuối (hỏi lại, chỉ dùng tệp đã gọi, liệt kê nguồn)</label>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <div class="status" id="status"></div>
+      <div class="btns">
+        <button class="btn primary" id="copy">Sao chép</button>
+        <button class="btn" id="clear">Xoá hết</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// Ví dụ giả định, Công ty CodeGym và Trường THCS An Bình (giả định). Không gọi AI thật.
+const PARTS = [
+  {k:'bc', t:'Bối cảnh', hint:'Bạn là ai, kết quả cho ai đọc, đang dùng tệp nào.', pre:'Bối cảnh: ',
+   chips:['Bối cảnh: Tôi là nhân viên chăm sóc khách hàng CodeGym, viết cho khách doanh nghiệp đã học với công ty.','Bối cảnh: Tôi là kế toán CodeGym, đang soát bảng tính dự toán đang mở.','Bối cảnh: Tôi là giáo viên chủ nhiệm lớp 8A, bảng tính đang mở có điểm giữa kỳ của lớp.']},
+  {k:'nv', t:'Nhiệm vụ', hint:'Một động từ rõ ràng: soạn, tóm tắt, so sánh, lập bảng, kiểm tra.', pre:'Nhiệm vụ: ',
+   chips:['Nhiệm vụ: Soạn thư mời khách dự hội thảo.','Nhiệm vụ: Tóm tắt tài liệu tôi gọi bằng @.','Nhiệm vụ: Kiểm tra từng dòng và chỉ ra chỗ bất thường.']},
+  {k:'dd', t:'Định dạng', hint:'Dạng gì, dài bao nhiêu, mấy phần, thứ tự nào.', pre:'Định dạng: ',
+   chips:['Định dạng: Thư dưới 150 chữ, 3 đoạn ngắn, có tiêu đề.','Định dạng: Bảng có cột rõ ràng, cuối bảng 2 câu kết luận.','Định dạng: Tối đa 5 gạch đầu dòng, mỗi dòng một ý.']},
+  {k:'rb', t:'Ví dụ / Ràng buộc', hint:'Mẫu cần theo, điều không được làm, chỗ để trống cho bạn.', pre:'Ràng buộc: ',
+   chips:['Ràng buộc: Không hứa giảm giá hay quà tặng. Chỗ chưa biết để [ngoặc vuông] cho tôi tự điền.','Ràng buộc: Không sửa bảng gốc. Số nào cần đối chiếu thì ghi [CẦN KIỂM].','Ràng buộc: Giữ nguyên mọi con số, ngày tháng. Không thêm thông tin ngoài tài liệu.']},
+];
+const TAIL = 'Nếu thiếu thông tin, hãy hỏi tôi tối đa 3 câu trước khi làm.\nChỉ dùng thông tin trong tệp tôi gọi; chỗ nào không có trong tệp, ghi [CẦN KIỂM].\nCuối câu trả lời, liệt kê các con số và tên riêng bạn đã dùng kèm nguồn.';
+const EXAMPLES = [
+  {n:'Thư mời hội thảo', v:['Bối cảnh: Tôi là nhân viên chăm sóc khách hàng CodeGym. Thư gửi khách doanh nghiệp đã học hoặc mua hàng của CodeGym trong năm 2026.','Nhiệm vụ: Soạn thư mời dự "Hội thảo khách hàng CodeGym 2027: Làm việc thông minh cùng AI", thứ Năm 18/3/2027, 8h00–16h30, Hội trường Sen Vàng, Trung tâm Hội nghị Hoa Sen Xanh, Hà Nội.','Định dạng: Tiêu đề dưới 12 chữ, nội dung dưới 180 chữ, 3 đoạn: lời mời, chương trình (sáng 2 phiên, chiều 3 workshop Gmail, Sheets, Meet), cách xác nhận.','Ràng buộc: Gọi khách là "Quý khách". Không nhắc quà tặng hay giảm giá. Hạn xác nhận để [HẠN XÁC NHẬN].']},
+  {n:'Kế toán soát dự toán', v:['Bối cảnh: Tôi là kế toán CodeGym, đang soát dự toán hội thảo 18/3/2027 trong bảng tính này. Trần kinh phí là 360 triệu đồng.','Nhiệm vụ: Kiểm tra Thành tiền có bằng Số lượng × Đơn giá không và tổng có dưới trần không.','Định dạng: Bảng: Hạng mục | Số lượng | Đơn giá | Thành tiền | Nhận xét. Cuối bảng 2 câu kết luận.','Ràng buộc: Không sửa bảng gốc. Đơn giá nào cần đối chiếu với báo giá thì ghi [CẦN KIỂM].']},
+  {n:'Giáo viên lớp 8A', v:['Bối cảnh: Tôi là giáo viên chủ nhiệm lớp 8A. Bảng tính có điểm giữa kỳ Toán, Ngữ văn, Tiếng Anh và số buổi vắng của 26 học sinh.','Nhiệm vụ: Tìm học sinh có môn dưới 5 hoặc vắng không phép từ 3 buổi.','Định dạng: Gạch đầu dòng: họ tên, môn dưới 5, số buổi vắng không phép.','Ràng buộc: Trước khi kết luận, báo ô điểm bất thường (lớn hơn 10 hoặc để trống); không tự sửa, không tự điền.']},
+  {n:'Câu lệnh mơ hồ', v:['','Viết thư mời khách dự hội thảo của CodeGym.','','']},
+];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+PARTS.forEach((p,i) => {
+  const w = document.createElement('div');
+  w.innerHTML = `<label for="f-${p.k}"><span class="n">${i+1}</span>${p.t}<span class="st" id="st-${p.k}"></span></label>
+    <p class="hint">${p.hint}</p><div class="chips" id="c-${p.k}"></div><textarea id="f-${p.k}" rows="2"></textarea>`;
+  $('fields').appendChild(w);
+  p.chips.forEach(c => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button';
+    const s = c.replace(p.pre,''); b.textContent = s.slice(0,44) + (s.length > 44 ? '…' : '');
+    b.title = c; b.onclick = () => { $('f-'+p.k).value = c; render(); }; $('c-'+p.k).appendChild(b); });
+});
+EXAMPLES.forEach((e,i) => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button';
+  b.textContent = 'Ví dụ: ' + e.n; b.onclick = () => fill(i); $('ex').appendChild(b); });
+PARTS.forEach(() => $('meter').appendChild(document.createElement('span')));
+function fill(i){ PARTS.forEach((p,j) => $('f-'+p.k).value = i < 0 ? '' : EXAMPLES[i].v[j]); render(); }
+const body = () => PARTS.map(p => $('f-'+p.k).value.trim()).filter(Boolean).join('\n');
+const text = () => { const b = body(); return b && $('tail').checked ? b + '\n' + TAIL : b; };
+function render(){
+  PARTS.forEach((p,i) => {
+    const v = $('f-'+p.k).value.trim(), ok = v.length >= 15;
+    $('st-'+p.k).innerHTML = ok ? '<span style="color:var(--ok)">✓ đủ</span>' : (v ? '<span style="color:var(--warn)">hơi ngắn</span>' : '<span style="color:var(--warn)">còn trống</span>');
+    $('meter').children[i].className = ok ? 'on' : '';
+  });
+  const b = body();
+  $('out').innerHTML = b ? esc(b) + ($('tail').checked ? '\n<span style="color:var(--muted)">' + esc(TAIL) + '</span>' : '') : '<span style="color:var(--muted)">Điền vào bốn ô, câu lệnh sẽ hiện ở đây.</span>';
+  const miss = PARTS.filter(p => $('f-'+p.k).value.trim().length < 15).map(p => p.t);
+  const warn = [];
+  const rb = $('f-rb').value, dd = $('f-dd').value;
+  if (b && !/\[/.test(rb)) warn.push('Ràng buộc chưa có chỗ để trống [ngoặc vuông]: Gemini có thể tự điền giá, ngày, tên.');
+  if (/ngắn gọn|chuyên nghiệp/i.test(dd) && !/\d/.test(dd)) warn.push('"Ngắn gọn", "chuyên nghiệp" mỗi người hiểu một kiểu: thêm con số (dưới 150 chữ, 3 đoạn).');
+  if ((b.match(/\b(và|rồi)\s+(soạn|lập|tóm tắt|làm slide|tạo)/gi) || []).length >= 2) warn.push('Có vẻ gộp nhiều việc trong một câu lệnh: tách thành từng lượt.');
+  $('status').innerHTML = (miss.length ? `<span class="warn">Còn thiếu:</span> ${miss.join(', ')}.` : '<span class="ok">Đủ bốn phần.</span> Sao chép, dán vào khung Gemini, đọc kỹ kết quả trước khi dùng.')
+    + (warn.length ? '<br><span class="warn">Gợi ý:</span> ' + warn.join(' ') : '');
+}
+$('fields').addEventListener('input', render);
+$('tail').addEventListener('change', render);
+$('clear').onclick = () => fill(-1);
+$('copy').onclick = async () => {
+  const t = text();
+  if (!t) { $('status').innerHTML = '<span class="warn">Chưa có gì để sao chép.</span>'; return; }
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Đã sao chép ✓'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent = 'Đã bôi đen, bấm giữ để sao chép'; }
+  setTimeout(() => $('copy').textContent = 'Sao chép', 2500);
+};
+const sp = new URLSearchParams(location.search);
+fill(sp.get('vd') && EXAMPLES[+sp.get('vd')-1] ? +sp.get('vd')-1 : 0);
+</script>
+</body>
+</html>

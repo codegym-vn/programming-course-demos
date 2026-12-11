@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Sau họp: từ ghi chú tự động đến biên bản, bảng việc và email tổng kết</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --paper:#fffdf8; --mark:#fff1b8; --mark-bar:#e0a800;
+    --a:#7c3aed; --a-soft:#ede9fe;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --paper:#1b1f27; --mark:#4a3d0e; --mark-bar:#e0b400;
+      --a:#b197fc; --a-soft:#2a2140;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .flow{display:flex;align-items:stretch;gap:4px;margin-bottom:8px}
+  .node{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 6px;text-align:center;font-size:12.5px;line-height:1.3;transition:all .2s}
+  .node .ic{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .node.bot{border-style:solid;border-width:2px;border-color:var(--a-soft)}
+  .node.bot .ic{color:var(--a)}
+  .node.me{border-style:dashed}
+  .node.done{opacity:.75}
+  .node.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent);opacity:1}
+  .node.bot.on{border-color:var(--a);background:var(--a-soft);box-shadow:0 0 0 2px var(--a)}
+  .arr{align-self:center;color:var(--muted);font-weight:700;flex:none}
+  .stage{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .stage>*{min-width:0}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;height:350px;display:flex;flex-direction:column}
+  .box h3{margin:0 0 6px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+  .box h3 .who{font-size:12px;font-weight:600;border-radius:999px;padding:0 8px;background:var(--accent-soft);color:var(--accent)}
+  .box h3 .who.a{background:var(--a-soft);color:var(--a)}
+  .data{flex:1;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;line-height:1.5}
+  .data.empty{color:var(--muted);display:grid;place-items:center;text-align:center;white-space:normal}
+  .data table{border-collapse:collapse;width:100%;font-size:13px;white-space:normal;margin:2px 0 6px}
+  .data th,.data td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top}
+  .data th{background:var(--accent-soft)}
+  .data mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar);padding:0 2px}
+  .data .fix{background:var(--ok-soft);color:var(--ok);font-weight:700;border-radius:3px;padding:0 3px}
+  .data b.h{color:var(--accent)}
+  .explain{margin:8px 0 0;font-size:14px;min-height:44px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:6px 10px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .step{margin-left:auto;font-size:13px;color:var(--muted)}
+  @media (max-width:640px){
+    .flow{flex-wrap:wrap}
+    .node{flex:1 1 40%}
+    .arr{display:none}
+    .stage{grid-template-columns:1fr}
+    .box{height:250px}
+    .step{margin-left:0;width:100%}
+  }
+</style>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm <b>Bước tiếp</b> để xem ghi chú tự động sau một cuộc họp đi qua bước soát của bạn, thành biên bản, bảng việc và email tổng kết. <span class="tag">Giao diện mô phỏng, kết quả là ví dụ</span></p>
+  <div class="flow" id="flow" aria-hidden="true"></div>
+  <div class="stage">
+    <div class="box"><h3>Đầu vào <span class="who" id="inWho"></span></h3><div class="data" id="inData"></div></div>
+    <div class="box"><h3>Đầu ra <span class="who" id="outWho"></span></h3><div class="data" id="outData" aria-live="polite"></div></div>
+  </div>
+  <p class="explain" id="explain" aria-live="polite"></p>
+  <div class="btns">
+    <button class="btn sec" id="back">← Lùi lại</button>
+    <button class="btn" id="next">Bước tiếp →</button>
+    <button class="btn sec" id="all">Chạy hết</button>
+    <button class="btn sec" id="reset">Làm lại</button>
+    <span class="step" id="stepNo"></span>
+  </div>
+</div>
+<script>
+// Ví dụ: cuộc họp ngắn chuẩn bị buổi tập huấn giáo viên Trường THCS An Bình (Công ty CodeGym, giả định).
+// Ghi chú và kết quả của Gemini là ví dụ viết sẵn để minh hoạ, không phải kết quả chạy thật.
+const NODES = [
+  {k:'note', ic:'Meet', t:'Ghi chú tự động'},
+  {k:'me', ic:'Bạn', t:'Soát với bản ghi lời', me:true},
+  {k:'doc', ic:'Docs', t:'Biên bản 5 phần', bot:true},
+  {k:'sheet', ic:'Sheets', t:'Bảng việc', bot:true},
+  {k:'mail', ic:'Gmail', t:'Email tổng kết', bot:true},
+  {k:'send', ic:'Bạn', t:'Đọc lại, gửi', me:true},
+];
+const NOTE = (m) => `<b class="h">Ghi chú của Gemini: Chuẩn bị tập huấn An Bình</b>
+Thứ Ba 08/12/2026 · Quốc Việt, Thu Hà, Vĩnh Lộc
+
+<b class="h">Tóm tắt</b>
+Nhóm chuẩn bị buổi tập huấn 40 giáo viên Trường THCS An Bình sáng thứ Bảy 23/1/2027, chủ đề Gemini trong Gmail, Docs, Sheets.
+
+<b class="h">Chi tiết</b>
+- ${m ? '<mark>Đã chốt chi phí 18 triệu đồng.</mark>' : 'Đã chốt chi phí 18 triệu đồng.'}
+- Buổi học 3 giờ, có thực hành trên máy.
+
+<b class="h">Các bước tiếp theo</b>
+- Quốc Việt gửi đề xuất cho thầy Trọng Nghĩa trước 22/12.
+- ${m ? '<mark>Vĩnh Lộc soạn chương trình 3 giờ.</mark>' : 'Vĩnh Lộc soạn chương trình 3 giờ.'}
+- ${m ? '<mark>Thu Hà kiểm tra phòng máy của trường.</mark>' : 'Thu Hà kiểm tra phòng máy của trường.'}`;
+const CHECK = `<b class="h">Đối chiếu bản ghi lời, sửa 3 chỗ</b>
+1. "Đã chốt chi phí 18 triệu": bản ghi lời là anh Quốc Việt <i>đề xuất</i> khoảng 18 triệu, chờ giám đốc duyệt. → <span class="fix">Vấn đề còn treo</span>
+
+2. "Vĩnh Lộc soạn chương trình": có người nhận nhưng không ai nói hạn. → <span class="fix">[CHƯA RÕ: hạn]</span>
+
+3. "Thu Hà kiểm tra phòng máy": chị Thu Hà chỉ hỏi "ai kiểm tra phòng máy?", không ai nhận. Gemini gán nhầm người. → <span class="fix">[CHƯA CÓ NGƯỜI NHẬN]</span>`;
+const MINUTES = `<b class="h">1. Thông tin cuộc họp</b>
+Chuẩn bị tập huấn giáo viên An Bình · 08/12/2026 · 3 người
+
+<b class="h">2. Nội dung chính</b>
+Buổi tập huấn 40 giáo viên, 3 giờ, sáng 23/1/2027.
+
+<b class="h">3. Quyết định</b>
+- Buổi học 3 giờ, có thực hành trên máy.
+
+<b class="h">4. Việc cần làm</b> (bảng ở bước sau)
+
+<b class="h">5. Vấn đề còn treo</b>
+- Chi phí: đề xuất khoảng 18 triệu đồng, chờ giám đốc duyệt.
+- Kiểm tra phòng máy: [CHƯA CÓ NGƯỜI NHẬN].`;
+const TABLE = `<table><tr><th>Việc</th><th>Người phụ trách</th><th>Hạn</th><th>Trạng thái</th></tr>
+<tr><td>Gửi đề xuất nội dung và chi phí cho thầy Trọng Nghĩa</td><td>Quốc Việt</td><td>22/12/2026</td><td>Chưa làm</td></tr>
+<tr><td>Soạn chương trình 3 giờ</td><td>Vĩnh Lộc</td><td><mark>[CHƯA RÕ]</mark></td><td>Chưa làm</td></tr>
+<tr><td>Kiểm tra phòng máy của trường</td><td><mark>[CHƯA CÓ NGƯỜI NHẬN]</mark></td><td><mark>[CHƯA RÕ]</mark></td><td>Cần chốt</td></tr></table>
+Câu lệnh trong khung Gemini của Docs:
+"Tạo bảng tính theo dõi từ mục Việc cần làm, thêm cột Trạng thái."
+<span style="color:var(--muted)">(Tài khoản chưa làm được xuyên ứng dụng: chép bảng sang Sheets.)</span>`;
+const EMAIL = `Đến: Quốc Việt, Thu Hà, Vĩnh Lộc
+Tiêu đề: Tổng kết họp chuẩn bị tập huấn An Bình (08/12)
+
+Chào cả nhóm,
+
+Quyết định: buổi tập huấn 3 giờ, có thực hành trên máy, sáng thứ Bảy 23/1/2027.
+
+Việc cần làm:
+- Anh Quốc Việt: gửi đề xuất cho thầy Trọng Nghĩa, <b>hạn 22/12</b>.
+- Anh Vĩnh Lộc: soạn chương trình 3 giờ, anh cho biết hạn giúp nhé.
+- Kiểm tra phòng máy của trường: <b>chưa có người nhận</b>, nhờ chị Thu Hà phân công.
+
+Còn treo: chi phí khoảng 18 triệu đồng đang chờ giám đốc duyệt.
+
+Bảng theo dõi: (đường liên kết Sheets)`;
+const STEPS = [
+  {on:['note'], inWho:'', inD:NOTE(false), outWho:'', outD:null,
+   ex:'Hết họp, tài liệu "Ghi chú của Gemini" nằm trong Drive. Đọc lướt thấy rất gọn gàng. Đây chính là lúc dễ gửi đi ngay mà không soát.'},
+  {on:['me'], done:['note'], inWho:'Bạn soát', inD:NOTE(true), outWho:'Sau khi đối chiếu', outD:CHECK,
+   ex:'Bước 1–2: mở bản ghi lời (hoặc nghe lại đoạn cần thiết), soát từng quyết định và từng việc. Ba câu tô vàng sai so với lời nói thật: một đề xuất bị ghi thành đã chốt, một việc thiếu hạn, một việc bị gán nhầm người.'},
+  {on:['doc'], done:['note','me'], inWho:'Gửi khung Gemini trong Docs', inD:CHECK, outWho:'Gemini trả về', outA:true, outD:MINUTES,
+   ex:'Bước 3: trong tài liệu ghi chú, mở khung Gemini, dán câu lệnh biên bản 5 phần kèm ràng buộc: chưa chốt thì để ở "Vấn đề còn treo", thiếu thì ghi [CHƯA RÕ].'},
+  {on:['sheet'], done:['note','me','doc'], inWho:'Mục Việc cần làm', inD:MINUTES, outWho:'Bảng trong Sheets', outA:true, outD:TABLE,
+   ex:'Bước 4: đưa mục Việc cần làm sang Sheets thành bảng ai – việc gì – hạn nào, thêm cột Trạng thái để cả nhóm cập nhật. Ô [CHƯA RÕ] giữ nguyên cho tới khi có người trả lời.'},
+  {on:['mail'], done:['note','me','doc','sheet'], inWho:'Biên bản và bảng việc', inD:TABLE, outWho:'Bản nháp trong Gmail', outA:true, outD:EMAIL,
+   ex:'Bước 5: dùng "Giúp tôi viết" trong Gmail (hoặc khung Gemini) soạn email tổng kết: quyết định, việc cần làm, hạn in đậm, việc chưa có người nhận nêu rõ.'},
+  {on:['send'], done:['note','me','doc','sheet','mail'], inWho:'', inD:EMAIL, outWho:'Bạn kiểm trước khi gửi', outD:`<b class="h">Danh sách soát cuối</b>
+☐ Mỗi quyết định có câu gốc trong bản ghi lời
+☐ Tên người, hạn, con số khớp bản ghi lời
+☐ Việc chưa có người nhận được nêu rõ
+☐ Người nhận đúng danh sách dự họp
+☐ Không lộ nội dung nội bộ nếu gửi ra ngoài`,
+   ex:'Bước 6: bạn là người bấm Gửi. Gemini soạn nhanh, nhưng chỉ bạn biết chắc điều gì đã được chốt trong cuộc họp.'},
+];
+const $ = id => document.getElementById(id);
+NODES.forEach((n,i) => {
+  if (i) { const a = document.createElement('span'); a.className = 'arr'; a.textContent = '→'; $('flow').appendChild(a); }
+  const d = document.createElement('div'); d.className = 'node' + (n.bot ? ' bot' : '') + (n.me ? ' me' : ''); d.id = 'n-' + n.k;
+  d.innerHTML = `<span class="ic">${n.ic}</span>${n.t}`; $('flow').appendChild(d);
+});
+let i = 0;
+function render(){
+  const s = STEPS[i];
+  NODES.forEach(n => { const d = $('n-' + n.k); d.classList.toggle('on', s.on.includes(n.k)); d.classList.toggle('done', (s.done||[]).includes(n.k)); });
+  $('inWho').textContent = s.inWho; $('inWho').style.display = s.inWho ? '' : 'none';
+  $('outWho').textContent = s.outWho; $('outWho').style.display = s.outWho ? '' : 'none';
+  $('outWho').className = 'who' + (s.outA ? ' a' : '');
+  $('inData').innerHTML = s.inD; $('inData').className = 'data';
+  if (s.outD === null) { $('outData').className = 'data empty'; $('outData').innerHTML = 'Chưa có. Bấm Bước tiếp để bắt đầu soát.'; }
+  else { $('outData').className = 'data'; $('outData').innerHTML = s.outD; }
+  $('inData').scrollTop = 0; $('outData').scrollTop = 0;
+  $('explain').textContent = s.ex;
+  $('stepNo').textContent = `Bước ${i + 1} / ${STEPS.length}`;
+  $('back').disabled = i === 0; $('next').disabled = $('all').disabled = i === STEPS.length - 1;
+}
+const go = n => { i = Math.max(0, Math.min(STEPS.length - 1, n)); render(); };
+$('next').onclick = () => go(i + 1);
+$('back').onclick = () => go(i - 1);
+$('all').onclick = () => go(STEPS.length - 1);
+$('reset').onclick = () => go(0);
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); });
+const b = parseInt(new URLSearchParams(location.search).get('buoc'), 10);
+go(b >= 1 ? b - 1 : 0);
+</script>
+</body>
+</html>
