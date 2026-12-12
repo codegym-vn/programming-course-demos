@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="660">
+<title>Ghép câu lệnh tạo ảnh từ 6 thành phần</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --paper:#fffdf8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --paper:#1b1f27;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .fields{display:flex;flex-direction:column;gap:6px;height:520px;overflow-y:auto;padding-right:4px}
+  label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px}
+  label .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px}
+  label .st{margin-left:auto;font-size:12px;font-weight:600}
+  textarea,select{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;resize:vertical}
+  textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .hint{font-size:12.5px;color:var(--muted);margin:-2px 0 2px}
+  .ratios{display:flex;flex-wrap:wrap;gap:6px}
+  .ratios button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:4px 10px;min-height:34px;font:inherit;font-size:13.5px;cursor:pointer}
+  .ratios button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .out{height:400px;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;line-height:1.5}
+  .out b{color:var(--accent)}
+  .meter{display:flex;gap:4px;margin:8px 0 4px}
+  .meter span{flex:1;height:8px;border-radius:4px;background:var(--line)}
+  .meter span.on{background:var(--ok)}
+  .status{font-size:13.5px;min-height:40px}
+  .status .ok{color:var(--ok);font-weight:600}
+  .status .warn{color:var(--warn);font-weight:600}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .h{font-weight:700;font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .fields{height:auto;max-height:none}
+    .out{height:260px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn một mẫu hoặc tự điền từng ô. Bên phải là câu lệnh hoàn chỉnh theo khung Bối cảnh – Nhiệm vụ – Định dạng; bấm <b>Sao chép</b> rồi dán vào Gemini. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="grid">
+    <div class="card">
+      <p class="h">Bắt đầu từ mẫu</p>
+      <select id="tpl" aria-label="Chọn mẫu">
+        <option value="0">Ảnh minh hoạ bài đăng workshop của CLB</option>
+        <option value="1">Hình minh hoạ tờ hướng dẫn rửa tay</option>
+        <option value="2">Ảnh bìa nhóm học môn Kinh tế vi mô</option>
+      </select>
+      <p class="h" style="margin-top:8px">Các thành phần của câu lệnh</p>
+      <div class="fields" id="fields"></div>
+    </div>
+    <div class="card">
+      <p class="h">Câu lệnh sẽ dán vào Gemini</p>
+      <div class="out" id="out" aria-live="polite"></div>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <div class="status" id="status"></div>
+      <div class="btns">
+        <button class="btn primary" id="copy">Sao chép</button>
+        <button class="btn" id="sample">Dùng lại mẫu</button>
+        <button class="btn" id="clear">Xoá hết</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// Tình huống, CLB, sự kiện trong các mẫu là giả định, dùng cho khoá học.
+const PARTS = [
+  {k:'boicanh', t:'Bối cảnh: ảnh dùng làm gì, cho ai xem', hint:'Ví dụ: ảnh bài đăng fanpage, người xem là sinh viên.'},
+  {k:'chuthe', t:'Chủ thể: trong ảnh có gì', hint:'Nói cả điều không muốn: "không có người", "không có logo".'},
+  {k:'bocuc', t:'Bố cục: đặt ở đâu, chừa chỗ nào', hint:'Ví dụ: chủ thể bên phải, nửa trên bên trái để trống cho tiêu đề.'},
+  {k:'phongcach', t:'Phong cách', hint:'Tả bằng đặc điểm, không bằng tên hoạ sĩ hay thương hiệu.'},
+  {k:'anhsang', t:'Ánh sáng và màu', hint:'Sáng hay tối, ấm hay lạnh, màu chủ đạo.'},
+  {k:'tile', t:'Tỉ lệ', hint:'Chọn theo nơi đăng ảnh.', ratio:true},
+  {k:'chu', t:'Chữ trên ảnh', hint:'"Không có chữ", hoặc đúng dòng chữ trong ngoặc kép, tối đa khoảng 7 từ.'},
+];
+const RATIOS = ['1:1 vuông','4:5 bài đăng dọc','9:16 story','16:9 slide, ảnh bìa'];
+const SAMPLES = [
+  {boicanh:'Ảnh minh hoạ cho bài đăng fanpage của CLB Truyền thông sinh viên, giới thiệu workshop về chụp ảnh và quay video bằng điện thoại. Người xem là sinh viên 18–22 tuổi.',
+   chuthe:'Một chiếc điện thoại thông minh đặt trên chân máy nhỏ, màn hình hiện khung ngắm đang quay một tách cà phê và cuốn sổ trên bàn gỗ. Không có người, không có khuôn mặt.',
+   bocuc:'Điện thoại ở một phần ba bên phải ảnh, nhìn hơi chéo từ trên xuống. Nửa trên bên trái để trống, nền trơn, đủ chỗ đặt tiêu đề.',
+   phongcach:'Minh hoạ phẳng, nét gọn, hiện đại, không giống ảnh chụp.',
+   anhsang:'Ánh nắng chiều ấm từ cửa sổ bên trái; màu chủ đạo cam đất, kem và xanh lá đậm.',
+   tile:1, chu:'Không có chữ nào trong ảnh. Không có logo, không có thương hiệu thật.'},
+  {boicanh:'Hình minh hoạ cho tờ hướng dẫn rửa tay đúng cách, dán ở bồn rửa tay khu ký túc xá sinh viên.',
+   chuthe:'Đôi bàn tay đang xoa xà phòng dưới vòi nước, chỉ thấy bàn tay và cổ tay, không thấy mặt người.',
+   bocuc:'Bàn tay ở giữa ảnh, nền trơn, nhiều khoảng trống quanh viền.',
+   phongcach:'Minh hoạ phẳng, thân thiện, nét tròn.',
+   anhsang:'Ánh sáng đều; màu xanh dương nhạt và trắng.',
+   tile:0, chu:'Không có chữ trong ảnh.'},
+  {boicanh:'Ảnh bìa cho nhóm chat học môn Kinh tế vi mô của 5 sinh viên năm 2, xem trên điện thoại.',
+   chuthe:'Bàn học có sách mở, máy tính cầm tay, cốc trà và tờ giấy vẽ hai đường cung cầu cắt nhau. Không có người.',
+   bocuc:'Nhìn từ trên xuống, đồ vật dàn đều, khoảng trống ở giữa phía trên cho tên nhóm.',
+   phongcach:'Minh hoạ màu nước nhẹ nhàng.',
+   anhsang:'Ánh sáng ban ngày dịu; màu xanh lá nhạt, vàng kem.',
+   tile:3, chu:'Chỉ có một dòng chữ "Ôn vi mô cùng nhau", chữ in đậm cỡ lớn ở giữa phía trên. Không có chữ nào khác.'},
+];
+const $ = id => document.getElementById(id);
+const fields = $('fields');
+let ratio = -1;
+PARTS.forEach((p,i) => {
+  const wrap = document.createElement('div');
+  const input = p.ratio
+    ? `<div class="ratios" id="f-${p.k}" role="group" aria-label="${p.t}">${RATIOS.map((r,j)=>`<button type="button" data-r="${j}">${r}</button>`).join('')}</div>`
+    : `<textarea id="f-${p.k}" rows="3"></textarea>`;
+  wrap.innerHTML = `<label for="f-${p.k}"><span class="n">${i+1}</span>${p.t}<span class="st" id="st-${p.k}"></span></label><p class="hint">${p.hint}</p>${input}`;
+  fields.appendChild(wrap);
+});
+const meter = $('meter');
+PARTS.forEach(() => meter.appendChild(document.createElement('span')));
+function val(k){ return k === 'tile' ? (ratio >= 0 ? RATIOS[ratio].split(' ')[0] : '') : $('f-'+k).value.trim(); }
+function setRatio(r){ ratio = r; document.querySelectorAll('.ratios button').forEach(b => b.classList.toggle('on', +b.dataset.r === r)); }
+function fill(sample){
+  const s = SAMPLES[+$('tpl').value];
+  PARTS.forEach(p => { if (!p.ratio) $('f-'+p.k).value = sample ? s[p.k] : ''; });
+  setRatio(sample ? s.tile : -1);
+  render();
+}
+function esc(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function build(html){
+  const B = x => html ? `<b>${x}</b>` : x, E = x => html ? esc(x) : x;
+  const v = k => val(k);
+  const lines = [];
+  if (v('boicanh')) lines.push(`${B('Bối cảnh:')} ${E(v('boicanh'))}`);
+  const task = [];
+  if (v('chuthe')) task.push(`- Chủ thể: ${E(v('chuthe'))}`);
+  if (v('bocuc')) task.push(`- Bố cục: ${E(v('bocuc'))}`);
+  if (v('phongcach')) task.push(`- Phong cách: ${E(v('phongcach'))}`);
+  if (v('anhsang')) task.push(`- Ánh sáng và màu: ${E(v('anhsang'))}`);
+  if (v('tile')) task.push(`- Tỉ lệ: ${E(v('tile'))}.`);
+  if (task.length) lines.push(`${B('Nhiệm vụ:')} Tạo một ảnh minh hoạ.\n${task.join('\n')}`);
+  if (v('chu')) lines.push(`${B('Định dạng chữ:')} ${E(v('chu'))}`);
+  return lines.join('\n\n');
+}
+function quoteWords(s){ const m = s.match(/"([^"]+)"|“([^”]+)”/g); if (!m) return 0; return Math.max(...m.map(q => q.replace(/["“”]/g,'').trim().split(/\s+/).length)); }
+function render(){
+  let done = 0;
+  PARTS.forEach((p,i) => {
+    const v = val(p.k);
+    const ok = p.ratio ? !!v : v.length >= 12;
+    if (ok) done++;
+    $('st-'+p.k).innerHTML = ok ? '<span style="color:var(--ok)">✓ đủ</span>' : (v ? '<span style="color:var(--warn)">hơi ngắn</span>' : '<span style="color:var(--warn)">còn trống</span>');
+    meter.children[i].className = ok ? 'on' : '';
+  });
+  const t = build(true);
+  $('out').innerHTML = t || '<span style="color:var(--muted)">Điền vào các ô bên trái, câu lệnh sẽ hiện ở đây.</span>';
+  const missing = PARTS.filter((p,i) => !meter.children[i].className).map(p => p.t.split(':')[0]);
+  const notes = [];
+  const qw = quoteWords(val('chu'));
+  if (qw > 7) notes.push(`Dòng chữ trong ảnh dài ${qw} từ: chữ càng dài càng dễ sai dấu, nên rút ngắn hoặc tự thêm chữ sau.`);
+  if (/\b(giống|mặt của|ca sĩ|diễn viên|thầy|cô giáo)\b/i.test(val('chuthe'))) notes.push('Chủ thể có vẻ nhắc tới người thật: không tạo ảnh người thật nhận diện được.');
+  if (val('chuthe') && !/không có người|không thấy mặt|không có khuôn mặt|nhìn từ phía sau/i.test(val('chuthe'))) notes.push('Gợi ý: nói rõ có người hay không, để Gemini không tự thêm người lạ.');
+  $('status').innerHTML = (missing.length === 0
+    ? '<span class="ok">Đủ bối cảnh và 6 thành phần.</span> Dán vào Gemini, chọn công cụ tạo ảnh nếu cần.'
+    : `<span class="warn">Còn thiếu:</span> ${missing.join(', ')}.`) + (notes.length ? '<br>' + notes.map(n => `<span class="warn">Lưu ý:</span> ${n}`).join('<br>') : '');
+}
+fields.addEventListener('input', render);
+fields.addEventListener('click', e => { const b = e.target.closest('.ratios button'); if (b) { setRatio(+b.dataset.r); render(); } });
+$('tpl').addEventListener('change', () => fill(true));
+$('sample').onclick = () => fill(true);
+$('clear').onclick = () => fill(false);
+$('copy').onclick = async () => {
+  const t = build(false);
+  if (!t) { $('status').innerHTML = '<span class="warn">Chưa có gì để sao chép.</span>'; return; }
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Đã sao chép ✓'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent = 'Đã bôi đen, bấm Ctrl+C'; }
+  setTimeout(() => $('copy').textContent = 'Sao chép', 2500);
+};
+fill(true);
+</script>
+</body>
+</html>
