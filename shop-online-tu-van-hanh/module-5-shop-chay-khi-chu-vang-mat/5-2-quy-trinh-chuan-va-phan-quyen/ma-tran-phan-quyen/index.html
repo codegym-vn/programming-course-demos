@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="820">
+<title>Ma trận vai trò – quyền của shop CodeGym</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+    --con:#11151c; --con-text:#d7dde8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+      --con:#0a0d12;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .card h3{margin:0 0 6px;font-size:14px}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.5;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13px;min-width:560px}
+  th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:middle}
+  th{font-size:12.5px;color:var(--muted)}
+  th.r,td.c{text-align:center}
+  td.q{font-size:13px}
+  td.q small{display:block;color:var(--muted);font-size:11.5px}
+  .cell{width:100%;min-width:64px;min-height:34px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .cell.on{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+  .cell.risk{outline:3px solid var(--bad);outline-offset:-1px}
+  .cell.miss{outline:3px dashed var(--warn);outline-offset:-1px}
+  .opts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .sum{font-size:14px;font-weight:600;margin:4px 0}
+  .detail{min-height:70px;font-size:13.5px}
+  .detail .k{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin-right:4px}
+  .k.bad{background:var(--bad-soft);color:var(--bad)} .k.warn{background:var(--warn-soft);color:var(--warn)} .k.ok{background:var(--ok-soft);color:var(--ok)}
+  @media (max-width:480px){ table{min-width:0} th,td{padding:4px 2px} td.q{font-size:12px} td.q small{display:none} th{font-size:10.5px} th span{display:none} .cell{min-width:0;font-size:11px;padding:0} }
+  ul.list{margin:4px 0 0;padding-left:18px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm một ô để cấp (Có) hoặc gỡ (Không) quyền. Mỗi lần bấm, khung dưới giải thích quyền đó dùng để làm gì và rủi ro nếu cấp sai người. Bấm <b>So với khuyến nghị</b> để tô ô đang rủi ro (viền đỏ) hoặc đang thiếu quyền để làm việc (viền vàng). <span class="tag">Giao diện mô phỏng, tình huống giả định</span></p>
+  <div class="card scroll">
+    <table>
+      <thead><tr><th>Quyền</th><th class="r">Chị Ngọc Anh</th><th class="r">Khoa<span><br>kho, đóng gói</span></th><th class="r">Thảo<span><br>tin nhắn</span></th><th class="r">Thời vụ<span><br>mùa cao điểm</span></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="opts">
+    <button class="btn" id="check">So với khuyến nghị</button>
+    <button class="btn sec" id="all">Cấp hết cho mọi người</button>
+    <button class="btn sec" id="reset">Về khuyến nghị</button>
+  </div>
+  <div class="card detail" id="detail" aria-live="polite">Bấm vào một ô để xem giải thích.</div>
+</div>
+<script>
+(function(){
+  var ROLES=['Chị Ngọc Anh','Khoa','Thảo','Thời vụ'];
+  // khuyen: quyền khuyến nghị; rui: rủi ro khi cấp cho người không cần; can: vai trò cần quyền này để làm việc
+  var Q=[
+   {n:'Bảng điều hành: xem trang Khách hàng',d:'Tên, số điện thoại, địa chỉ khách',k:[1,0,1,0],
+    rui:'Người không cần vẫn thấy dữ liệu cá nhân của mọi khách: dễ lộ khi chụp màn hình, gửi nhầm, hoặc khi nghỉ việc mang theo. Ẩn trang không chặn được người chỉnh sửa: phải tách tệp riêng.',
+    can:'Thảo cần xem lịch sử khách để trả lời tin nhắn và ghi cột Ghi chú, Đồng ý nhận tin.'},
+   {n:'Bảng điều hành: tải xuống, sao chép cả tệp',d:'Tải .xlsx, tạo bản sao',k:[1,0,0,0],
+    rui:'Một bản sao rời khỏi tài khoản shop là mất kiểm soát: gỡ quyền sau đó cũng không thu hồi được bản đã tải.',
+    can:'Chỉ chủ shop cần sao lưu cả tệp.'},
+   {n:'Phần mềm đa kênh: xác nhận đơn, in vận đơn',d:'Xử lý ca đóng gói',k:[1,1,0,1],
+    rui:'Người trực tin nhắn xác nhận đơn khi chưa có lớp duyệt dễ cho đơn cờ đỏ đi luôn. Nếu cần, cho Thảo quyền xem trạng thái đơn thay vì xử lý.',
+    can:'Khoa và bạn thời vụ cần quyền này để làm ca đóng gói.'},
+   {n:'Phần mềm đa kênh: xem giá vốn, báo cáo lãi',d:'Giá nhập, lãi theo SKU, theo kênh',k:[1,0,0,0],
+    rui:'Giá vốn và lãi là bí mật kinh doanh. Không ai cần chúng để đóng gói hay trả lời khách.',
+    can:'Chỉ chủ shop dùng để quyết định giá và nhập hàng.'},
+   {n:'Kênh người bán: trả lời chat',d:'Chat với người mua trên sàn',k:[1,0,1,0],
+    rui:'Người không quen giọng của shop và thư viện câu trả lời dễ trả lời sai chính sách, bị khách đánh giá xấu.',
+    can:'Thảo cần quyền này để trực tin nhắn trên sàn.'},
+   {n:'Kênh người bán: sửa giá, tạo khuyến mãi',d:'Giá bán, mã giảm giá, chương trình',k:[1,0,0,0],
+    rui:'Gõ nhầm một số 0 có thể bán lỗ hàng trăm đơn trước khi ai đó phát hiện.',
+    can:'Chỉ chủ shop quyết định giá.'},
+   {n:'Kênh người bán: rút tiền, tài khoản ngân hàng',d:'Ví người bán, tài khoản nhận tiền',k:[1,0,0,0],
+    rui:'Việc liên quan đến tiền chỉ chủ shop làm. Đổi tài khoản nhận tiền là kiểu gian lận khó phát hiện nhất.',
+    can:'Chỉ chủ shop.'},
+   {n:'Fanpage: trả lời tin nhắn',d:'Quyền truy cập một phần: tin nhắn',k:[1,0,1,0],
+    rui:'Thêm người trả lời là thêm người đọc toàn bộ lịch sử chat, có cả số điện thoại, địa chỉ khách gửi.',
+    can:'Thảo cần quyền tin nhắn để trực fanpage.'},
+   {n:'Fanpage: toàn quyền',d:'Thêm, gỡ người quản trị',k:[1,0,0,0],
+    rui:'Người toàn quyền có thể gỡ cả chủ shop khỏi trang. Chỉ cấp cho chủ và một người dự phòng thật tin cậy.',
+    can:'Chủ shop (và một người dự phòng mà bạn tin tưởng tuyệt đối).'},
+   {n:'Apps Script: sửa mã, trình kích hoạt',d:'Báo cáo 21h, cảnh báo tồn kho',k:[1,0,0,0],
+    rui:'Trình kích hoạt chạy bằng quyền người tạo. Nhân viên tạo rồi nghỉ việc, báo cáo có thể ngừng mà không ai để ý; sửa nhầm mã có thể gửi email sai người.',
+    can:'Chủ shop tạo và giữ các kịch bản bằng tài khoản của shop.'}
+  ];
+  var st=Q.map(function(q){return q.k.slice();});
+  var checked=false;
+  function $(id){return document.getElementById(id);}
+  function ve(){
+    var h='';
+    Q.forEach(function(q,i){
+      h+='<tr><td class="q">'+q.n+'<small>'+q.d+'</small></td>';
+      for(var j=0;j<4;j++){
+        var on=st[i][j]===1, cls='cell'+(on?' on':'');
+        if(checked&&on&&!q.k[j]) cls+=' risk';
+        if(checked&&!on&&q.k[j]) cls+=' miss';
+        h+='<td class="c"><button class="'+cls+'" data-i="'+i+'" data-j="'+j+'" aria-label="'+q.n+' – '+ROLES[j]+'">'+(on?'Có':'Không')+'</button></td>';
+      }
+      h+='</tr>';
+    });
+    $('rows').innerHTML=h;
+  }
+  function giaiThich(i,j){
+    var q=Q[i], on=st[i][j]===1, k=q.k[j]===1, tag, txt;
+    if(on&&!k){tag='<span class="k bad">Rủi ro</span>';txt=q.rui;}
+    else if(!on&&k){tag='<span class="k warn">Thiếu quyền</span>';txt=q.can+' Gỡ quyền này thì '+ROLES[j]+' không làm được việc của mình.';}
+    else if(on){tag='<span class="k ok">Đúng khuyến nghị</span>';txt=q.can;}
+    else {tag='<span class="k ok">Đúng khuyến nghị</span>';txt=ROLES[j]+' không cần quyền này. Nếu cấp: '+q.rui;}
+    $('detail').innerHTML='<b>'+q.n+' – '+ROLES[j]+'</b><br>'+tag+txt;
+  }
+  function soSanh(){
+    checked=true; ve();
+    var risk=[],miss=[];
+    Q.forEach(function(q,i){for(var j=0;j<4;j++){
+      if(st[i][j]&&!q.k[j]) risk.push(ROLES[j]+': '+q.n);
+      if(!st[i][j]&&q.k[j]) miss.push(ROLES[j]+': '+q.n);
+    }});
+    var h='<div class="sum">'+(risk.length||miss.length?risk.length+' ô rủi ro, '+miss.length+' ô thiếu quyền':'Khớp khuyến nghị: không ai có quyền thừa, không ai thiếu quyền.')+'</div>';
+    if(risk.length) h+='<span class="k bad">Rủi ro</span><ul class="list"><li>'+risk.join('</li><li>')+'</li></ul>';
+    if(miss.length) h+='<span class="k warn">Thiếu quyền</span><ul class="list"><li>'+miss.join('</li><li>')+'</li></ul>';
+    h+='<p style="margin:6px 0 0;font-size:12.5px;color:var(--muted)">Bấm vào ô có viền để xem vì sao.</p>';
+    $('detail').innerHTML=h;
+  }
+  $('rows').addEventListener('click',function(e){
+    var b=e.target.closest('button.cell'); if(!b) return;
+    var i=+b.dataset.i,j=+b.dataset.j;
+    st[i][j]=st[i][j]?0:1;
+    ve(); giaiThich(i,j);
+  });
+  $('check').addEventListener('click',soSanh);
+  $('all').addEventListener('click',function(){st=Q.map(function(){return [1,1,1,1];});checked=false;ve();$('detail').textContent='Mọi người đều có mọi quyền, như khi dùng chung một tài khoản "shop". Bấm So với khuyến nghị để xem rủi ro.';});
+  $('reset').addEventListener('click',function(){st=Q.map(function(q){return q.k.slice();});checked=false;ve();$('detail').textContent='Đã về ma trận khuyến nghị của shop CodeGym. Bấm vào một ô để xem giải thích.';});
+  ve();
+  if(/[?&]tatca=1/.test(location.search)){$('all').click();soSanh();}
+})();
+</script>
+</body>
+</html>

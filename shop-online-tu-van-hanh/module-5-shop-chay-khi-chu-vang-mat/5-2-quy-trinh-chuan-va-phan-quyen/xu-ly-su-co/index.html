@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Chọn triệu chứng, xem nguyên nhân và cách xử lý sự cố</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+    --con:#11151c; --con-text:#d7dde8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+      --con:#0a0d12;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .card h3{margin:0 0 6px;font-size:14px}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.5;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+
+  .grid{display:grid;grid-template-columns:300px 1fr;gap:10px}
+  .grid>*{min-width:0}
+  .sym{display:flex;flex-direction:column;gap:6px}
+  .sym button{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:9px;padding:8px 10px;min-height:44px;font:inherit;font-size:13.5px;cursor:pointer}
+  .sym button.on{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 10px;background:var(--bad-soft);color:var(--bad);margin-bottom:6px}
+  h4{margin:10px 0 4px;font-size:14px}
+  ol,ul{margin:0;padding-left:20px;font-size:13.5px}
+  ol li,ul li{margin-bottom:3px}
+  .step b{color:var(--accent)}
+  .who{background:var(--warn-soft);border-radius:8px;padding:6px 10px;font-size:13.5px;margin-top:8px}
+  pre{background:var(--con);color:var(--con-text);border-radius:8px;padding:8px 10px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;margin:4px 0}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .ok{font-size:12.5px;color:var(--ok)}
+  .empty{color:var(--muted);font-size:14px}
+  @media (max-width:680px){ .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn triệu chứng bạn thấy. Trang chỉ ra sự cố có thể đang xảy ra, việc làm trong 30 phút đầu, người cần báo và mẫu tin báo sự cố. <span class="tag">Giao diện mô phỏng, tình huống giả định ở shop CodeGym</span></p>
+  <div class="grid">
+    <div class="card"><h3>Bạn đang thấy gì?</h3><div class="sym" id="sym"></div></div>
+    <div class="card" id="out" aria-live="polite"><p class="empty">Chọn một triệu chứng ở bên trái.</p></div>
+  </div>
+</div>
+<script>
+(function(){
+  var SC={
+   ketnoi:{t:'Mất kết nối sàn',why:['Uỷ quyền kết nối hết hạn hoặc bị gỡ (ví dụ sau khi đổi mật khẩu, đổi tài khoản chính).','Sàn hoặc phần mềm đang bảo trì.'],
+     b:['Mở kênh người bán của sàn đó, so số đơn mới với phần mềm. Ghi giờ phát hiện.','Tạm dừng quy tắc tự xác nhận cho sàn đó để không sót đơn.','Xử lý và in vận đơn trực tiếp trên kênh người bán cho tới khi nối lại.','Báo chủ shop uỷ quyền lại; sau khi nối, kiểm đơn trong thời gian mất kết nối đã về đủ chưa.'],
+     who:'Chủ shop (người có tài khoản chính của sàn).',hien:'đơn [sàn] không về phần mềm từ khoảng [giờ].',lam:'xử lý [số] đơn trực tiếp trên kênh người bán.',can:'uỷ quyền lại kết nối [sàn].'},
+   tonkho:{t:'Đồng bộ tồn sai',why:['Ghép nhầm sản phẩm trên sàn với SKU gốc.','Nhập hàng, kiểm kho xong nhưng chưa cập nhật tồn thực tế.','Sửa tồn bằng tay trên sàn, bị phần mềm ghi đè.'],
+     b:['Ghi SKU bị lệch, số trên sàn và số đếm thật.','Hạ tồn của SKU đó về 0 trên các sàn để không bán vượt thêm.','Đếm lại kho SKU đó, sửa tồn thực tế, kiểm lại phần ghép SKU.','Nhắn khách của đơn bán vượt: xin lỗi, đề nghị đổi mẫu hoặc huỷ.'],
+     who:'Chủ shop và người kho.',hien:'[SKU] sàn hiện còn [số] nhưng kho đã hết, có [số] đơn bán vượt.',lam:'hạ tồn [SKU] về 0 trên các sàn, đang đếm lại kho.',can:'kiểm phần ghép SKU và đồng bộ tồn.'},
+   kichban:{t:'Kịch bản Apps Script ngừng chạy',why:['Tên trang tính hoặc tên cột bị đổi, mã không tìm thấy.','Trình kích hoạt bị xoá, hoặc người tạo không còn quyền vào bảng tính.','Vượt hạn mức gửi email trong ngày.'],
+     b:['Mở email báo lỗi của Google hoặc Nhật ký thực thi, chụp dòng lỗi (che dữ liệu khách).','Trong lúc chờ sửa: mở trang Tổng quan trên điện thoại, đọc năm con số; cảnh báo tồn thì xem dòng tô đỏ trang Sản phẩm.','Dán dòng lỗi cho AI kèm điều vừa thay đổi, hỏi nghĩa và cách kiểm, chưa sửa mã.','Sửa nguyên nhân (thường là đổi tên cột về như cũ), chạy thử ở chế độ gửi thử.'],
+     who:'Người tạo kịch bản (nên là chủ shop).',hien:'21h không có email báo cáo / Google báo lần chạy thất bại.',lam:'đã chụp dòng lỗi, đọc số trên trang Tổng quan.',can:'kiểm tên cột và trình kích hoạt.',
+     ai:'Bối cảnh: Tôi không biết lập trình. Apps Script gửi email từ Google Sheets mỗi ngày, hôm qua vẫn chạy. Hôm qua có người sửa tên vài cột.\nLỗi: [dán dòng lỗi, đã xoá dữ liệu khách]\nNhiệm vụ: giải thích dễ hiểu, nêu tối đa 3 nguyên nhân, hướng dẫn kiểm từng nguyên nhân bằng cách nhìn bảng tính, chưa sửa mã.'},
+   bot:{t:'Bot trả lời sai hàng loạt',why:['Đổi giá, đổi chính sách nhưng chưa sửa kho kiến thức, thư viện câu trả lời.','Từ khoá kích hoạt quá rộng, bắt nhầm câu hỏi.','Quy tắc chuyển cho người không chạy.'],
+     b:['Chụp 2–3 câu bot trả lời sai, ghi giờ.','Tắt câu trả lời sai, hoặc tạm tắt trả lời tự động.','Người trực trả lời tay; nhắn lại khách đã nhận thông tin sai, xin lỗi và đính chính.','Sửa kho kiến thức, thử lại với bộ câu hỏi khó trước khi bật lại.'],
+     who:'Người trực tin nhắn, chủ shop.',hien:'bot trả lời sai [giá/chính sách] từ khoảng [giờ].',lam:'tắt câu trả lời sai, đang trả lời tay, đã nhắn đính chính [số] khách.',can:'duyệt nội dung sửa trong kho kiến thức.'},
+   hethan:{t:'Hết hạn gói phần mềm',why:['Quên gia hạn, thẻ thanh toán hết hạn.','Vượt giới hạn số đơn của gói.'],
+     b:['Chụp thông báo của phần mềm, ghi giờ.','In vận đơn và xử lý đơn trên kênh người bán của từng sàn; đơn fanpage tạo vận đơn trên trang của hãng vận chuyển.','Báo chủ shop gia hạn; sau khi gia hạn, kiểm đơn và tồn trong thời gian gián đoạn.','Đặt lịch nhắc trước ngày hết hạn 7 ngày.'],
+     who:'Chủ shop.',hien:'phần mềm báo hết hạn, không in được vận đơn.',lam:'đang in vận đơn trên kênh người bán của từng sàn.',can:'gia hạn gói phần mềm.'}
+  };
+  var SYM=[
+   ['Đơn của một sàn không về phần mềm đa kênh','ketnoi'],
+   ['Sàn hiện còn hàng nhưng kho đã hết, có đơn bán vượt','tonkho'],
+   ['Huỷ/hoàn tăng, Ghi chú toàn "hết hàng"','tonkho'],
+   ['21h không có email báo cáo cuối ngày','kichban'],
+   ['Google gửi email báo kịch bản chạy thất bại','kichban'],
+   ['Nhiều khách hỏi lại cùng một ý, trích câu bot nói sai giá','bot'],
+   ['Tin chưa trả lời tăng vọt dù bot vẫn chạy','bot'],
+   ['Không in được vận đơn, phần mềm báo hết hạn','hethan']
+  ];
+  function $(id){return document.getElementById(id);}
+  $('sym').innerHTML=SYM.map(function(s,i){return '<button data-i="'+i+'">'+s[0]+'</button>';}).join('');
+  function show(i){
+    var s=SYM[i], c=SC[s[1]];
+    Array.prototype.forEach.call($('sym').children,function(b,k){b.className=k===i?'on':'';});
+    var tin='[SỰ CỐ] [giờ] [thứ, ngày]\nHiện tượng: '+c.hien+'\nĐã làm: '+c.lam+'\nCần: '+c.can+'\nNgười báo: [tên]';
+    var h='<span class="pill">'+c.t+'</span><h4>Nguyên nhân có thể</h4><ul><li>'+c.why.join('</li><li>')+'</li></ul>';
+    var nh=['Nhận ra và ghi giờ','Chặn thiệt hại','Chuyển sang làm tay','Báo và ghi lại'];
+    h+='<h4>30 phút đầu</h4><ol>'+c.b.map(function(x,k){return '<li class="step"><b>'+nh[k]+':</b> '+x+'</li>';}).join('')+'</ol>';
+    h+='<div class="who"><b>Báo ai:</b> '+c.who+'</div>';
+    h+='<h4>Mẫu tin báo sự cố</h4><pre id="tin">'+tin.replace(/\n/g,'\n')+'</pre><div class="row"><button class="btn sec" id="copy">Sao chép mẫu tin</button><span class="ok" id="okc"></span></div>';
+    if(c.ai) h+='<h4>Câu lệnh nhờ AI đọc lỗi</h4><pre>'+c.ai+'</pre>';
+    $('out').innerHTML=h;
+    $('copy').addEventListener('click',function(){
+      var txt=$('tin').textContent;
+      function done(){$('okc').textContent='Đã sao chép';}
+      try{navigator.clipboard.writeText(txt).then(done,function(){fallback(txt);done();});}catch(e){fallback(txt);done();}
+    });
+  }
+  function fallback(t){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(a);}
+  $('sym').addEventListener('click',function(e){var b=e.target.closest('button');if(b)show(+b.dataset.i);});
+  var m=location.search.match(/[?&]tc=(\d+)/); if(m&&SYM[+m[1]]) show(+m[1]);
+})();
+</script>
+</body>
+</html>
