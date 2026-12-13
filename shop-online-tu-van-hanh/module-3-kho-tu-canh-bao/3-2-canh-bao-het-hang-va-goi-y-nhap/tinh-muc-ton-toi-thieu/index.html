@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Thanh trượt tính mức tồn tối thiểu và gợi ý nhập</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  label.sel{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  select{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px}
+  .sl{margin:8px 0}
+  .sl .top{display:flex;justify-content:space-between;font-size:14px}
+  .sl .top b{font-variant-numeric:tabular-nums}
+  .sl small{display:block;color:var(--muted);font-size:12px}
+  input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+  .big{display:flex;gap:10px;flex-wrap:wrap}
+  .big div{flex:1;min-width:120px;background:var(--bg);border-radius:8px;padding:6px 10px}
+  .big span{display:block;font-size:12px;color:var(--muted)}
+  .big b{font-size:24px;font-variant-numeric:tabular-nums}
+  .formula{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--bg);border-radius:8px;padding:6px 8px;margin:8px 0;white-space:pre-wrap}
+  .status{border-radius:8px;padding:8px 10px;font-weight:600;font-size:14px}
+  .status.bad{background:var(--bad-soft);color:var(--bad)}
+  .status.ok{background:var(--ok-soft);color:var(--ok)}
+  svg{width:100%;height:auto;display:block;margin-top:8px}
+  svg text{font:11px system-ui,sans-serif;fill:var(--muted)}
+  .legend{font-size:12px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
+  @media (max-width:640px){ .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn một SKU mẫu hoặc tự kéo các thanh trượt. Trang tính mức tồn tối thiểu, số ngày còn đủ bán và số gợi ý nhập theo đúng công thức trong bài. <span class="tag">Giao diện mô phỏng, số liệu giả định</span></p>
+  <div class="grid">
+    <div class="card">
+      <label class="sel">SKU mẫu của shop CodeGym
+        <select id="preset"></select></label>
+      <div class="sl"><div class="top"><span>Bán trung bình mỗi ngày</span><b id="vB"></b></div><input type="range" id="b" min="0.1" max="20" step="0.1" aria-label="Bán trung bình mỗi ngày"><small>Lấy từ trang Đơn hàng, 30 ngày gần nhất</small></div>
+      <div class="sl"><div class="top"><span>Số ngày chờ hàng</span><b id="vC"></b></div><input type="range" id="c" min="1" max="30" step="1" aria-label="Số ngày chờ hàng"><small>Từ lúc đặt đến lúc hàng lên kệ</small></div>
+      <div class="sl"><div class="top"><span>Tồn an toàn</span><b id="vA"></b></div><input type="range" id="a" min="0" max="40" step="1" aria-label="Tồn an toàn"><small>Bán mỗi ngày × số ngày nhà cung cấp hay giao trễ</small></div>
+      <div class="sl"><div class="top"><span>Tồn khả dụng hôm nay</span><b id="vK"></b></div><input type="range" id="k" min="0" max="200" step="1" aria-label="Tồn khả dụng hôm nay"></div>
+    </div>
+    <div class="card">
+      <div class="big">
+        <div><span>Mức tồn tối thiểu</span><b id="min"></b></div>
+        <div><span>Còn đủ bán</span><b id="cover"></b></div>
+        <div><span>Gợi ý nhập</span><b id="order"></b></div>
+      </div>
+      <div class="formula" id="formula"></div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <svg id="chart" viewBox="0 0 400 170" role="img" aria-label="Biểu đồ tồn kho dự kiến 30 ngày tới"></svg>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Tồn dự kiến</span><span><i style="background:var(--bad)"></i>Mức tồn tối thiểu</span><span><i style="background:var(--ok)"></i>Hàng về nếu đặt hôm nay</span></div>
+    </div>
+  </div>
+</div>
+<script>
+// Số liệu giả định của shop CodeGym. Chu kỳ nhập 14 ngày như trong bài.
+const P = [
+  {sku:'PK-BALO-15', n:'Balo laptop 15 inch', b:1.2, c:14, a:3, k:12},
+  {sku:'PK-GIA-LAPTOP', n:'Giá đỡ laptop nhôm', b:1.5, c:10, a:4, k:18},
+  {sku:'VPP-BUT-XANH', n:'Bút gel xanh', b:9, c:5, a:9, k:116},
+  {sku:'VPP-SO-A5', n:'Sổ tay A5 kẻ ngang', b:1.4, c:7, a:4, k:56},
+];
+const CYCLE = 14;
+const $ = id => document.getElementById(id);
+const up = x => Math.ceil(Math.round(x * 1e6) / 1e6);
+const vn = x => String(Math.round(x * 10) / 10).replace('.', ',');
+P.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${p.sku} · ${p.n}`; $('preset').appendChild(o); });
+const cus = document.createElement('option'); cus.value = 'x'; cus.textContent = 'Tự chỉnh'; $('preset').appendChild(cus);
+function load(i){ const p = P[i]; $('b').value = p.b; $('c').value = p.c; $('a').value = p.a; $('k').value = p.k; $('preset').value = i; calc(); }
+function calc(){
+  const b = +$('b').value, c = +$('c').value, a = +$('a').value, k = +$('k').value;
+  $('vB').textContent = vn(b) + ' cái'; $('vC').textContent = c + ' ngày'; $('vA').textContent = a + ' cái'; $('vK').textContent = k + ' cái';
+  const min = up(b * c + a), below = k < min;
+  const order = below ? up(b * CYCLE + min - k) : 0;
+  const cover = k / b;
+  $('min').textContent = min; $('cover').textContent = vn(cover) + ' ngày'; $('order').textContent = order;
+  $('formula').textContent = `Mức tối thiểu = ${vn(b)} × ${c} + ${a} = ${vn(b * c + a)} → ${min}\n` +
+    (below ? `Gợi ý nhập = ${vn(b)} × ${CYCLE} + ${min} − ${k} = ${vn(b * CYCLE + min - k)} → ${order}` : `Tồn khả dụng ${k} ≥ ${min}: chưa cần nhập`);
+  const st = $('status');
+  if (below){ st.className = 'status bad'; st.textContent = cover < c ? `Nhập ngay, đã trễ: kho chỉ đủ bán khoảng ${vn(cover)} ngày, hàng mới cần ${c} ngày để về.` : `Đã dưới vạch đỏ: đặt hàng hôm nay để hàng về kịp.`; }
+  else { const d = (k - min) / b; st.className = 'status ok'; st.textContent = `Chưa cần nhập. Khoảng ${vn(d)} ngày nữa tồn khả dụng mới chạm vạch đỏ.`; }
+  draw(b, c, min, k, order);
+}
+function draw(b, c, min, k, order){
+  const W = 400, H = 170, L = 34, R = 8, T = 8, B = 22, days = 30;
+  let pts = [], s = k, maxY = Math.max(k, min, 1);
+  for (let d = 0; d <= days; d++){ if (d === c && order) s += order; pts.push([d, s]); maxY = Math.max(maxY, s); s = s - b; }
+  maxY *= 1.1;
+  const x = d => L + d / days * (W - L - R), y = v => T + (1 - Math.max(v, 0) / maxY) * (H - T - B);
+  let path = '';
+  pts.forEach(([d, v], i) => { path += (i ? 'L' : 'M') + x(d).toFixed(1) + ' ' + y(v).toFixed(1); });
+  let g = `<line x1="${L}" y1="${y(0)}" x2="${W - R}" y2="${y(0)}" stroke="var(--line)"/>`;
+  [0, 10, 20, 30].forEach(d => g += `<text x="${x(d)}" y="${H - 6}" text-anchor="${d === 0 ? 'start' : d === 30 ? 'end' : 'middle'}">${d === 0 ? 'Hôm nay' : 'Ngày ' + d}</text>`);
+  g += `<text x="${L - 4}" y="${y(maxY / 1.1) + 4}" text-anchor="end">${Math.round(maxY / 1.1)}</text><text x="${L - 4}" y="${y(0) + 4}" text-anchor="end">0</text>`;
+  g += `<line x1="${L}" y1="${y(min)}" x2="${W - R}" y2="${y(min)}" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  g += `<text x="${W - R}" y="${y(min) - 4}" text-anchor="end" style="fill:var(--bad)">vạch đỏ ${min}</text>`;
+  if (order && c <= days) g += `<line x1="${x(c)}" y1="${T}" x2="${x(c)}" y2="${y(0)}" stroke="var(--ok)" stroke-width="2"/><text x="${x(c) + 3}" y="${T + 10}" style="fill:var(--ok)">+${order} về</text>`;
+  g += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`;
+  $('chart').innerHTML = g;
+}
+['b', 'c', 'a', 'k'].forEach(id => $(id).addEventListener('input', () => { $('preset').value = 'x'; calc(); }));
+$('preset').addEventListener('change', e => { if (e.target.value !== 'x') load(+e.target.value); });
+const v = parseInt(new URLSearchParams(location.search).get('vd'), 10);
+load(v >= 1 && v <= P.length ? v - 1 : 0);
+</script>
+</body>
+</html>

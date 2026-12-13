@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Đồng hồ bấm giờ theo 8 nhóm việc của chủ shop</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --bar:#93b4f5;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3b1414; --bar:#2f4f8f;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .now{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px}
+  .now .clock{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:1px;min-width:118px}
+  .now.run .clock{color:var(--bad)}
+  .now .what{flex:1;font-size:14px}
+  .now .what b{display:block;font-size:15px}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .g{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:2px;min-height:96px;position:relative}
+  .g:hover{border-color:var(--accent)}
+  .g.on{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad);background:var(--bad-soft)}
+  .g .n{font-size:12px;color:var(--muted);font-weight:700}
+  .g .t{font-weight:700;font-size:14px;line-height:1.3}
+  .g .m{margin-top:auto;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+  .g .m small{font-size:12px;font-weight:600;color:var(--muted)}
+  .g .bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+  .g .bar span{display:block;height:100%;background:var(--bar)}
+  .g.top .m{color:var(--accent)}
+  .manual{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--muted)}
+  select,input{font:inherit;font-size:14px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 6px}
+  input{width:74px}
+  select:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .status{font-size:14px;margin-top:8px;min-height:44px;background:var(--accent-soft);border-radius:8px;padding:6px 10px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.stop{background:var(--bad);border-color:var(--bad);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary,.btn.stop{color:#0f1218} }
+  @media (max-width:640px){
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .now .clock{font-size:24px;min-width:96px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm vào nhóm việc bạn <b>đang làm</b>: đồng hồ bắt đầu cộng phút cho nhóm đó. Đổi việc thì bấm nhóm khác, nghỉ thì bấm <b>Tạm dừng</b>. Quên bấm thì nhập số phút bên dưới. <span class="tag">Dữ liệu chỉ lưu trong trình duyệt của bạn, không gửi đi đâu</span></p>
+  <div class="now" id="now">
+    <div class="clock" id="clock">00:00</div>
+    <div class="what" id="what"></div>
+    <button class="btn" id="pause">Tạm dừng</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="manual">
+    <span>Nhập tay:</span>
+    <select id="mg" aria-label="Nhóm việc cần cộng thêm phút"></select>
+    <input type="number" id="mm" min="1" max="600" placeholder="phút" aria-label="Số phút cộng thêm">
+    <button class="btn" id="madd">Cộng thêm</button>
+  </div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="btns">
+    <button class="btn primary" id="copy">Sao chép bảng</button>
+    <button class="btn" id="sample">Xem ví dụ của chị Ngọc Anh</button>
+    <button class="btn" id="clear">Xoá hết</button>
+  </div>
+</div>
+<script>
+// Đồng hồ bấm giờ theo 8 nhóm việc. Lưu trong localStorage của trình duyệt (nếu được phép), không gửi đi đâu.
+// Ví dụ chị Ngọc Anh là số liệu giả định của shop CodeGym.
+const KEY = 'n01-dong-ho-8-nhom-v1';
+const G = ['Trả lời tin nhắn','Chốt đơn','Nhập đơn','Đóng gói','Gọi giao hàng','Kiểm kho','Xử lý đổi trả','Làm báo cáo'];
+const SAMPLE = [185,40,65,30,25,35,30,50].map(m => m*60);
+const $ = id => document.getElementById(id);
+let sec = G.map(() => 0), active = null, startAt = 0, tick = null, demo = false, real = null;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sec) && s.sec.length === 8) sec = s.sec.map(x => +x || 0); } catch (e) { /* không đọc được bộ nhớ trình duyệt: bắt đầu từ 0 */ }
+function save(){ if (demo) return; try { localStorage.setItem(KEY, JSON.stringify({sec})); } catch (e) { /* trình duyệt chặn lưu: vẫn dùng được trong phiên này */ } }
+const fmt = s => { s = Math.floor(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`; };
+const cur = i => sec[i] + (active === i ? (Date.now() - startAt)/1000 : 0);
+const mins = i => Math.round(cur(i)/60);
+$('mg').innerHTML = G.map((g,i) => `<option value="${i}">${i+1}. ${g}</option>`).join('');
+$('grid').innerHTML = G.map((g,i) => `<button class="g" id="g${i}" data-i="${i}" aria-pressed="false"><span class="n">Nhóm ${i+1}</span><span class="t">${g}</span><span class="m" id="m${i}"></span><span class="bar"><span id="b${i}"></span></span></button>`).join('');
+function draw(){
+  const all = G.map((_,i) => cur(i)), tot = all.reduce((a,b) => a+b, 0), mx = Math.max(...all, 1);
+  const order = all.map((v,i) => [v,i]).sort((a,b) => b[0]-a[0]).filter(x => x[0] >= 60).slice(0,3).map(x => x[1]);
+  G.forEach((_,i) => {
+    $('m'+i).innerHTML = `${Math.round(all[i]/60)} <small>phút${tot ? ' · ' + Math.round(all[i]/tot*100) + '%' : ''}</small>`;
+    $('b'+i).style.width = (all[i]/mx*100) + '%';
+    $('g'+i).classList.toggle('on', active === i);
+    $('g'+i).classList.toggle('top', order.includes(i));
+    $('g'+i).setAttribute('aria-pressed', active === i ? 'true' : 'false');
+  });
+  $('now').classList.toggle('run', active !== null);
+  $('clock').textContent = active !== null ? fmt(cur(active)) : fmt(tot);
+  $('what').innerHTML = active !== null ? `<b>Đang đo: ${G[active]}</b>Bấm nhóm khác khi đổi việc.` : `<b>Tổng đã đo: ${Math.round(tot/60)} phút</b>${demo ? 'Đang xem ví dụ (giả định). Bấm một nhóm việc để quay lại số của bạn.' : 'Chưa chạy. Bấm một nhóm việc để bắt đầu.'}`;
+  $('pause').disabled = active === null;
+  let msg;
+  if (tot < 60) msg = 'Chưa có số liệu. Đo ít nhất một ngày bình thường, không phải ngày sale lớn.';
+  else msg = 'Ba nhóm tốn thời gian nhất: ' + order.map(i => `<b>${G[i]}</b> (${mins(i)} phút)`).join(', ') + `. Tổng ${Math.round(tot/60)} phút, khoảng ${Math.floor(tot/3600)} giờ ${Math.round(tot%3600/60)} phút.`;
+  $('status').innerHTML = msg;
+}
+function exitDemo(){ demo = false; sec = real ? real.slice() : G.map(() => 0); }
+function enterDemo(){ if (!demo) real = sec.slice(); demo = true; sec = SAMPLE.slice(); }
+function stopActive(){
+  if (active === null) return;
+  sec[active] += (Date.now() - startAt)/1000;
+  active = null; clearInterval(tick); save();
+}
+$('grid').addEventListener('click', e => {
+  const b = e.target.closest('.g'); if (!b) return;
+  const i = +b.dataset.i;
+  if (demo) exitDemo();
+  if (active === i){ stopActive(); draw(); return; }
+  stopActive();
+  active = i; startAt = Date.now();
+  tick = setInterval(draw, 500);
+  draw();
+});
+$('pause').onclick = () => { stopActive(); draw(); };
+$('madd').onclick = () => {
+  const v = +$('mm').value;
+  if (!(v >= 1 && v <= 600)){ $('mm').setCustomValidity('Nhập từ 1 đến 600 phút'); $('mm').reportValidity(); return; }
+  $('mm').setCustomValidity('');
+  if (demo) exitDemo();
+  sec[+$('mg').value] += v*60; $('mm').value = ''; save(); draw();
+};
+$('copy').onclick = async () => {
+  const tot = G.reduce((a,_,i) => a + cur(i), 0);
+  const lines = ['Nhóm việc\tPhút\tTỉ lệ %'].concat(G.map((g,i) => `${i+1}. ${g}\t${mins(i)}\t${tot ? Math.round(cur(i)/tot*100) : 0}`));
+  lines.push(`Tổng\t${Math.round(tot/60)}\t100`);
+  const text = 'Mốc đo một ngày làm việc (' + new Date().toLocaleDateString('vi-VN') + ')\n' + lines.join('\n');
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Đã sao chép'; }
+  catch (e) { $('copy').textContent = 'Trình duyệt chặn sao chép'; }
+  setTimeout(() => $('copy').textContent = 'Sao chép bảng', 1800);
+};
+$('sample').onclick = () => { stopActive(); if (demo) exitDemo(); else enterDemo(); $('sample').textContent = demo ? 'Quay lại số của tôi' : 'Xem ví dụ của chị Ngọc Anh'; draw(); };
+let armed = false;
+$('clear').onclick = () => {
+  if (!armed){ armed = true; $('clear').textContent = 'Bấm lần nữa để xoá'; setTimeout(() => { armed = false; $('clear').textContent = 'Xoá hết'; }, 2500); return; }
+  armed = false; $('clear').textContent = 'Xoá hết';
+  stopActive(); demo = false; real = null; sec = G.map(() => 0); save(); $('sample').textContent = 'Xem ví dụ của chị Ngọc Anh'; draw();
+};
+if (new URLSearchParams(location.search).has('vd')) { enterDemo(); $('sample').textContent = 'Quay lại số của tôi'; }
+draw();
+</script>
+</body>
+</html>

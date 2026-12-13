@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Xem trước ba tin trạng thái đơn và chế độ gửi thử</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--bad:#b91c1c;--bad-soft:#fee2e2;--paper:#fffdf8}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--bad:#f87171;--bad-soft:#3b1515;--paper:#1b1f27}}
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .ctl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-bottom:8px;font-size:14px}
+  .ctl .lab{color:var(--muted);font-weight:600}
+  .seg{display:flex;gap:5px;flex-wrap:wrap}
+  .seg button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13.5px;padding:4px 10px;min-height:34px;border-radius:8px;cursor:pointer}
+  .seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}
+  .sw input{width:20px;height:20px}
+  .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;height:400px;overflow-y:auto}
+  .box h3{margin:0 0 6px;font-size:14px}
+  .meta{font-size:13px;color:var(--muted);margin:0 0 6px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .meta b{color:var(--text)}
+  .test{display:inline-block;font-size:12px;font-weight:700;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:0 6px}
+  .msg{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap;font-size:14.5px}
+  .stop{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px;font-weight:600}
+  .ck{list-style:none;margin:0;padding:0;font-size:14px}
+  .ck li{padding:4px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}
+  .ck .i{font-weight:700;width:18px;flex:none;text-align:center}
+  .y{color:var(--ok)} .n{color:var(--bad)} .na{color:var(--muted)}
+  .tip{margin-top:8px;font-size:13.5px;background:var(--accent-soft);border-radius:8px;padding:6px 8px}
+  .cnt{font-size:12.5px;color:var(--muted);margin-top:6px}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}.box{height:auto;max-height:none}.ctl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn đơn, chọn tin và cách gửi để xem khách sẽ nhận gì. Bật <b>Chế độ gửi thử</b> để thấy tin được gửi về đâu. <span class="tag">Giao diện mô phỏng, dữ liệu giả định</span></p>
+<div class="ctl">
+  <span class="lab">Đơn</span><div class="seg" id="orders"></div>
+  <span class="lab">Tin</span><div class="seg" id="msgsel"></div>
+  <span class="lab">Cách gửi</span><div class="seg" id="chan"></div>
+  <span class="lab">Gửi thử</span><label class="sw"><input type="checkbox" id="test" checked> Chế độ gửi thử (CHE_DO_THU = true)</label>
+</div>
+<div class="grid">
+  <div class="box"><h3>Xem trước</h3><div id="meta" class="meta"></div><div id="out" aria-live="polite"></div><div class="cnt" id="cnt"></div></div>
+  <div class="box"><h3>Kiểm trước khi gửi</h3><ul class="ck" id="ck"></ul><div class="tip" id="tip"></div></div>
+</div>
+</div>
+<script>
+// Đơn giả định của shop CodeGym. Mã vận đơn, email đều là ví dụ.
+const ORDERS = [
+ {id:'FB-0417', name:'chị Hương', items:'2 Sổ tay A5 kẻ ngang', total:70000, pay:'COD', addr:'Số 18, ngõ 42, phường Cầu Giấy, Hà Nội', ship:'VD26121102', email:'huong.vidu@example.com', status:'Đang giao'},
+ {id:'FB-0418', name:'anh Phúc', items:'3 Bút gel mực xanh, 2 Bút gel mực đỏ, 1 Hộp đựng bút để bàn', total:125000, pay:'Chuyển khoản', addr:'Số 25, ngõ 7, phường Bến Thành, TP. Hồ Chí Minh', ship:'VD26121103', email:'phuc.vidu@example.com', status:'Đang giao'},
+ {id:'FB-0425', name:'chị Trâm', items:'3 Bút gel mực đen, 2 Bút gel mực xanh', total:60000, pay:'COD', addr:'Số 14, ngõ 66, phường Gò Vấp, TP. Hồ Chí Minh', ship:'', email:'', status:'Đã xác nhận'}
+];
+const MSG = [
+ {k:1, t:'Tin 1: Đã nhận đơn'}, {k:2, t:'Tin 2: Đã giao vận chuyển'}, {k:3, t:'Tin 3: Sắp giao'}
+];
+const CHAN = [{k:'chat', t:'Tin soạn sẵn (Thảo dán vào chat)'}, {k:'mail', t:'Email tự gửi (Apps Script)'}];
+const MY_EMAIL = 'email-cua-ban@example.com';
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('vi-VN') + 'đ';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let o = 0, m = 0, c = 0;
+function seg(el, arr, get, set){
+  el.innerHTML = '';
+  arr.forEach((a,i) => { const b = document.createElement('button'); b.textContent = a.t || a.id; b.setAttribute('aria-pressed', i === get()); b.onclick = () => { set(i); render(); }; el.appendChild(b); });
+}
+function text(d, k){
+  const cap = d.name.charAt(0).toUpperCase() + d.name.slice(1);
+  const ng = d.name.split(' ')[0];
+  if (k === 1) return `Chào ${d.name}, shop CodeGym đã nhận đơn ${d.id}: ${d.items}, tổng ${fmt(d.total)}, ` + (d.pay === 'COD' ? 'thanh toán khi nhận hàng.' : 'thanh toán chuyển khoản.') + `\nGiao tới: ${d.addr}.\nThông tin nào chưa đúng, ${ng} trả lời tin này để shop sửa trước khi gửi hàng ạ.`;
+  if (k === 2) return `Đơn ${d.id} của ${ng} đã giao cho hãng vận chuyển, mã vận đơn ${d.ship || '[CHƯA CÓ]'}.\nThời gian giao dự kiến 2–3 ngày làm việc. ${cap.split(' ')[0]} tra hành trình bằng mã vận đơn trên trang của hãng nhé.`;
+  return `Đơn ${d.id} dự kiến giao hôm nay. ` + (d.pay === 'COD' ? `${cap.split(' ')[0]} chuẩn bị giúp shop ${fmt(d.total)} và để ý điện thoại, shipper sẽ gọi trước khi tới ạ.` : `Đơn đã thanh toán, ${ng} không cần trả thêm. ${cap.split(' ')[0]} để ý điện thoại, shipper sẽ gọi trước khi tới ạ.`) + `\nCảm ơn ${ng} đã ủng hộ shop!`;
+}
+function render(){
+  seg($('orders'), ORDERS, () => o, i => o = i);
+  seg($('msgsel'), MSG, () => m, i => m = i);
+  seg($('chan'), CHAN, () => c, i => c = i);
+  const d = ORDERS[o], k = MSG[m].k, ch = CHAN[c].k, test = $('test').checked;
+  const body = text(d, k);
+  const checks = [];
+  let stop = '';
+  if (k >= 2 && !d.ship) stop = 'Chưa gửi: đơn chưa có mã vận đơn (trạng thái "' + d.status + '"). Máy chỉ gửi Tin 2 khi đơn "Đang giao" và có mã vận đơn.';
+  if (ch === 'mail' && !d.email) stop = 'Không gửi được email: khách không để lại email. Dùng tin soạn sẵn để Thảo dán vào chat.';
+  checks.push(['Có tên khách và mã đơn', true]);
+  checks.push(['Có món và tổng tiền khớp trang Đơn hàng', k === 1 ? true : null]);
+  checks.push(['Có mã vận đơn', k === 2 ? !!d.ship : null]);
+  checks.push([d.pay === 'COD' ? 'Nhắc chuẩn bị đúng số tiền COD' : 'Đơn đã chuyển khoản: không nhắc thu tiền', k === 3 ? true : null]);
+  checks.push(['Không có lời quảng cáo chen vào', true]);
+  if (ch === 'mail') checks.push(['Chế độ gửi thử đang bật', test]);
+  let to, meta;
+  if (ch === 'chat') { meta = '<b>Cách gửi:</b> Thảo sao chép ô "Tin ' + k + '" trong bảng, dán vào cuộc chat của khách.'; }
+  else {
+    to = test ? MY_EMAIL : d.email;
+    meta = '<b>Đến:</b> ' + esc(to || '(không có)') + (test ? ' <span class="test">GỬI THỬ</span>' : '') + '<br><b>Tiêu đề:</b> ' + (test ? '[THỬ] ' : '') + 'Shop CodeGym: ' + MSG[m].t.split(': ')[1].toLowerCase() + ' ' + d.id
+      + '<br><b>Cột Đã báo khách:</b> ' + (test ? 'không ghi gì (đang gửi thử)' : 'ghi "Tin ' + k + ' 12/12 10:05"');
+  }
+  $('meta').innerHTML = meta;
+  $('out').innerHTML = stop ? '<div class="stop">' + esc(stop) + '</div>' : '<div class="msg">' + esc(body) + '</div>';
+  $('cnt').textContent = stop ? '' : body.length + ' ký tự';
+  $('ck').innerHTML = checks.map(([t, v]) => '<li><span class="i ' + (v === null ? 'na' : v ? 'y' : 'n') + '">' + (v === null ? '–' : v ? '✓' : '✗') + '</span><span>' + esc(t) + (v === null ? ' (không áp dụng cho tin này)' : '') + '</span></li>').join('');
+  let tip = '';
+  if (ch === 'mail' && !test && !stop) tip = 'Chế độ gửi thử đã tắt: email đi thẳng tới khách. Chỉ tắt sau khi đã gửi thử về chính bạn ít nhất hai lần không lỗi.';
+  else if (ch === 'mail' && test) tip = 'Đang gửi thử: mọi email về hộp thư của bạn, tiêu đề có [THỬ], bảng không bị ghi. Đọc kỹ từng email trước khi tắt chế độ này.';
+  else if (d.pay !== 'COD' && k === 3) tip = 'Đơn chuyển khoản: tin 3 đổi câu, để khách không lo bị thu tiền hai lần.';
+  else tip = 'Tin soạn sẵn do công thức trong bảng ghép tên, món, tiền: Thảo không phải gõ lại, không sai số tiền.';
+  $('tip').textContent = tip;
+}
+$('test').onchange = render;
+const q = new URLSearchParams(location.search);
+if (q.get('don')) o = Math.max(0, Math.min(2, +q.get('don') - 1));
+if (q.get('tin')) m = Math.max(0, Math.min(2, +q.get('tin') - 1));
+if (q.get('kenh') === 'email') c = 1;
+if (q.get('thu') === '0') $('test').checked = false;
+render();
+</script>
+</body>
+</html>

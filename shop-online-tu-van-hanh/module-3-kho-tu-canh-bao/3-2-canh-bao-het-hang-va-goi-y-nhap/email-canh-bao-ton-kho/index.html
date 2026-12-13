@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="700">
+<title>Xem trước email cảnh báo tồn kho và nhật ký chạy</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+    --con:#11151c; --con-text:#d7dde8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+      --con:#0a0d12;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1.05fr 1fr;gap:10px}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .card h3{margin:0 0 6px;font-size:14px}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border-bottom:1px solid var(--line);padding:4px;text-align:left}
+  th{color:var(--muted);font-size:12px}
+  td.n{text-align:right;font-variant-numeric:tabular-nums}
+  tr.red td{background:var(--bad-soft)}
+  .sku{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  input[type=number]{width:64px;font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 4px;text-align:right}
+  .opts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px}
+  .opts label{display:flex;gap:6px;align-items:center;min-height:38px}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .trig{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .mail{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .mail .hd{background:var(--bg);padding:6px 10px;font-size:13px;border-bottom:1px solid var(--line)}
+  .mail .hd div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mail .hd b{display:inline-block;min-width:58px;color:var(--muted);font-weight:600}
+  .mail .bd{padding:8px 10px;font-size:13.5px;white-space:pre-wrap;min-height:130px;word-break:break-word}
+  .mail.none .bd{color:var(--muted);font-style:italic}
+  .test{display:inline-block;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:0 6px;font-weight:700}
+  .con{background:var(--con);color:var(--con-text);border-radius:8px;padding:6px 10px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:72px;margin-top:8px;white-space:pre-wrap}
+  .con .t{color:#8b95a7}
+  @media (max-width:640px){ .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Trang Sản phẩm thu gọn của shop CodeGym. Sửa ô <b>Tồn khả dụng</b>, bật hoặc tắt <b>gửi thử</b>, rồi bấm <b>Chạy canhBaoTonKho</b> để xem đoạn mã trong bài gửi email gì và ghi gì vào nhật ký. <span class="tag">Giao diện mô phỏng, số liệu giả định</span></p>
+  <div class="grid">
+    <div class="card">
+      <h3>Trang tính "Sản phẩm" (dòng tô đỏ: dưới mức tối thiểu)</h3>
+      <table>
+        <thead><tr><th>SKU</th><th>Tồn khả dụng</th><th>Mức tồn tối thiểu</th><th>Gợi ý nhập</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="opts">
+        <label><input type="checkbox" id="thu" checked> GUI_THU = <b id="thuV">true</b></label>
+        <button class="btn" id="run">Chạy canhBaoTonKho</button>
+        <button class="btn sec" id="reset">Làm lại</button>
+      </div>
+      <p class="trig">Trình kích hoạt: theo ngày, 8 giờ đến 9 giờ sáng. Gợi ý nhập = bán mỗi ngày × 14 + mức tối thiểu − tồn khả dụng, làm tròn lên.</p>
+    </div>
+    <div class="card">
+      <h3>Email nhận được</h3>
+      <div class="mail none" id="mail">
+        <div class="hd"><div><b>Đến:</b><span id="to">—</span></div><div><b>Tiêu đề:</b><span id="subj">—</span></div></div>
+        <div class="bd" id="body">Chưa chạy. Bấm "Chạy canhBaoTonKho".</div>
+      </div>
+      <h3 style="margin-top:8px">Nhật ký thực thi</h3>
+      <div class="con" id="con" aria-live="polite"><span class="t">Chưa có lần chạy nào.</span></div>
+    </div>
+  </div>
+</div>
+<script>
+// Mô phỏng đúng logic đoạn Apps Script trong bài (dữ liệu giả định của shop CodeGym).
+const EMAIL_NHAN = 'kho@vidu.vn', EMAIL_THU = 'email-cua-ban@gmail.com';
+const DATA = [
+  {sku:'VPP-BUT-XANH', ten:'Bút gel 0.5mm mực xanh', b:9, min:54, kd:116},
+  {sku:'VPP-SO-A5', ten:'Sổ tay A5 kẻ ngang', b:1.4, min:14, kd:56},
+  {sku:'PK-GIA-LAPTOP', ten:'Giá đỡ laptop nhôm', b:1.5, min:19, kd:18},
+  {sku:'PK-BALO-15', ten:'Balo laptop 15 inch', b:1.2, min:20, kd:12},
+  {sku:'PK-LOT-CHUOT', ten:'Lót chuột cỡ lớn', b:0.5, min:7, kd:35},
+  {sku:'PK-DEN-BAN', ten:'Đèn bàn LED kẹp bàn', b:0.8, min:14, kd:8},
+];
+const $ = id => document.getElementById(id);
+const up = x => Math.ceil(Math.round(x * 1e6) / 1e6);
+let rows;
+const goiY = r => r.kd < r.min ? up(r.b * 14 + r.min - r.kd) : 0;
+function build(){
+  $('rows').innerHTML = rows.map((r, i) => `<tr id="r${i}"><td class="sku">${r.sku}</td>` +
+    `<td><input type="number" min="0" max="999" value="${r.kd}" data-i="${i}" aria-label="Tồn khả dụng ${r.sku}"></td>` +
+    `<td class="n">${r.min}</td><td class="n" id="g${i}"></td></tr>`).join('');
+  $('rows').querySelectorAll('input').forEach(inp => inp.addEventListener('input', e => {
+    let v = parseInt(e.target.value, 10); if (isNaN(v) || v < 0) v = 0; if (v > 999) v = 999;
+    rows[+e.target.dataset.i].kd = v; refresh();
+  }));
+  refresh();
+}
+function refresh(){ rows.forEach((r, i) => { $('r' + i).className = r.kd < r.min ? 'red' : ''; $('g' + i).textContent = goiY(r); }); }
+function time(){ const d = new Date(); return d.toTimeString().slice(0, 8); }
+function run(){
+  const thu = $('thu').checked;
+  const can = rows.filter(r => r.sku !== '' && r.kd < r.min);
+  const log = [`<span class="t">${time()}</span>  Thông báo  Đã bắt đầu thực thi`];
+  if (can.length === 0){
+    log.push(`<span class="t">${time()}</span>  Thông tin  Không có SKU nào dưới mức tối thiểu. Không gửi email.`);
+    $('mail').className = 'mail none'; $('to').textContent = '—'; $('subj').textContent = '—';
+    $('body').textContent = 'Không có email nào được gửi sáng nay.';
+  } else {
+    const to = thu ? EMAIL_THU : EMAIL_NHAN;
+    const subj = 'Tồn kho sáng nay: ' + can.length + ' SKU cần nhập';
+    const body = 'Các SKU dưới mức tồn tối thiểu:\n\n' + can.map(r => `- ${r.sku} (${r.ten}): còn ${r.kd}, mức tối thiểu ${r.min}, gợi ý nhập ${goiY(r)}`).join('\n') +
+      '\n\nMở Bảng điều hành shop: (đường dẫn bảng tính của bạn)';
+    $('mail').className = 'mail'; $('to').textContent = to;
+    $('subj').innerHTML = (thu ? '<span class="test">[GỬI THỬ]</span> ' : '') + subj;
+    $('body').textContent = body;
+    log.push(`<span class="t">${time()}</span>  Thông tin  Đã gửi tới ${to}: ${can.length} SKU.`);
+  }
+  log.push(`<span class="t">${time()}</span>  Thông báo  Đã hoàn tất thực thi`);
+  $('con').innerHTML = log.join('\n');
+}
+function reset(){ rows = DATA.map(r => ({...r})); $('thu').checked = true; $('thuV').textContent = 'true'; build();
+  $('mail').className = 'mail none'; $('to').textContent = '—'; $('subj').textContent = '—'; $('body').textContent = 'Chưa chạy. Bấm "Chạy canhBaoTonKho".';
+  $('con').innerHTML = '<span class="t">Chưa có lần chạy nào.</span>'; }
+$('thu').addEventListener('change', e => $('thuV').textContent = e.target.checked ? 'true' : 'false');
+$('run').onclick = run; $('reset').onclick = reset;
+reset();
+if (new URLSearchParams(location.search).get('chay') === '1') run();
+</script>
+</body>
+</html>
