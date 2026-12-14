@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="embed-height" content="700">
+<title>Ba tình huống bot chuyển cho người, có nhãn và ghi chú nội bộ</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--soft:#e7eefc;--ok:#15803d;--oks:#dcfce7;--bad:#b91c1c;--bads:#fee2e2;--warn:#b45309;--warns:#fef3c7;--me:#dbe7ff;--bot:#f1f3f6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--soft:#1e2a44;--ok:#4ade80;--oks:#12301d;--bad:#f87171;--bads:#3b1517;--warn:#fbbf24;--warns:#3a2e0b;--me:#243558;--bot:#232833}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.btn,.tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:5px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+.btn.pri{border-color:var(--accent);color:var(--accent);font-weight:600}.btn:disabled{opacity:.45;cursor:default}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--soft);font-weight:600}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:10px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.pane h3{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+.chat{height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+@media (max-width:640px){.chat{height:260px}}
+.m{max-width:92%;padding:6px 9px;border-radius:12px;font-size:13.5px;line-height:1.4;white-space:pre-wrap}
+.m.k{background:var(--bot);align-self:flex-start}.m.b{background:var(--me);align-self:flex-end}.m small{display:block;font-size:11.5px;color:var(--muted)}
+.m.sys{align-self:center;background:var(--warns);color:var(--warn);font-size:12.5px;max-width:100%}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13.5px}.row:last-child{border:0}
+.row span:first-child{color:var(--muted)}
+.pill{border-radius:999px;padding:1px 10px;font-weight:700;font-size:12.5px;border:1px solid var(--line);display:inline-block;margin-left:3px}
+.pill.on{background:var(--oks);border-color:var(--ok);color:var(--ok)}.pill.off{background:var(--bads);border-color:var(--bad);color:var(--bad)}.pill.lb{background:var(--warns);border-color:var(--warn);color:var(--warn)}
+.note{margin-top:6px;background:var(--warns);border:1px dashed var(--warn);border-radius:8px;padding:6px 8px;font-size:13px;min-height:38px}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.ctl .st{margin-left:auto;align-self:center;color:var(--muted);font-size:13px}
+.nt{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13.5px}
+</style></head><body><div class="wrap">
+<p class="lead">Chọn một tình huống, bấm "Bước tiếp": bên trái là khung chat khách thấy, bên phải là bảng nội bộ của đội trực. <span class="tag">Giao diện mô phỏng, tên và dữ liệu giả định</span></p>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="grid">
+<div class="pane"><h3>Khách thấy</h3><div class="chat" id="ch" aria-live="polite"></div></div>
+<div class="pane"><h3>Bảng nội bộ (khách không thấy)</h3>
+<div class="row"><span>Bot</span><span id="pb"></span></div>
+<div class="row"><span>Nhãn</span><span id="pl"></span></div>
+<div class="row"><span>Người nhận</span><b id="pn"></b></div>
+<div class="row"><span>Mốc trả lời</span><b id="pm"></b></div>
+<div class="note" id="pt"></div></div></div>
+<div class="ctl"><button class="btn pri" id="nx">Bước tiếp</button><button class="btn" id="bk">Lùi lại</button><button class="btn" id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div class="nt" id="nt"></div>
+</div>
+<script>
+const P0={bot:'on',nhan:[],nguoi:'chưa có',moc:'chưa có',ghi:'Chưa có ghi chú.'};
+const SC=[
+{tab:'Khách giận',steps:[
+{w:'k',t:'Đặt từ thứ Hai mà giờ chưa thấy hàng, shop làm ăn kiểu gì vậy?',n:'Bot bắt từ khoá "đặt" và "hàng" và có thể trả lời bằng câu mẫu thời gian giao.'},
+{w:'b',t:'Dạ shop gửi đơn trong ngày, thường 2-3 ngày làm việc là nhận được ạ.',n:'Đúng thông tin nhưng sai vai: khách đang giận, cần người xem đơn cụ thể.'},
+{w:'k',t:'Tôi hỏi đơn của tôi đâu, không hỏi bao lâu!',n:'Tín hiệu: khách giận và hỏi lại lần hai. Đến đây bot phải dừng.',p:{nhan:['Khách giận','Cần người']}},
+{w:'b',t:'Em rất tiếc về chuyện này ạ. Em chuyển ngay cho chị Thảo; chị nhắn lại trong 30 phút (8h-22h). Anh/chị cho em xin mã đơn nếu tiện ạ.',n:'Câu bàn giao: ghi nhận, ai làm khi nào, xin thông tin. Không biểu tượng cảm xúc.',p:{bot:'off',nguoi:'Thảo',moc:'30 phút',ghi:'Khách hỏi đơn đặt thứ Hai chưa nhận. Bot đã trả lời câu mẫu thời gian giao 2 lần, khách giận. Chưa có mã đơn. Việc cần làm: kiểm vận đơn, nhắn khách.'}},
+{w:'t',t:'Em là Thảo, em đã đọc cuộc chat và đang kiểm đơn của chị. Em nhắn chị kết quả trong 10 phút ạ.',n:'Thảo nhắc lại đúng vấn đề, không hỏi lại điều khách đã nói. Bot im vì đã tạm dừng.'}]},
+{tab:'Hàng lỗi có ảnh',steps:[
+{w:'k',t:'Đèn bàn mới dùng 2 hôm đã nhấp nháy. Đơn FB-0431.',n:'Khiếu nại hàng lỗi: thuộc nhóm loại C, không để bot tự trả lời.',p:{nhan:['Hàng lỗi']}},
+{w:'b',t:'Em rất tiếc ạ. Anh/chị gửi giúp em ảnh đèn, em chuyển ngay cho chị Thảo; chị nhắn lại trong 30 phút (8h-22h).',n:'Bot xin ảnh trước để người nhận khỏi hỏi lại. Không hứa đổi hay hoàn.',p:{bot:'off',nguoi:'Thảo',moc:'30 phút'}},
+{w:'k',t:'[ảnh đèn nhấp nháy]',n:'Ảnh nằm trong cuộc chat; Khoa (kho) chỉ thấy cuộc có nhãn Hàng lỗi để xem ảnh.',p:{ghi:'Đèn bàn, đơn FB-0431, nhận 2 hôm, nhấp nháy, đã có ảnh. Còn trong hạn đổi trả 7 ngày. Chưa hứa gì với khách. Việc cần làm: xác nhận đổi mới, hỏi Khoa còn hàng.',nhan:['Hàng lỗi','Cần xem ảnh']}},
+{w:'t',t:'Em là Thảo, em đã xem đơn FB-0431 và ảnh chị gửi. Đơn còn trong hạn đổi trả 7 ngày. Em xác nhận phương án với kho và nhắn chị trong 30 phút ạ.',n:'Thảo nêu đúng đơn, đúng hạn, hẹn mốc thật. Hoàn tiền hay đền bù vẫn do chị Ngọc Anh quyết.'}]},
+{tab:'Tin lúc 23h',steps:[
+{w:'k',t:'Shop xuất hoá đơn công ty cho đơn 40 cuốn sổ được không? (23:05)',n:'Câu ngoài kho kiến thức, đơn lớn: bot không đoán. Ngoài giờ trực (8h-22h).',p:{nhan:['Đơn lớn','Ngoài kho']}},
+{w:'b',t:'Em chưa có thông tin về việc này ạ. Em đã chuyển cho chị Ngọc Anh; chị nhắn lại anh/chị trước 9h sáng mai. Anh/chị để lại tên công ty nếu tiện ạ.',n:'Ngoài giờ thì hẹn mốc thật (9h sáng mai), không hẹn "30 phút".',p:{bot:'off',nguoi:'Chị Ngọc Anh',moc:'trước 9h sáng mai',ghi:'Khách hỏi hoá đơn công ty cho đơn 40 cuốn sổ. Nhắn 23h05. Bot đã hẹn trước 9h sáng. Chưa có tên công ty. Việc cần làm: kiểm chính sách xuất hoá đơn, báo giá số lượng.'}},
+{w:'sys',t:'8h05 sáng hôm sau: chị Ngọc Anh mở nhãn "Đơn lớn" đầu ca',n:'Người mở ca lọc nhãn Cần người, Đơn lớn trước. Đó là lý do nhãn phải có người nhìn.'},
+{w:'t',t:'Em chào anh/chị, em là chị Ngọc Anh của shop CodeGym. Em đã xem câu hỏi tối qua về hoá đơn cho đơn 40 cuốn sổ; em báo anh/chị ngay trong sáng nay ạ.',n:'Người nhận đọc cả cuộc chat và ghi chú, nhắc lại đúng việc, không hỏi lại.'}]}
+];
+const $=id=>document.getElementById(id);let si=0,k=0;
+const q=new URLSearchParams(location.search);
+function state(){const p=Object.assign({},P0,{nhan:[]});const st=SC[si].steps;for(let i=0;i<k;i++){const x=st[i].p;if(x)for(const a in x)p[a]=x[a]}return p}
+function render(){const st=SC[si].steps,ch=$('ch');ch.innerHTML='';
+ for(let i=0;i<k;i++){const m=st[i],d=document.createElement('div');d.className='m '+(m.w==='k'?'k':m.w==='sys'?'sys':'b');
+  d.innerHTML=(m.w==='sys'?'':'<small>'+(m.w==='k'?'Khách':m.w==='b'?'Bot (trợ lý tự động)':'Thảo / người trực')+'</small>');d.appendChild(document.createTextNode(m.t));ch.appendChild(d)}
+ ch.scrollTop=ch.scrollHeight;const p=state();
+ $('pb').innerHTML='<span class="pill '+(p.bot==='on'?'on':'off')+'">'+(p.bot==='on'?'Đang bật':'Tạm dừng cho cuộc này')+'</span>';
+ $('pl').innerHTML=p.nhan.length?p.nhan.map(x=>'<span class="pill lb">'+x+'</span>').join(''):'chưa có';
+ $('pn').textContent=p.nguoi;$('pm').textContent=p.moc;$('pt').textContent=p.ghi;
+ $('nx').disabled=k>=st.length;$('bk').disabled=k<=0;$('st').textContent='Bước '+k+'/'+st.length;
+ $('nt').textContent=k?st[k-1].n:'Bấm Bước tiếp để bắt đầu.';
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.setAttribute('aria-selected',i===si))}
+SC.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.tab;b.setAttribute('role','tab');b.onclick=()=>{si=i;k=0;render()};$('tabs').appendChild(b)});
+$('nx').onclick=()=>{if(k<SC[si].steps.length)k++;render()};$('bk').onclick=()=>{if(k>0)k--;render()};$('rs').onclick=()=>{k=0;render()};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('nx').click();if(e.key==='ArrowLeft')$('bk').click()});
+if(q.get('vd'))si=Math.max(0,Math.min(SC.length-1,(+q.get('vd')||1)-1));if(q.get('buoc'))k=Math.min(SC[si].steps.length,+q.get('buoc')||0);render();
+</script></body></html>
