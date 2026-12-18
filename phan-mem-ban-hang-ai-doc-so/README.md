@@ -12,3 +12,6 @@ Trang mô phỏng và bộ dữ liệu mẫu của khoá học trên CodeGym Lea
 | 4 | 4.1 | [chia-5-nhom](module-4-giu-khach-bang-du-lieu/4-1-biet-khach-nao-dang-roi-di/chia-5-nhom/) | Kéo ngưỡng, khách chuyển giữa 5 nhóm |
 | 4 | 4.1 | [may-tinh-thanh-vien](module-4-giu-khach-bang-du-lieu/4-1-biet-khach-nao-dang-roi-di/may-tinh-thanh-vien/) | Chi phí chương trình thành viên so với lãi gộp |
 | 4 | 4.2 | [ai-viet-tin-sap-roi](module-4-giu-khach-bang-du-lieu/4-2-loi-cham-soc-dung-nguoi-dung-luc/ai-viet-tin-sap-roi/) | AI viết 3 phương án tin cho khách sắp rời |
+| 5 | 5.1 | [tinh-luong-nhap](module-5-nhap-hang-dung/5-1-nhap-bao-nhieu-khi-nao/tinh-luong-nhap/) | Tính lượng nhập và số ngày có thể hết hàng |
+| 5 | 5.2 | [lich-kiem-kho](module-5-nhap-hang-dung/5-2-kiem-kho-va-buoc-tiep-theo/lich-kiem-kho/) | Lịch kiểm kho cuốn chiếu 8 tuần |
+| 5 | 5.2 | [cham-8-cau](module-5-nhap-hang-dung/5-2-kiem-kho-va-buoc-tiep-theo/cham-8-cau/) | Nâng gói, nối thêm công cụ hay đổi phần mềm |
