@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Bảng phân quyền theo vai trò: tìm quyền thừa</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309; --warn-soft:#fef3c7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3b1414; --warn:#fbbf24; --warn-soft:#3a2e0b;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:5px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 8px}
+  .p{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--line)}
+  .p:last-child{border-bottom:0}
+  .p .n{flex:1;font-size:14px}
+  .sw{flex:none;min-width:74px;min-height:34px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .sw[aria-pressed="true"]{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+  .st{flex:none;min-width:92px;font-size:12.5px;font-weight:700;text-align:right}
+  .st.x{color:var(--bad)} .st.m{color:var(--warn)} .st.o{color:var(--ok)}
+  .p.x{background:var(--bad-soft)} .p.m{background:var(--warn-soft)}
+  .sum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .sum div{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:4px 10px;font-size:13px}
+  .sum b{font-size:17px}
+  .bar{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .note{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;min-height:56px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn một vai trò, bật hoặc tắt từng quyền. Dòng đỏ là <b>quyền thừa</b> so với bảng mẫu, dòng vàng là <b>quyền thiếu</b>. Bắt đầu từ tình trạng thường gặp ở cửa hàng chưa rà quyền. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="tabs" id="tabs"></div>
+  <div class="card" id="list"></div>
+  <div class="sum"><div>Quyền thừa: <b id="cx">0</b></div><div>Quyền thiếu: <b id="cm">0</b></div><div>Cả 4 vai trò, còn thừa: <b id="ca">0</b></div></div>
+  <div class="bar"><button class="btn" id="apply">Áp dụng bảng mẫu cho vai trò này</button><button class="btn sec" id="reset">Về tình trạng ban đầu</button></div>
+  <div class="note" id="note" aria-live="polite"></div>
+</div>
+<script>
+const PERM = [
+ {t:'Bán hàng, thu tiền', why:''},
+ {t:'Sửa giá bán trên hoá đơn', why:'Sửa giá tay làm lệch doanh thu và lãi gộp; thu ngân bán đúng giá niêm yết.'},
+ {t:'Giảm giá tay trong mức tối đa (có lý do)', why:''},
+ {t:'Huỷ đơn chưa thanh toán', why:''},
+ {t:'Huỷ hoặc xoá đơn đã thanh toán', why:'Tiền đã thu mà đơn bị xoá thì mất dấu vết. Chỉ người chịu trách nhiệm, có ghi lý do.'},
+ {t:'Nhập hàng, điều chỉnh tồn', why:'Điều chỉnh tồn không có phiếu làm mất dấu hàng thiếu hụt.'},
+ {t:'Xem giá vốn và lãi gộp toàn cửa hàng', why:'Giá vốn là thông tin kinh doanh, không cần cho việc đứng quầy.'},
+ {t:'Sửa sổ quỹ và công nợ', why:'Việc của kế toán hoặc chủ.'},
+ {t:'Thêm người, đổi quyền', why:'Chỉ chủ mới đổi quyền, nếu không người khác tự nâng quyền cho mình.'}
+];
+const ROLES = [
+ {n:'Thu ngân', rec:[1,0,1,1,0,0,0,0,0], cur:[1,1,1,1,1,1,1,0,0]},
+ {n:'Quản lý ca', rec:[1,1,1,1,1,1,0,0,0], cur:[1,1,1,1,1,1,1,1,0]},
+ {n:'Kế toán', rec:[0,0,0,0,0,0,1,1,0], cur:[1,0,0,0,0,1,1,1,0]},
+ {n:'Chủ', rec:[1,1,1,1,1,1,1,1,1], cur:[1,1,1,1,1,1,1,1,1]}
+];
+const state = ROLES.map(r => r.cur.slice());
+let sel = 0;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function count(i){ let x=0,m=0; ROLES[i].rec.forEach((r,k)=>{ if(state[i][k]&&!r)x++; if(!state[i][k]&&r)m++; }); return [x,m]; }
+function draw(msg){
+  $('tabs').innerHTML = ROLES.map((r,i)=>`<button data-r="${i}" aria-pressed="${i===sel}">${esc(r.n)}${count(i)[0]?' ('+count(i)[0]+' thừa)':''}</button>`).join('');
+  const R = ROLES[sel];
+  $('list').innerHTML = PERM.map((p,k)=>{
+    const on = state[sel][k], rec = R.rec[k];
+    const cls = on && !rec ? 'x' : (!on && rec ? 'm' : '');
+    const st = on && !rec ? '<span class="st x">Quyền thừa</span>' : (!on && rec ? '<span class="st m">Thiếu quyền</span>' : '<span class="st o">Hợp lý</span>');
+    return `<div class="p ${cls}"><span class="n">${esc(p.t)}</span>${st}<button class="sw" data-k="${k}" aria-pressed="${!!on}" aria-label="${esc(p.t)}">${on?'Bật':'Tắt'}</button></div>`;
+  }).join('');
+  const [x,m]=count(sel); $('cx').textContent=x; $('cm').textContent=m;
+  $('ca').textContent = ROLES.reduce((a,_,i)=>a+count(i)[0],0);
+  $('note').innerHTML = msg || 'Bấm nút Bật hoặc Tắt ở từng dòng. Bảng mẫu chỉ là ví dụ: cửa hàng của bạn có thể chia khác, miễn mỗi vai trò chỉ có quyền đủ cho việc của mình.';
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; sel=+b.dataset.r; draw();});
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('.sw'); if(!b)return; const k=+b.dataset.k;
+  state[sel][k]=state[sel][k]?0:1;
+  const on=state[sel][k], rec=ROLES[sel].rec[k];
+  let msg=''; if(on&&!rec&&PERM[k].why) msg='<b>Quyền thừa.</b> '+esc(PERM[k].why);
+  else if(!on&&rec) msg='<b>Thiếu quyền.</b> Vai trò này sẽ phải nhờ người khác làm việc này; kiểm xem có chủ ý không.';
+  else msg='<b>Hợp lý</b> theo bảng mẫu.';
+  draw(msg);
+});
+$('apply').onclick=()=>{state[sel]=ROLES[sel].rec.slice(); draw('Đã áp dụng bảng mẫu cho vai trò <b>'+esc(ROLES[sel].n)+'</b>.');};
+$('reset').onclick=()=>{ROLES.forEach((r,i)=>state[i]=r.cur.slice()); draw();};
+draw();
+</script>
+</body>
+</html>

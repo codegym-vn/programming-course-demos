@@ -15,3 +15,6 @@ Trang mô phỏng và bộ dữ liệu mẫu của khoá học trên CodeGym Lea
 | 5 | 5.1 | [tinh-luong-nhap](module-5-nhap-hang-dung/5-1-nhap-bao-nhieu-khi-nao/tinh-luong-nhap/) | Tính lượng nhập và số ngày có thể hết hàng |
 | 5 | 5.2 | [lich-kiem-kho](module-5-nhap-hang-dung/5-2-kiem-kho-va-buoc-tiep-theo/lich-kiem-kho/) | Lịch kiểm kho cuốn chiếu 8 tuần |
 | 5 | 5.2 | [cham-8-cau](module-5-nhap-hang-dung/5-2-kiem-kho-va-buoc-tiep-theo/cham-8-cau/) | Nâng gói, nối thêm công cụ hay đổi phần mềm |
+| 2 | 2.1 | [phan-quyen-vai-tro](module-2-bat-tinh-nang-bo-quen/2-1-chan-that-thoat-bang-tinh-nang-co-san/phan-quyen-vai-tro/) | Bảng phân quyền theo vai trò |
+| 2 | 2.1 | [ai-doc-huy-don](module-2-bat-tinh-nang-bo-quen/2-1-chan-that-thoat-bang-tinh-nang-co-san/ai-doc-huy-don/) | AI đọc nhật ký huỷ đơn 91 ngày |
+| 2 | 2.2 | [dinh-muc-ton](module-2-bat-tinh-nang-bo-quen/2-2-cua-hang-tren-dien-thoai-cua-chu/dinh-muc-ton/) | Kéo định mức tồn tối thiểu |
