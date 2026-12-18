@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trang quản trị – Sân tập CodeGym</title><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f2937;background:#f3f4f6}
+.sandbox{background:#1f2937;color:#e5e7eb;font-size:13px;padding:6px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.sandbox b{color:#fbbf24}.sandbox button{margin-left:auto;background:#374151;color:#e5e7eb;border:1px solid #4b5563;border-radius:6px;padding:3px 10px;font-size:13px;cursor:pointer}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+a{color:#2563eb}h1{font-size:26px;margin:.2em 0}h2{font-size:20px;margin:1em 0 .4em}h3{font-size:17px;margin:.6em 0 .3em}
+.card{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:16px;margin:12px 0}
+label{display:block;font-weight:600;margin:10px 0 3px}
+input,select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid #9ca3af;border-radius:6px;background:#fff}
+button.btn,.btn{background:#2563eb;color:#fff;border:0;border-radius:6px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer;display:inline-block;text-decoration:none}
+.btn.sec{background:#fff;color:#1f2937;border:1px solid #9ca3af}.btn.danger{background:#dc2626}
+table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1d5db;padding:7px 10px;text-align:left;font-size:15px}th{background:#f3f4f6}
+.muted{color:#6b7280;font-size:14px}.ok{color:#15803d;font-weight:600}.bad{color:#b91c1c;font-weight:600}
+.nav{background:#fff;border-bottom:1px solid #d1d5db}.nav .wrap{padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}.nav .logo{font-weight:800;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+@media(max-width:560px){.wrap{padding:10px}th,td{padding:5px 6px;font-size:14px}}
+
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid #d1d5db;margin:10px 0}.tabs button{background:#e5e7eb;border:0;padding:8px 14px;border-radius:6px 6px 0 0;font:inherit;cursor:pointer}.tabs button[aria-selected=true]{background:#2563eb;color:#fff;font-weight:700}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.bar input[type=search]{max-width:260px}
+td button{font:inherit;font-size:13px;padding:3px 8px;margin:1px;border:1px solid #9ca3af;background:#fff;border-radius:5px;cursor:pointer}td button.d{border-color:#dc2626;color:#dc2626}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20}.modal>div{background:#fff;border-radius:10px;padding:20px;max-width:420px;width:90%}
+.edit{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:12px;margin:10px 0}.edit .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.scroll{overflow-x:auto}
+</style></head><body>
+<div class="sandbox"><span><b>Sân tập CodeGym</b> – trang tập luyện của khoá học, dữ liệu giả định</span><button type="button" id="btn-reset" aria-label="Đặt lại dữ liệu">Đặt lại dữ liệu</button></div>
+<div class="nav"><div class="wrap"><span class="logo">Quản trị CodeGym Demo</span><span class="muted">Khách hàng · Đơn hàng · Tồn kho · Học viên · Hoá đơn</span></div></div><div class="wrap">
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="bar"><input type="search" id="tim" placeholder="Tìm trong bảng" aria-label="Tìm kiếm"><span id="tong" class="muted"></span><span id="thongbao" class="ok" role="status"></span></div>
+<div class="scroll"><table id="bang"><thead></thead><tbody></tbody></table></div>
+<div class="bar"><button class="btn sec" id="truoc">Trang trước</button><span id="trang"></span><button class="btn sec" id="sau">Trang sau</button><span id="hanhdong"></span></div>
+<div id="sua"></div></div><div id="modal" class="modal" hidden><div><p id="mnd"></p><p><button class="btn danger" id="dongy">Đồng ý</button> <button class="btn sec" id="huybo">Không, quay lại</button></p></div></div>
+<script>
+var KEY='ctd-quan-tri';
+function load(def){try{var s=localStorage.getItem(KEY);return s?JSON.parse(s):def}catch(e){return def}}
+function save(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}}
+function wipe(){try{localStorage.removeItem(KEY)}catch(e){}}
+var rb=document.getElementById('btn-reset');if(rb)rb.onclick=function(){wipe();location.reload()};
+
+function tb(m){var d=document.createElement('div');d.setAttribute('role','status');d.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:8px;z-index:9';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},3500)}
+
+var PAGE=8;
+function mk(a){return a}
+var SEED={
+kh:[['KH001','Nguyễn Thu Hương','Công ty Đồng Xanh','huong.nt@dongxanh.example','0911000001','Đang tư vấn','Quan tâm khoá cho 10 nhân viên','2027-01-05'],
+['KH002','Trần Minh Quân','Công ty Nam Phong','quan.tm@namphong.example','0911000002','Báo giá','Chờ phản hồi báo giá','2027-01-08'],
+['KH003','Lê Hoài An','Trường Mầm Xanh','an.lh@mamxanh.example','0911000003','Mới','',''],
+['KH004','Phạm Gia Bảo','Công ty Lục Bảo','bao.pg@lucbao.example','0911000004','Chốt','Đã ký hợp đồng','' ],
+['KH005','Vũ Thị Mai','Cửa hàng Bếp Nhà','mai.vt@bepnha.example','0911000005','Đang tư vấn','Hỏi về lớp buổi tối','2027-01-10'],
+['KH006','Đặng Văn Tú','Điện Máy Phố','tu.dv@dienmay.example','0911000006','Mới','',''],
+['KH007','Hoàng Thị Lan','Công ty Hải Đăng','lan.ht@haidang.example','0911000007','Mất','Chọn đơn vị khác','' ],
+['KH008','Bùi Quang Huy','Công ty Thiên Long','huy.bq@thienlong.example','0911000008','Báo giá','','2027-01-12'],
+['KH009','Ngô Thanh Hà','Siêu thị Điện Gia','ha.nt@dien-gia.example','0911000009','Đang tư vấn','Số điện thoại cá nhân','2027-01-15'],
+['KH010','Đỗ Mạnh Cường','Công ty Sao Việt','cuong.dm@saoviet.example','0911000010','Mới','',''],
+['KH011','Lý Kim Ngân','Công ty Biển Xanh','ngan.lk@bienxanh.example','0911000011','Chốt','','' ],
+['KH012','Trịnh Văn Long','Công ty Đồng Xanh','long.tv@dongxanh.example','0911000012','Đang tư vấn','','2027-01-20'],
+['KH013','Mai Phương Thảo','Trường Mầm Xanh','thao.mp@mamxanh.example','0911000013','Mới','',''],
+['KH014','Cao Đức Minh','Công ty Nam Phong','minh.cd@namphong.example','0911000014','Báo giá','','2027-01-22'],
+['KH015','Phan Thu Trang','Shop Gia Dụng Xanh','trang.pt@giadungxanh.example','0911000015','Đang tư vấn','','' ],
+['KH016','Tạ Quốc Việt','Công ty Lục Bảo','viet.tq@lucbao.example','0911000016','Mới','',''],
+['KH017','Vũ Mai','Cửa hàng Bếp Nhà','mai.vt@bepnha.example','0911999917','Mới','Nhập từ form hội chợ',''],
+['KH018','Kiều Anh Dũng','Công ty Thiên Long','dung.ka@thienlong.example','0911000018','Mất','','' ],
+['KH019','Hồ Ngọc Diệp','Công ty Hải Đăng','diep.hn@haidang.example','0911000019','Mới','',''],
+['KH020','Ngô T. Hà','Siêu thị Điện Gia','ha.ngo@dien-gia.example','0911000009','Mới','Nhập từ form website',''],
+['KH021','Dương Tuấn Kiệt','Công ty Sao Việt','kiet.dt@saoviet.example','0911000021','Báo giá','','2027-01-25'],
+['KH022','Trịnh Văn Long','Công ty Đồng Xanh','long.trinh@dongxanh.example','0911000122','Mới','Nhập từ hội chợ',''],
+['KH023','Lâm Bích Ngọc','Điện Máy Phố','ngoc.lb@dienmay.example','0911000023','Đang tư vấn','','2027-01-28'],
+['KH024','Thái Hoàng Nam','Công ty Biển Xanh','nam.th@bienxanh.example','0911000024','Mới','','']],
+dh:[['DH1001','Công ty Đồng Xanh',3200000,'Hoàn thành','2026-12-02'],['DH1002','Trường Mầm Xanh',1250000,'Hoàn thành','2026-12-03'],['DH1003','Cửa hàng Bếp Nhà',890000,'Đang giao','2026-12-10'],
+['DH1004','Điện Máy Phố',4780000,'Đang giao','2026-12-11'],['DH1005','Công ty Lục Bảo',2100000,'Mới','2026-12-12'],['DH1006','Công ty Nam Phong',560000,'Mới','2026-12-12'],
+['DH1007','Siêu thị Điện Gia',1890000,'Mới','2026-12-13'],['DH1008','Shop Gia Dụng Xanh',329000,'Hoàn thành','2026-12-05'],['DH1009','Công ty Sao Việt',7450000,'Đang giao','2026-12-14'],
+['DH1010','Công ty Biển Xanh',1250000,'Mới','2026-12-15'],['DH1011','Công ty Thiên Long',2890000,'Hoàn thành','2026-12-06'],['DH1012','Công ty Hải Đăng',640000,'Đã huỷ','2026-12-07'],
+['DH1013','Trường Mầm Xanh',1780000,'Mới','2026-12-16'],['DH1014','Cửa hàng Bếp Nhà',990000,'Đang giao','2026-12-16'],['DH1015','Điện Máy Phố',3300000,'Mới','2026-12-17'],
+['DH1016','Công ty Đồng Xanh',1520000,'Mới','2026-12-17'],['DH1017','Công ty Lục Bảo',870000,'Hoàn thành','2026-12-08'],['DH1018','Siêu thị Điện Gia',2450000,'Đang giao','2026-12-17'],
+['DH1019','Công ty Nam Phong',1990000,'Mới','2026-12-18'],['DH1020','Shop Gia Dụng Xanh',415000,'Mới','2026-12-18']],
+tk:[['SP01','Nồi chiên không dầu 5 lít',42,42],['SP02','Máy xay sinh tố 1,5 lít',30,26],['SP03','Bình đun siêu tốc 1,8 lít',65,65],['SP04','Nồi cơm điện 1,8 lít',18,18],['SP05','Quạt đứng 3 tốc độ',12,15],
+['SP06','Ấm giữ nhiệt 1 lít',50,50],['SP07','Bàn ủi hơi nước',9,9],['SP08','Lò vi sóng 20 lít',7,3],['SP09','Máy lọc không khí mini',14,14],['SP10','Chảo chống dính 28cm',80,80],
+['SP11','Bộ dao nhà bếp 5 món',25,25],['SP12','Máy hút bụi cầm tay',11,11],['SP13','Cân nhà bếp điện tử',60,52],['SP14','Hộp cơm giữ nhiệt',44,44],['SP15','Quạt mini để bàn',70,70]],
+hv:[['HV001','Nguyễn Thu Trang','Học viên','Excel cho công việc văn phòng','Đã đóng'],['HV002','Lê Quốc Bảo','Học viên','Giao tiếp với khách hàng','Chưa đóng'],['HV003','Phạm Minh Châu','Học viên','Làm báo cáo bằng Google Sheets','Đóng một phần'],
+['HV004','Đinh Hải Yến','Học viên','Excel cho công việc văn phòng','Đã đóng'],['HV005','Vương Đức Anh','Học viên','Giao tiếp với khách hàng','Chưa đóng'],['HV006','Tô Bảo Ngọc','Học viên','Excel cho công việc văn phòng','Đã đóng'],
+['HV007','Lương Thanh Tùng','Học viên','Làm báo cáo bằng Google Sheets','Chưa đóng'],['HV008','Chu Mỹ Linh','Học viên','Giao tiếp với khách hàng','Đã đóng'],['HV009','Âu Gia Huy','Học viên','Excel cho công việc văn phòng','Đóng một phần'],
+['HV010','Khúc Thanh Vân','Học viên','Làm báo cáo bằng Google Sheets','Đã đóng'],['HV011','Quách Văn Đạt','Học viên','Giao tiếp với khách hàng','Đã đóng'],['HV012','Từ Hồng Nhung','Học viên','Excel cho công việc văn phòng','Chưa đóng'],
+['UV001','Mạc Thị Hoa','Ứng viên','Nhân viên kinh doanh','Chờ phỏng vấn'],['UV002','Giáp Văn Khoa','Ứng viên','Kế toán kho','Đã phỏng vấn'],['UV003','Lục Mỹ Duyên','Ứng viên','Điều phối viên','Chờ phỏng vấn'],
+['UV004','Doãn Anh Tuấn','Ứng viên','Nhân viên chăm sóc khách hàng','Mới nộp'],['UV005','Thân Kim Chi','Ứng viên','Nhân viên kinh doanh','Mới nộp'],['UV006','Kha Văn Sơn','Ứng viên','Kế toán kho','Mới nộp']],
+hd:[['HD-0401','Công ty Điện Máy Phố',4780000,4780000,'Đã thanh toán'],['HD-0402','Công ty Gia Dụng Xanh',1250000,1250000,'Đã thanh toán'],['HD-0403','Công ty Văn Phòng Phẩm Minh',830000,830000,'Chưa thanh toán'],
+['HD-0404','Công ty Vận tải Nam Phong',2100000,2100000,'Đã thanh toán'],['HD-0405','Nhà hàng Cánh Buồm',9000000,9500000,'Chưa thanh toán'],['HD-0406','Khách sạn Lá Xanh',22000000,22000000,'Chưa thanh toán'],
+['HD-0407','Công ty In Ấn Tân Phát',1560000,1560000,'Đã thanh toán'],['HD-0408','Công ty Điện Máy Phố',3200000,3200000,'Chưa thanh toán'],['HD-0409','Công ty Phần mềm Lục Bảo',5400000,5400000,'Đã thanh toán'],
+['HD-0410','Công ty Gia Dụng Xanh',670000,760000,'Chưa thanh toán'],['HD-0411','Hội trường Bình Minh',18000000,18000000,'Chưa thanh toán'],['HD-0412','Công ty In Ấn Tân Phát',2250000,2250000,'Chưa thanh toán'],
+['HD-0412','Công ty In Ấn Tân Phát',2250000,2250000,'Chưa thanh toán'],['HD-0413','Công ty Văn Phòng Phẩm Minh',415000,'','Chưa thanh toán'],['HD-0414','Công ty Vận tải Nam Phong',3750000,3750000,'Đã thanh toán'],
+['HD-0415','Trung tâm Sông Hồng',27000000,27000000,'Chưa thanh toán'],['HD-0416','Công ty Điện Máy Phố',1990000,1190000,'Đã thanh toán'],['HD-0417','Nhà hàng Cánh Buồm',3600000,3600000,'Đã thanh toán']]
+};
+var CFG={
+kh:{ten:'Khách hàng',cols:['Mã','Họ tên','Công ty','Email','Điện thoại','Giai đoạn','Ghi chú','Việc nhắc (ngày)'],edit:[1,2,3,4,5,6,7],sel:{5:['Mới','Đang tư vấn','Báo giá','Chốt','Mất']},merge:true,del:true},
+dh:{ten:'Đơn hàng',cols:['Mã đơn','Khách hàng','Tổng tiền (đồng)','Trạng thái','Ngày đặt'],edit:[3],sel:{3:['Mới','Đang giao','Hoàn thành']},cancel:true},
+tk:{ten:'Tồn kho',cols:['Mã SP','Sản phẩm','Tồn website','Tồn sàn'],edit:[2,3],num:[2,3],diff:true},
+hv:{ten:'Học viên / Ứng viên',cols:['Mã','Họ tên','Loại','Khoá / Vị trí','Trạng thái'],edit:[4],sel:{4:['Đã đóng','Chưa đóng','Đóng một phần','Mới nộp','Chờ phỏng vấn','Đã phỏng vấn','Nhận','Từ chối']}},
+hd:{ten:'Hoá đơn',cols:['Số hoá đơn','Nhà cung cấp','Số tiền hoá đơn','Số tiền trong sổ chi','Trạng thái'],edit:[3],num:[3],paid:true}};
+var KEY='ctd-quan-tri',st;
+function load(){try{var s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st.data))}catch(e){}}
+st={tab:'kh',page:0,q:'',sel:{},data:load()||JSON.parse(JSON.stringify(SEED))};
+document.getElementById('btn-reset').onclick=function(){try{localStorage.removeItem(KEY)}catch(e){}location.reload()};
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(n){return typeof n==='number'?n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'):n}
+function msg(t){$('thongbao').textContent=t;setTimeout(function(){$('thongbao').textContent=''},4000)}
+function ask(t,ok){$('mnd').textContent=t;$('modal').hidden=false;$('dongy').onclick=function(){$('modal').hidden=true;ok()};$('huybo').onclick=function(){$('modal').hidden=true}}
+function rows(){var c=CFG[st.tab],q=st.q.toLowerCase();return st.data[st.tab].map(function(r,i){return {r:r,i:i}}).filter(function(o){return !q||o.r.join(' ').toLowerCase().indexOf(q)>=0})}
+function render(){var c=CFG[st.tab];$('tabs').innerHTML=Object.keys(CFG).map(function(k){return '<button role="tab" data-t="'+k+'" aria-selected="'+(k===st.tab)+'">'+CFG[k].ten+'</button>'}).join('');
+ Array.prototype.forEach.call($('tabs').children,function(b){b.onclick=function(){st.tab=b.dataset.t;st.page=0;st.q='';st.sel={};$('tim').value='';$('sua').innerHTML='';render()}});
+ var all=rows(),np=Math.max(1,Math.ceil(all.length/PAGE));if(st.page>=np)st.page=np-1;var part=all.slice(st.page*PAGE,st.page*PAGE+PAGE);
+ var h='<tr>'+(c.merge?'<th>Chọn</th>':'')+c.cols.map(function(x){return '<th>'+x+'</th>'}).join('')+(c.diff?'<th>Chênh lệch</th>':'')+(c.paid?'<th>Chênh lệch</th>':'')+'<th>Thao tác</th></tr>';
+ $('bang').tHead.innerHTML=h;
+ $('bang').tBodies[0].innerHTML=part.map(function(o){var r=o.r,t='<tr data-i="'+o.i+'">';
+  if(c.merge)t+='<td><input type="checkbox" class="chon" data-i="'+o.i+'" '+(st.sel[r[0]]?'checked':'')+' aria-label="Chọn '+esc(r[0])+'"></td>';
+  r.forEach(function(v){t+='<td>'+esc(fmt(v))+'</td>'});
+  if(c.diff){var d=r[2]-r[3];t+='<td class="'+(d?'bad':'')+'">'+(d?(d>0?'+':'')+d:'0')+'</td>'}
+  if(c.paid){var d2=r[3]===''?'Thiếu':(r[2]-r[3]);t+='<td class="'+(d2?'bad':'')+'">'+(d2===0?'0':esc(fmt(d2)))+'</td>'}
+  t+='<td><button data-a="sua" data-i="'+o.i+'">Sửa</button>';
+  if(c.cancel&&r[3]!=='Hoàn thành'&&r[3]!=='Đã huỷ')t+='<button class="d" data-a="huy" data-i="'+o.i+'">Huỷ đơn</button>';
+  if(c.del)t+='<button class="d" data-a="xoa" data-i="'+o.i+'">Xoá</button>';
+  if(c.paid&&r[4]==='Chưa thanh toán')t+='<button data-a="tt" data-i="'+o.i+'">Đánh dấu đã thanh toán</button>';
+  return t+'</td></tr>'}).join('');
+ $('tong').textContent='Tổng số bản ghi: '+all.length;$('trang').textContent='Trang '+(st.page+1)+' / '+np;
+ $('truoc').disabled=st.page===0;$('sau').disabled=st.page>=np-1;
+ $('hanhdong').innerHTML=c.merge?'<button class="btn" id="gop">Gộp 2 bản ghi đã chọn</button>':'';
+ if(c.merge)$('gop').onclick=gop;
+ Array.prototype.forEach.call(document.querySelectorAll('.chon'),function(x){x.onchange=function(){var m=st.data.kh[+x.dataset.i][0];if(x.checked)st.sel[m]=1;else delete st.sel[m]}});
+ Array.prototype.forEach.call(document.querySelectorAll('td button'),function(b){b.onclick=function(){act(b.dataset.a,+b.dataset.i)}})}
+function act(a,i){var c=CFG[st.tab],r=st.data[st.tab][i];
+ if(a==='sua')return edit(i);
+ if(a==='huy')return ask('Huỷ đơn '+r[0]+'? Việc này không hoàn tác được.',function(){r[3]='Đã huỷ';save();render();msg('Đã huỷ đơn '+r[0])});
+ if(a==='xoa')return ask('Xoá khách hàng '+r[0]+' ('+r[1]+') vĩnh viễn?',function(){st.data.kh.splice(i,1);save();render();msg('Đã xoá '+r[0])});
+ if(a==='tt'){r[4]='Đã thanh toán';save();render();msg('Đã đánh dấu '+r[0]+' là đã thanh toán (chỉ là trạng thái, không chuyển tiền)')}}
+function edit(i){var c=CFG[st.tab],r=st.data[st.tab][i],h='<div class="edit"><h3>Sửa '+esc(r[0])+'</h3><div class="row">';
+ c.edit.forEach(function(k){h+='<div><label for="e'+k+'">'+c.cols[k]+'</label>'+(c.sel&&c.sel[k]?'<select id="e'+k+'">'+c.sel[k].map(function(o){return '<option'+(o===r[k]?' selected':'')+'>'+o+'</option>'}).join('')+'</select>':'<input id="e'+k+'" value="'+esc(r[k])+'">')+'</div>'});
+ h+='</div><p><button class="btn" id="luu">Lưu</button> <button class="btn sec" id="dong">Đóng</button></p></div>';$('sua').innerHTML=h;
+ $('dong').onclick=function(){$('sua').innerHTML=''};
+ $('luu').onclick=function(){c.edit.forEach(function(k){var v=$('e'+k).value;if(c.num&&c.num.indexOf(k)>=0){v=v===''?'':parseInt(v.replace(/\D/g,''),10)||0}r[k]=v});save();$('sua').innerHTML='';render();msg('Đã lưu '+r[0])}}
+function gop(){var ids=Object.keys(st.sel);if(ids.length!==2){msg('Hãy chọn đúng 2 bản ghi để gộp.');return}
+ ask('Gộp '+ids[0]+' và '+ids[1]+'? Bản ghi '+ids[1]+' sẽ bị xoá và ghi chú được chuyển sang '+ids[0]+'. Không hoàn tác được.',function(){
+  var a=st.data.kh.filter(function(r){return r[0]===ids[0]})[0],b=st.data.kh.filter(function(r){return r[0]===ids[1]})[0];
+  if(b[6])a[6]=(a[6]?a[6]+'; ':'')+b[6];st.data.kh=st.data.kh.filter(function(r){return r!==b});st.sel={};save();render();msg('Đã gộp '+ids[1]+' vào '+ids[0])})}
+$('tim').oninput=function(){st.q=this.value;st.page=0;render()};$('truoc').onclick=function(){st.page--;render()};$('sau').onclick=function(){st.page++;render()};
+render();
+
+</script></body></html>
