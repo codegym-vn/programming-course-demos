@@ -1,0 +1,11 @@
+# Phần mềm bán hàng đã có, giờ để AI đọc số
+
+Trang mô phỏng và bộ dữ liệu mẫu của khoá học trên CodeGym Learn. Tình huống và số liệu trong các trang là **giả định** (chuỗi 2 cửa hàng tạp hoá mini mart của CodeGym, công ty giả định).
+
+- Bộ dữ liệu mẫu: [bo-du-lieu/](bo-du-lieu/)
+
+| Module | Bài | Trang | Nội dung |
+|---|---|---|---|
+| 1 | 1.1 | [tu-cham-30-tinh-nang](module-1-dang-dung-bao-nhieu-phan-tram/1-1-phan-mem-lam-duoc-nhieu-hon/tu-cham-30-tinh-nang/) | Bảng tự chấm 30 tính năng |
+| 1 | 1.2 | [danh-muc-truoc-sau](module-1-dang-dung-bao-nhieu-phan-tram/1-2-du-lieu-sach-thi-so-moi-dung/danh-muc-truoc-sau/) | Danh mục lộn xộn và danh mục chuẩn |
+| 1 | 1.2 | [ai-don-danh-muc](module-1-dang-dung-bao-nhieu-phan-tram/1-2-du-lieu-sach-thi-so-moi-dung/ai-don-danh-muc/) | AI chỉ ra các nhóm lỗi danh mục |
