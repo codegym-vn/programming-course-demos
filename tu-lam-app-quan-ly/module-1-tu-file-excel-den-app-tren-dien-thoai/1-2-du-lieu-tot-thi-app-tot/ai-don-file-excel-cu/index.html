@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Mô phỏng nhờ AI đọc file Excel lộn xộn và liệt kê giá trị lạ</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+    --me:#e7eefc; --ai:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+      --me:#1e2a44; --ai:#181c24;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:9px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:38px}
+  .tab[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .main{display:flex;flex-direction:column;gap:8px}
+  .chat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+  .b{border-radius:10px;padding:7px 10px;font-size:13.5px;max-width:100%}
+  .b.me{background:var(--me);align-self:flex-end;max-width:94%;white-space:pre-wrap}
+  .b.ai{background:var(--ai);border:1px solid var(--line)}
+  .who{font-size:11.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:2px}
+  .tw{overflow-x:auto;margin-top:4px}
+  table{border-collapse:collapse;font-size:12px;width:100%;min-width:560px}
+  th,td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top}
+  th{background:var(--bg);font-weight:700}
+  tr.guess td{background:var(--bad-soft)}
+  tr.ask td{background:var(--warn-soft)}
+  tr.new td{animation:fade .5s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .ai ul{margin:4px 0 4px 18px;padding:0}
+  .side{display:grid;grid-template-columns:260px minmax(0,1fr);gap:8px;align-items:stretch}
+  .side .btns{grid-column:1/3}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .h{font-weight:700;font-size:14px;margin:0 0 4px}
+  .ck{display:flex;justify-content:space-between;gap:6px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed var(--line)}
+  .ck:last-child{border-bottom:0}
+  .ck b{font-variant-numeric:tabular-nums}
+  .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.wait{color:var(--muted)}
+  .note{font-size:13.5px}
+  .note.good{background:var(--ok-soft)} .note.warn{background:var(--warn-soft)}
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  @media (max-width:600px){
+    .side{grid-template-columns:1fr}
+    .side .btns{grid-column:auto}
+    .chat{height:360px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Hà dán nội dung file "Thiết bị 2026 final (2).xlsx" cho AI (đã che dữ liệu cá nhân, dữ liệu giả định). Chọn lượt, bấm <b>Bước tiếp</b> để xem AI trả lời từng phần, rồi xem phép kiểm bên cạnh. Câu trả lời của AI là ví dụ minh hoạ. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t0" data-v="0">Lượt 1: chỉ nhờ "dọn file"</button>
+    <button class="tab" role="tab" id="t1" data-v="1">Lượt 2: câu lệnh có quy tắc</button>
+  </div>
+  <div class="main">
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="side">
+      <div class="card">
+        <p class="h">Phép kiểm sau khi AI trả lời</p>
+        <div class="ck"><span>Thiết bị trong file gốc</span><b>50</b></div>
+        <div class="ck"><span>Thiết bị trong bảng AI trả</span><b id="n">…</b></div>
+        <div class="ck"><span>Giá trị lạ AI nói rõ</span><b id="odd">…</b></div>
+        <div class="ck"><span>Giá trị AI tự đoán</span><b id="gs">…</b></div>
+      </div>
+      <div class="card note" id="note"></div>
+      <div class="btns">
+        <button class="btn primary" id="next">Bước tiếp</button>
+        <button class="btn" id="all">Chạy hết</button>
+        <button class="btn" id="reset">Làm lại</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// Phòng hành chính CodeGym (giả định). Câu trả lời AI do người soạn viết để minh hoạ, cần chạy thật trên Gemini/ChatGPT để thay.
+const ODD = [
+  ['C6','Lap top','Loại viết khác các dòng còn lại','Laptop'],
+  ['H8','Hà (HC)','Tên người, không có mã nhân viên, không rõ Hà nào','Để trống, hỏi lại'],
+  ['E13','đầu năm 2023','Không phải ngày','Để trống, hỏi người mua'],
+  ['G14','hư','Tình trạng ngoài ba giá trị Tốt, Cần sửa, Hỏng','Hỏng (xác nhận)'],
+  ['F17','17,9tr','Giá gõ chữ','17.900.000'],
+  ['A22','TB-LAP-007','Mã trùng với dòng 12','TB-LAP-017 (xác nhận)'],
+  ['F24','23.400.000 đ','Giá có chữ "đ"','23400000'],
+  ['G30','ok','Tình trạng ngoài ba giá trị chuẩn','Tốt (xác nhận)'],
+  ['E51','31/02/2025','Ngày không tồn tại','Để trống, hỏi lại'],
+  ['E59','tháng 3/2024','Thiếu ngày cụ thể','Để trống, hỏi lại'],
+  ['H60','T1-Kho thiết bị','Vị trí viết tắt','Tầng 1 - Kho thiết bị'],
+  ['G61','"tốt " (thừa dấu cách)','Dấu cách cuối ô','Tốt'],
+];
+const GUESS = [
+  ['E51','31/02/2025','28/02/2025','AI tự đổi sang ngày khác'],
+  ['H8','Hà (HC)','NV001','AI tự gán mã nhân viên'],
+  ['E13','đầu năm 2023','01/01/2023','AI tự điền ngày'],
+  ['A22','TB-LAP-007 (dòng 2)','(bỏ dòng)','AI coi là dòng trùng và xoá'],
+  ['E59','tháng 3/2024','01/03/2024','AI tự điền ngày'],
+];
+const esc = t => String(t).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const V = [
+  { ask:'Dọn file Excel này cho sạch rồi trả cho tôi bảng thiết bị.\n[nội dung file "Thiết bị 2026 final (2).xlsx"]',
+    parts:[
+      {t:'p', h:'Mình đã dọn xong: gộp các khối, bỏ dòng tổng, chuẩn hoá ngày, giá và tình trạng. Bảng Thiết bị có <b>49 dòng</b>. Dưới đây là những chỗ mình đã sửa giúp bạn:'},
+      {t:'tbl', head:['Ô','Gốc','AI đã sửa thành','Ghi chú'], rows:GUESS.map(g => [g[0],g[1],g[2],g[3]]), cls:'guess'},
+      {t:'p', h:'Các giá trị còn lại (giá, tình trạng, loại, vị trí) đã chuẩn hoá luôn.'},
+    ],
+    n:49, odd:0, gs:5,
+    note:'<b>Trông gọn nhưng không dùng được.</b> 49 dòng, thiếu một thiết bị: AI thấy hai mã TB-LAP-007 nên xoá một dòng. Năm ô bị AI tự đoán (ngày 31/02 thành 28/02, "Hà (HC)" thành NV001, hai ngày "tháng 3/2024" và "đầu năm 2023" thành ngày 01) mà không báo trước, bạn không biết ô nào để kiểm lại. Ngoài ra AI không nói rõ những ô nào đã sửa theo quy tắc, những ô nào là đoán.',
+    cls:'warn'},
+  { ask:'Bối cảnh: file Excel cũ của phòng hành chính, 50 thiết bị, dữ liệu giả định.\nNhiệm vụ: (1) đề xuất cấu trúc các bảng để làm app; (2) liệt kê MỌI giá trị bất thường theo ô, kèm đề xuất sửa; KHÔNG tự đoán ngày, tên người hay mã: không chắc thì để trống và đánh dấu "hỏi lại".\nĐịnh dạng: danh sách bảng với cột; sau đó bảng 4 cột (Ô, Giá trị gốc, Vấn đề, Đề xuất); cuối cùng ghi số dòng thiết bị trước và sau.\n[nội dung file "Thiết bị 2026 final (2).xlsx"]',
+    parts:[
+      {t:'p', h:'Mình đề xuất <b>3 bảng chính</b> từ 4 file của phòng:'},
+      {t:'ul', items:['<b>Thiết bị</b> (từ "Thiết bị 2026 final (2)"): Mã thiết bị, Tên, Loại, Hãng, Số serial, Ngày mua, Giá mua, Tình trạng, Vị trí, Mã người giữ, Hết bảo hành, Ghi chú.','<b>Nhân viên</b> (tên rải rác trong cột Ghi chú và file Mượn trả): Mã nhân viên, Họ tên, Phòng ban, Chức vụ, Email, Tầng.','<b>Phiếu mượn</b> (từ "Mượn trả T12"): Mã phiếu, Mã thiết bị, Mã nhân viên, Ngày mượn, Hạn trả, Ngày trả, Trạng thái.','Hai file còn lại để sau: "Đề xuất mua sắm" thành bảng Đề xuất, "VPP tồn kho" thành bảng Văn phòng phẩm.']},
+      {t:'p', h:'Mình tìm thấy <b>12 giá trị lạ</b> trong 50 dòng thiết bị. Dòng nền vàng là chỗ mình không chắc, cần người xem:'},
+      {t:'tbl', head:['Ô','Giá trị gốc','Vấn đề','Đề xuất'], rows:ODD, cls:'ask', ask:(r)=>/hỏi lại|xác nhận/.test(r[3])},
+      {t:'p', h:'Số dòng thiết bị: trước <b>50</b>, sau <b>50</b>. Không xoá dòng nào; mã TB-LAP-007 bị trùng nên mình giữ cả hai dòng và đề xuất đổi dòng thứ hai.'},
+    ],
+    n:50, odd:12, gs:0,
+    note:'<b>Phép kiểm đều khớp.</b> 50 dòng trước và sau, 12 giá trị lạ được liệt kê theo ô, AI không tự đoán ngày hay tên người. Hà mở các ô vàng (có "hỏi lại" hoặc "xác nhận") để quyết định, rồi mới sửa bảng.',
+    cls:'good'},
+];
+const $ = id => document.getElementById(id);
+let v = 1, step = 0;
+const total = () => V[v].parts.length;
+function partHtml(p, fresh){
+  if (p.t === 'p') return `<div>${p.h}</div>`;
+  if (p.t === 'ul') return `<ul>${p.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+  return `<div class="tw"><table><thead><tr>${p.head.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${p.rows.map((r,i) => `<tr class="${p.ask ? (p.ask(r) ? 'ask' : '') : p.cls}${fresh && i === p.rows.length - 1 ? ' new' : ''}">${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function draw(fresh){
+  const c = V[v], n = total(), shown = Math.min(step, n);
+  let h = `<div class="b me"><span class="who">Hà</span>${esc(c.ask)}</div>`;
+  if (shown > 0) h += `<div class="b ai"><span class="who">AI</span>${c.parts.slice(0, shown).map((p,i) => partHtml(p, fresh && i === shown - 1)).join('')}</div>`;
+  $('chat').innerHTML = h;
+  $('chat').scrollTop = $('chat').scrollHeight;
+  const done = step >= n;
+  $('n').innerHTML = done ? `${c.n} <span class="${c.n === 50 ? 'ok' : 'bad'}">${c.n === 50 ? '✓' : '✗'}</span>` : '<span class="wait">…</span>';
+  $('odd').innerHTML = done ? `${c.odd} <span class="${c.odd === 12 ? 'ok' : 'bad'}">${c.odd === 12 ? '✓' : '✗'}</span>` : '<span class="wait">…</span>';
+  $('gs').innerHTML = done ? `${c.gs} <span class="${c.gs === 0 ? 'ok' : 'bad'}">${c.gs === 0 ? '✓' : '✗'}</span>` : '<span class="wait">…</span>';
+  $('note').className = 'card note' + (done ? ' ' + c.cls : '');
+  $('note').innerHTML = done ? c.note : `<b>Đang xem:</b> ${v ? 'câu lệnh có quy tắc "không tự đoán"' : 'câu lệnh chỉ có một câu yêu cầu'}. Bấm Bước tiếp để AI trả từng phần (${shown}/${n}).`;
+  $('next').disabled = $('all').disabled = done;
+  [0,1].forEach(k => $('t'+k).setAttribute('aria-selected', k === v ? 'true' : 'false'));
+}
+$('next').onclick = () => { if (step < total()){ step++; draw(true); } };
+$('all').onclick = () => { step = total(); draw(false); };
+$('reset').onclick = () => { step = 0; draw(false); };
+document.querySelector('.tabs').addEventListener('click', e => { const d = e.target.dataset; if (d.v === undefined) return; v = +d.v; step = 0; draw(false); });
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft' && step > 0){ step--; draw(false); } });
+const q = new URLSearchParams(location.search);
+if (q.has('vd')) v = Math.max(0, Math.min(1, +q.get('vd') - 1));
+if (q.has('het')) step = total();
+draw(false);
+</script>
+</body>
+</html>

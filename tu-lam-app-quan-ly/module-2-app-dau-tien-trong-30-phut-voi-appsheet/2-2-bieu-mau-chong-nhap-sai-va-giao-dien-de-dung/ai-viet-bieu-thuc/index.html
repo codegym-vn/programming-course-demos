@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Mô phỏng nhờ AI viết biểu thức kiểm tra và thử với dữ liệu đúng, sai</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+    --me:#e7eefc; --ai:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+      --me:#1e2a44; --ai:#181c24;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:9px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:38px}
+  .tab[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .h{font-weight:700;font-size:14px;margin:0 0 4px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.wait{color:var(--muted)}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+
+  .main{display:flex;flex-direction:column;gap:8px}
+  .chat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;height:440px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+  .b{border-radius:10px;padding:7px 10px;font-size:13.5px;max-width:100%}
+  .b.me{background:var(--me);align-self:flex-end;max-width:94%;white-space:pre-wrap}
+  .b.ai{background:var(--ai);border:1px solid var(--line)}
+  .who{font-size:11.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:2px}
+  .tw{overflow-x:auto;margin-top:4px}
+  table{border-collapse:collapse;font-size:12.5px;width:100%;min-width:480px}
+  th,td{border:1px solid var(--line);padding:3px 6px;text-align:left;vertical-align:top}
+  th{background:var(--bg);font-weight:700}
+  tr.fail td{background:var(--bad-soft)} tr.pass td{background:var(--ok-soft)} tr.warn td{background:var(--warn-soft)}
+  tr.new td{animation:fade .5s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .ai ul{margin:4px 0 4px 18px;padding:0}
+  pre.x{margin:4px 0;padding:6px 8px;background:var(--bg);border:1px solid var(--line);border-radius:7px;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+  .side{display:grid;grid-template-columns:270px minmax(0,1fr);gap:8px;align-items:stretch}
+  .side .btns{grid-column:1/3}
+  .ck{display:flex;justify-content:space-between;gap:6px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed var(--line)}
+  .ck:last-child{border-bottom:0}
+  .note{font-size:13.5px}
+  .note.good{background:var(--ok-soft)} .note.warn{background:var(--warn-soft)}
+  .note ol{margin:4px 0 0 18px;padding:0}
+  @media (max-width:600px){
+    .side{grid-template-columns:1fr}
+    .side .btns{grid-column:auto}
+    .chat{height:380px}
+  }
+
+  tr.pass td{background:var(--ok-soft)}</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Hà mô tả điều kiện bằng tiếng Việt, AI trả biểu thức AppSheet, rồi thử với dữ liệu đúng và sai (dữ liệu giả định). Chọn tình huống, bấm <b>Bước tiếp</b>. Câu trả lời của AI là ví dụ minh hoạ; phép thử do trang tự tính. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t0" data-v="0">Ngày trả không trước ngày mượn</button>
+    <button class="tab" role="tab" id="t1" data-v="1">Giá mua lớn hơn 0</button>
+    <button class="tab" role="tab" id="t2" data-v="2">Ghi chú bắt buộc khi hỏng</button>
+  </div>
+  <div class="main">
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="side">
+      <div class="card">
+        <p class="h">Phép thử gần nhất</p>
+        <div class="ck"><span>Ca thử đúng mong muốn</span><b id="s1">…</b></div>
+        <div class="ck"><span>Có thể dùng ngay?</span><b id="s2">…</b></div>
+      </div>
+      <div class="card note" id="note"></div>
+      <div class="btns">
+        <button class="btn primary" id="next">Bước tiếp</button>
+        <button class="btn" id="all">Chạy hết</button>
+        <button class="btn" id="reset">Làm lại</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+
+// Biểu thức AppSheet trong trang là ví dụ minh hoạ; câu trả lời AI do người soạn viết, cần chạy thật trên Gemini/ChatGPT để thay.
+const D = s => { const [d,m,y] = s.split('/').map(Number); return new Date(y, m-1, d).getTime(); };
+const ctxA = ['Ngày mượn','Ngày trả'];
+const fnA1 = c => (c.r === '' ) || D(c.r) > D(c.m);   // phiên bản AI viết lần 1: dùng ">"
+const fnA2 = c => (c.r === '' ) || D(c.r) >= D(c.m);  // phiên bản sửa: dùng ">="
+const casesA = [
+  {m:'17/12/2026', r:'',           cells:['17/12/2026','(trống)'],     want:true},
+  {m:'17/12/2026', r:'20/12/2026', cells:['17/12/2026','20/12/2026'],  want:true},
+  {m:'17/12/2026', r:'16/12/2026', cells:['17/12/2026','16/12/2026'],  want:false},
+  {m:'17/12/2026', r:'17/12/2026', cells:['17/12/2026','17/12/2026 (mượn và trả trong ngày)'], want:true},
+];
+const fnB = c => c.v > 0;
+const casesB = [
+  {v:17900000, cells:['17.900.000'], want:true},
+  {v:0, cells:['0'], want:false},
+  {v:-500000, cells:['-500.000'], want:false},
+];
+const fnC = c => !(c.t === 'Hỏng' || c.t === 'Cần sửa') || c.g !== '';   // true = cho lưu
+const casesC = [
+  {t:'Tốt', g:'', cells:['Tốt','(trống)'], want:true},
+  {t:'Hỏng', g:'', cells:['Hỏng','(trống)'], want:false},
+  {t:'Hỏng', g:'Vỡ màn hình, đã chụp ảnh', cells:['Hỏng','Vỡ màn hình, đã chụp ảnh'], want:true},
+  {t:'Cần sửa', g:'', cells:['Cần sửa','(trống)'], want:false},
+];
+const V = [
+ { ask:'Bối cảnh: bảng Phiếu mượn có cột Ngày mượn và Ngày trả (kiểu Date).\nNhiệm vụ: viết biểu thức AppSheet cho Valid_If của cột Ngày trả: ngày trả không được trước ngày mượn; được để trống khi chưa trả.\nĐịnh dạng: biểu thức, giải thích từng phần, rồi cho 3 ví dụ đúng và sai.',
+   intro:'viết điều kiện về ngày.',
+   parts:[
+    {t:'p', h:'Đặt biểu thức này vào <b>Valid_If</b> của cột <b>Ngày trả</b>:'},
+    {t:'code', c:'OR(ISBLANK([_THIS]), [_THIS] > [Ngày mượn])'},
+    {t:'ul', items:['<code>[_THIS]</code>: giá trị đang nhập ở cột Ngày trả.','<code>ISBLANK(...)</code>: đúng khi ô còn trống.','<code>[Ngày mượn]</code>: ngày mượn của cùng phiếu.','<code>OR(...)</code>: hợp lệ nếu để trống hoặc sau ngày mượn.']},
+    {t:'test', head:ctxA, fn:fnA1, cases:casesA},
+    {t:'me', h:'Có dòng bị báo lỗi oan: nhân viên mượn máy buổi sáng và trả buổi chiều cùng ngày. Sửa giúp tôi.'},
+    {t:'p', h:'Đúng, dấu <code>&gt;</code> chặn cả trường hợp cùng ngày. Đổi thành <code>&gt;=</code>:'},
+    {t:'code', c:'OR(ISBLANK([_THIS]), [_THIS] >= [Ngày mượn])'},
+    {t:'test', head:ctxA, fn:fnA2, cases:casesA},
+   ],
+   s2: ok => ok ? '<span class="ok">có</span>' : '<span class="bad">chưa</span>',
+   note:'<b>Phép thử giúp bắt lỗi.</b> Lần đầu biểu thức chặn nhầm trường hợp mượn và trả trong ngày; chỉ khi thử với dữ liệu thật bạn mới thấy. Sau khi sửa, cả 4 ca đều đúng. Nhớ ghi thông báo lỗi bằng tiếng Việt vào ô "Invalid value error" (tên ô có thể khác): "Ngày trả không được trước ngày mượn".', cls:'good' },
+ { ask:'Bối cảnh: cột Giá mua của bảng Thiết bị (kiểu Price).\nNhiệm vụ: viết biểu thức AppSheet cho Valid_If: giá mua phải lớn hơn 0.\nĐịnh dạng: biểu thức và giải thích ngắn.',
+   intro:'điều kiện đơn giản trên một cột số.',
+   parts:[
+    {t:'p', h:'Biểu thức cho <b>Valid_If</b> của cột <b>Giá mua</b>:'},
+    {t:'code', c:'[_THIS] > 0'},
+    {t:'p', h:'<code>[_THIS]</code> là giá trị đang nhập. Gợi ý thông báo lỗi: "Giá mua phải lớn hơn 0".'},
+    {t:'test', head:['Giá mua'], fn:fnB, cases:casesB},
+   ],
+   s2: ok => ok ? '<span class="ok">có</span>' : '<span class="bad">chưa</span>',
+   note:'<b>Biểu thức ngắn thì dễ đúng.</b> Điều kiện một cột, một so sánh: AI viết đúng ngay và bạn đọc hiểu được. Vẫn nên thử với một giá trị sai (0, số âm) để chắc app thật sự chặn.', cls:'good' },
+ { ask:'Bối cảnh: bảng Thiết bị có cột Tình trạng (Tốt, Cần sửa, Hỏng) và cột Ghi chú.\nNhiệm vụ: viết biểu thức AppSheet cho Required_If của cột Ghi chú: bắt buộc nhập khi tình trạng là Hỏng hoặc Cần sửa.\nĐịnh dạng: biểu thức, giải thích, ví dụ.',
+   intro:'bắt buộc nhập theo điều kiện.',
+   parts:[
+    {t:'p', h:'Biểu thức cho <b>Required_If</b> của cột <b>Ghi chú</b> (đúng thì ô bắt buộc, sai thì được để trống):'},
+    {t:'code', c:'OR([Tình trạng] = "Hỏng", [Tình trạng] = "Cần sửa")'},
+    {t:'ul', items:['Hai điều kiện nối bằng <code>OR</code>: một trong hai đúng là bắt buộc.','Chữ trong dấu nháy kép phải khớp đúng danh sách chọn của cột Tình trạng.']},
+    {t:'test', head:['Tình trạng','Ghi chú'], fn:fnC, cases:casesC},
+   ],
+   s2: ok => ok ? '<span class="ok">có</span>' : '<span class="bad">chưa</span>',
+   note:'<b>Required_If trả lời câu hỏi "bắt buộc lúc nào".</b> Bảng thử cho thấy phiếu Hỏng hoặc Cần sửa mà ghi chú trống thì bị chặn lưu. Lỗi thường gặp: gõ "Hong" thiếu dấu so với giá trị trong danh sách chọn, nên điều kiện không bao giờ đúng.', cls:'good' },
+];
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let v = 0, step = 0;
+const total = () => V[v].parts.length;
+function partHtml(p, fresh){
+  if (p.t === 'p') return `<div>${p.h}</div>`;
+  if (p.t === 'ul') return `<ul>${p.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+  if (p.t === 'code') return `<pre class="x">${esc(p.c)}</pre>`;
+  if (p.t === 'test'){
+    const rows = p.cases.map(c => { const got = p.fn(c); const okc = got === c.want; return {c, got, okc}; });
+    return `<div class="tw"><table><thead><tr>${p.head.map(x => `<th>${x}</th>`).join('')}<th>Kết quả</th><th>Mong muốn</th></tr></thead><tbody>${rows.map((r,i) => `<tr class="${r.okc ? 'pass' : 'fail'}${fresh && i === rows.length - 1 ? ' new' : ''}">${r.c.cells.map(x => `<td>${esc(x)}</td>`).join('')}<td>${r.got ? 'Cho lưu' : 'Báo lỗi'}</td><td>${r.c.want ? 'Cho lưu' : 'Báo lỗi'} ${r.okc ? '✓' : '✗ sai'}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  return '';
+}
+function stats(upto){
+  let ok = 0, all = 0;
+  V[v].parts.slice(0, upto).forEach(p => { if (p.t === 'test') p.cases.forEach(c => { all++; if (p.fn(c) === c.want) ok++; }); });
+  return {ok, all};
+}
+function draw(fresh){
+  const c = V[v], n = total(), shown = Math.min(step, n);
+  let h = `<div class="b me"><span class="who">Hà</span>${esc(c.ask)}</div>`;
+  const aiParts = [];
+  c.parts.slice(0, shown).forEach((p, i) => {
+    if (p.t === 'me'){ if (aiParts.length){ h += `<div class="b ai"><span class="who">AI</span>${aiParts.join('')}</div>`; aiParts.length = 0; } h += `<div class="b me"><span class="who">Hà</span>${esc(p.h)}</div>`; }
+    else aiParts.push(partHtml(p, fresh && i === shown - 1));
+  });
+  if (aiParts.length) h += `<div class="b ai"><span class="who">AI</span>${aiParts.join('')}</div>`;
+  $('chat').innerHTML = h;
+  $('chat').scrollTop = $('chat').scrollHeight;
+  const done = step >= n, s = stats(shown), last = c.parts.slice(0, shown).filter(p => p.t === 'test').pop();
+  const lastStat = last ? {ok: last.cases.filter(x => last.fn(x) === x.want).length, all: last.cases.length} : null;
+  $('s1').innerHTML = lastStat ? `${lastStat.ok}/${lastStat.all} <span class="${lastStat.ok === lastStat.all ? 'ok' : 'bad'}">${lastStat.ok === lastStat.all ? '✓' : '✗'}</span>` : '<span class="wait">…</span>';
+  $('s2').innerHTML = lastStat ? c.s2(lastStat.ok === lastStat.all) : '<span class="wait">…</span>';
+  $('note').className = 'card note' + (done ? ' ' + c.cls : '');
+  $('note').innerHTML = done ? c.note : `<b>Đang xem:</b> ${c.intro} Bấm Bước tiếp để AI trả từng phần (${shown}/${n}).`;
+  $('next').disabled = $('all').disabled = done;
+  V.forEach((_, k) => $('t'+k).setAttribute('aria-selected', k === v ? 'true' : 'false'));
+}
+$('next').onclick = () => { if (step < total()){ step++; draw(true); } };
+$('all').onclick = () => { step = total(); draw(false); };
+$('reset').onclick = () => { step = 0; draw(false); };
+document.querySelector('.tabs').addEventListener('click', e => { const d = e.target.dataset; if (d.v === undefined) return; v = +d.v; step = 0; draw(false); });
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft' && step > 0){ step--; draw(false); } });
+const q = new URLSearchParams(location.search);
+if (q.has('vd')) v = Math.max(0, Math.min(V.length - 1, +q.get('vd') - 1));
+if (q.has('het')) step = total();
+draw(false);
+
+</script>
+</body>
+</html>
