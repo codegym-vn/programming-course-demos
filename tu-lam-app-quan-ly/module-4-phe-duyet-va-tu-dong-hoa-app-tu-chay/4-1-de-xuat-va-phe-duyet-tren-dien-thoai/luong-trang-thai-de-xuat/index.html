@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Luồng đề xuất: trạng thái và nút hành động</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .seg button{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:9px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:38px}
+  .seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.wait{color:var(--muted)}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+  .phone{border:3px solid var(--text);border-radius:22px;padding:8px;background:var(--card)}
+  .phone .bar{background:var(--accent);color:#fff;border-radius:8px;padding:4px 9px;font-weight:700;font-size:14px;margin-bottom:6px}
+  @media (prefers-color-scheme: dark){ .phone .bar{color:#0f1218} }
+  .note{font-size:13.5px;margin-top:8px;background:var(--accent-soft);border-radius:8px;padding:6px 10px;min-height:44px}
+  table{border-collapse:collapse;width:100%}
+  td,th{border:1px solid var(--line);padding:3px 6px;text-align:left;font-size:13px}
+  th{background:var(--accent-soft)}
+  .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12.5px;margin:1px 2px 1px 0;color:var(--muted)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  @media (prefers-color-scheme: dark){ .chip.on{color:#0f1218} }
+  .chip.end{background:var(--bad-soft);border-color:var(--bad);color:var(--bad);font-weight:700}
+  .chip.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13.5px}
+  .box h3{margin:0 0 4px;font-size:14px}
+  .sbtn{display:block;width:100%;margin-top:5px;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;padding:5px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:38px}
+  .sbtn.big{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .sbtn.big{color:#0f1218} }
+  .hid{border:1px dashed var(--line);color:var(--muted);border-radius:8px;padding:4px 8px;font-size:12.5px;margin-top:5px}
+  .log{margin-top:8px;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;max-height:130px;overflow:auto}
+  @media (max-width:640px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Đề xuất DX mẫu của phòng hành chính CodeGym (dữ liệu giả định). Chọn vai trò, rồi bấm nút đang hiện để đi từng bước. Xem nút nào hiện với ai. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="seg" id="roles" role="group" aria-label="Vai trò"></div>
+  <div class="cols">
+    <div class="phone" id="ph"></div>
+    <div class="box" id="side"></div>
+  </div>
+  <div class="btns" style="margin-top:8px"><button class="btn" id="reset">Làm lại từ đầu</button></div>
+  <div class="note" id="why"></div>
+</div>
+<script>
+
+const $=id=>document.getElementById(id);
+const ROLES=[{k:'ha',n:'Hà (Nhân viên)',v:'Nhân viên',mail:'ha.ln@codegym.example'},{k:'tuan',n:'Anh Tuấn (Trưởng phòng)',v:'Trưởng phòng',mail:'tuan.pa@codegym.example'},{k:'thu',n:'Chị Thu (Kế toán)',v:'Kế toán',mail:'thu.dt@codegym.example'}];
+const FLOW=['Nháp','Chờ duyệt','Đã duyệt','Đã mua'];
+let role='ha', S;
+function init(){ S={tt:'Nháp',who:'',when:'',lydo:'',log:['Hà tạo đề xuất: 100 bút bi xanh, 450.000 đ. Trạng thái Nháp.'],time:0}; }
+function btns(){
+  const r=ROLES.find(x=>x.k===role), isOwner=role==='ha', out=[];
+  out.push({id:'send',name:'Gửi duyệt',show:isOwner&&S.tt==='Nháp',cond:'[Trạng thái] = "Nháp" và người đăng nhập là người đề xuất'});
+  out.push({id:'ok',name:'Duyệt',show:r.v==='Trưởng phòng'&&S.tt==='Chờ duyệt',cond:'[Trạng thái] = "Chờ duyệt" và vai trò là Trưởng phòng'});
+  out.push({id:'no',name:'Từ chối',show:r.v==='Trưởng phòng'&&S.tt==='Chờ duyệt',cond:'như nút Duyệt, và ô Lý do từ chối đã có chữ'});
+  out.push({id:'buy',name:'Đã mua',show:r.v==='Trưởng phòng'&&S.tt==='Đã duyệt',cond:'[Trạng thái] = "Đã duyệt" và vai trò là Trưởng phòng'});
+  return out;
+}
+const T=()=>{const d=new Date(2026,11,18,9,0+S.time);S.time+=1;return d.toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});};
+function draw(){
+  const r=ROLES.find(x=>x.k===role);
+  $('roles').innerHTML=ROLES.map(x=>`<button data-k="${x.k}" aria-pressed="${x.k===role}">${x.n}</button>`).join('');
+  const chips=FLOW.map(s=>`<span class="chip ${s===S.tt?'on':''}">${s}</span>`).join('→ ')+(S.tt==='Từ chối'?' <span class="chip end">Từ chối</span>':'');
+  const b=btns(), shown=b.filter(x=>x.show), hidden=b.filter(x=>!x.show);
+  $('ph').innerHTML=`<div class="bar">Đề xuất · ${r.n}</div>
+   <div><b>Bút bi xanh cho sự kiện</b></div>
+   <div class="wait">100 cây × 4.500 = 450.000 đ</div>
+   <div style="margin:6px 0">${chips}</div>
+   ${S.who?`<div>Người duyệt: <b>${S.who}</b><br>Thời gian: <b>${S.when}</b></div>`:''}
+   ${S.lydo?`<div>Lý do từ chối: <b>${S.lydo}</b></div>`:''}
+   ${S.tt==='Chờ duyệt'&&r.v==='Trưởng phòng'?`<div style="margin-top:6px">Lý do từ chối (nếu có): <input id="ly" style="width:100%;min-height:34px;border:1px solid var(--line);border-radius:6px;padding:2px 6px;font:inherit;background:var(--bg);color:var(--text)" placeholder="Gõ lý do rồi bấm Từ chối"></div>`:''}
+   ${shown.map(x=>`<button class="sbtn ${x.id==='ok'||x.id==='send'?'big':''}" data-a="${x.id}">${x.name}</button>`).join('')||'<div class="hid">Không có nút nào hiện với bạn lúc này.</div>'}`;
+  $('side').innerHTML=`<h3>Nút đang ẩn với ${r.n}</h3>`+(hidden.length?hidden.map(x=>`<div class="hid"><b>${x.name}</b> ẩn vì chưa đúng điều kiện: ${x.cond}</div>`).join(''):'<div class="hid">Không ẩn nút nào.</div>')+
+   `<h3 style="margin-top:8px">Nhật ký đề xuất</h3><div class="log" style="margin:0">${S.log.map(m=>`<div>${m}</div>`).join('')}</div>`;
+  $('why').innerHTML=S.tt==='Nháp'?'Bắt đầu ở Nháp. Với Hà, bấm <b>Gửi duyệt</b>. Thử đổi sang anh Tuấn hoặc chị Thu trước khi gửi: không ai ngoài người đề xuất có nút Gửi duyệt.':
+   S.tt==='Chờ duyệt'?'Đề xuất đã khoá không cho sửa. Đổi sang <b>Anh Tuấn</b> để bấm Duyệt hoặc Từ chối. Đổi sang Hà hoặc chị Thu: không có nút nào.':
+   S.tt==='Đã duyệt'?'Người duyệt và thời gian do app ghi (USEREMAIL() và NOW()), không ai gõ. Anh Tuấn còn nút Đã mua.':
+   S.tt==='Đã mua'?'Luồng kết thúc. Đề xuất không còn nút nào cho ai.':'Từ chối kèm lý do, cũng do app ghi người và giờ. Bấm "Làm lại từ đầu" để thử nhánh duyệt.';
+}
+document.addEventListener('click',e=>{
+  const rb=e.target.closest('#roles button'); if(rb){role=rb.dataset.k;draw();return;}
+  if(e.target.id==='reset'){init();draw();return;}
+  const b=e.target.closest('.sbtn'); if(!b)return; const a=b.dataset.a, r=ROLES.find(x=>x.k===role);
+  if(a==='send'){S.tt='Chờ duyệt';S.log.push('Hà bấm Gửi duyệt: Chờ duyệt, khoá sửa.');}
+  if(a==='ok'){S.tt='Đã duyệt';S.who=r.mail;S.when=T();S.log.push('Anh Tuấn bấm Duyệt: ghi '+r.mail+' lúc '+S.when+'.');}
+  if(a==='no'){const v=($('ly')&&$('ly').value.trim());if(!v){$('why').innerHTML='<span class="bad">Nút Từ chối chỉ hiện khi đã có lý do.</span> Gõ lý do vào ô rồi bấm lại. (Trong app thật, ô trống thì nút ẩn.)';return;}S.tt='Từ chối';S.who=r.mail;S.when=T();S.lydo=v;S.log.push('Anh Tuấn từ chối: '+v);}
+  if(a==='buy'){S.tt='Đã mua';S.log.push('Anh Tuấn bấm Đã mua.');}
+  draw();
+});
+init();draw();
+
+</script>
+</body>
+</html>
