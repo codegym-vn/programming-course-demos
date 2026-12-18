@@ -9,3 +9,6 @@ Trang mô phỏng và bộ dữ liệu mẫu của khoá học trên CodeGym Lea
 | 1 | 1.1 | [tu-cham-30-tinh-nang](module-1-dang-dung-bao-nhieu-phan-tram/1-1-phan-mem-lam-duoc-nhieu-hon/tu-cham-30-tinh-nang/) | Bảng tự chấm 30 tính năng |
 | 1 | 1.2 | [danh-muc-truoc-sau](module-1-dang-dung-bao-nhieu-phan-tram/1-2-du-lieu-sach-thi-so-moi-dung/danh-muc-truoc-sau/) | Danh mục lộn xộn và danh mục chuẩn |
 | 1 | 1.2 | [ai-don-danh-muc](module-1-dang-dung-bao-nhieu-phan-tram/1-2-du-lieu-sach-thi-so-moi-dung/ai-don-danh-muc/) | AI chỉ ra các nhóm lỗi danh mục |
+| 4 | 4.1 | [chia-5-nhom](module-4-giu-khach-bang-du-lieu/4-1-biet-khach-nao-dang-roi-di/chia-5-nhom/) | Kéo ngưỡng, khách chuyển giữa 5 nhóm |
+| 4 | 4.1 | [may-tinh-thanh-vien](module-4-giu-khach-bang-du-lieu/4-1-biet-khach-nao-dang-roi-di/may-tinh-thanh-vien/) | Chi phí chương trình thành viên so với lãi gộp |
+| 4 | 4.2 | [ai-viet-tin-sap-roi](module-4-giu-khach-bang-du-lieu/4-2-loi-cham-soc-dung-nguoi-dung-luc/ai-viet-tin-sap-roi/) | AI viết 3 phương án tin cho khách sắp rời |
