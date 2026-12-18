@@ -18,3 +18,7 @@ Trang mô phỏng và bộ dữ liệu mẫu của khoá học trên CodeGym Lea
 | 2 | 2.1 | [phan-quyen-vai-tro](module-2-bat-tinh-nang-bo-quen/2-1-chan-that-thoat-bang-tinh-nang-co-san/phan-quyen-vai-tro/) | Bảng phân quyền theo vai trò |
 | 2 | 2.1 | [ai-doc-huy-don](module-2-bat-tinh-nang-bo-quen/2-1-chan-that-thoat-bang-tinh-nang-co-san/ai-doc-huy-don/) | AI đọc nhật ký huỷ đơn 91 ngày |
 | 2 | 2.2 | [dinh-muc-ton](module-2-bat-tinh-nang-bo-quen/2-2-cua-hang-tren-dien-thoai-cua-chu/dinh-muc-ton/) | Kéo định mức tồn tối thiểu |
+| 3 | 3.1 | [so-sanh-cau-lenh](module-3-ai-doc-so-moi-tuan/3-1-xuat-du-lieu-va-kiem-so-ai/so-sanh-cau-lenh/) | Câu lệnh chung chung và câu lệnh chuyên gia bán lẻ |
+| 3 | 3.2 | [xep-hang-hang-ban](module-3-ai-doc-so-moi-tuan/3-2-bon-cau-hoi-ai-tra-loi/xep-hang-hang-ban/) | Xếp hạng theo doanh thu và theo lãi gộp |
+| 3 | 3.2 | [ban-do-gio-vang](module-3-ai-doc-so-moi-tuan/3-2-bon-cau-hoi-ai-tra-loi/ban-do-gio-vang/) | Bản đồ giờ vàng và lịch ca |
+| 3 | 3.3 | [bao-cao-mot-trang](module-3-ai-doc-so-moi-tuan/3-3-bao-cao-thu-hai-30-phut/bao-cao-mot-trang/) | Báo cáo thứ Hai một trang |
