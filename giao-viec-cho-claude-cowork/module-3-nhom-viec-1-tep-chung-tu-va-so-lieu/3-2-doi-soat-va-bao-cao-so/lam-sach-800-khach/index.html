@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Làm sạch 800 dòng khách từ 3 nguồn</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#dfe3ea;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--bad:#b91c1c;--bad-soft:#fee2e2;--warn:#b45309;--warn-soft:#fef3c7;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--bad:#f87171;--bad-soft:#3b1414;--warn:#fbbf24;--warn-soft:#3a2d10}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:8px 10px}
+.lead{margin:0 0 6px;color:var(--muted);font-size:13.5px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.tabs button.on{color:#0f1218}}
+.intro{margin:0 0 6px;font-size:13.5px}
+.src{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;margin-bottom:8px;font-size:13px}
+.src .h{display:flex;align-items:center;gap:8px;margin-bottom:4px}.src .h b{flex:1}
+.src pre{margin:0;white-space:pre-wrap;font-family:var(--mono);font-size:12px}
+.hid{color:transparent;background:transparent;border-radius:3px}
+.hid.show{color:var(--bad);background:var(--bad-soft);outline:1px dashed var(--bad)}
+.sw{display:none;margin-bottom:6px}.sw button{border:1px solid var(--line);background:var(--card);color:var(--text);padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+.sw button:first-child{border-radius:8px 0 0 8px}.sw button:last-child{border-radius:0 8px 8px 0}.sw button.on{background:var(--accent-soft);border-color:var(--accent)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pane{border:1px solid var(--line);border-radius:10px;background:var(--card);display:flex;flex-direction:column;min-width:0}
+.pane h4{margin:0;padding:6px 10px;font-size:13px;border-radius:10px 10px 0 0;border-bottom:1px solid var(--line)}
+.pane.bad h4{background:var(--bad-soft);color:var(--bad)}.pane.good h4{background:var(--ok-soft);color:var(--ok)}.pane.neutral h4{background:var(--accent-soft)}
+.pane .b{padding:8px 10px;font-size:13px;overflow:auto}
+.pane pre{white-space:pre-wrap;font-family:var(--mono);font-size:12px;margin:4px 0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.pane p{margin:4px 0}
+.pane table{border-collapse:collapse;width:100%;font-size:12px;margin:4px 0}.pane th,.pane td{border:1px solid var(--line);padding:3px 5px;text-align:left;white-space:nowrap}
+.pane th{background:var(--bg)}td.hl{background:var(--warn-soft)}td.ok{background:var(--ok-soft)}td.badc{background:var(--bad-soft)}
+.pane .tw{overflow:auto}
+.verdict{margin-top:6px;padding:5px 8px;border-radius:7px;font-weight:600;font-size:13px}
+.bad .verdict{background:var(--bad-soft);color:var(--bad)}.good .verdict{background:var(--ok-soft);color:var(--ok)}.neutral .verdict{background:var(--accent-soft)}
+mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
+.note{margin-top:8px;font-size:13px;color:var(--muted)}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:3px 10px;min-height:30px;border-radius:8px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
+@media (max-width:640px){.two{grid-template-columns:1fr}.sw{display:inline-flex}.two.only-l .pane:nth-child(2),.two.only-r .pane:nth-child(1){display:none}}
+</style>
+</head>
+<body><div class="wrap">
+<p class="lead"><span id="lead"></span><span class="tag">Giao diện mô phỏng</span></p>
+<div class="tabs" id="tabs"></div>
+<p class="intro" id="intro"></p>
+<div id="src"></div>
+<div class="sw" id="sw"><button data-v="l" class="on"></button><button data-v="r"></button></div>
+<div class="two only-l" id="two"></div>
+<p class="note" id="note"></p>
+</div>
+<script type="application/json" id="data">
+{
+ "lead": "Mười dòng mẫu trong 800 dòng khách từ 3 nguồn. Xem trước và sau khi chuẩn hoá, bảng khách sau gộp, nhật ký thay đổi và cách kiểm số dòng. Kết quả của Claude là bản minh hoạ.",
+ "cases": [
+  {
+   "tab": "10 dòng: trước và sau",
+   "intro": "Cùng một người xuất hiện ở nhiều nguồn, mỗi nơi viết một kiểu. Ô đỏ là chỗ cần chuẩn hoá.",
+   "left": {
+    "title": "Trước: gộp thô từ 3 tệp",
+    "kind": "bad",
+    "body": [
+     {
+      "type": "table",
+      "cols": [
+       "Nguồn",
+       "Họ tên",
+       "SĐT",
+       "Email"
+      ],
+      "rows": [
+       [
+        "form",
+        "Võ Hoài Bình",
+        "0789.303.642",
+        "BINHVO502@EXAMPLE.COM"
+       ],
+       [
+        "crm",
+        "võ hoài bình",
+        "0789303642",
+        "binhvo502@example.com"
+       ],
+       [
+        "hội chợ",
+        "  Võ  Hoài  Bình ",
+        "0789 303 642",
+        "BINHVO502@EXAMPLE.COM"
+       ],
+       [
+        "form",
+        "ĐINH KIM VY",
+        "0859268263",
+        ""
+       ],
+       [
+        "crm",
+        "Đinh Kim Vy",
+        "0859268263",
+        "vydinh539@example.com"
+       ],
+       [
+        "hội chợ",
+        "ĐINH KIM VY",
+        "0859 268 263",
+        "vydinh539@example.com"
+       ],
+       [
+        "form",
+        "MAI BẢO TRUNG",
+        "84840795921",
+        ""
+       ],
+       [
+        "form",
+        "Mai Bảo Trung",
+        "0840795921",
+        "trungmai312@example.com"
+       ],
+       [
+        "hội chợ",
+        "Mai Bao Trung",
+        "0840 795 921",
+        ""
+       ],
+       [
+        "crm",
+        "Võ Phương Chi",
+        "",
+        "chivo490@example.com"
+       ]
+      ],
+      "marks": {
+       "0,2": "badc",
+       "0,3": "badc",
+       "1,1": "badc",
+       "2,1": "badc",
+       "2,2": "badc",
+       "2,3": "badc",
+       "3,1": "badc",
+       "5,1": "badc",
+       "5,2": "badc",
+       "6,1": "badc",
+       "6,2": "badc",
+       "8,1": "badc",
+       "8,2": "badc",
+       "9,2": "hl"
+      }
+     }
+    ],
+    "verdict": "Tên hoa thường lẫn lộn, thừa dấu cách, mất dấu; SĐT có chấm, cách, đầu 84; email viết hoa."
+   },
+   "right": {
+    "title": "Sau: vẫn 10 dòng, thêm cột Mã KH",
+    "kind": "good",
+    "body": [
+     {
+      "type": "table",
+      "cols": [
+       "Mã KH",
+       "Nguồn",
+       "Họ tên",
+       "SĐT",
+       "Email"
+      ],
+      "rows": [
+       [
+        "KH-0007",
+        "form",
+        "Võ Hoài Bình",
+        "0789303642",
+        "binhvo502@example.com"
+       ],
+       [
+        "KH-0007 (gộp)",
+        "crm",
+        "Võ Hoài Bình",
+        "0789303642",
+        "binhvo502@example.com"
+       ],
+       [
+        "KH-0007 (gộp)",
+        "hội chợ",
+        "Võ Hoài Bình",
+        "0789303642",
+        "binhvo502@example.com"
+       ],
+       [
+        "KH-0012",
+        "form",
+        "Đinh Kim Vy",
+        "0859268263",
+        ""
+       ],
+       [
+        "KH-0012 (gộp)",
+        "crm",
+        "Đinh Kim Vy",
+        "0859268263",
+        "vydinh539@example.com"
+       ],
+       [
+        "KH-0012 (gộp)",
+        "hội chợ",
+        "Đinh Kim Vy",
+        "0859268263",
+        "vydinh539@example.com"
+       ],
+       [
+        "KH-0052",
+        "form",
+        "Mai Bảo Trung",
+        "0840795921",
+        ""
+       ],
+       [
+        "KH-0052 (gộp)",
+        "form",
+        "Mai Bảo Trung",
+        "0840795921",
+        "trungmai312@example.com"
+       ],
+       [
+        "KH-0052 (gộp)",
+        "hội chợ",
+        "Mai Bảo Trung",
+        "0840795921",
+        ""
+       ],
+       [
+        "KH-0391",
+        "crm",
+        "Võ Phương Chi",
+        "",
+        "chivo490@example.com"
+       ]
+      ],
+      "marks": {
+       "0,0": "ok",
+       "1,0": "ok",
+       "2,0": "ok",
+       "3,0": "ok",
+       "4,0": "ok",
+       "5,0": "ok",
+       "6,0": "ok",
+       "7,0": "ok",
+       "8,0": "ok",
+       "9,0": "ok",
+       "9,3": "hl"
+      }
+     }
+    ],
+    "verdict": "Không dòng nào bị xoá. Dòng trùng được đánh dấu \"gộp\" và cùng Mã KH. Ô trống vẫn để trống."
+   }
+  },
+  {
+   "tab": "Bảng khách và nhật ký",
+   "intro": "Sheet Khach hang có một dòng mỗi khách, lấy thông tin đầy đủ nhất từ các dòng cùng Mã KH. Sheet Nhat ky ghi từng thay đổi.",
+   "left": {
+    "title": "Sheet Khach hang (4 khách từ 10 dòng)",
+    "kind": "good",
+    "body": [
+     {
+      "type": "table",
+      "cols": [
+       "Mã KH",
+       "Họ tên",
+       "SĐT",
+       "Email",
+       "Tỉnh",
+       "Số nguồn"
+      ],
+      "rows": [
+       [
+        "KH-0007",
+        "Võ Hoài Bình",
+        "0789303642",
+        "binhvo502@example.com",
+        "Cần Thơ",
+        "3"
+       ],
+       [
+        "KH-0012",
+        "Đinh Kim Vy",
+        "0859268263",
+        "vydinh539@example.com",
+        "Hà Nội",
+        "3"
+       ],
+       [
+        "KH-0052",
+        "Mai Bảo Trung",
+        "0840795921",
+        "trungmai312@example.com",
+        "Nghệ An",
+        "2 (gửi form 2 lần)"
+       ],
+       [
+        "KH-0391",
+        "Võ Phương Chi",
+        "",
+        "chivo490@example.com",
+        "Hải Phòng",
+        "1"
+       ]
+      ],
+      "marks": {
+       "3,2": "hl"
+      }
+     }
+    ],
+    "verdict": "Thiếu SĐT thì để trống, không tìm hay đoán số."
+   },
+   "right": {
+    "title": "Sheet Nhat ky (trích)",
+    "kind": "neutral",
+    "body": [
+     {
+      "type": "table",
+      "cols": [
+       "Tệp, dòng",
+       "Cột",
+       "Cũ",
+       "Mới",
+       "Quy tắc"
+      ],
+      "rows": [
+       [
+        "form, 7",
+        "SĐT",
+        "0789.303.642",
+        "0789303642",
+        "bỏ dấu chấm, cách"
+       ],
+       [
+        "form, 7",
+        "Email",
+        "BINHVO502@EXAMPLE.COM",
+        "binhvo502@example.com",
+        "chữ thường"
+       ],
+       [
+        "hội chợ, 129",
+        "Họ tên",
+        "  Võ  Hoài  Bình ",
+        "Võ Hoài Bình",
+        "bỏ cách thừa"
+       ],
+       [
+        "form, 52",
+        "SĐT",
+        "84840795921",
+        "0840795921",
+        "đổi 84 thành 0"
+       ],
+       [
+        "hội chợ, 212",
+        "Họ tên",
+        "Mai Bao Trung",
+        "Mai Bảo Trung",
+        "theo dòng cùng SĐT có dấu"
+       ],
+       [
+        "crm, 240",
+        "Mã KH",
+        "",
+        "KH-0007",
+        "trùng SĐT với form, 7"
+       ]
+      ],
+      "marks": {
+       "4,3": "hl"
+      }
+     }
+    ],
+    "verdict": "Mỗi thay đổi có tệp, dòng, giá trị cũ và quy tắc: ai cũng kiểm lại được."
+   }
+  },
+  {
+   "tab": "Kiểm số dòng",
+   "intro": "Cả 800 dòng: số dòng trước và sau phải giải thích được bằng số dòng đã gộp.",
+   "left": {
+    "title": "Phiếu không cấm xoá",
+    "kind": "bad",
+    "body": [
+     {
+      "type": "code",
+      "text": "Đã làm sạch. ==Xoá 206 dòng trùng.==\nTệp khach-hang-sach.xlsx: 594 dòng."
+     },
+     {
+      "type": "text",
+      "text": "Không còn dòng gốc, không có nhật ký. Nếu Claude gộp nhầm hai người cùng tên, không có cách nào biết."
+     }
+    ],
+    "verdict": "Con số đúng nhưng không kiểm được, và không quay lại được."
+   },
+   "right": {
+    "title": "Phiếu có đánh dấu và nhật ký",
+    "kind": "good",
+    "body": [
+     {
+      "type": "table",
+      "cols": [
+       "Kiểm",
+       "Số"
+      ],
+      "rows": [
+       [
+        "Dòng đầu vào (300 + 280 + 220)",
+        "800"
+       ],
+       [
+        "Dòng trong sheet Du lieu sach",
+        "800"
+       ],
+       [
+        "Dòng đánh dấu \"gộp\"",
+        "206"
+       ],
+       [
+        "Khách trong sheet Khach hang",
+        "594"
+       ],
+       [
+        "800 − 206",
+        "594"
+       ],
+       [
+        "Nhóm cùng tên, khác SĐT và email (nghi trùng, không tự gộp)",
+        "34"
+       ],
+       [
+        "Thiếu SĐT / thiếu email / thiếu tỉnh",
+        "54 / 247 / 79"
+       ]
+      ],
+      "marks": {
+       "4,1": "ok",
+       "5,1": "hl"
+      }
+     }
+    ],
+    "verdict": "800 − 206 = 594. Nhóm nghi trùng để người xem, không tự gộp."
+   }
+  }
+ ],
+ "note": "Tên, số điện thoại, email là giả định (example.com). Số liệu theo bộ khởi đầu của khoá."
+}
+</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var mk=function(s){return esc(s).replace(/==(.+?)==/g,'<mark>$1</mark>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')};
+var cur=+(new URLSearchParams(location.search).get('vd')||1)-1,side='l',showHid=false;if(!(cur>=0&&cur<D.cases.length))cur=0;
+function body(arr){return (arr||[]).map(function(x){
+ if(x.type==='code')return '<pre>'+mk(x.text)+'</pre>';
+ if(x.type==='table')return '<div class="tw"><table><tr>'+x.cols.map(function(c){return'<th>'+esc(c)+'</th>'}).join('')+'</tr>'+x.rows.map(function(r,ri){return'<tr>'+r.map(function(c,ci){return'<td class="'+((x.marks||{})[ri+','+ci]||'')+'">'+esc(c)+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>'+(x.cap?'<p style="color:var(--muted);font-size:12px">'+esc(x.cap)+'</p>':'');
+ return '<p>'+mk(x.text)+'</p>'}).join('')}
+function pane(p){return '<div class="pane '+(p.kind||'neutral')+'"><h4>'+esc(p.title)+'</h4><div class="b">'+body(p.body)+(p.verdict?'<div class="verdict">'+mk(p.verdict)+'</div>':'')+'</div></div>'}
+function render(){
+ var c=D.cases[cur];$('lead').textContent=D.lead;
+ $('tabs').innerHTML=D.cases.length>1?D.cases.map(function(x,i){return'<button class="'+(i===cur?'on':'')+'" data-i="'+i+'">'+esc(x.tab)+'</button>'}).join(''):'';
+ Array.prototype.forEach.call($('tabs').querySelectorAll('button'),function(b){b.onclick=function(){cur=+b.getAttribute('data-i');showHid=false;render()}});
+ $('intro').innerHTML=c.intro?mk(c.intro):'';
+ if(c.source){var s=c.source,t=esc(s.text).replace('{{an}}','<span class="hid'+(showHid?' show':'')+'">'+esc(s.hidden||'')+'</span>');
+  $('src').innerHTML='<div class="src"><div class="h"><b>'+esc(s.title)+'</b>'+(s.hidden?'<button class="btn" id="b-hid">'+(showHid?'Ẩn lại':'Hiện phần chữ trắng')+'</button>':'')+'</div><pre>'+t+'</pre></div>';
+  if($('b-hid'))$('b-hid').onclick=function(){showHid=!showHid;render()};}else $('src').innerHTML='';
+ $('two').innerHTML=pane(c.left)+pane(c.right);$('two').className='two only-'+side;
+ var bs=$('sw').querySelectorAll('button');bs[0].textContent=c.left.title;bs[1].textContent=c.right.title;
+ bs.forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===side);b.onclick=function(){side=b.getAttribute('data-v');render()}});
+ $('note').innerHTML=c.note?mk(c.note):(D.note?mk(D.note):'');
+}
+render();
+})();
+</script>
+</body>
+</html>
