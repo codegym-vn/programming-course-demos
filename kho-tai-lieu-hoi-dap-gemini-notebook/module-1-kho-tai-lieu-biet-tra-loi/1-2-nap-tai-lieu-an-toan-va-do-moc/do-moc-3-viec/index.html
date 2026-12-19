@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Đo mốc: việc tra tài liệu nào tốn nhiều giờ nhất</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .cols,.row{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 92px 70px 26px;gap:6px;align-items:center}
+  .cols{font-size:12.5px;font-weight:700;color:var(--muted);padding:0 4px 4px;border-bottom:1px solid var(--line)}
+  .list{height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding:6px 4px 4px}
+  .row{border:1px solid var(--line);border-radius:8px;padding:4px}
+  .row.top{background:var(--ok-soft);border-color:var(--ok)}
+  .rk{font-weight:800;text-align:center;font-size:14px;color:var(--muted)}
+  .row.top .rk{color:var(--ok)}
+  input,select{width:100%;font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 6px}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .sum{font-weight:800;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+  .x{border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;min-height:32px;border-radius:6px}
+  .x:hover{background:var(--line)}
+  .ml{display:none}
+  .legend{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+  .status{font-size:14px;margin-top:6px;min-height:42px}
+  .status b{color:var(--ok)}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  @media (max-width:600px){
+    .cols{display:none}
+    .row{grid-template-columns:30px 1fr 1fr 1fr 30px;grid-template-areas:"rk name name name x" "a b c c sum"}
+    .row{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 64px}
+    .row>.rk{grid-row:1/3}
+    .row>.nm{grid-column:2/4}
+    .row>.x{grid-column:4;grid-row:1}
+    .row>.sum{grid-column:4;grid-row:2}
+    .ml{display:block;font-size:11px;color:var(--muted);font-weight:600}
+    .list{height:390px}
+    select{font-size:12.5px;padding:5px 2px}
+  }
+</style>
+<style>.total{font-size:13.5px;margin-top:4px;color:var(--muted)}</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Ghi mỗi việc phải tra tài liệu, số lần mỗi tuần và số phút mỗi lần. Trang tính số giờ mỗi tháng và tô xanh 3 việc tốn nhiều giờ nhất. Sáu việc có sẵn là ví dụ của Ngân: sửa thành việc của bạn. <span class="tag">Chạy trong trình duyệt, không gửi dữ liệu đi đâu</span></p>
+  <div class="card">
+    <div class="cols"><span>#</span><span>Việc tra tài liệu</span><span>Lần/tuần</span><span>Phút/lần</span><span>Giờ/tháng</span><span></span></div>
+    <div class="list" id="list"></div>
+    <div class="total" id="total"></div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="btns">
+      <button class="btn primary" id="add">Thêm việc</button>
+      <button class="btn" id="copy">Sao chép mốc đo</button>
+      <button class="btn" id="sample">Dùng lại ví dụ</button>
+      <button class="btn" id="clear">Xoá hết</button>
+    </div>
+  </div>
+</div>
+<script>
+// Ví dụ của Ngân, chuyên viên vận hành CodeGym (giả định). Giờ/tháng = lần/tuần × phút/lần × 4,3 tuần ÷ 60.
+const SAMPLE = [
+  ['Trả lời đồng nghiệp hỏi về công tác phí, tạm ứng', 6, 10],
+  ['Tìm điều khoản huỷ, đặt cọc trong hợp đồng nhà cung cấp', 3, 25],
+  ['So sánh báo giá khi mua sắm, thuê địa điểm', 1, 60],
+  ['Trả lời nhân viên mới về nghỉ phép, giờ làm', 4, 8],
+  ['Đọc quy định mới ban hành, tóm tắt cho sếp', 1, 45],
+  ['Tìm lại quyết định trong biên bản họp cũ', 2, 20],
+];
+const WEEKS = 4.3, MAXROWS = 15;
+const $ = id => document.getElementById(id);
+let rows = [];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, isFinite(v) ? v : 0));
+const hours = r => r.n * r.m * WEEKS / 60;
+const f1 = x => x.toLocaleString('vi-VN', {maximumFractionDigits: 1});
+function ranking(){ return rows.map((r, i) => ({r, i})).filter(o => o.r.name.trim() && hours(o.r) > 0).sort((a, b) => hours(b.r) - hours(a.r) || a.i - b.i); }
+function num(k, v, i, lab, max){ return `<label style="display:block"><span class="ml">${lab}</span><input type="number" min="0" max="${max}" step="1" data-i="${i}" data-k="${k}" value="${v}" aria-label="${lab}"></label>`; }
+function build(){
+  $('list').innerHTML = rows.map((r, i) =>
+    `<div class="row" id="row${i}"><span class="rk" id="rk${i}"></span>` +
+    `<input class="nm" data-i="${i}" data-k="name" value="${esc(r.name)}" maxlength="90" placeholder="Ví dụ: tra chính sách đổi trả cho khách" aria-label="Tên việc">` +
+    num('n', r.n, i, 'Lần/tuần', 100) + num('m', r.m, i, 'Phút/lần', 600) +
+    `<span class="sum" id="sum${i}"></span><button class="x" data-del="${i}" aria-label="Xoá việc này">×</button></div>`).join('');
+  update();
+}
+function update(){
+  const rk = ranking(), pos = {};
+  rk.forEach((o, k) => pos[o.i] = k + 1);
+  let tot = 0;
+  rows.forEach((r, i) => { const h = hours(r); tot += r.name.trim() ? h : 0; $('sum' + i).textContent = f1(h); $('rk' + i).textContent = pos[i] || '–'; $('row' + i).classList.toggle('top', pos[i] <= 3); });
+  $('total').textContent = `Tổng: khoảng ${f1(tot)} giờ mỗi tháng cho việc tra tài liệu (ước tính, 1 tháng ≈ 4,3 tuần).`;
+  let msg = rk.length < 5 ? `Đã có ${rk.length} việc. Hãy liệt kê ít nhất 5 việc. ` : '';
+  if (rk.length >= 3) msg += `3 việc làm xuyên khoá: <b>${rk.slice(0,3).map(o => esc(o.r.name.trim()) + ' (' + o.r.m + ' phút/lần)').join('</b>; <b>')}</b>. Ghi lại số phút/lần: đó là mốc đo để so ở dự án cuối khoá.`;
+  $('status').innerHTML = msg;
+  $('add').disabled = rows.length >= MAXROWS;
+}
+$('list').addEventListener('input', e => {
+  const i = e.target.dataset.i, k = e.target.dataset.k; if (i === undefined) return;
+  rows[i][k] = k === 'name' ? e.target.value : clamp(+e.target.value, 0, k === 'n' ? 100 : 600);
+  update();
+});
+$('list').addEventListener('click', e => { const d = e.target.dataset.del; if (d === undefined) return; rows.splice(+d, 1); build(); });
+$('add').onclick = () => { if (rows.length >= MAXROWS) return; rows.push({name:'', n:2, m:10}); build(); const inp = document.querySelectorAll('.nm'); inp[inp.length - 1].focus(); $('list').scrollTop = 1e6; };
+$('sample').onclick = () => { rows = SAMPLE.map(([name, n, m]) => ({name, n, m})); build(); };
+$('clear').onclick = () => { rows = [{name:'', n:2, m:10}]; build(); };
+$('copy').onclick = async () => {
+  const lines = ranking().map((o, k) => `${k + 1}. ${o.r.name.trim()}: ${o.r.n} lần/tuần × ${o.r.m} phút/lần ≈ ${f1(hours(o.r))} giờ/tháng`);
+  const text = 'Mốc đo trước khoá (ngày ' + new Date().toLocaleDateString('vi-VN') + ')\n' + lines.join('\n');
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Đã sao chép'; } catch { $('copy').textContent = 'Trình duyệt chặn sao chép'; }
+  setTimeout(() => $('copy').textContent = 'Sao chép mốc đo', 1800);
+};
+$('sample').click();
+</script>
+</body>
+</html>
