@@ -3,7 +3,7 @@
 Khoá A09 trên CodeGym Learn (course 169). Tình huống, tên người và số liệu trong các trang và giấy tờ mẫu là giả định; CodeGym ở đây là công ty giả định.
 
 - `xap-giay/`: bộ khởi đầu "Xấp giấy CodeGym" (ảnh giấy tờ giả định + bảng đáp án chuẩn .csv). Danh sách: `xap-giay/README.txt`.
-- `_engine/`: mã dùng chung của engine `doc-extract` (ảnh tờ giấy cạnh bảng AI đọc) và `photo-check` (chọn ảnh gửi được).
+- `engine/`: mã dùng chung của engine `doc-extract` (ảnh tờ giấy cạnh bảng AI đọc) và `photo-check` (chọn ảnh gửi được).
 
 | Module | Bài | Trang/Tệp | Nội dung |
 |---|---|---|---|

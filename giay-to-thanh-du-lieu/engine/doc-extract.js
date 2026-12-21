@@ -1,7 +1,7 @@
-/* giay-to-thanh-du-lieu/_engine/doc-extract.js
+/* giay-to-thanh-du-lieu/engine/doc-extract.js
    Engine "doc-extract": ảnh tờ giấy bên trái, bảng AI đọc bên phải. Bấm một ô -> khung vùng ảnh tương ứng sáng lên
    và khung phóng to hiện vùng đó. Ô [?] màu vàng, ô sai màu đỏ. Nút "Hiện đáp án chuẩn".
-   Trang dùng: đặt window.DX = {...} rồi nạp tệp này (xem _engine/tao_trang.py hoặc README).
+   Trang dùng: đặt window.DX = {...} rồi nạp tệp này (xem engine/tao_trang.py hoặc README).
    DX = {
      images: [{src:'01.jpg', label:'Trang 1', regions:{k:[x,y,w,h] (tỉ lệ 0..1)}}],
      title: 'Bảng AI trả về', columns: ['STT', ...],

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sinh trang mô phỏng dùng engine chung của khoá A09 (giay-to-thanh-du-lieu).
 
-    import sys; sys.path.insert(0, '/Users/tuananhcan/Downloads/programming-course-demos/giay-to-thanh-du-lieu/_engine')
+    import sys; sys.path.insert(0, '/Users/tuananhcan/Downloads/programming-course-demos/giay-to-thanh-du-lieu/engine')
     from tao_trang import page, regions, shot
     cfg = {'images': [{'src': '01-phieu-nhap-kho.jpg', 'regions': regions('01-phieu-nhap-kho')}],
            'columns': [...], 'rows': [[...]]}
@@ -28,7 +28,7 @@ def _copy_imgs(out, cfg):
 
 def page(rel, title, height, lead, engine, cfg=None, body_html='', js='', extra_css='', copy=()):
     out = ROOT / rel; out.mkdir(parents=True, exist_ok=True)
-    eng = os.path.relpath(ROOT / '_engine', out)
+    eng = os.path.relpath(ROOT / 'engine', out)
     if cfg: _copy_imgs(out, cfg)
     for c in copy: shutil.copy2(XAP / c, out / c)
     holder = {'doc-extract': '<div id="dx"></div>', 'photo-check': '<div id="pc"></div>'}.get(engine, '')

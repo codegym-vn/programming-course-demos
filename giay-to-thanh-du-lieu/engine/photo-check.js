@@ -1,4 +1,4 @@
-/* giay-to-thanh-du-lieu/_engine/photo-check.js
+/* giay-to-thanh-du-lieu/engine/photo-check.js
    Engine "photo-check": nhiều ảnh chụp cùng một tờ giấy. Học viên chọn "Gửi được" hoặc "Nên chụp lại" cho từng ảnh,
    rồi xem AI đọc ảnh đó ra sao và ảnh phạm điểm nào trong quy tắc chụp 4 điểm.
    window.PC = {
