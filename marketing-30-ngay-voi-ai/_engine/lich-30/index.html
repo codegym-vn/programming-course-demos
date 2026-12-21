@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Lịch 30 ngày</title>
+<style>
+:root{--bg:#fbf6ee;--card:#fff;--text:#2a2420;--muted:#6f655c;--line:#e8dccb;--accent:#d2553a;--accent-soft:#fbe4dc;--ok:#4f7a3a;--ok-soft:#e3eed9;--bad:#b42318;--bad-soft:#fde2dd;--warn:#a16207;--warn-soft:#fdf0c9}
+@media (prefers-color-scheme:dark){:root{--bg:#17130f;--card:#221c17;--text:#efe7dd;--muted:#a99d90;--line:#3a3028;--accent:#f08a6f;--accent-soft:#3a2219;--ok:#9cc77f;--ok-soft:#1f2c18;--bad:#f58a7c;--bad-soft:#3b1612;--warn:#f2c35b;--warn-soft:#3a2c0f}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:8px 10px}
+.lead{margin:0 0 6px;color:var(--muted);font-size:13.5px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer;min-height:30px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.leg{font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{font-size:11.5px;color:var(--muted);text-align:center;font-weight:600}
+.cell{border:1px solid var(--line);background:var(--card);border-radius:8px;min-height:62px;padding:3px 5px;cursor:pointer;text-align:left;font:inherit;color:inherit;position:relative;overflow:hidden}
+.cell.empty{visibility:hidden;cursor:default}
+.cell .d{font-weight:700;font-size:13px}
+.cell .k{font-size:11px;color:var(--muted);line-height:1.2}
+.cell .s{position:absolute;left:0;right:0;bottom:0;height:5px}
+.cell.dim{opacity:.25}
+.cell.on{outline:2px solid var(--accent)}
+.cell.flag{background:var(--warn-soft)}
+.cell.flag::after{content:"⚑";position:absolute;right:4px;top:2px;color:var(--warn);font-size:13px}
+.cell.hit{background:var(--ok-soft)}.cell.miss{background:var(--bad-soft)}.cell.wrong{background:repeating-linear-gradient(45deg,var(--card),var(--card) 5px,var(--warn-soft) 5px,var(--warn-soft) 9px)}
+.panel{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px;min-height:70px}
+.panel .row{display:grid;grid-template-columns:96px 1fr;gap:6px;padding:2px 0}
+.panel .row b{color:var(--muted);font-weight:600}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:36px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600}
+.btn.primary{background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.primary{color:#17130f}}
+.res div{border-left:3px solid var(--line);padding:3px 8px;margin:4px 0;border-radius:0 6px 6px 0}
+.res .ok{border-color:var(--ok)}.res .bad{border-color:var(--bad)}.res .w{border-color:var(--warn)}
+.sum{margin-left:auto;font-weight:700;font-size:13px}
+@media (max-width:520px){.cell{min-height:50px;padding:2px 3px}.cell .k{font-size:10px}.panel .row{grid-template-columns:78px 1fr}}
+</style>
+</head>
+<body><div class="wrap">
+<p class="lead"><span id="lead"></span><span class="tag">Giao diện mô phỏng</span></p>
+<div class="bar" id="bar"></div>
+<div class="leg" id="leg"></div>
+<div class="grid" id="grid"></div>
+<div class="bar" id="ctl" style="margin-top:8px"></div>
+<div class="panel" id="panel" aria-live="polite"></div>
+</div>
+<script type="application/json" id="data">
+{"mode":"xem","lead":"Bấm một ngày.","year":2027,"month":1,"pillars":{"A":{"name":"Trụ cột A","color":"#d2553a"}},"rows":[{"d":1,"thu":"Thứ Sáu","k":"Facebook","tc":"A","y":"Ý tưởng","f":"Bài viết","cta":"Nhắn tin"}],"errors":{},"hint":"Bấm một ngày để xem chi tiết."}
+</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var kenh='Tất cả',cur=null,flags={},checked=false,TIM=D.mode==='tim-loi';
+var chans=['Tất cả'];D.rows.forEach(function(r){r.k.split(', ').forEach(function(k){if(chans.indexOf(k)<0)chans.push(k)})});
+var first=(new Date(D.year,D.month-1,1).getDay()+6)%7;
+var byDay={};D.rows.forEach(function(r){byDay[r.d]=r});
+function render(){
+ $('lead').textContent=D.lead;
+ $('bar').innerHTML=TIM?'':chans.map(function(c){return '<button class="chip'+(c===kenh?' on':'')+'" data-k="'+esc(c)+'">'+esc(c)+'</button>'}).join('');
+ Array.prototype.forEach.call($('bar').querySelectorAll('.chip'),function(b){b.onclick=function(){kenh=b.getAttribute('data-k');render()}});
+ var cnt={};D.rows.forEach(function(r){cnt[r.tc]=(cnt[r.tc]||0)+1});
+ $('leg').innerHTML=Object.keys(D.pillars).map(function(p){return '<span><i style="background:'+D.pillars[p].color+'"></i>'+esc(D.pillars[p].name)+' ('+(cnt[p]||0)+')</span>'}).join('');
+ var h=['T2','T3','T4','T5','T6','T7','CN'].map(function(x){return '<div class="dow">'+x+'</div>'}).join('');
+ for(var i=0;i<first;i++)h+='<div class="cell empty"></div>';
+ var nd=D.rows.length;
+ for(var d=1;d<=nd;d++){var r=byDay[d];if(!r){h+='<div class="cell empty"></div>';continue}
+  var dim=!TIM&&kenh!=='Tất cả'&&r.k.split(', ').indexOf(kenh)<0;var cls='cell'+(dim?' dim':'')+(cur===d?' on':'');
+  if(TIM){var isErr=!!D.errors[d];if(checked){cls+=flags[d]?(isErr?' hit':' wrong'):(isErr?' miss':'')}else if(flags[d])cls+=' flag'}
+  var col=(D.pillars[r.tc]||{}).color||'#999';
+  h+='<button class="'+cls+'" data-d="'+d+'" aria-label="Ngày '+d+'"><div class="d">'+d+'</div><div class="k">'+esc(r.k.split(', ').map(function(x){return x.replace('Facebook','FB').replace('Instagram','IG').replace('TikTok','TT').replace('Zalo OA','Zalo')}).join('+'))+'</div><i class="s" style="background:'+col+'"></i></button>'}
+ $('grid').innerHTML=h;
+ Array.prototype.forEach.call($('grid').querySelectorAll('.cell[data-d]'),function(b){b.onclick=function(){var d=+b.getAttribute('data-d');cur=d;if(TIM&&!checked){flags[d]=!flags[d];if(!flags[d])delete flags[d]}render()}});
+ if(TIM){$('ctl').innerHTML='<button class="btn primary" id="b-chk">Chấm</button><button class="btn" id="b-rs">Làm lại</button><span class="sum" id="sum">Đã đánh dấu '+Object.keys(flags).length+' ngày</span>';
+  $('b-chk').onclick=function(){checked=true;render()};$('b-rs').onclick=function(){checked=false;flags={};cur=null;render()}}
+ panel();
+}
+function panel(){var p=$('panel');
+ if(TIM&&checked){var E=Object.keys(D.errors).map(Number),hit=E.filter(function(d){return flags[d]}).length,wrong=Object.keys(flags).filter(function(d){return !D.errors[d]}).length;
+  $('sum').textContent='Tìm đúng '+hit+'/'+E.length+(wrong?' · '+wrong+' ngày đánh dấu thừa':'');
+  p.innerHTML='<div class="res">'+E.map(function(d){var e=D.errors[d];return '<div class="'+(flags[d]?'ok':'bad')+'"><b>'+(flags[d]?'Tìm được':'Bỏ sót')+' ngày '+String(d).padStart(2,'0')+':</b> '+esc(e[0])+'. <i>Sửa:</i> '+esc(e[1])+'</div>'}).join('')+Object.keys(flags).filter(function(d){return !D.errors[d]}).map(function(d){return '<div class="w"><b>Ngày '+String(d).padStart(2,'0')+' không có lỗi:</b> '+esc(byDay[d].y)+'</div>'}).join('')+'</div>';return}
+ if(!cur){p.textContent=D.hint;return}
+ var r=byDay[cur];
+ p.innerHTML=[['Ngày',String(cur).padStart(2,'0')+'/'+String(D.month).padStart(2,'0')+'/'+D.year],['Thứ',r.thu],['Kênh',r.k],['Trụ cột',(D.pillars[r.tc]||{}).name||r.tc],['Ý tưởng',r.y],['Định dạng',r.f],['Lời kêu gọi',r.cta]].map(function(x){return '<div class="row"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>'}).join('')+(TIM?'<div style="color:var(--muted);margin-top:4px">'+(flags[cur]?'Đã đánh dấu ngày này. Bấm lại để bỏ.':'Bấm lại ô này để đánh dấu có lỗi.')+'</div>':'');
+}
+render();
+})();
+</script>
+</body>
+</html>
