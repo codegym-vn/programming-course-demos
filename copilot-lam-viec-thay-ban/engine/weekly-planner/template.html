@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<style>/*BASE*/
+:root{--vio:#6d28d9;--vio-s:#ede9fe;--rose:#be123c;--rose-s:#ffe4e6;--teal:#0f766e;--teal-s:#ccfbf1}
+@media (prefers-color-scheme:dark){:root{--vio-s:#4c1d95;--rose-s:#881337;--teal-s:#134e4a}}
+h3{font-size:13px;margin:0 0 5px;color:var(--muted);font-weight:600}
+.pool{border:1px dashed var(--line);border-radius:10px;padding:6px;display:flex;flex-wrap:wrap;gap:5px;max-height:var(--ph,150px);overflow:auto}
+.pool.tgt,.day.tgt{outline:2px solid var(--blue);outline-offset:-2px}
+.card{font-size:12px;line-height:1.25;border-radius:7px;padding:4px 7px;border:1px solid transparent;cursor:pointer;user-select:none}
+.card small{display:block;color:var(--muted);font-size:11px}.card .mn{font-weight:700;font-size:11px}
+.card.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--amber)}
+.g0{background:var(--blue-s)}.g1{background:var(--green-s)}.g2{background:var(--amber-s)}.g3{background:var(--vio-s)}.g4{background:var(--rose-s)}.g5{background:var(--teal-s)}
+.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:7px}
+.day{border:1px solid var(--line);border-radius:10px;padding:5px;min-height:var(--dh,170px);display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.day .hd{font-size:12.5px;font-weight:700}.day .empty{color:var(--muted);font-size:11.5px;text-align:center;margin:auto 0}
+.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;min-height:34px;margin-top:6px}
+.tools input{width:58px;font:inherit;font-size:13px;padding:3px 5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.tools button{padding:3px 10px;font-size:13px}
+.legend{font-size:12px;color:var(--muted)}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}.sum div{flex:1 1 120px;border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12.5px}.sum b{display:block;font-size:17px}
+.sum .sv{border-color:var(--green);background:var(--green-s)}
+.note{font-size:13.5px;border-left:4px solid var(--amber);background:var(--amber-s);border-radius:6px;padding:6px 10px;margin-top:7px}
+.note.ok{border-color:var(--green);background:var(--green-s)}
+@media (max-width:640px){.week{grid-template-columns:1fr}.day{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center}.day .hd{width:64px;flex:none}.day{padding:4px 6px;gap:4px}.sum{gap:5px}.sum div{flex:1 1 0;padding:4px 6px;font-size:11.5px}.sum b{font-size:14px}.tools{font-size:12.5px}.note{font-size:13px}.day .empty{margin:0}.pool{max-height:var(--phm,120px)}.hint{font-size:13.5px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<h3 id="poolT"></h3>
+<div class="pool" id="pool"></div>
+<div class="tools" id="tools"></div>
+<div class="week" id="week"></div>
+<div class="sum"><div>Làm tay<b id="sTay">0 phút</b></div><div>Với Copilot<b id="sCp">0 phút</b></div><div class="sv">Tiết kiệm<b id="sSv">0 phút</b></div></div>
+<div class="note" id="note"></div>
+<div class="btns"><button id="ex" class="on"></button><button id="rs">Xoá lịch</button></div>
+<script>
+var D=/*DATA*/,T=D.tasks,DAYS=D.days,KEY=D.storageKey,pos={},tay={},cp={},sel=null,example=false;
+if(D.dayHeight)document.documentElement.style.setProperty('--dh',D.dayHeight+'px');
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+document.getElementById('poolT').textContent=D.poolTitle;document.getElementById('ex').textContent=D.exampleLabel;
+function esc(s){return String(s).replace(/[&<]/g,function(c){return c=='&'?'&amp;':'&lt;'})}
+function fmt(m){var h=Math.floor(m/60),r=m%60;return h?(h+' giờ'+(r?' '+r+' phút':'')):(r+' phút')}
+function reset(){pos={};tay={};cp={};T.forEach(function(t){pos[t.id]=-1;tay[t.id]='';cp[t.id]=''});example=false}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({pos:pos,tay:tay,cp:cp,ex:example}))}catch(e){}}
+function load(){reset();try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s){T.forEach(function(t){if(t.id in s.pos)pos[t.id]=s.pos[t.id];if(s.tay&&t.id in s.tay)tay[t.id]=s.tay[t.id];if(s.cp&&t.id in s.cp)cp[t.id]=s.cp[t.id]});example=!!s.ex}}catch(e){}}
+function card(t){var m=(tay[t.id]!==''||cp[t.id]!=='')?'<span class="mn">'+(tay[t.id]||'?')+' → '+(cp[t.id]||'?')+' phút</span>':'';
+ return '<div class="card g'+t.g+(sel==t.id?' sel':'')+'" draggable="true" data-id="'+t.id+'">'+esc(t.name)+'<small>'+esc(D.groups[t.g])+(m?' · '+m:'')+'</small></div>'}
+function render(){var p='';T.forEach(function(t){if(pos[t.id]<0)p+=card(t)});
+ document.getElementById('pool').innerHTML=p||'<span class="legend">'+D.poolEmpty+'</span>';
+ var w='',st=0,sc=0,n=0,miss=0;DAYS.forEach(function(d,k){var c='';T.forEach(function(t){if(pos[t.id]==k){c+=card(t);n++;var a=+tay[t.id],b=+cp[t.id];if(tay[t.id]!==''&&cp[t.id]!==''){st+=a;sc+=b}else miss++}});
+  w+='<div class="day" data-day="'+k+'"><div class="hd">'+d+'</div>'+(c||'<div class="empty">'+D.dayEmpty+'</div>')+'</div>'});
+ document.getElementById('week').innerHTML=w;
+ document.getElementById('sTay').textContent=fmt(st);document.getElementById('sCp').textContent=fmt(sc);document.getElementById('sSv').textContent=fmt(Math.max(0,st-sc));
+ var t=document.getElementById('tools');
+ if(sel){var x=T.filter(function(q){return q.id==sel})[0];t.innerHTML='<b>'+esc(x.name)+'</b> · chạm một ngày để xếp · làm tay <input id="iT" type="number" min="0" max="600" inputmode="numeric" value="'+tay[sel]+'" placeholder="phút"> với Copilot <input id="iC" type="number" min="0" max="600" inputmode="numeric" value="'+cp[sel]+'" placeholder="phút">'+(pos[sel]>=0?'<button data-a="back">Trả về kho</button>':'')+'<button data-a="x">Xong</button>'}
+ else t.innerHTML='<span class="legend">'+D.toolsHint+'</span>';
+ var no=document.getElementById('note');
+ if(!n){no.className='note';no.innerHTML=D.noteStart}
+ else if(miss){no.className='note';no.innerHTML='Đã xếp '+n+' việc; '+miss+' việc chưa nhập đủ hai số phút nên chưa tính. Chạm vào việc để nhập.'}
+ else{no.className='note ok';no.innerHTML='Đã xếp '+n+' việc. Mỗi tuần tiết kiệm khoảng <b>'+fmt(Math.max(0,st-sc))+'</b>'+(example?' (số của lịch mẫu là ví dụ, không phải số đo; thay bằng số bạn tự bấm giờ).':'. Ghi số này vào bảng phút trước/sau của dự án cuối khoá.')}
+ bind();save()}
+function moveTo(id,k){pos[id]=k;render()}
+function bind(){[].forEach.call(document.querySelectorAll('.card'),function(c){
+  c.onclick=function(e){e.stopPropagation();sel=sel==c.dataset.id?null:c.dataset.id;render()};
+  c.ondragstart=function(e){e.dataTransfer.setData('text/plain',c.dataset.id)}});
+ [].forEach.call(document.querySelectorAll('.day'),function(d){var k=+d.dataset.day;
+  d.onclick=function(){if(sel)moveTo(sel,k)};
+  d.ondragover=function(e){e.preventDefault();d.classList.add('tgt')};d.ondragleave=function(){d.classList.remove('tgt')};
+  d.ondrop=function(e){e.preventDefault();var id=e.dataTransfer.getData('text/plain');if(id)moveTo(id,k)}});
+ var p=document.getElementById('pool');p.onclick=function(){if(sel&&pos[sel]>=0){pos[sel]=-1;sel=null;render()}};
+ p.ondragover=function(e){e.preventDefault()};p.ondrop=function(e){e.preventDefault();var id=e.dataTransfer.getData('text/plain');if(id)moveTo(id,-1)};
+ function num(v){v=v.replace(/[^0-9]/g,'');return v===''?'':String(Math.min(600,+v))}
+ var iT=document.getElementById('iT'),iC=document.getElementById('iC');
+ if(iT){iT.onchange=function(){tay[sel]=num(iT.value);example=false;render()};iC.onchange=function(){cp[sel]=num(iC.value);example=false;render()}}
+ [].forEach.call(document.querySelectorAll('#tools button'),function(b){b.onclick=function(){if(b.dataset.a=='back')pos[sel]=-1;sel=null;render()}})}
+document.getElementById('ex').onclick=function(){reset();D.example.forEach(function(e){pos[e.id]=e.day;tay[e.id]=String(e.tay);cp[e.id]=String(e.cp)});example=true;sel=null;render()};
+document.getElementById('rs').onclick=function(){reset();sel=null;render()};
+load();if(/[?&]mau=1/.test(location.search))document.getElementById('ex').onclick();else render();
+</script></body></html>
