@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập -->
+<style>/*BASE*/
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ch{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;max-height:420px;overflow:auto}
+.ch h4{margin:6px 0 3px;font-size:13px}.ch p{margin:2px 0}.ch label{display:block;margin:2px 0}
+.clock{font:700 30px/1 ui-monospace,Menlo,monospace;text-align:center;margin:4px 0}
+.clock.end{color:var(--red)}
+.add{display:flex;gap:5px;flex-wrap:wrap}.add input{flex:1;min-width:140px;font:inherit;font-size:13.5px;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+.add select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+ul.notes{list-style:none;padding:0;margin:6px 0;font-size:13px;max-height:150px;overflow:auto}ul.notes li{border-bottom:1px solid var(--line);padding:3px 0}
+.k{font-size:11px;border-radius:999px;padding:0 7px;margin-right:5px;border:1px solid var(--line)}
+.k.loi{background:var(--red-s)}.k.hoi{background:var(--blue-s)}.k.y{background:var(--amber-s)}
+pre.p{white-space:pre-wrap;font-size:12px;background:var(--soft);border-radius:8px;padding:6px 8px;max-height:160px;overflow:auto}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.ch{max-height:none}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="grid"><div class="ch" id="ch"></div><div>
+<div class="clock" id="clock" aria-live="off">30:00</div>
+<div class="btns" style="justify-content:center;margin:0 0 6px"><button class="on" id="go">Bắt đầu</button><button id="ff">Tua nhanh ×60</button><button id="end">Kết thúc phiên</button></div>
+<div class="add"><select id="kind" aria-label="Loại ghi chú"><option value="loi">Nghi lỗi</option><option value="hoi">Câu hỏi</option><option value="y">Ý tưởng mới</option></select><input id="note" placeholder="Gõ ghi chú rồi Enter" aria-label="Ghi chú"><button id="addb">Thêm</button></div>
+<div class="btns"><button id="sample">Xem ghi chú mẫu của Minh</button><span class="st" id="st"></span></div>
+<ul class="notes" id="notes"></ul><div id="out" aria-live="polite"></div></div></div>
+<script>
+var D=/*DATA*/;var left=D.minutes*60,run=false,speed=1,timer=null,notes=[];
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+var c=D.charter;document.getElementById('ch').innerHTML='<h4>Bản hướng thăm dò: '+c.name+'</h4><p><b>Mục tiêu:</b> '+c.goal+'</p><p><b>Vùng rủi ro:</b> '+c.risk+'</p><h4>Ý tưởng thử (đánh dấu khi đã thử)</h4>'+c.ideas.map(function(x,i){return '<label><input type="checkbox" class="idea"> '+x+'</label>'}).join('')+'<p class="muted" style="margin-top:6px">'+c.note+'</p>';
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function tick(){left=Math.max(0,left-speed);var e=document.getElementById('clock');e.textContent=fmt(left);if(left==0){stop();e.classList.add('end');finish()}}
+function stop(){run=false;clearInterval(timer);document.getElementById('go').textContent='Tiếp tục'}
+document.getElementById('go').onclick=function(){if(run){stop();return}run=true;this.textContent='Tạm dừng';timer=setInterval(tick,1000)};
+document.getElementById('ff').onclick=function(){speed=speed==1?60:1;this.textContent=speed==1?'Tua nhanh ×60':'Tốc độ thường'};
+var L={loi:'Nghi lỗi',hoi:'Câu hỏi',y:'Ý tưởng mới'};
+function draw(){var el=D.minutes*60-left;document.getElementById('notes').innerHTML=notes.map(function(n){return '<li><span class="k '+n.k+'">'+L[n.k]+'</span>'+n.t.replace(/</g,'&lt;')+' <span class="muted">('+n.m+')</span></li>'}).join('');
+ var ok=[].filter.call(document.querySelectorAll('.idea'),function(x){return x.checked}).length;
+ document.getElementById('st').textContent=notes.length+' ghi chú · '+ok+'/'+c.ideas.length+' ý tưởng đã thử'}
+function add(k,t){if(!t)return;notes.push({k:k,t:t,m:fmt(D.minutes*60-left)});draw()}
+document.getElementById('addb').onclick=function(){var i=document.getElementById('note');add(document.getElementById('kind').value,i.value.trim());i.value='';i.focus()};
+document.getElementById('note').onkeydown=function(e){if(e.key=='Enter')document.getElementById('addb').click()};
+document.getElementById('sample').onclick=function(){D.sample.forEach(function(s){notes.push({k:s[0],t:s[1],m:s[2]})});draw()};
+[].forEach.call(document.querySelectorAll('.idea'),function(x){x.onchange=draw});
+function finish(){stop();var g={loi:[],hoi:[],y:[]};notes.forEach(function(n){g[n.k].push(n)});
+ var txt=D.prompt+'\n\n'+['loi','hoi','y'].map(function(k){return L[k]+':\n'+(g[k].map(function(n){return '- ['+n.m+'] '+n.t}).join('\n')||'- (không có)')}).join('\n\n');
+ document.getElementById('out').innerHTML='<div class="rev"><b>Hết phiên.</b> '+g.loi.length+' nghi lỗi, '+g.hoi.length+' câu hỏi, '+g.y.length+' ý tưởng cho phiên sau. Câu lệnh gom ghi chú (dán vào AI chat sau khi che dữ liệu):</div><pre class="p">'+txt.replace(/</g,'&lt;')+'</pre><button id="cpy">Sao chép câu lệnh</button>';
+ document.getElementById('cpy').onclick=function(){try{navigator.clipboard.writeText(txt);this.textContent='Đã sao chép'}catch(e){}}}
+document.getElementById('end').onclick=finish;draw();
+</script></body></html>
