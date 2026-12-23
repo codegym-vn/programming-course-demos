@@ -17,3 +17,12 @@
 | [ra-test-case-ai-viet](module-2-tu-yeu-cau-ra-test-case/2-2-kiem-bo-test-case-va-du-lieu-test/ra-test-case-ai-viet/) | Rà bộ test case AI viết | Giữ, sửa hay bỏ 12 ca theo bảng kiểm 5 điểm |
 | [phien-tham-do-30-phut](module-3-tham-do-va-bao-loi/3-1-tham-do-va-bao-loi/phien-tham-do-30-phut/) | Kiểm thử thăm dò | Đồng hồ 30 phút, bản hướng thăm dò, ghi chú có nhãn, gom thành câu lệnh |
 | [bao-loi-tu-ghi-chu](module-3-tham-do-va-bao-loi/3-1-tham-do-va-bao-loi/bao-loi-tu-ghi-chu/) | Báo lỗi | Soát từng dòng báo lỗi viết từ ghi chú vội |
+| [giai-phau-yeu-cau-api](module-4-kiem-thu-api/4-1-api-tu-tai-lieu-den-bo-kiem-thu/giai-phau-yeu-cau-api/) | Ca kiểm thử API từ tài liệu | Bấm từng phần của yêu cầu và phản hồi đăng nhập, so bản có lỗi và bản đã sửa |
+| [postman-agent-mode](module-4-kiem-thu-api/4-1-api-tu-tai-lieu-den-bo-kiem-thu/postman-agent-mode/) | Kiểm tra tự động trong Postman | Nhờ agent viết kiểm tra cho API đăng nhập, kéo kết quả mong đợi về tài liệu |
+| [luong-dat-hang](module-4-kiem-thu-api/4-1-api-tu-tai-lieu-den-bo-kiem-thu/luong-dat-hang/) | Luồng nhiều bước | Chạy 5 yêu cầu nối nhau, token và mã đơn chuyển giữa các bước |
+| [doc-test-playwright](module-5-tu-dong-hoa-giao-dien/5-1-tu-test-case-den-code-test/doc-test-playwright/) | Test Playwright đầu tiên | Đọc từng dòng test GIAM10, kết quả chạy thật ở hai bản |
+| [ai-viet-test-dang-nhap](module-5-tu-dong-hoa-giao-dien/5-1-tu-test-case-den-code-test/ai-viet-test-dang-nhap/) | Code test từ test case | Ba lượt nhờ AI viết test đăng nhập, lỗi chạy thật ở mỗi lượt |
+| [ba-agent-kiem-thu](module-5-tu-dong-hoa-giao-dien/5-1-tu-test-case-den-code-test/ba-agent-kiem-thu/) | Ba agent kiểm thử | Kế hoạch, test sinh ra, test hỏng, hai bản sửa: bản nào che lỗi |
+| [test-chap-chon](module-5-tu-dong-hoa-giao-dien/5-2-ra-code-test-va-test-chap-chon/test-chap-chon/) | Test chập chờn | Chạy 20 lần, bật tắt từng nguyên nhân, so code xấu và code đã sửa |
+| [cham-chatbot](module-6-kiem-thu-tinh-nang-ai/6-1-kiem-thu-tinh-nang-dung-ai/cham-chatbot/) | Chấm chatbot bằng bộ câu hỏi | Chấm 10 câu trả lời thật của chatbot theo 4 tiêu chí, so chấm mẫu |
+| [ke-hoach-vong-phat-hanh](module-6-kiem-thu-tinh-nang-ai/6-2-rap-thanh-quy-trinh-va-du-an-cuoi-khoa/ke-hoach-vong-phat-hanh/) | Ráp thành quy trình của nhóm | Xếp 20 việc vào vòng phát hành 2 tuần, đo phút trước và sau |

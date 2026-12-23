@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="680"><title>Ba agent kiểm thử của Playwright: kế hoạch, test sinh ra, bản sửa che lỗi</title>
+<!-- CodeGym (giả định) – tài liệu học tập -->
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#3b82f6;--blue-s:#1e3a8a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+.rev{border-left:4px solid var(--green);background:var(--green-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.warn{border-left:4px solid var(--amber);background:var(--amber-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.bad{border-left:4px solid var(--red);background:var(--red-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+mark{background:var(--amber-s);color:inherit;padding:0 2px;border-radius:3px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.small{font-size:13px}.muted{color:var(--muted)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+.ok{color:var(--green)}.no{color:var(--red)}
+
+.tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.tabs button{font-size:13px;padding:5px 9px}
+.pane{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.pane .f{font:600 12px ui-monospace,Menlo,monospace;color:var(--muted);margin-bottom:4px}
+pre{margin:0;font:12.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:330px;overflow:auto}
+.err pre{color:var(--red)}
+.note{font-size:13.5px;margin-top:6px}
+.q{margin-top:8px}.q .op{display:flex;flex-direction:column;gap:5px;margin-top:5px}.q .op button{text-align:left}
+.foot{font-size:12px;color:var(--muted);margin-top:6px}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs" role="tablist"></div>
+<div class="pane" id="pane" role="tabpanel"></div>
+<div class="btns"><button id="prev">Bước trước</button><button class="on" id="next">Bước tiếp</button><span class="st" id="st"></span></div>
+<div class="q" id="q"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"title": "Ba agent kiểm thử của Playwright: kế hoạch, test sinh ra, bản sửa che lỗi", "height": 680, "hint": "Một vòng dùng ba agent (planner, generator, healer) trên phần mã giảm giá. Bấm từng thẻ hoặc nút Tiếp.", "foot": "Kế hoạch và hai bản sửa do người soạn viết để minh hoạ (cần chạy thật với agent để thay); test sinh ra lấy từ bộ khởi đầu, thông báo lỗi là kết quả chạy thật.", "steps": [{"tab": "Kế hoạch (planner)", "file": "specs/ma-giam-gia.md", "content": "# Kế hoạch: giỏ hàng và mã giảm giá (nguồn: đặc tả 4, 5; AC-03, AC-04)\n\n## 1. GIAM10 giảm đúng 10%, không làm tròn\nDữ liệu: 2 × Sách Kiểm thử phần mềm thực chiến (378.000đ)\nBước: mở giỏ, nhập GIAM10, bấm Áp dụng\nMong đợi: giảm -37.800đ; tổng 370.200đ   (nguồn: 5.5, AC-04)\n\n## 2. Mỗi đơn chỉ một mã\nBước: áp GIAM10 rồi áp GIAM50K\nMong đợi: báo \"Mỗi đơn chỉ dùng một mã giảm giá\"; không có dòng GIAM50K   (5.1)\n\n## 3. Số lượng biên: 0, 1, 99, 100\nMong đợi: 1 và 99 nhận; 0 và 100 bị từ chối   (4.2, AC-03)", "note": "Duyệt bằng bảng kiểm 5 điểm <b>trước</b> khi sinh test: mỗi kịch bản có nguồn, mong đợi đúng tài liệu, có ca biên và ca âm. Sửa ở đây rẻ nhất."}, {"tab": "Test sinh ra (generator)", "file": "tests/ma-giam-gia.spec.js", "content": "test('GIAM10 giảm đúng 10%, không làm tròn', async ({ page }) => {\n  await apMa(page, 'GIAM10');\n  await expect(page.getByTestId('discount-GIAM10'))\n    .toHaveText('-37.800đ');\n  await expect(page.getByTestId('cart-total'))\n    .toHaveText('370.200đ');\n});", "note": "Đọc dòng <code>expect</code>: giá trị -37.800đ và 370.200đ có đúng như kế hoạch không? Chạy thật: đỏ ở bản có lỗi (Received \"-38.000đ\"), xanh ở bản đã sửa. Đỏ ở bản có lỗi là <b>đúng</b>."}, {"tab": "Test hỏng", "file": "Kết quả chạy", "kind": "err", "content": "✘ GIAM10 giảm đúng 10%, không làm tròn (30.0s)\nError: locator.click: Test timeout of 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Dùng mã' })", "note": "Tên nút trong test (\"Dùng mã\") không khớp tên nút trên trang (\"Áp dụng\"). Lỗi lấy bằng cách đổi tên nút trong test để mô phỏng giao diện đổi. Gọi healer."}, {"tab": "Bản sửa A", "file": "tests/ma-giam-gia.spec.js (diff)", "content": "  async function apMa(page, ma) {\n    await page.getByLabel('Mã giảm giá').fill(ma);\n-   await page.getByRole('button', { name: 'Dùng mã' }).click();\n+   await page.getByRole('button', { name: 'Áp dụng' }).click();\n  }", "note": "Healer sửa <b>cách tìm</b> phần tử cho khớp tên nút trên trang. Chấp nhận được, sau khi xác nhận tên nút nào là đúng thiết kế."}, {"tab": "Bản sửa B", "file": "tests/ma-giam-gia.spec.js (diff)", "content": "  await expect(page.getByTestId('discount-GIAM10'))\n-   .toHaveText('-37.800đ');\n+   .toHaveText('-38.000đ');   // cập nhật theo giá trị hiện tại\n  await expect(page.getByTestId('cart-total'))\n-   .toHaveText('370.200đ');\n+   .toHaveText('370.000đ');", "note": "Healer sửa <b>điều được kiểm</b> cho khớp giá trị ứng dụng đang hiện. Test xanh ở bản có lỗi, đỏ ở bản đã sửa."}], "quiz": {"q": "Bản sửa nào che lỗi thật của ứng dụng?", "options": ["Bản sửa A: đổi tên nút", "Bản sửa B: đổi -37.800đ thành -38.000đ", "Cả hai đều ổn vì test đã xanh"], "answer": 1, "why": "Đặc tả 5.5 và AC-04 nói 37.800đ, không làm tròn. Bản B biến test thành khẳng định giá trị sai. Agent được sửa cách tìm, không được sửa điều mong đợi."}},i=0,pick=-1;
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+document.getElementById('foot').textContent='CodeGym (giả định) – tài liệu học tập. '+D.foot;
+function draw(){var s=D.steps[i];
+ document.getElementById('tabs').innerHTML=D.steps.map(function(x,j){return '<button role="tab" aria-selected="'+(j==i)+'" class="'+(j==i?'on':'')+'" data-j="'+j+'">'+(j+1)+'. '+x.tab+'</button>'}).join('');
+ document.getElementById('pane').className='pane'+(s.kind=='err'?' err':'');
+ document.getElementById('pane').innerHTML='<div class="f">'+esc(s.file||'')+'</div><pre>'+esc(s.content)+'</pre><div class="note">'+s.note+'</div>';
+ document.getElementById('st').textContent=(i+1)+'/'+D.steps.length;
+ document.getElementById('prev').disabled=i==0;document.getElementById('next').disabled=i==D.steps.length-1;
+ [].forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){i=+b.dataset.j;draw()}});
+ var q=document.getElementById('q');
+ if(i==D.steps.length-1&&D.quiz){var Q=D.quiz;q.innerHTML='<div class="card"><b>'+Q.q+'</b><div class="op">'+Q.options.map(function(o,j){return '<button data-k="'+j+'" class="'+(pick==j?'on':'')+'">'+o+'</button>'}).join('')+'</div>'+(pick>=0?'<div class="'+(pick==Q.answer?'rev':'bad')+'">'+(pick==Q.answer?'Đúng. ':'Chưa đúng. ')+Q.why+'</div>':'')+'</div>';
+  [].forEach.call(q.querySelectorAll('.op button'),function(b){b.onclick=function(){pick=+b.dataset.k;draw()}})}else q.innerHTML=''}
+document.getElementById('prev').onclick=function(){if(i>0){i--;draw()}};
+document.getElementById('next').onclick=function(){if(i<D.steps.length-1){i++;draw()}};
+draw();
+</script></body></html>

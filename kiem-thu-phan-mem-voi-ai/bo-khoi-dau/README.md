@@ -14,6 +14,10 @@ Thanh trên cùng có công tắc "Bản đã sửa" để so bản có lỗi v�
 | `tai-lieu/tieu-chi-chap-nhan.md` | Tiêu chí chấp nhận, ưu tiên hơn đặc tả | Module 2–6 |
 | `tai-lieu/chinh-sach-doi-tra.md` | Chính sách đổi trả, nguồn đúng để kiểm chatbot | Module 6 |
 | `tai-lieu/log-mau.txt` | Log lỗi có dữ liệu cá nhân giả, luyện che dữ liệu | Module 1 |
-| `api/` | API chạy trên máy bằng Node.js | Module 4 |
+| `api/` | API chạy trên máy bằng Node.js; `openapi.yaml` và trang `tai-lieu-api.html` (hoặc `/docs`) | Module 4 |
+| `postman/` | Bộ yêu cầu Postman 16 yêu cầu, 30 kiểm tra, kèm môi trường | Module 4 |
+| `playwright/` | 9 test Playwright mẫu chạy vào CodeGym Shop, README cách chạy | Module 5 |
+| `github-actions/playwright.yml` | Chạy test Playwright tự động mỗi lần đẩy code và mỗi đêm | Module 5 |
+| `chatbot/` | Bộ câu hỏi đánh giá 30 câu, bảng tiêu chí chấm, script gửi câu hỏi qua API | Module 6 |
 
 Tài khoản thử: `an@vidu.vn` / `Matkhau123`.

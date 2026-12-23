@@ -85,7 +85,7 @@ route('GET', '/', false, (req, res) => send(res, 200, {
   name: 'CodeGym Shop API (giả định, có lỗi cài sẵn để luyện kiểm thử)',
   mode: FIXED ? 'fixed' : 'buggy',
   endpoints: [
-    'GET /health', 'GET /products?q=', 'GET /products/:id',
+    'GET /docs', 'GET /openapi.yaml', 'GET /health', 'GET /products?q=', 'GET /products/:id',
     'POST /auth/register', 'POST /auth/login', 'GET /me',
     'GET /cart', 'POST /cart/items', 'PATCH /cart/items/:productId', 'DELETE /cart/items/:productId',
     'POST /cart/coupon', 'DELETE /cart/coupon/:code',
@@ -93,6 +93,19 @@ route('GET', '/', false, (req, res) => send(res, 200, {
     'POST /chat', 'POST /reset'
   ]
 }));
+
+// Tài liệu API: GET /docs (trang xem), GET /openapi.yaml (đặc tả OpenAPI).
+function sendFile(res, name, type) {
+  const fs = require('fs');
+  const path = require('path');
+  fs.readFile(path.join(__dirname, name), (err, buf) => {
+    if (err) return send(res, 404, { error: 'Không có tệp ' + name });
+    res.writeHead(200, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*' });
+    res.end(buf);
+  });
+}
+route('GET', '/docs', false, (req, res) => sendFile(res, 'tai-lieu-api.html', 'text/html; charset=utf-8'));
+route('GET', '/openapi.yaml', false, (req, res) => sendFile(res, 'openapi.yaml', 'text/yaml; charset=utf-8'));
 
 route('GET', '/health', false, (req, res) => send(res, 200, { status: 'ok', mode: FIXED ? 'fixed' : 'buggy' }));
 
@@ -138,6 +151,8 @@ route('GET', '/cart', true, (req, res, p, q, body, u) => send(res, 200, cartView
 route('POST', '/cart/items', true, (req, res, p, q, body, u) => {
   if (body.productId === undefined || body.quantity === undefined)
     return send(res, 400, { error: 'Cần productId và quantity' });
+  const qErr = R.validateQty(body.quantity, FIXED);
+  if (qErr) return send(res, 400, { error: qErr });
   const r = R.addItem(cartOf(u), body.productId, body.quantity, FIXED);
   if (!r.ok) return send(res, r.error === 'Sản phẩm không tồn tại' ? 404 : 400, { error: r.error });
   carts[u.email] = R.revalidate(r.cart, ctxOf(u)).cart;

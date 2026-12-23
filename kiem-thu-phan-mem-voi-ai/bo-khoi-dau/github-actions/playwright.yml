@@ -1,0 +1,44 @@
+# CodeGym (giả định) – tài liệu học tập.
+# Chạy test Playwright của CodeGym Shop mỗi lần đẩy code và mỗi đêm.
+# Cách dùng: chép tệp này vào .github/workflows/playwright.yml của kho
+# chứa thư mục playwright/ (bộ khởi đầu).
+name: Playwright
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 18 * * *'   # 01:00 giờ Việt Nam mỗi ngày
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        fixed: ['0', '1']    # 0 = bản có lỗi, 1 = bản đã sửa
+    defaults:
+      run:
+        working-directory: playwright
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - name: Chạy test
+        run: npx playwright test
+        env:
+          FIXED: ${{ matrix.fixed }}
+        # Bản có lỗi sẽ đỏ 4 test (đúng mong đợi khi luyện tập).
+        continue-on-error: ${{ matrix.fixed == '0' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bao-cao-playwright-fixed-${{ matrix.fixed }}
+          path: playwright/playwright-report/
+          retention-days: 7
