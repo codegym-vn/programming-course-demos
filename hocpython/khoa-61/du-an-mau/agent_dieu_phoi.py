@@ -194,6 +194,7 @@ class Agent:
             noi_dung = du_lieu if isinstance(du_lieu, str) else json.dumps(du_lieu, ensure_ascii=False)
         else:
             noi_dung = "\n".join(c.text for c in kq.content if c.type == "text")
+            noi_dung = noi_dung.removeprefix(f"Error executing tool {tool}: ")
         qs = QuanSat(tool=tool, tham_so=tham_so, loi=bool(kq.is_error), noi_dung=che_nhay_cam(noi_dung))
         tt.messages.append(qs)
         self.trace.ghi(tt.ma_luot, tt.step, "ket_qua", tool=tool, loi=qs.loi, noi_dung=qs.noi_dung[:300])
