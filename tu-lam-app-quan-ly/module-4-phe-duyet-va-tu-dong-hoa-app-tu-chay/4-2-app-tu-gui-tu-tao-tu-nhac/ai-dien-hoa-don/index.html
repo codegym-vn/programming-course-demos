@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Chụp hoá đơn, AI điền ô và người kiểm</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .seg button{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:9px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:38px}
+  .seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.wait{color:var(--muted)}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+  .phone{border:3px solid var(--text);border-radius:22px;padding:8px;background:var(--card)}
+  .phone .bar{background:var(--accent);color:#fff;border-radius:8px;padding:4px 9px;font-weight:700;font-size:14px;margin-bottom:6px}
+  @media (prefers-color-scheme: dark){ .phone .bar{color:#0f1218} }
+  .note{font-size:13.5px;margin-top:8px;background:var(--accent-soft);border-radius:8px;padding:6px 10px;min-height:44px}
+  table{border-collapse:collapse;width:100%}
+  td,th{border:1px solid var(--line);padding:3px 6px;text-align:left;font-size:13px}
+  th{background:var(--accent-soft)}
+  .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12.5px;margin:1px 2px 1px 0;color:var(--muted)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  @media (prefers-color-scheme: dark){ .chip.on{color:#0f1218} }
+  .chip.end{background:var(--bad-soft);border-color:var(--bad);color:var(--bad);font-weight:700}
+  .chip.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13.5px}
+  .box h3{margin:0 0 4px;font-size:14px}
+  .sbtn{display:block;width:100%;margin-top:5px;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;padding:5px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:38px}
+  .sbtn.big{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .sbtn.big{color:#0f1218} }
+  .hid{border:1px dashed var(--line);color:var(--muted);border-radius:8px;padding:4px 8px;font-size:12.5px;margin-top:5px}
+  .log{margin-top:8px;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;max-height:130px;overflow:auto}
+  #inv th{background:#e7eefc;color:#1d2330}#inv td,#inv th{border-color:#d5d9e0}
+  @media (max-width:640px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Hoá đơn mẫu (dữ liệu giả định) và các ô một AI đã điền. Kết quả AI trong trang do người soạn viết để minh hoạ; AI thật có thể đọc khác. Bấm từng bước. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="cols">
+    <div class="box" id="inv" style="background:#fffef7;color:#1d2330">
+      <div style="text-align:center;font-weight:700">CÔNG TY TNHH GIẤY VÀ VPP AN PHÁT</div>
+      <div style="text-align:center;font-size:12px">HOÁ ĐƠN BÁN HÀNG · Số 0001234 · Ngày 08/12/2026</div>
+      <table style="margin-top:6px;color:#1d2330"><tr><th>Mặt hàng</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr>
+      <tr><td>Giấy A4 80gsm (ream)</td><td>20</td><td>68.000</td><td>1.360.000</td></tr>
+      <tr><td>Bút bi xanh (cây)</td><td>100</td><td>4.500</td><td>450.000</td></tr>
+      <tr><td>Mực in Canon (hộp)</td><td>2</td><td>890.000</td><td>1.780.000</td></tr>
+      <tr><td colspan="3"><b>Tổng cộng</b></td><td><b>3.590.000</b></td></tr></table>
+    </div>
+    <div class="box"><h3 id="rt">Bảng AI điền vào đề xuất</h3><div id="out"></div></div>
+  </div>
+  <div class="btns" style="margin-top:8px"><button class="btn primary" id="b1">1. AI đọc ảnh và điền</button><button class="btn" id="b2" disabled>2. Người đối chiếu với ảnh</button><button class="btn" id="b3" disabled>3. App kiểm bằng công thức</button><button class="btn" id="b0">Làm lại</button></div>
+  <div class="note" id="why">Bấm bước 1: AI điền bảng, trông rất gọn gàng.</div>
+</div>
+<script>
+
+const $=id=>document.getElementById(id);
+let st=0;
+const AI={ncc:'Cty TNHH Giấy & VPP An Phat',so:'0001234',ngay:'12/08/2026',lines:[['Giấy A4 80gsm',20,'68.000','1.360.000'],['Bút bi xanh',100,'45.000','450.000'],['Mực in Canon',2,'890.000','1.780.000']],tong:'3.590.000'};
+function cell(v,flag,fix){ if(st>=2&&flag) return `<td style="background:var(--bad-soft)"><s>${v}</s><br><b class="ok">${fix}</b></td>`; return `<td>${v}</td>`; }
+function draw(){
+  $('b2').disabled=st<1; $('b3').disabled=st<2;
+  if(st===0){$('out').innerHTML='<span class="wait">Chưa điền.</span>';return;}
+  const note=st>=2?'':'<div class="ok" style="margin-top:4px">AI ghi: "Cần kiểm: không có ô nào không chắc."</div>';
+  $('out').innerHTML=`<table><tr><th>Ô</th><th>AI điền</th></tr>
+  <tr><td>Nhà cung cấp</td>${cell(AI.ncc,true,'Công ty TNHH Giấy và VPP An Phát')}</tr>
+  <tr><td>Số hoá đơn</td><td>${AI.so}</td></tr>
+  <tr><td>Ngày</td>${cell(AI.ngay,true,'08/12/2026')}</tr></table>
+  <table style="margin-top:4px"><tr><th>Hạng mục</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr>
+  ${AI.lines.map((l,i)=>`<tr><td>${l[0]}</td><td>${l[1]}</td>${i===1?cell(l[2],true,'4.500'):'<td>'+l[2]+'</td>'}<td>${l[3]}</td></tr>`).join('')}
+  <tr><td colspan="3"><b>Tổng cộng</b></td><td><b>${AI.tong}</b></td></tr></table>${note}
+  ${st>=3?`<div class="bad" style="margin-top:6px">Công thức của app: Thành tiền = SL × Đơn giá cho dòng 2 là 100 × 45.000 = 4.500.000, khác 450.000 trên bảng. Tổng các dòng tính lại: 7.640.000, khác Tổng cộng 3.590.000. App báo lỗi và không cho Gửi duyệt.</div>`:''}`;
+}
+const msg=['Bấm bước 1: AI điền bảng, trông rất gọn gàng.','AI điền xong và nói không có ô nào cần kiểm. Nhưng thử đối chiếu với ảnh ở bước 2.','Người đối chiếu thấy 3 ô sai: ngày bị đảo (12/08 thay vì 08/12), đơn giá bút thêm một số 0, tên nhà cung cấp mất dấu. Ngày sai khó thấy, vì ngày nào cũng "hợp lệ". Bấm bước 3.','App bắt được lỗi số tiền nhờ công thức; lỗi ngày cần quy tắc "ngày không ở tương lai" hoặc mắt người. Luôn có người kiểm trước khi duyệt.'];
+function go(n){st=n;$('why').textContent=msg[n];draw();}
+$('b1').onclick=()=>go(1);$('b2').onclick=()=>go(2);$('b3').onclick=()=>go(3);$('b0').onclick=()=>go(0);
+draw();
+
+</script>
+</body>
+</html>

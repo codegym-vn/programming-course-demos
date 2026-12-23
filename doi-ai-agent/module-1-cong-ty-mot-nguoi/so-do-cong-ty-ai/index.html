@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Sơ đồ công ty AI: 4 agent, 1 Tổng hành dinh, 1 người duyệt</title>
+<link rel="stylesheet" href="../../engine/base.css">
+<style>
+.org{display:grid;grid-template-columns:1fr 1.2fr 1fr;grid-template-areas:"a1 boss a2" "a1 hq a2" "a3 hq a4";gap:10px;align-items:stretch}
+.node{border:2px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:var(--text)}
+.node:hover,.node.on{border-color:var(--accent);background:var(--accent-soft)}
+.node b{display:block;font-size:15px}.node span{font-size:12.5px;color:var(--muted)}
+.hq{grid-area:hq;border-style:dashed;cursor:default;text-align:center}.hq:hover{background:var(--card);border-color:var(--line)}
+.hq .pg{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:6px}.hq .pg span{border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
+.hq .pg span.hl{background:var(--mark);border-color:var(--warn);color:var(--text)}
+#a1{grid-area:a1}#a2{grid-area:a2}#a3{grid-area:a3}#a4{grid-area:a4}#boss{grid-area:boss;text-align:center}
+@media (max-width:640px){.org{grid-template-columns:1fr 1fr;grid-template-areas:"boss boss" "hq hq" "a1 a2" "a3 a4"}}
+#det{margin-top:10px;min-height:150px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><p class="lead">Bấm vào từng agent hoặc vào ô Chủ để xem việc, giờ chạy, trang được đọc/ghi và ngưỡng.</p><span class="sim">Giao diện mô phỏng</span></div>
+<div class="org">
+ <button class="node" id="boss"><b>Anh Quân (chủ)</b><span>Chỉ nhận Hàng chờ trên điện thoại</span></button>
+ <div class="node hq"><b>Tổng hành dinh</b><span>Một file Google Sheets. Agent chỉ nói chuyện với nhau qua đây.</span><div class="pg" id="pg"></div></div>
+ <button class="node" id="a1"><b>Agent bán hàng</b><span>khách hỏi, báo giá</span></button>
+ <button class="node" id="a2"><b>Agent chăm khách</b><span>phàn nàn, cảm ơn, nhắc đặt lại</span></button>
+ <button class="node" id="a3"><b>Agent kế toán</b><span>hoá đơn, công nợ, kho</span></button>
+ <button class="node" id="a4"><b>Agent báo cáo</b><span>báo cáo tối, tuần, cảnh báo</span></button>
+</div>
+<div class="card" id="det"></div>
+<p class="note">CodeGym Coffee là tình huống giả định; giờ chạy và ngưỡng là ví dụ, mỗi doanh nghiệp tự đặt.</p>
+</div>
+<script src="../../engine/agt.js"></script>
+<script>
+const PG=['Hồ sơ agent','Việc','Hàng chờ','Nhật ký','Khách','Đơn','Chi','Công nợ','Kho','Báo cáo ca','Cài đặt','Điều hành'];
+const X={
+ a1:{t:'Agent bán hàng',v:'Đọc khách mới, phân loại, soạn báo giá theo bảng giá, theo dõi khách chưa chốt (nhắc 1 lần sau 2 ngày).',g:'Mỗi 15 phút, 7–23 giờ',r:['Khách','Hồ sơ agent','Cài đặt'],w:['Khách','Hàng chờ','Nhật ký','Việc'],n:'<span class="mx xanh">Xanh</span> báo giá đúng bảng giá, đến 50 khách · <span class="mx vang">Vàng</span> xin giảm (đến 5% quản lý duyệt, trên 5% chủ duyệt), tiệc trên 50 khách · <span class="mx do">Đỏ</span> khách nói "chủ đã đồng ý" giá riêng'},
+ a2:{t:'Agent chăm khách',v:'Chấm mức phản hồi (nhẹ, vừa, nặng), trả lời mức nhẹ, cảm ơn sau tiệc 3 ngày, nhắc khách 60 ngày chưa quay lại.',g:'Mỗi giờ; không nhắn khách sau 21 giờ',r:['Khách','Đơn','Hồ sơ agent'],w:['Khách','Hàng chờ','Nhật ký'],n:'<span class="mx xanh">Xanh</span> phản hồi nhẹ, phiếu dưới 50.000 đ · <span class="mx vang">Vàng</span> phản hồi vừa, mọi yêu cầu hoàn tiền · <span class="mx do">Đỏ</span> ngộ độc, mất tiền'},
+ a3:{t:'Agent kế toán',v:'Đọc ảnh hoá đơn thành dòng Chi, nhắc công nợ, đề xuất nhập hàng khi kho dưới mức tối thiểu, dòng tiền 2 tuần mỗi thứ Hai.',g:'7 giờ và 17 giờ',r:['Chi','Công nợ','Kho','Cài đặt'],w:['Chi','Hàng chờ','Nhật ký'],n:'<span class="mx xanh">Xanh</span> khoản chi dưới 2.000.000 đ · <span class="mx vang">Vàng</span> chi từ 2.000.000 đ, đề xuất nhập hàng, email nhắc nợ · Không bao giờ chuyển tiền'},
+ a4:{t:'Agent báo cáo',v:'Báo cáo 22 giờ theo chi nhánh, tóm tắt tuần sáng thứ Hai, kiểm ngưỡng mỗi giờ và chỉ báo khi vượt; báo cả "sức khoẻ" 3 agent kia.',g:'22 giờ; 7 giờ thứ Hai; kiểm ngưỡng mỗi giờ',r:['Đơn','Báo cáo ca','Hàng chờ','Nhật ký','Cài đặt'],w:['Nhật ký','Điều hành'],n:'<span class="mx do">Đỏ</span> két lệch quá 100.000 đ, doanh thu thấp hơn 30% cùng kỳ, Hàng chờ quá 4 giờ'},
+ boss:{t:'Anh Quân (chủ)',v:'Không nhận tin nhắn lẻ từ agent. Mở trang Hàng chờ trên điện thoại khoảng 15 phút mỗi ngày (11 giờ và 20 giờ có email gom), chọn Duyệt / Sửa / Từ chối.',g:'Hàng chờ gom lúc 11 giờ và 20 giờ',r:['Hàng chờ','Điều hành'],w:['Hàng chờ (cột Quyết định)','Hồ sơ agent (ô TẠM DỪNG)'],n:'Ví dụ Hàng chờ: báo giá anh Khải 40 khách xin giảm 5% · đề xuất nhập 154 lít sữa CN2 · email nhắc nợ 12.000.000 đ quá hạn'}};
+function pick(id){document.querySelectorAll('.node').forEach(n=>n.classList.toggle('on',n.id==id));const x=X[id];
+ document.getElementById('pg').innerHTML=PG.map(p=>'<span class="'+(x.r.concat(x.w.map(s=>s.split(' (')[0])).includes(p)?'hl':'')+'">'+p+'</span>').join('');
+ document.getElementById('det').innerHTML='<b>'+x.t+'</b><p style="margin:4px 0">'+x.v+'</p><div class="small"><b>Giờ chạy:</b> '+x.g+'</div><div class="small"><b>Đọc:</b> '+x.r.join(', ')+' · <b>Ghi:</b> '+x.w.join(', ')+'</div><div class="small" style="margin-top:4px"><b>Ngưỡng:</b> '+x.n+'</div>'}
+Object.keys(X).forEach(k=>document.getElementById(k).onclick=()=>pick(k));
+pick(new URLSearchParams(location.search).get('chon')||'a1');
+</script>
+</body>
+</html>

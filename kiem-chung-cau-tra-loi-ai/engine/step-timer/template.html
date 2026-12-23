@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Công ty CodeGym (giả định) – tài liệu học tập.
+Engine step-timer (KCAI, agent A). Dữ liệu: {title,height,hint,tabs:[{name,who,q,ctx?,a,steps:[{name,budget,ask,opts:[{t,ok,fb}]}],mau}]}
+Mỗi bước có đồng hồ riêng; chọn phương án thì hiện nhận xét, bấm Bước tiếp. Hết 4 bước hiện bảng thời gian và lời giải mẫu. ?tab=N -->
+<style>/*BASE*/
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.q{font-size:14px;margin:0 0 5px}.q b{color:var(--blue)}
+.ctx{font-size:13px;border:1px dashed var(--line);border-radius:8px;padding:5px 8px;margin:0 0 5px}
+.ai{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:8px 10px;font-size:14px}
+.ai .who{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0}
+.steps div{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:12.5px;text-align:center}
+.steps div.cur{border-color:var(--blue);background:var(--blue-s);font-weight:600}
+.steps div.ok{border-color:var(--green);color:var(--green)}
+.steps .tm{display:block;font:600 13px ui-monospace,Menlo,monospace}
+.ask{font-size:14px;font-weight:600;margin:4px 0}
+.opt{display:block;width:100%;text-align:left;margin:4px 0;padding:6px 10px;font-size:13.5px}
+.opt.g{border-color:var(--green);background:var(--green-s)}.opt.b{border-color:var(--red);background:var(--red-s)}
+.over{color:var(--red)}.under{color:var(--green)}
+.mau{max-height:220px;overflow:auto;font-size:13.5px}
+@media (max-width:460px){.steps{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<div id="app" aria-live="polite"></div>
+<script>
+var D=/*DATA*/,T=0,S,timer=null;
+function $(id){return document.getElementById(id)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+function fmt(s){s=Math.round(s);return s<60?s+' giây':Math.floor(s/60)+' phút '+(s%60)+' giây'}
+function reset(){clearInterval(timer);S={i:0,t:[0,0,0,0],pick:[null,null,null,null],t0:Date.now(),done:false,ord:D.tabs[T].steps.map(function(s){var a=s.opts.map(function(o,j){return j});for(var k=a.length-1;k>0;k--){var r=Math.floor(Math.random()*(k+1)),x=a[k];a[k]=a[r];a[r]=x}return a})};timer=setInterval(tick,250);draw()}
+function tick(){if(S.done)return;if(S.pick[S.i]==null){S.t[S.i]=(Date.now()-S.t0)/1000;var e=$('tm'+S.i);if(e)e.textContent=Math.round(S.t[S.i])+'s'}}
+function drawTabs(){var t=$('tabs');if(D.tabs.length<2){t.style.display='none';return}
+ t.innerHTML=D.tabs.map(function(x,i){return '<button class="'+(i==T?'on':'')+'" data-t="'+i+'">'+x.name+'</button>'}).join('');
+ [].forEach.call(t.querySelectorAll('button'),function(b){b.onclick=function(){T=+b.dataset.t;drawTabs();reset()}})}
+function draw(){var X=D.tabs[T],h='';
+ h+='<p class="q"><b>'+X.who+'</b> hỏi AI: '+X.q+'</p>'+(X.ctx?'<div class="ctx">'+X.ctx+'</div>':'')+'<div class="ai"><div class="who">Trợ lý AI trả lời</div>'+X.a+'</div>';
+ h+='<div class="steps">'+X.steps.map(function(s,i){var c=(!S.done&&i==S.i)?'cur':(S.pick[i]!=null?'ok':'');return '<div class="'+c+'">'+(i+1)+'. '+s.name+'<span class="tm" id="tm'+i+'">'+(i<=S.i||S.done?Math.round(S.t[i])+'s':'')+'</span><span class="small muted">mục tiêu '+s.budget+'s</span></div>'}).join('')+'</div>';
+ if(!S.done){var s=X.steps[S.i],p=S.pick[S.i];
+  h+='<div class="ask">Bước '+(S.i+1)+', '+s.name+': '+s.ask+'</div>';
+  S.ord[S.i].forEach(function(j){var o=s.opts[j];var c=p==null?'':(j==p?(o.ok?'g':'b'):(o.ok?'g':''));h+='<button class="opt '+c+'" data-j="'+j+'"'+(p!=null?' disabled':'')+'>'+o.t+'</button>'});
+  if(p!=null)h+='<div class="'+(s.opts[p].ok?'rev':'bad')+'">'+s.opts[p].fb+'</div><div class="btns"><button class="on" id="nx">'+(S.i<3?'Bước tiếp':'Xem tổng kết')+'</button></div>'}
+ else{var tot=S.t.reduce(function(a,b){return a+b},0),good=S.pick.filter(function(p,i){return X.steps[i].opts[p].ok}).length;
+  h+='<div class="'+(tot<=120?'rev':'warn')+'"><b>Tổng '+fmt(tot)+'</b> (mục tiêu 2 phút), chọn đúng '+good+'/4 bước. '+(tot<=120?'Bạn đã làm trọn trong 2 phút.':'Quá 2 phút là bình thường ở những lần đầu; lần sau thử dùng câu lệnh tự khai ở Module 3 để rút ngắn bước Khẳng định.')+'</div>';
+  h+='<div class="card mau"><b>Lời giải mẫu</b><br>'+X.mau+'</div><div class="btns"><button id="again">Làm lại tình huống này</button>'+(T<D.tabs.length-1?'<button class="on" id="nexttab">Tình huống tiếp</button>':'')+'</div>'}
+ $('app').innerHTML=h;
+ [].forEach.call(document.querySelectorAll('.opt'),function(b){b.onclick=function(){S.pick[S.i]=+b.dataset.j;S.t[S.i]=(Date.now()-S.t0)/1000;draw()}});
+ var nx=$('nx');if(nx)nx.onclick=function(){if(S.i<3){S.i++;S.t0=Date.now()}else{S.done=true}draw()};
+ var ag=$('again');if(ag)ag.onclick=reset;var nt=$('nexttab');if(nt)nt.onclick=function(){T++;drawTabs();reset()}}
+T=Math.min(Math.max((+new URLSearchParams(location.search).get('tab')||1)-1,0),D.tabs.length-1);drawTabs();reset();
+</script></body></html>

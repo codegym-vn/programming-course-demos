@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="740">
+<title>Mô phỏng nhờ AI chuyển 12 tin chốt đơn thành bảng và tự kiểm</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+    --me:#e7eefc; --ai:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+      --me:#1e2a44; --ai:#181c24;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:9px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:38px}
+  .tab[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .main{display:flex;flex-direction:column;gap:8px}
+  .chat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+  .b{border-radius:10px;padding:7px 10px;font-size:13.5px;max-width:100%}
+  .b.me{background:var(--me);align-self:flex-end;max-width:92%;white-space:pre-wrap}
+  .b.ai{background:var(--ai);border:1px solid var(--line)}
+  .who{font-size:11.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:2px}
+  .tw{overflow-x:auto}
+  table{border-collapse:collapse;font-size:12px;width:100%;min-width:540px}
+  td.gc{white-space:normal;min-width:130px}
+  th,td{border:1px solid var(--line);padding:3px 4px;text-align:left;white-space:nowrap}
+  th{background:var(--bg);font-weight:700}
+  td.n{text-align:right;font-variant-numeric:tabular-nums}
+  tr.chk td{background:var(--warn-soft)}
+  tr.new td{animation:fade .5s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .sum{margin-top:6px;font-size:13px;white-space:pre-wrap}
+  .side{display:grid;grid-template-columns:260px minmax(0,1fr);gap:8px;align-items:stretch}
+  .side .btns{grid-column:1/3}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .h{font-weight:700;font-size:14px;margin:0 0 4px}
+  .ck{display:flex;justify-content:space-between;gap:6px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed var(--line)}
+  .ck:last-child{border-bottom:0}
+  .ck b{font-variant-numeric:tabular-nums}
+  .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.wait{color:var(--muted)}
+  .note{font-size:13.5px}
+  .note.good{background:var(--ok-soft)} .note.warn{background:var(--warn-soft)}
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  @media (max-width:600px){
+    .side{grid-template-columns:1fr}
+    .side .btns{grid-column:auto}
+    .chat{height:340px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chị Ngọc Anh dán 12 tin chốt đơn cũ (đã che tên khách) cho AI. Chọn lượt, bấm <b>Bước tiếp</b> để xem từng dòng AI trả về, rồi xem hai phép kiểm bên dưới. Câu trả lời của AI là ví dụ minh hoạ. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t0" data-v="0">Lượt 1: câu lệnh thiếu quy tắc</button>
+    <button class="tab" role="tab" id="t1" data-v="1">Lượt 2: câu lệnh đủ quy tắc</button>
+  </div>
+  <div class="main">
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="side">
+      <div class="card">
+        <p class="h">Hai phép kiểm trong trang Đơn hàng</p>
+        <div class="ck"><span>Số tin đã dán</span><b>12</b></div>
+        <div class="ck"><span>=COUNTUNIQUE(A2:A)</span><b id="cu">…</b></div>
+        <div class="ck"><span>Tổng tiền trong sổ</span><b>1.780.000</b></div>
+        <div class="ck"><span>=SUM(I2:I)</span><b id="su">…</b></div>
+      </div>
+      <div class="card note" id="note"></div>
+      <div class="btns">
+        <button class="btn primary" id="next">Bước tiếp</button>
+        <button class="btn" id="all">Chạy hết</button>
+        <button class="btn" id="reset">Làm lại</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// Shop CodeGym (giả định). 12 tin chốt đơn fanpage tháng 11/2026, tên khách đã che thành [K01]...
+// Câu trả lời AI dưới đây do người soạn viết để minh hoạ, cần chạy thật trên Gemini/ChatGPT để thay.
+const R = (o,d,k,sku,q,p,pay,note) => ({o,d,k,sku,q,p,t:q*p,pay,note:note||''});
+const GOOD = [
+  R('FB-0301','03/11/2026','[K01]','VPP-BUT-XANH',2,12000,'COD'),
+  R('FB-0301','03/11/2026','[K01]','VPP-SO-A5',1,35000,'COD'),
+  R('FB-0302','03/11/2026','[K02]','PK-GIA-LAPTOP',1,289000,'Chuyển khoản'),
+  R('FB-0303','04/11/2026','[K03]','VPP-BUT-DEN',5,12000,'COD'),
+  R('FB-0303','04/11/2026','[K03]','VPP-THUOC-30',2,9000,'COD'),
+  R('FB-0304','04/11/2026','[K04]','PK-DEN-BAN',1,349000,'COD','Giao giờ hành chính'),
+  R('FB-0305','05/11/2026','[K05]','VPP-BUT-COMBO3',3,32000,'Chuyển khoản'),
+  R('FB-0306','05/11/2026','[K01]','VPP-SO-B5',1,42000,'','CẦN KIỂM: tin không ghi cách thanh toán'),
+  R('FB-0307','06/11/2026','[K06]','PK-BALO-15',1,459000,'COD'),
+  R('FB-0308','07/11/2026','[K07]','VPP-GIAY-NOTE',2,18000,'COD'),
+  R('FB-0308','07/11/2026','[K07]','VPP-BAM-KIM',1,45000,'COD'),
+  {o:'FB-0309',d:'07/11/2026',k:'[K08]',sku:'',q:'',p:'',t:'',pay:'',note:'CẦN KIỂM: khách nhắn "như lần trước", chưa rõ sản phẩm'},
+  R('FB-0310','08/11/2026','[K09]','PK-LOT-CHUOT',1,69000,'Chuyển khoản'),
+  R('FB-0310','08/11/2026','[K09]','PK-KE-TAY',1,79000,'Chuyển khoản'),
+  R('FB-0311','08/11/2026','[K10]','VPP-BUT-CHI-2B',10,5000,'COD'),
+  R('FB-0312','09/11/2026','[K11]','PK-TUI-CHONG-SOC-14',1,129000,'COD'),
+];
+// Lượt 1: AI bỏ qua tin 9 và tự điền COD cho tin 6.
+const BAD = GOOD.filter(r => r.o !== 'FB-0309').map(r => {
+  const n = +r.o.slice(3); const o = n > 309 ? 'FB-0' + (n - 1) : r.o;
+  return Object.assign({}, r, {o, pay: r.o === 'FB-0306' ? 'COD' : r.pay, note: r.o === 'FB-0306' ? '' : r.note});
+});
+const V = [
+  {rows: BAD,
+   ask: 'Chuyển các tin chốt đơn sau thành bảng đơn hàng, mỗi dòng một sản phẩm, dùng SKU và giá trong bảng giá.\n[bảng giá]\n[12 tin chốt đơn đã che tên khách]',
+   intro: 'Dưới đây là bảng đơn hàng từ các tin nhắn bạn gửi (ẩn bớt vài cột cho gọn):',
+   sum: 'Đã chuyển 11 đơn, tổng thành tiền 1.780.000đ.',
+   note: '<b>Tổng tiền khớp nhưng thiếu một đơn.</b> COUNTUNIQUE ra 11, sổ có 12 tin. Tin 9 ("như lần trước") không có số tiền nên AI lặng lẽ bỏ qua; mã đơn sau đó cũng bị lùi một số. Thêm nữa, tin 6 không nói cách trả tiền mà AI tự điền COD. Cần thêm quy tắc "không bỏ tin nào" và "không rõ thì để trống, ghi CẦN KIỂM".',
+   cls: 'warn'},
+  {rows: GOOD,
+   ask: 'Bối cảnh: shop văn phòng phẩm, bảng giá và 12 tin chốt đơn tháng 11/2026 (đã che tên khách).\nNhiệm vụ: mỗi tin một đơn, mã FB-0301 trở đi. Không bỏ tin nào; tin không rõ vẫn tạo dòng, để trống ô không rõ, ghi "CẦN KIỂM: lý do".\nĐịnh dạng: 13 cột của trang Đơn hàng; cuối bảng ghi số tin, số mã đơn, tổng Thành tiền.',
+   intro: 'Bảng trang Đơn hàng (ẩn bớt các cột Kênh = Fanpage, Đơn giá, Trạng thái = Đã giao, Mã vận đơn trống cho gọn; ngày là năm 2026):',
+   sum: 'Số tin đã đọc: 12\nSố mã đơn: 12\nTổng Thành tiền: 1780000\nCó 2 dòng CẦN KIỂM (FB-0306, FB-0309).',
+   note: '<b>Hai phép kiểm đều khớp.</b> 12 mã đơn cho 12 tin, tổng 1.780.000đ. Hai dòng tô vàng là chỗ chị Ngọc Anh mở lại tin gốc để điền tay: hỏi khách tin 6 trả bằng gì, tra lịch sử đơn của [K08] để biết "lần trước" là món gì.',
+   cls: 'good'},
+];
+const $ = id => document.getElementById(id);
+const money = n => n === '' ? '' : Number(n).toLocaleString('vi-VN');
+let v = 1, step = 0;
+function steps(){ return V[v].rows.length + 2; } // 0: hỏi + mở đầu, 1..n: từng dòng, n+1: tổng kết
+function draw(fresh){
+  const c = V[v], n = c.rows.length, shown = Math.max(0, Math.min(step, n));
+  let h = `<div class="b me"><span class="who">Chị Ngọc Anh</span>${c.ask.replace(/[&<>]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[s]))}</div>`;
+  h += `<div class="b ai"><span class="who">AI</span>${c.intro}<div class="tw"><table><thead><tr><th>Mã đơn</th><th>Ngày</th><th>Mã khách</th><th>SKU</th><th>SL</th><th>Thành tiền</th><th>Thanh toán</th><th>Ghi chú</th></tr></thead><tbody>`;
+  c.rows.slice(0, shown).forEach((r,i) => {
+    h += `<tr class="${r.note.startsWith('CẦN KIỂM') ? 'chk' : ''}${fresh && i === shown - 1 ? ' new' : ''}"><td>${r.o}</td><td>${r.d.slice(0,5)}</td><td>${r.k}</td><td>${r.sku}</td><td class="n">${r.q}</td><td class="n">${money(r.t)}</td><td>${r.pay}</td><td class="gc">${r.note}</td></tr>`;
+  });
+  h += `</tbody></table></div>`;
+  if (step > n) h += `<div class="sum">${c.sum}</div>`;
+  h += `</div>`;
+  $('chat').innerHTML = h;
+  $('chat').scrollTop = $('chat').scrollHeight;
+  const done = step > n;
+  const cu = new Set(c.rows.map(r => r.o)).size, su = c.rows.reduce((a,r) => a + (r.t || 0), 0);
+  $('cu').innerHTML = done ? `${cu} <span class="${cu === 12 ? 'ok' : 'bad'}">${cu === 12 ? '✓' : '✗'}</span>` : '<span class="wait">…</span>';
+  $('su').innerHTML = done ? `${money(su)} <span class="${su === 1780000 ? 'ok' : 'bad'}">${su === 1780000 ? '✓' : '✗'}</span>` : '<span class="wait">…</span>';
+  $('note').className = 'card note' + (done ? ' ' + c.cls : '');
+  $('note').innerHTML = done ? c.note : `<b>Đang xem:</b> ${v ? 'câu lệnh có đủ quy tắc' : 'câu lệnh chỉ có một câu yêu cầu'}. Bấm Bước tiếp để AI trả từng dòng (${shown}/${n} dòng).`;
+  $('next').disabled = $('all').disabled = done;
+  [0,1].forEach(k => $('t'+k).setAttribute('aria-selected', k === v ? 'true' : 'false'));
+}
+$('next').onclick = () => { if (step < steps() - 1){ step++; draw(true); } };
+$('all').onclick = () => { step = steps() - 1; draw(false); };
+$('reset').onclick = () => { step = 0; draw(false); };
+document.querySelector('.tabs').addEventListener('click', e => { const d = e.target.dataset; if (d.v === undefined) return; v = +d.v; step = 0; draw(false); });
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft' && step > 0){ step--; draw(false); } });
+const q = new URLSearchParams(location.search);
+if (q.has('vd')) v = Math.max(0, Math.min(1, +q.get('vd') - 1));
+if (q.has('het')) step = steps() - 1;
+draw(false);
+</script>
+</body>
+</html>

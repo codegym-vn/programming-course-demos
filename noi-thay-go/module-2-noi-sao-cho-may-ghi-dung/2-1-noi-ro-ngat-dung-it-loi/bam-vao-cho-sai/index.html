@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="660">
+<title>Bấm vào chỗ máy ghi sai trong tin nhắn xác nhận đơn hàng</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--bad:#b91c1c;--bad-soft:#fee2e2;--warn:#b45309;--warn-soft:#fef3c7;--bubble:#e8f1ff}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--bad:#f87171;--bad-soft:#3a1414;--warn:#fbbf24;--warn-soft:#3a2e0b;--bubble:#1c2a42}}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14.5px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px}
+.phone{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.who{font-size:13px;color:var(--muted);margin-bottom:4px}
+.bubble{background:var(--bubble);border-radius:14px 14px 4px 14px;padding:10px 12px;font-size:17px;line-height:1.85}
+.w{cursor:pointer;border-radius:4px;padding:1px 1px}
+.w:hover{background:var(--accent-soft)}
+.w.no{background:var(--line)}
+.w.found{background:var(--bad-soft);color:var(--bad);font-weight:600;border-bottom:2px solid var(--bad)}
+.w.shown{border-bottom:2px dashed var(--warn);background:var(--warn-soft)}
+.w.sel{outline:2px solid var(--accent)}
+.panel{margin-top:8px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;min-height:118px;font-size:15px}
+.panel p{margin:0 0 4px}
+.k{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:0 8px;margin-right:4px}
+.k.ten{background:#ede9fe;color:#6d28d9}.k.so{background:var(--bad-soft);color:var(--bad)}.k.ma{background:var(--warn-soft);color:var(--warn)}
+@media (prefers-color-scheme: dark){.k.ten{background:#2a1f45;color:#c4b5fd}}
+.fix{margin-top:4px;padding:5px 8px;border-radius:8px;background:var(--ok-soft);border:1px solid var(--ok)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px;color:var(--muted)}
+.bar b{color:var(--text)}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn:first-of-type{margin-left:auto}
+.sum{margin-top:8px;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px;display:none}
+.sum ul{margin:2px 0 0;padding-left:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chị Kim Oanh nói tin nhắn xác nhận đơn hàng, máy ghi ra như dưới đây. Có <b>10 chỗ máy ghi sai</b>: tên, số tiền, ngày, mã, email. Bấm vào chữ bạn nghĩ là sai để xem đúng là gì và nên xử lý thế nào. <span class="tag">Giao diện mô phỏng, dữ liệu giả định</span></p>
+  <div class="phone">
+    <div class="who">Bản máy ghi (chưa gửi)</div>
+    <div class="bubble" id="msg"></div>
+  </div>
+  <div class="panel" id="panel" aria-live="polite"><p>Bấm vào một chữ trong tin nhắn.</p></div>
+  <div class="bar"><span>Đã tìm: <b id="cnt">0</b>/10</span><span>Bấm nhầm: <b id="miss">0</b></span><button class="btn" id="show">Hiện hết chỗ sai</button><button class="btn" id="reset">Làm lại</button></div>
+  <div class="sum" id="sum"></div>
+</div>
+<script>
+// Mỗi phần tử: chuỗi thường, hoặc {t: bản máy ghi, e: chỉ số lỗi}
+const ERR=[
+ {k:"ten",kind:"Tên người",right:"Gia Hân",how:"Nói chậm, rõ \"Gia\". Tên khách hay nhắn thì ghi vào danh sách từ hay sai (\"da hân = Gia Hân\"), hoặc chép tên từ danh bạ.",act:"list"},
+ {k:"ten",kind:"Tên công ty",right:"CodeGym",how:"Từ nước ngoài máy hay ghi theo âm. Ghi \"cốt gym = CodeGym\" vào danh sách từ hay sai để AI sửa, hoặc gõ tay.",act:"list"},
+ {k:"ten",kind:"Tên chi nhánh",right:"Long Biên",how:"Nhầm l/n. Nói chậm ở chữ \"Long\"; vẫn sai thì ghi \"nông biên = Long Biên\" vào danh sách.",act:"list"},
+ {k:"ma",kind:"Mã đơn hàng",right:"DH-20457",how:"Mã phải đúng từng ký tự. Gõ tay hoặc dán từ hệ thống bán hàng, đừng nói.",act:"type"},
+ {k:"so",kind:"Số tiền nói tắt",right:"1.200.000",how:"\"Một triệu hai\" bị ghi thành một triệu cộng hai. Nói đủ: \"một triệu hai trăm nghìn đồng\".",act:"say"},
+ {k:"so",kind:"Số tiền",right:"45.000",how:"Máy tách \"bốn mươi\" và \"lăm\". Nói liền \"bốn mươi lăm nghìn\", dừng ngắn trước và sau con số.",act:"say"},
+ {k:"so",kind:"Ngày",right:"21/12/2026",how:"Máy tách \"hai mươi\" và \"mốt\". Nói liền \"ngày hai mươi mốt tháng mười hai\", rồi đọc lại ngày trước khi gửi.",act:"say"},
+ {k:"so",kind:"Số điện thoại",right:"0900 123 456",how:"Mất chữ số 0 đầu. Đọc theo nhóm \"không chín không không, một hai ba, bốn năm sáu\", rồi đếm đủ 10 chữ số.",act:"say"},
+ {k:"ma",kind:"Email",right:"khuyenmai@codegym-demo.vn",how:"Email gần như luôn sai khi nói. Gõ tay, hoặc dán từ ghi chú lưu sẵn.",act:"type"},
+ {k:"ten",kind:"Tên người",right:"Kim Oanh",how:"Tên của chính mình hay bị ghi sai thì lưu sẵn câu chữ ký, hoặc ghi \"kim hoanh = Kim Oanh\" vào danh sách.",act:"list"}
+];
+const MSG=["Chào chị ",{t:"da hân",e:0},", ",{t:"cốt gym",e:1}," ",{t:"nông biên",e:2}," xác nhận đơn hàng ",{t:"đê hát 20 4 57",e:3}," của chị: một bộ nồi inox 5 món giá ",{t:"1.000.002",e:4}," đồng và hai hộp bút, mỗi hộp ",{t:"40 5 nghìn",e:5}," đồng. Tổng cộng 1.290.000 đồng. Hàng giao tới nhà chị ngày ",{t:"20 1 tháng 12 năm 2026",e:6},", từ 9 giờ 30 đến 11 giờ. Cần đổi giờ giao, chị gọi đường dây nóng ",{t:"900 123 456",e:7}," hoặc gửi thư về ",{t:"khuyến mãi a còng cốt gym đê mô chấm vn",e:8},". Em là ",{t:"Kim hoanh",e:9},", cảm ơn chị đã mua hàng."];
+const HINT={"1.290.000":"Đúng rồi: 1.200.000 + 2 × 45.000 = 1.290.000. Máy ghi đúng số này vì nó được nói đủ.","9":"Giờ giao \"9 giờ 30 đến 11 giờ\" máy ghi đúng.","30":"Giờ giao \"9 giờ 30 đến 11 giờ\" máy ghi đúng.","11":"Giờ giao \"9 giờ 30 đến 11 giờ\" máy ghi đúng."};
+const ACT={say:"Nói lại cho đúng",type:"Gõ tay hoặc dán",list:"Ghi vào danh sách từ hay sai"};
+let found=new Set(),miss=0,shown=false;
+const $=id=>document.getElementById(id);
+function build(){
+ const m=$('msg');m.innerHTML='';
+ MSG.forEach(p=>{
+  if(typeof p==='string'){
+   p.split(/(\s+)/).forEach(tok=>{
+    if(!tok)return;
+    if(/^\s+$/.test(tok)){m.appendChild(document.createTextNode(tok));return}
+    const s=document.createElement('span');s.className='w';s.textContent=tok;s.onclick=()=>wrong(s,tok);m.appendChild(s);
+   });
+  }else{
+   const s=document.createElement('span');s.className='w';s.textContent=p.t;s.dataset.e=p.e;s.onclick=()=>hit(s,p.e);m.appendChild(s);
+  }
+ });
+}
+function clearSel(){document.querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel'))}
+function wrong(s,tok){
+ clearSel();s.classList.add('sel');
+ const key=tok.replace(/[.,:]$/,'');
+ if(!s.classList.contains('no')){miss++;s.classList.add('no')}
+ $('panel').innerHTML='<p><b>"'+key+'"</b>: chỗ này máy ghi đúng.</p><p style="color:var(--muted)">'+(HINT[key]||'Tìm chỗ là tên riêng, con số, ngày, mã hoặc email.')+'</p>';
+ upd();
+}
+function hit(s,i){
+ clearSel();s.classList.add('sel');s.classList.remove('shown');s.classList.add('found');found.add(i);
+ const e=ERR[i];
+ $('panel').innerHTML='<p><span class="k '+e.k+'">'+e.kind+'</span> Máy ghi <b>"'+s.textContent+'"</b>, đúng là <b>'+e.right+'</b>.</p><div class="fix"><b>'+ACT[e.act]+':</b> '+e.how+'</div>';
+ upd();
+}
+function upd(){
+ $('cnt').textContent=found.size;$('miss').textContent=miss;
+ if(found.size===ERR.length||shown){
+  const g={say:[],type:[],list:[]};ERR.forEach(e=>g[e.act].push(e.right));
+  $('sum').style.display='block';
+  $('sum').innerHTML=(shown&&found.size<ERR.length?'<b>Đáp án đủ 10 chỗ.</b> ':'<b>Bạn đã tìm đủ 10 chỗ.</b> ')+'Cách xử lý:<ul><li><b>Nói lại cho đúng</b> (nói đủ, dừng quanh con số): '+g.say.join(', ')+'</li><li><b>Gõ tay hoặc dán</b>: '+g.type.join(', ')+'</li><li><b>Ghi vào danh sách từ hay sai</b> để AI sửa: '+g.list.join(', ')+'</li></ul>';
+ }else{$('sum').style.display='none'}
+}
+$('show').onclick=()=>{shown=true;document.querySelectorAll('.w[data-e]').forEach(s=>{if(!found.has(+s.dataset.e))s.classList.add('shown')});$('panel').innerHTML='<p>Các chỗ gạch vàng là chỗ máy ghi sai mà bạn chưa bấm. Bấm vào từng chỗ để xem cách xử lý.</p>';upd()};
+$('reset').onclick=()=>{found=new Set();miss=0;shown=false;build();$('panel').innerHTML='<p>Bấm vào một chữ trong tin nhắn.</p>';upd()};
+build();upd();
+</script>
+</body>
+</html>

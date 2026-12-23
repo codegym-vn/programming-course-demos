@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Trình ghép câu lệnh bốn phần cho trợ giảng AI</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --paper:#fffdf8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --paper:#1b1f27;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .fields{display:flex;flex-direction:column;gap:6px;height:520px;overflow-y:auto;padding-right:4px}
+  label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px}
+  label .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px}
+  label .st{margin-left:auto;font-size:12px;font-weight:600}
+  textarea,input{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;resize:vertical}
+  textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .hint{font-size:12.5px;color:var(--muted);margin:-2px 0 2px}
+  .out{height:400px;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;line-height:1.5}
+  .out b{color:var(--accent)}
+  .meter{display:flex;gap:4px;margin:8px 0 4px}
+  .meter span{flex:1;height:8px;border-radius:4px;background:var(--line)}
+  .meter span.on{background:var(--ok)}
+  .status{font-size:13.5px;min-height:40px}
+  .status .ok{color:var(--ok);font-weight:600}
+  .status .warn{color:var(--warn);font-weight:600}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .h{font-weight:700;font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .fields{height:auto;max-height:none}
+    .out{height:260px}
+  }
+  .fields{height:auto;max-height:520px}
+  .chips{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 2px}
+  .chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:12.5px;padding:3px 9px;min-height:30px;border-radius:999px;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .out{height:300px}
+  .ex{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Sửa bốn ô cho hợp với bài của con, hoặc bấm các nút gợi ý. Câu lệnh hoàn chỉnh hiện bên phải: bấm <b>Sao chép</b> rồi dán vào Gemini. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="ex" id="ex" role="group" aria-label="Chọn ví dụ"></div>
+  <div class="grid">
+    <div class="card"><div class="fields" id="fields"></div></div>
+    <div class="card">
+      <p class="h">Câu lệnh sẽ gửi cho trợ giảng AI</p>
+      <div class="out" id="out" aria-live="polite"></div>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <div class="status" id="status"></div>
+      <div class="btns">
+        <button class="btn primary" id="copy">Sao chép</button>
+        <button class="btn" id="clear">Xoá hết</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// Ví dụ giả lập dùng cho khoá học. Không ghi tên đầy đủ, trường, lớp cụ thể của con vào câu lệnh.
+const PARTS = [
+  {k:'lop', t:'Lớp mấy', hint:'Con học lớp mấy, môn gì. Không ghi tên con, tên trường.', pre:'',
+   chips:['Con tôi học lớp 4, môn Toán.','Con tôi học lớp 1, môn Tiếng Việt.','Con tôi học lớp 8, môn Tiếng Anh.']},
+  {k:'bai', t:'Bài gì', hint:'Chép nguyên đề bài, hoặc ghi "trong ảnh đính kèm".', pre:'Đề bài: ',
+   chips:['Đề bài: trong ảnh đính kèm. Trước tiên, bạn chép lại đề bạn đọc được.']},
+  {k:'can', t:'Bạn cần gì', hint:'Hiểu bài, câu hỏi gợi ý cho con, hay bài luyện.', pre:'Tôi cần: ',
+   chips:['Tôi cần: giải thích cho tôi cách làm theo đúng cách lớp con học.','Tôi cần: 3 câu hỏi gợi ý từng bước để tôi hỏi con, giúp con tự tìm ra cách làm.','Tôi cần: 3 bài luyện tương tự, mức độ tăng dần.']},
+  {k:'noi', t:'Nói thế nào', hint:'Dành cho ai đọc, dài bao nhiêu, có nêu đáp án không.', pre:'Cách trả lời: ',
+   chips:['Cách trả lời: dành cho phụ huynh đọc, ngắn gọn, có nêu đáp án để tôi kiểm tra.','Cách trả lời: mỗi câu một dòng, lời lẽ hợp với tuổi của con. Không nêu đáp án.','Cách trả lời: chỉ ghi đề bài, đáp án để riêng ở cuối cho phụ huynh.']},
+];
+const EXAMPLES = [
+  {n:'Toán lớp 4', v:['Con tôi học lớp 4, môn Toán, theo chương trình sách giáo khoa mới.','Đề bài: So sánh hai phân số 2/3 và 5/6.','Tôi cần: giải thích cho tôi cách làm theo đúng cách lớp 4 được học, để tôi hướng dẫn lại con.','Cách trả lời: ngắn gọn, dưới 10 dòng, dùng từ đơn giản. Không dùng số thập phân hay kiến thức lớp trên.']},
+  {n:'Tiếng Việt lớp 1', v:['Con tôi học lớp 1, môn Tiếng Việt.','Bài: tập đọc vần "uôi".','Tôi cần: 6 từ có vần "uôi" và một câu ngắn chứa 2 trong số các từ đó.','Cách trả lời: chữ in thường, từ quen thuộc với trẻ 6 tuổi.']},
+  {n:'Tiếng Anh lớp 8', v:['Con tôi học lớp 8, môn Tiếng Anh.','Bài: con tự viết đoạn văn 6 câu về sở thích (tôi dán đoạn văn bên dưới).','Tôi cần: chỉ ra các lỗi ngữ pháp và giải thích ngắn từng lỗi. Không viết lại cả đoạn.','Cách trả lời: giải thích bằng tiếng Việt, để con tự sửa.']},
+];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+PARTS.forEach((p,i) => {
+  const w = document.createElement('div');
+  w.innerHTML = `<label for="f-${p.k}"><span class="n">${i+1}</span>${p.t}<span class="st" id="st-${p.k}"></span></label>
+    <p class="hint">${p.hint}</p><div class="chips" id="c-${p.k}"></div><textarea id="f-${p.k}" rows="2"></textarea>`;
+  $('fields').appendChild(w);
+  p.chips.forEach(c => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button';
+    b.textContent = c.replace(p.pre,'').slice(0,48) + (c.replace(p.pre,'').length > 48 ? '…' : '');
+    b.title = c; b.onclick = () => { $('f-'+p.k).value = c; render(); }; $('c-'+p.k).appendChild(b); });
+});
+EXAMPLES.forEach((e,i) => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button';
+  b.textContent = 'Ví dụ: ' + e.n; b.onclick = () => fill(i); $('ex').appendChild(b); });
+PARTS.forEach(() => $('meter').appendChild(document.createElement('span')));
+function fill(i){ PARTS.forEach((p,j) => $('f-'+p.k).value = i < 0 ? '' : EXAMPLES[i].v[j]); render(); }
+const text = () => PARTS.map(p => $('f-'+p.k).value.trim()).filter(Boolean).join('\n');
+function render(){
+  let html = '';
+  PARTS.forEach((p,i) => {
+    const v = $('f-'+p.k).value.trim(), ok = v.length >= 12;
+    $('st-'+p.k).innerHTML = ok ? '<span style="color:var(--ok)">✓ đủ</span>' : (v ? '<span style="color:var(--warn)">hơi ngắn</span>' : '<span style="color:var(--warn)">còn trống</span>');
+    $('meter').children[i].className = ok ? 'on' : '';
+    if (v) html += esc(v) + '\n';
+  });
+  $('out').innerHTML = html || '<span style="color:var(--muted)">Điền vào bốn ô, câu lệnh sẽ hiện ở đây.</span>';
+  const miss = PARTS.filter(p => $('f-'+p.k).value.trim().length < 12).map(p => p.t);
+  const all = text();
+  const warn = [];
+  if (/trường\s+(tiểu học|thcs|thpt|trung học)/i.test(all)) warn.push('Câu lệnh có nhắc tên trường: hãy bỏ đi, AI không cần biết.');
+  $('status').innerHTML = (miss.length ? `<span class="warn">Còn thiếu:</span> ${miss.join(', ')}.` : '<span class="ok">Đủ bốn phần.</span> Sao chép, dán vào Gemini, đọc kỹ câu trả lời trước khi đưa cho con.')
+    + (warn.length ? '<br><span class="warn">' + warn.join(' ') + '</span>' : '');
+}
+$('fields').addEventListener('input', render);
+$('clear').onclick = () => fill(-1);
+$('copy').onclick = async () => {
+  const t = text();
+  if (!t) { $('status').innerHTML = '<span class="warn">Chưa có gì để sao chép.</span>'; return; }
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Đã sao chép ✓'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent = 'Đã bôi đen, bấm giữ để sao chép'; }
+  setTimeout(() => $('copy').textContent = 'Sao chép', 2500);
+};
+const sp = new URLSearchParams(location.search);
+fill(sp.get('vd') && EXAMPLES[+sp.get('vd')-1] ? +sp.get('vd')-1 : 0);
+</script>
+</body>
+</html>

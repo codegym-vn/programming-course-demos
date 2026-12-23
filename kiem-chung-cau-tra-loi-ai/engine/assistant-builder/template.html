@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Công ty CodeGym (giả định) – tài liệu học tập.
+Engine assistant-builder (KCAI, agent A). Dữ liệu: {title,height,hint,core (bản hướng dẫn, có chỗ {{NGHE}} {{VIEC}} {{NGUON}} {{DO}}),
+ presets:[{name, viec:[...], nguon, do}]}. Học viên chọn nghề, tick loại việc, sửa nguồn tin cậy và việc mức đỏ; trang ghép bản hướng dẫn, nút Sao chép. -->
+<style>/*BASE*/
+.grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:10px}
+label.l{display:block;font-size:12.5px;font-weight:600;margin:6px 0 2px}
+select,textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{resize:vertical;min-height:52px}
+.chk{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}
+.chk label{display:flex;gap:4px;align-items:center}
+.out{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft);height:410px;overflow:auto}
+.meter{height:8px;border-radius:99px;background:var(--soft);border:1px solid var(--line);overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;background:var(--green)}
+.miss{font-size:12.5px;color:var(--muted);margin-top:3px}
+@media (max-width:620px){.grid{grid-template-columns:1fr}.out{height:300px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="grid"><div>
+<label class="l" for="ng">1. Nghề của bạn</label><select id="ng"></select>
+<label class="l" for="ngk" id="ngkl" style="display:none">Ghi rõ nghề</label><input type="text" id="ngk" style="display:none" placeholder="ví dụ: dược sĩ nhà thuốc">
+<label class="l">2. Loại câu trả lời AI bạn hay phải kiểm</label><div class="chk" id="viec"></div>
+<label class="l" for="vk">Thêm loại khác (tuỳ chọn)</label><input type="text" id="vk" placeholder="ví dụ: biên bản họp">
+<label class="l" for="ngu">3. Nguồn tin cậy của nghề bạn</label><textarea id="ngu"></textarea>
+<label class="l" for="do">4. Việc luôn là mức đỏ ở chỗ bạn</label><textarea id="do"></textarea>
+<div class="meter"><i id="mt"></i></div><div class="miss" id="miss"></div>
+</div><div>
+<div class="out" id="out" tabindex="0" aria-label="Bản hướng dẫn trợ lý Người soát"></div>
+<div class="btns"><button class="on" id="cp">Sao chép bản hướng dẫn</button><button id="rs">Dùng lại mẫu</button><span class="st" id="st"></span></div>
+</div></div>
+<script>
+var D=/*DATA*/;function $(id){return document.getElementById(id)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+$('ng').innerHTML=D.presets.map(function(p,i){return '<option value="'+i+'">'+p.name+'</option>'}).join('')+'<option value="-1">Nghề khác...</option>';
+function preset(){var i=+$('ng').value,p=D.presets[i];var other=i<0;$('ngk').style.display=$('ngkl').style.display=other?'block':'none';
+ var v=other?D.presets[0].viec:p.viec;$('viec').innerHTML=v.map(function(x,j){return '<label><input type="checkbox" value="'+x+'"'+(j<3?' checked':'')+'>'+x+'</label>'}).join('');
+ $('ngu').value=other?'':p.nguon;$('do').value=other?'':p.do;
+ [].forEach.call(document.querySelectorAll('#viec input'),function(c){c.onchange=gen});gen()}
+function gen(){var i=+$('ng').value,nghe=i<0?$('ngk').value.trim():D.presets[i].name;
+ var v=[].filter.call(document.querySelectorAll('#viec input'),function(c){return c.checked}).map(function(c){return c.value});
+ if($('vk').value.trim())v.push($('vk').value.trim());
+ var ngu=$('ngu').value.trim(),dd=$('do').value.trim();
+ var t=D.core.replace('{{NGHE}}',nghe||'[điền nghề]').replace('{{VIEC}}',v.length?v.join('; '):'[điền]').replace('{{NGUON}}',ngu||'[điền]').replace('{{DO}}',dd||'[điền]');
+ $('out').textContent=t;var ok=[!!nghe,v.length>0,!!ngu,!!dd],n=ok.filter(Boolean).length;
+ $('mt').style.width=(n*25)+'%';var nm=['nghề','loại việc','nguồn tin cậy','việc mức đỏ'];
+ $('miss').textContent=n==4?'Đủ 4 phần bối cảnh. Sao chép và dán vào trợ lý của bạn.':'Còn thiếu: '+nm.filter(function(x,k){return !ok[k]}).join(', ')}
+$('ng').onchange=preset;['ngk','vk','ngu','do'].forEach(function(id){$(id).oninput=gen});
+$('cp').onclick=function(){var t=$('out').textContent;var done=function(){$('st').textContent='Đã sao chép'};
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){sel()})}else sel();
+ function sel(){var r=document.createRange();r.selectNodeContents($('out'));var s=getSelection();s.removeAllRanges();s.addRange(r);$('st').textContent='Đã bôi đen, bấm Ctrl+C'}};
+$('rs').onclick=function(){$('vk').value='';$('ngk').value='';$('st').textContent='';preset()};
+preset();
+</script></body></html>

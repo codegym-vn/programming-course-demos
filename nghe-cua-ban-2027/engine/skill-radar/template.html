@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine skill-radar: biểu đồ mạng nhện 8 kỹ năng, "tin tuyển dụng cần" và "tôi đang có". -->
+<style>/*BASE*/
+.top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.top select{flex:1 1 280px;min-width:0}
+.who{font-size:12.5px;color:var(--muted);margin:0 0 6px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.chart{border:1px solid var(--line);border-radius:10px;padding:4px}
+svg{display:block;width:100%;height:auto}
+svg text{font:700 15px system-ui,sans-serif;fill:var(--ink)}
+.grid{fill:none;stroke:var(--line);stroke-width:1}
+.need{fill:rgba(180,83,9,.14);stroke:var(--amber);stroke-width:2.2}
+.have{fill:rgba(29,78,216,.18);stroke:var(--blue);stroke-width:2.2}
+.leg{display:flex;gap:12px;font-size:12.5px;margin:4px 6px}
+.leg i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:4px 4px;text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.n{text-align:center;white-space:nowrap}
+td input[type=text]{width:100%;padding:3px 5px;font-size:13px}
+td input[type=number]{width:46px;padding:3px 4px;font-size:13px}
+tr.max td{background:var(--amber-s)}
+.gap{font-weight:700}
+@media (max-width:600px){.wrap{grid-template-columns:1fr}}
+@media print{.btns,.top{display:none}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="top"><select id="pick" aria-label="Chọn hồ sơ"></select></div>
+<p class="who" id="who"></p>
+<div class="wrap">
+ <div class="chart"><svg id="svg" viewBox="30 20 300 285" role="img" aria-label="Biểu đồ mạng nhện kỹ năng"></svg>
+ <div class="leg"><span><i style="background:var(--amber)"></i>Tin tuyển dụng cần</span><span><i style="background:var(--blue)"></i>Tôi đang có</span></div></div>
+ <div><table><thead><tr><th>Kỹ năng</th><th>Cần</th><th>Có</th><th>Trống</th></tr></thead><tbody id="tb"></tbody></table>
+ <div id="out" aria-live="polite"></div></div>
+</div>
+<div class="btns"><button id="copy">Sao chép bảng (dán vào tab Khoảng trống kỹ năng)</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,P=0,mine=null;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+$('foot').textContent='CodeGym (giả định) – tài liệu học tập. '+(D.foot||'');
+function blank(){var s=[];for(var i=0;i<8;i++)s.push({k:'',need:3,have:2});return{name:'Hồ sơ của tôi',who:'Gõ tên 8 kỹ năng hay gặp trong 5 tin tuyển dụng, chấm "cần" và "có" từ 0 đến 5.',skills:s,own:true}}
+var o='';D.profiles.forEach(function(p,i){o+='<option value="'+i+'">'+esc(p.name)+'</option>'});o+='<option value="-1">Nhập điểm của tôi</option>';$('pick').innerHTML=o;
+function prof(){if(P<0){if(!mine)mine=blank();return mine}return D.profiles[P]}
+function short(s){s=s||'(chưa đặt tên)';return s.length>22?s.slice(0,21)+'…':s}
+function pt(i,v,r){var a=-Math.PI/2+i*2*Math.PI/8,R=r*v/5;return[180+R*Math.cos(a),160+R*Math.sin(a)]}
+function poly(arr,key,cls){return '<polygon class="'+cls+'" points="'+arr.map(function(s,i){return pt(i,+s[key]||0,112).join(',')}).join(' ')+'"/>'}
+function chart(p){var h='',S=p.skills;
+ for(var l=1;l<=5;l++)h+='<polygon class="grid" points="'+[0,1,2,3,4,5,6,7].map(function(i){return pt(i,l,112).join(',')}).join(' ')+'"/>';
+ for(var i=0;i<8;i++){var e=pt(i,5,112);h+='<line class="grid" x1="180" y1="160" x2="'+e[0]+'" y2="'+e[1]+'"/>';
+  var t=pt(i,5,128),an=Math.abs(t[0]-180)<8?'middle':(t[0]>180?'start':'end');
+  h+='<text x="'+t[0]+'" y="'+(t[1]+4)+'" text-anchor="'+an+'" class="ax">'+(i+1)+'</text>'}
+ h+=poly(S,'need','need')+poly(S,'have','have');$('svg').innerHTML=h}
+function table(p){var S=p.skills,mx=-1,mi=[],h='';
+ S.forEach(function(s){var g=Math.max(0,(+s.need||0)-(+s.have||0));if(g>mx){mx=g}});
+ S.forEach(function(s,i){var g=Math.max(0,(+s.need||0)-(+s.have||0));var isM=g===mx&&mx>0;if(isM)mi.push(i);
+  if(p.own)h+='<tr'+(isM?' class="max"':'')+'><td><input type="text" data-i="'+i+'" data-f="k" value="'+esc(s.k)+'" placeholder="Kỹ năng '+(i+1)+'" aria-label="Tên kỹ năng '+(i+1)+'"></td><td class="n"><input type="number" min="0" max="5" data-i="'+i+'" data-f="need" value="'+s.need+'" aria-label="Cần"></td><td class="n"><input type="number" min="0" max="5" data-i="'+i+'" data-f="have" value="'+s.have+'" aria-label="Có"></td><td class="n gap">'+g+'</td></tr>';
+  else h+='<tr'+(isM?' class="max"':'')+'><td>'+(i+1)+'. '+esc(s.k)+'</td><td class="n">'+s.need+'</td><td class="n">'+s.have+'</td><td class="n gap">'+g+'</td></tr>'});
+ $('tb').innerHTML=h;
+ var msg=mx>0?'Khoảng trống lớn nhất ('+mx+' bậc): '+mi.map(function(i){return '<b>'+esc(S[i].k||('kỹ năng '+(i+1)))+'</b>'}).join(', ')+'.':'Chưa có khoảng trống: chấm lại "cần" theo tin tuyển dụng, không theo việc hiện tại.';
+ $('out').innerHTML='<div class="rev">'+msg+(p.note?'<br>'+esc(p.note):'')+'</div>';
+ if(p.own)document.querySelectorAll('#tb input').forEach(function(x){x.oninput=function(){var i=+x.getAttribute('data-i'),f=x.getAttribute('data-f');
+  var v=x.value;if(f!=='k'){v=Math.max(0,Math.min(5,parseInt(v,10)||0))}mine.skills[i][f]=v;chart(mine);
+  if(f!=='k'){var tr=x.closest('tr');tr.querySelector('.gap').textContent=Math.max(0,(+mine.skills[i].need||0)-(+mine.skills[i].have||0))}}
+  x.onchange=function(){table(mine)}})}
+function draw(){var p=prof();$('who').textContent=p.who||'';chart(p);table(p);$('st').textContent='';}
+$('pick').onchange=function(){P=+$('pick').value;draw()};
+$('rs').onclick=function(){if(P<0)mine=blank();draw()};
+$('copy').onclick=function(){var p=prof(),t='Kỹ năng\tTôi đang có (0–5)\tVị trí cần (0–5)\n';p.skills.forEach(function(s){t+=(s.k||'')+'\t'+s.have+'\t'+s.need+'\n'});
+ var done=function(){$('st').textContent='Đã sao chép'};
+ try{navigator.clipboard.writeText(t).then(done,function(){fb(t);done()})}catch(e){fb(t);done()}};
+function fb(t){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove()}
+var q=location.search.match(/vd=(\d+)/);if(q&&D.profiles[+q[1]]){P=+q[1];$('pick').value=P}
+draw();
+</script></body></html>

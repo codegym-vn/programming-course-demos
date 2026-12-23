@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="660"><title>Từng bước nối Data Studio với Google Sheets và dựng 4 ô số có so sánh</title>
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#0f766e;--blue-s:#ccfbf1;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2;--bar:#94a3b8}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#2dd4bf;--blue-s:#134e4a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d;--bar:#64748b}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:4px 9px;cursor:pointer;text-align:left}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button:disabled{opacity:.5;cursor:default}
+@media (prefers-color-scheme:dark){button.on{color:#042f2e}}
+input,select{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:4px 8px;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:10px}
+.grid.g2{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+.box{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13.5px;background:var(--soft)}
+.box h4{margin:0 0 4px;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.opts{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:4px}th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}.r{text-align:right}.up{color:var(--green);font-weight:600}.dn{color:var(--red);font-weight:600}
+.note{border-left:4px solid var(--amber);background:var(--amber-s);padding:6px 9px;border-radius:6px;font-size:13.5px;margin-top:8px}
+.good{border-left:4px solid var(--green);background:var(--green-s);padding:6px 9px;border-radius:6px;font-size:13.5px;margin-top:8px}
+.bad{border-left:4px solid var(--red);background:var(--red-s);padding:6px 9px;border-radius:6px;font-size:13.5px;margin-top:8px}
+.src{font-size:12px;color:var(--muted);margin-top:6px}
+.scroll{overflow-x:auto}
+@media (max-width:600px){.grid,.grid.g2{grid-template-columns:minmax(0,1fr)}body{font-size:14px}}
+</style></head><body>
+<p class="hint">Đi từng bước như trong Data Studio: tạo báo cáo, chọn trang để nối, kiểm kiểu trường, dựng 4 ô số. Số từ Bộ dữ liệu CodeGym, tháng 11/2026.<span class="tag">Giao diện mô phỏng</span></p>
+<div class="opts" id="st"></div><div class="box" style="background:var(--bg);min-height:430px" id="pn"></div>
+<style>.sc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.sc .box{background:var(--soft)}.sc b{font-size:22px;display:block}
+.fl td{cursor:pointer}.fl tr:hover td{background:var(--soft)}@media (max-width:600px){.sc{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
+<script>
+var D={"dt": "953,5", "dt10": "874,7", "dty": "933,6", "p10": "+9,0%", "py": "+2,1%", "p0231": "+10,4%", "lg": "376,0", "plg": "+10,4%", "lgy": "+6,9%", "lg0231": "+11,5%", "n": 356, "pn": "+11,9%", "ny": "+3,8%", "n0231": "+16,0%", "pct": "92,9", "ct": "1.026", "gap": "1.907,0"},step=0,maxs=0,sheet=null,fix=false,cmp=null;
+var ST=['1. Tạo báo cáo','2. Thêm nguồn','3. Kiểm kiểu trường','4. Dựng 4 ô số'];
+var F=[['ngay','Ngày'],['chi_nhanh','Văn bản'],['kenh','Văn bản'],['nhom_hang','Văn bản'],['doanh_thu','Văn bản'],['gia_von','Tiền tệ (VND)'],['lai_gop','Tiền tệ (VND)'],['ma_don','Văn bản']];
+function go(i){step=i;if(i>maxs)maxs=i;draw()}
+function draw(){
+ document.getElementById('st').innerHTML=ST.map(function(s,i){return '<button class="'+(i==step?'on':'')+'" data-i="'+i+'"'+(i>maxs?' disabled':'')+'>'+s+'</button>'}).join('');
+ [].forEach.call(document.querySelectorAll('#st button'),function(b){b.onclick=function(){go(+b.dataset.i)}});
+ var p=document.getElementById('pn'),h='';
+ if(step==0){h='<h4>Tạo → Báo cáo</h4><p>Chọn kiểu bố cục cho báo cáo mới:</p><div class="opts"><button id="rsp">Responsive (tự co theo màn hình)</button><button id="frd">Tự do (freeform)</button></div><div id="f0"></div>';
+  p.innerHTML=h;document.getElementById('rsp').onclick=function(){document.getElementById('f0').innerHTML='<div class="good">Đúng. Báo cáo responsive xếp thành một cột trên điện thoại. Theo trang hỗ trợ, báo cáo tự do chỉ chuyển sang responsive được khi mỗi trang có tối đa một thành phần.</div><div class="opts"><button class="on" id="n0">Bước tiếp</button></div>';document.getElementById('n0').onclick=function(){go(1)}};
+  document.getElementById('frd').onclick=function(){document.getElementById('f0').innerHTML='<div class="note">Được, nhưng bài sau sẽ khó làm bản điện thoại: muốn chuyển sang responsive thì mỗi trang chỉ được có tối đa một thành phần. Chọn Responsive.</div>'};return}
+ if(step==1){h='<h4>Thêm dữ liệu → Google Sheets → bảng tính "Báo cáo CodeGym"</h4><p>Chọn trang để nối cho các ô doanh thu, lãi gộp, số đơn:</p><div class="opts"><button data-s="bn">Bảng nguồn (mỗi dòng một đơn)</button><button data-s="cs">Chỉ số (tháng × chi nhánh, có dòng và cột Tổng)</button><button data-s="tl">Câu trả lời biểu mẫu 1</button></div><div id="f1"></div>';
+  p.innerHTML=h;[].forEach.call(p.querySelectorAll('button[data-s]'),function(b){b.onclick=function(){var s=b.dataset.s,o=document.getElementById('f1');
+   if(s=='bn')o.innerHTML='<div class="good">Đúng. Bảng nguồn có cột ngày, lọc được theo từng ngày. Thêm nguồn thứ hai là trang "Chỉ số theo tháng" (mỗi dòng một tháng của một chi nhánh) cho ô % đạt.</div><div class="opts"><button class="on" id="n1">Bước tiếp</button></div>',document.getElementById('n1').onclick=function(){go(2)};
+   else if(s=='cs')o.innerHTML='<div class="bad">Trang này có dòng Tổng và cột Tổng. Data Studio cộng tất cả các ô, ô doanh thu tháng ra '+D.gap+' triệu, gấp đôi số thật. Chỉ nối trang dạng dài, không có dòng tổng.</div>';
+   else o.innerHTML='<div class="note">Trang câu trả lời chỉ có số cuối ngày của chi nhánh, chưa gộp với đơn online và chưa có lãi gộp. Nối trang đã gộp: Bảng nguồn.</div>'}});return}
+ if(step==2){h='<h4>Nguồn "Bảng nguồn": các trường và kiểu</h4><p>Một trường đang bị nhận sai kiểu. Bấm vào trường đó.</p><table class="fl"><tr><th>Trường</th><th>Kiểu</th><th>Tổng hợp mặc định</th></tr>';
+  F.forEach(function(f,i){var t=(fix&&f[0]=='doanh_thu')?'Tiền tệ (VND)':f[1];h+='<tr data-i="'+i+'"><td><code>'+f[0]+'</code></td><td>'+t+'</td><td>'+(/Tiền/.test(t)?'Sum':(f[0]=='ma_don'?'Count':'Không'))+'</td></tr>'});
+  p.innerHTML=h+'</table><div id="f2"></div>';
+  if(fix){document.getElementById('f2').innerHTML='<div class="good">doanh_thu giờ là Tiền tệ (VND), tổng hợp Sum.</div><div class="opts"><button class="on" id="n2">Bước tiếp</button></div>';document.getElementById('n2').onclick=function(){go(3)}}
+  [].forEach.call(p.querySelectorAll('tr[data-i]'),function(r){r.onclick=function(){var f=F[+r.dataset.i],o=document.getElementById('f2');if(fix)return;
+   if(f[0]=='doanh_thu')o.innerHTML='<div class="bad">Đúng là trường này. Tiền mà kiểu Văn bản thì ô số chỉ đếm được, không cộng được. Nguyên nhân thường là bảng nguồn còn ô kiểu "840.000 đ". Sửa tận gốc ở bảng nguồn rồi làm mới trường.</div><div class="opts"><button class="on" id="fx">Đã sửa bảng nguồn, làm mới trường</button></div>',document.getElementById('fx').onclick=function(){fix=true;draw()};
+   else if(f[0]=='chi_nhanh'||f[0]=='kenh'||f[0]=='nhom_hang'||f[0]=='ma_don')o.innerHTML='<div class="note"><code>'+f[0]+'</code> là chữ, kiểu Văn bản là đúng'+(f[0]=='ma_don'?'; số đơn sẽ đếm bằng Count':'')+'. Tìm trường khác.</div>';
+   else o.innerHTML='<div class="note"><code>'+f[0]+'</code> đang đúng kiểu. Tìm trường khác.</div>'}});return}
+ var C={p10:['Tuỳ chỉnh 01–31/10/2026',D.p10,D.plg,D.pn,'so với tháng 10/2026'],p0231:['Kỳ liền trước (30 ngày 02–31/10)',D.p0231,D.lg0231,D.n0231,'so với 02–31/10/2026'],py:['Năm trước (11/2025)',D.py,D.lgy,D.ny,'so với tháng 11/2025']};
+ h='<h4>Ô điểm số, khoảng ngày 01–30/11/2026</h4><p>Chọn kỳ so sánh cho ba ô doanh thu, lãi gộp, số đơn:</p><div class="opts">'+Object.keys(C).map(function(k){return '<button data-c="'+k+'" class="'+(cmp==k?'on':'')+'">'+C[k][0]+'</button>'}).join('')+'</div>';
+ var c=cmp?C[cmp]:null,a=function(v){return c?'<span class="'+(v[0]=='+'?'up':'dn')+'">'+(v[0]=='+'?'▲ ':'▼ ')+v+'</span><br><small>'+c[4]+'</small>':'<small>chưa chọn kỳ so sánh</small>'};
+ h+='<div class="sc"><div class="box"><h4>Doanh thu</h4><b>'+D.dt+' Tr</b>'+a(c?c[1]:'')+'</div><div class="box"><h4>% đạt chỉ tiêu</h4><b>'+D.pct+'%</b><small>của '+D.ct+' Tr (dạng tiến độ)</small></div><div class="box"><h4>Lãi gộp</h4><b>'+D.lg+' Tr</b>'+a(c?c[2]:'')+'</div><div class="box"><h4>Số đơn</h4><b>'+D.n+'</b>'+a(c?c[3]:'')+'</div></div><div id="f3"></div>';
+ p.innerHTML=h;[].forEach.call(p.querySelectorAll('button[data-c]'),function(b){b.onclick=function(){cmp=b.dataset.c;draw()}});
+ var o=document.getElementById('f3');
+ if(cmp=='p10')o.innerHTML='<div class="good">Đúng ý anh Phong: so với trọn tháng 10 (doanh thu '+D.dt10+' triệu). Nhãn ghi rõ kỳ so sánh. Ô % đạt dùng kiểu so sánh Chỉ số (Metric) với chi_tieu và bật hiện dạng tiến độ.</div>';
+ else if(cmp=='p0231')o.innerHTML='<div class="note">"Kỳ liền trước" của khoảng 30 ngày là 30 ngày ngay trước đó (02–31/10), thiếu ngày 01/10. Doanh thu ra '+D.p0231+' thay vì '+D.p10+'. Chọn kỳ so sánh tuỳ chỉnh đúng tháng.</div>';
+ else if(cmp=='py')o.innerHTML='<div class="note">So cùng kỳ năm trước cũng hợp lý (tháng 11/2025: '+D.dty+' triệu), miễn là nhãn ghi đúng "so với tháng 11/2025" và cả hàng ô số dùng cùng một kiểu.</div>'}
+draw();
+</script>
+</body></html>

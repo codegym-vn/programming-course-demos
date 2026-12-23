@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="700">
+<title>Bảng theo dõi việc lộn xộn: tìm và sửa lỗi để máy đọc được</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#d5d9e0;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --sel:#fef3c7; --green-fill:#d9f2e0; --head:#f1f3f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2f3542;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3b1414; --sel:#3a2e0b; --green-fill:#173a24; --head:#222834;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+  .meter{display:flex;gap:3px;flex:1;min-width:140px}
+  .meter span{flex:1;height:8px;border-radius:4px;background:var(--line)}
+  .meter span.on{background:var(--ok)}
+  .cnt{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+  .sheet{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;font-size:13px;min-width:640px;width:100%;table-layout:fixed}
+  th.c,td.r{background:var(--head);color:var(--muted);font-weight:600;font-size:12px;text-align:center;width:30px}
+  th.c{height:22px}
+  td{border:1px solid var(--line);padding:4px 6px;cursor:pointer;vertical-align:middle;overflow-wrap:break-word}
+  td.em{overflow-wrap:anywhere}
+  td.r{cursor:default}
+  td.hd{font-weight:700}
+  td.big{font-weight:700;text-align:left;font-size:14px}
+  td.dt{text-align:right}
+  td.green{background:var(--green-fill)}
+  td.sel{outline:3px solid var(--accent);outline-offset:-3px;background:var(--sel)}
+  td.fixed{box-shadow:inset 0 0 0 2px var(--ok)}
+  td:hover:not(.r){outline:2px solid var(--accent-soft);outline-offset:-2px}
+  .panel{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:150px;font-size:14px}
+  .panel .t{font-weight:700;margin:0 0 4px}
+  .panel .t.bad{color:var(--bad)} .panel .t.ok{color:var(--ok)}
+  .panel p{margin:3px 0}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:5px 12px;min-height:36px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .btn:disabled{opacity:.45;cursor:default}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;background:var(--accent-soft);border-radius:4px;padding:0 3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm vào ô bạn nghi là kịch bản sẽ đọc sai. Bảng có <b>8 lỗi</b>. Tìm được lỗi thì bấm <b>Sửa ô này</b>. <span class="tag">Giao diện mô phỏng, dữ liệu giả lập</span></p>
+  <div class="top"><span class="cnt" id="cnt"></span><div class="meter" id="meter" aria-hidden="true"></div>
+    <button class="btn" id="all">Sửa hết</button><button class="btn" id="reset">Làm lại</button></div>
+  <div class="sheet"><table id="tb" aria-label="Bảng theo dõi việc"></table></div>
+  <div class="panel" id="panel" aria-live="polite"></div>
+</div>
+<script>
+// Bảng theo dõi việc "để người đọc" của một phòng giả lập (công ty Sao Mai). Khoá B04, bài 1.2.
+const E = {
+  title:{t:'Dòng tên bảng nằm ở dòng 1', read:'Kịch bản coi dòng 1 là dòng tiêu đề, nên đi tìm cột "Việc" trong dòng này và dừng với lỗi <code>Không thấy cột "Việc"</code>.', fix:'Xoá dòng tên bảng. Tên bảng đặt ở tên tệp và tên trang tính; dòng 1 chỉ chứa tên cột.'},
+  head:{t:'Tên cột khác tên kịch bản tìm', read:'Kịch bản tìm cột "Hạn", nhưng bảng ghi "Hạn chót", nên báo lỗi <code>Không thấy cột "Hạn"</code>.', fix:'Đổi lại thành "Hạn", giữ đúng tên cột đã thống nhất và không đổi nữa.'},
+  two:{t:'Hai việc trong một ô', read:'Kịch bản coi "Gửi danh sách khám sức khoẻ + đặt xe" là một việc, một hạn. Việc đặt xe không có hạn riêng, không ai được nhắc riêng.', fix:'Tách thành hai dòng: "Gửi danh sách khám sức khoẻ" và "Đặt xe đưa đón khám sức khoẻ", mỗi dòng có hạn riêng.'},
+  dot:{t:'Ngày viết bằng dấu chấm thành chữ', read:'"12.12.2026" không phải ngày mà là chữ (để ý: ô căn trái). Kịch bản không tính được số ngày còn lại nên lặng lẽ bỏ qua dòng này.', fix:'Gõ lại 12/12/2026 trên bảng đã đặt ngôn ngữ Việt Nam. Ngày thật căn sang phải ô.'},
+  merge:{t:'Ô Email bị gộp hai dòng', read:'Ô gộp chỉ giữ giá trị ở ô trên. Với kịch bản, dòng "In hợp đồng thử việc" có ô Email trống, nên không ai được nhắc việc này.', fix:'Bỏ gộp ô (Định dạng → Gộp ô → Huỷ gộp), chép email xuống đủ cả hai dòng.'},
+  tet:{t:'Ô Hạn là chữ "trước Tết"', read:'"trước Tết" là chữ, máy không biết là ngày nào. Dòng này bị bỏ qua mà không báo lỗi.', fix:'Ghi ngày cụ thể, ví dụ 05/02/2027. Nếu cần ghi chú "có thể lùi", đưa sang cột Ghi chú.'},
+  mail2:{t:'Hai email trong một ô', read:'Lệnh gửi thư coi chuỗi có dấu phẩy là nhiều người nhận: cả hai cùng nhận thư nhắc việc đặt phòng tiệc, dù chỉ anh Bảo phụ trách; mỗi thư còn tính hai người nhận vào hạn mức gửi.', fix:'Mỗi ô một địa chỉ. Chọn một người phụ trách chính; người cần biết thêm thì ghi ở cột Ghi chú hoặc nhờ AI thêm CC sau (Module 2).'},
+  color:{t:'Tô xanh thay cho ghi trạng thái', read:'Máy không nhìn thấy màu. Ô Trạng thái trống, nên kịch bản coi việc "Mua quà Tết cho đối tác" là chưa xong và vẫn gửi thư nhắc.', fix:'Ghi "Xong" vào ô Trạng thái. Màu chỉ để người nhìn, có thể giữ hoặc bỏ.'},
+};
+const KEYS = Object.keys(E);
+let fixed = new Set(), sel = null;
+const $ = id => document.getElementById(id);
+KEYS.forEach(() => $('meter').appendChild(document.createElement('span')));
+// Mỗi ô: [nội dung, khoá lỗi (hoặc ''), lớp CSS, thuộc tính thêm]
+function rows(){
+  const R = [];
+  if (!fixed.has('title')) R.push([['BẢNG THEO DÕI VIỆC THÁNG 12 – PHÒNG HC-NS','title','big',{colspan:7}]]);
+  R.push([['Việc','','hd'],['Người phụ trách','','hd'],['Email','','hd'],[fixed.has('head')?'Hạn':'Hạn chót','head','hd'],['Trạng thái','','hd'],['Đã nhắc','','hd'],['Ghi chú','','hd']]);
+  R.push([['Nộp bảng chấm công tháng 12'],['Lê Thu Trang'],['trang.le@saomai.example'],['15/12/2026','','dt'],['Đang làm'],[''],['']]);
+  if (fixed.has('two')){
+    R.push([['Gửi danh sách khám sức khoẻ','two'],['Phạm Văn Hùng'],['hung.pham@saomai.example'],dotCell(),['Chưa làm'],[''],['']]);
+    R.push([['Đặt xe đưa đón khám sức khoẻ','two'],['Phạm Văn Hùng'],['hung.pham@saomai.example'],['16/12/2026','','dt'],['Chưa làm'],[''],['']]);
+  } else {
+    R.push([['Gửi danh sách khám sức khoẻ + đặt xe','two'],['Phạm Văn Hùng'],['hung.pham@saomai.example'],dotCell(),['Chưa làm'],[''],['']]);
+  }
+  if (fixed.has('merge')){
+    R.push([['Cập nhật hồ sơ nhân viên mới'],['Đỗ Thị Hạnh'],['hanh.do@saomai.example','merge'],['17/12/2026','','dt'],['Đang làm'],[''],['']]);
+    R.push([['In hợp đồng thử việc'],['Đỗ Thị Hạnh'],['hanh.do@saomai.example','merge'],tetCell(),['Chưa làm'],[''],['']]);
+  } else {
+    R.push([['Cập nhật hồ sơ nhân viên mới'],['Đỗ Thị Hạnh'],['hanh.do@saomai.example','merge','',{rowspan:2}],['17/12/2026','','dt'],['Đang làm'],[''],['']]);
+    R.push([['In hợp đồng thử việc'],['Đỗ Thị Hạnh'],tetCell(),['Chưa làm'],[''],['']]);
+  }
+  R.push([['Đặt phòng tiệc cuối năm'],['Trần Quốc Bảo'],[fixed.has('mail2')?'bao.tran@saomai.example':'bao.tran@saomai.example, maianh.vu@saomai.example','mail2'],['22/12/2026','','dt'],['Chưa làm'],[''],[fixed.has('mail2')?'Mai Anh hỗ trợ':'']]);
+  const g = fixed.has('color') ? '' : 'green';
+  R.push([['Mua quà Tết cho đối tác','',g],['Vũ Mai Anh','',g],['maianh.vu@saomai.example','',g],['14/12/2026','','dt '+g],[fixed.has('color')?'Xong':'','color',g],['','',g],['','',g]]);
+  return R;
+}
+function dotCell(){ return fixed.has('dot') ? ['12/12/2026','dot','dt'] : ['12.12.2026','dot','']; }
+function tetCell(){ return fixed.has('tet') ? ['05/02/2027','tet','dt'] : ['trước Tết','tet','']; }
+function render(){
+  const tb = $('tb');
+  let h = '<colgroup><col style="width:4%"><col style="width:21%"><col style="width:14%"><col style="width:25%"><col style="width:12%"><col style="width:11%"><col style="width:7%"><col style="width:6%"></colgroup><tr><th class="c"></th>' + 'ABCDEFG'.split('').map(c => `<th class="c">${c}</th>`).join('') + '</tr>';
+  rows().forEach((r,i) => {
+    h += `<tr><td class="r">${i+1}</td>`;
+    r.forEach(([v,k='',cls='',at={}], j) => {
+      const id = `${i}-${j}`;
+      const c = [cls, /@/.test(v)?'em':'', sel===id?'sel':'', k && fixed.has(k)?'fixed':''].join(' ');
+      const a = Object.entries(at).map(([x,y]) => `${x}="${y}"`).join(' ');
+      h += `<td class="${c}" ${a} data-k="${k}" data-id="${id}" tabindex="0">${v}</td>`;
+    });
+    h += '</tr>';
+  });
+  tb.innerHTML = h;
+  tb.querySelectorAll('td:not(.r)').forEach(td => {
+    td.onclick = () => pick(td.dataset.id, td.dataset.k);
+    td.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(td.dataset.id, td.dataset.k); } };
+  });
+  $('cnt').textContent = `Đã sửa ${fixed.size}/${KEYS.length} lỗi`;
+  [...$('meter').children].forEach((s,i) => s.classList.toggle('on', i < fixed.size));
+}
+let found = new Set();
+function pick(id, k){
+  sel = id;
+  const p = $('panel');
+  if (k && E[k]){
+    const e = E[k];
+    if (fixed.has(k)){
+      p.innerHTML = `<p class="t ok">Đã sửa: ${e.t}</p><p>${e.fix}</p>`;
+    } else {
+      found.add(k);
+      p.innerHTML = `<p class="t bad">Lỗi: ${e.t}</p><p><b>Máy đọc thế nào:</b> ${e.read}</p><p><b>Cách sửa:</b> ${e.fix}</p><div class="btns"><button class="btn primary" id="fx">Sửa ô này</button></div>`;
+      $('fx').onclick = () => { fixed.add(k); sel = null; render(); done(k); };
+    }
+  } else {
+    p.innerHTML = `<p class="t ok">Ô này máy đọc được.</p><p>Không có vấn đề ở ô này. Thử tìm ô khác: dòng tiêu đề, cột Hạn, cột Email, cột Trạng thái.</p>`;
+  }
+  render();
+}
+function done(k){
+  const left = KEYS.length - fixed.size;
+  $('panel').innerHTML = `<p class="t ok">Đã sửa: ${E[k].t}</p><p>${E[k].fix}</p><p>${left ? `Còn ${left} lỗi nữa.` : '<b>Xong cả 8 lỗi.</b> Bảng giờ đúng sáu quy tắc: một dòng tiêu đề ở dòng 1, tên cột cố định, một dòng một việc, không gộp ô, ô Hạn là ngày thật, mỗi ô Email một địa chỉ, và trạng thái ghi bằng chữ.'}</p>`;
+}
+function intro(){ $('panel').innerHTML = '<p class="t">Gợi ý</p><p>Hãy đọc bảng như một kịch bản: dòng 1 phải là tên cột, mỗi dòng là một việc, ô Hạn phải là ngày, mỗi ô Email một địa chỉ. Máy không thấy màu.</p>'; }
+$('reset').onclick = () => { fixed = new Set(); found = new Set(); sel = null; render(); intro(); };
+$('all').onclick = () => { KEYS.forEach(k => fixed.add(k)); sel = null; render(); done(KEYS[KEYS.length-1]); };
+const q = new URLSearchParams(location.search);
+if (q.has('sua')) KEYS.slice(0, parseInt(q.get('sua'),10) || KEYS.length).forEach(k => fixed.add(k));
+render(); intro();
+if (q.has('chon')) { const td = document.querySelector(`td[data-k="${q.get('chon')}"]`); if (td) pick(td.dataset.id, td.dataset.k); }
+</script>
+</body>
+</html>

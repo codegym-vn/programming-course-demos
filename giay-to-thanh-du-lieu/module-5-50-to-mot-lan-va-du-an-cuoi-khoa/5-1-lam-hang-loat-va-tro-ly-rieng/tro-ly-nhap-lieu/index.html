@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Dựng trợ lý Nhập liệu của tôi: chọn loại giấy và dòng hướng dẫn, xem bảng trả về</title>
+<link rel="stylesheet" href="../../../engine/base.css">
+<style>
+.chat{display:flex;flex-direction:column;gap:8px}
+.msg{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card)}
+.msg.u{background:var(--accent-soft);border-color:var(--accent);align-self:flex-end;max-width:92%}
+.who{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}
+.tbox{max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table.t tr.bad td{background:var(--bad-soft)}
+table.t td.dif{background:var(--mark)} table.t td.err{background:var(--bad-soft);color:var(--bad);font-weight:700}
+table.t td.fix{background:var(--ok-soft)}
+.res{margin-top:6px;font-size:14px}
+.res li{margin:2px 0}
+mark.e{background:var(--bad-soft);color:var(--bad);border-radius:3px;padding:0 2px}
+mark.f{background:var(--ok-soft);color:var(--ok);border-radius:3px;padding:0 2px}
+mark.hl{outline:2px solid var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><p class="lead">Chọn loại giấy và bật, tắt từng dòng hướng dẫn. Bảng bên phải là bảng minh hoạ trợ lý trả về.</p><span class="sim">Giao diện mô phỏng</span></div>
+
+<div class="grid2"><div class="card">
+<label class="note">Loại giấy gửi cho trợ lý: <select id="lg" style="font:inherit"></select></label>
+<div class="note" style="margin-top:6px">Dòng hướng dẫn của "Nhập liệu của tôi" (bật, tắt từng dòng):</div><div id="ln"></div>
+<pre class="box" id="pr" style="max-height:170px;overflow:auto"></pre></div>
+<div><div class="msg"><div class="who">Trợ lý trả về (bảng minh hoạ)</div><div class="scroll"><table class="t" id="tb"></table></div><div class="note" id="ft" style="margin-top:6px"></div></div>
+<div class="card res" id="cm" style="margin-top:8px"></div></div></div>
+</div>
+
+<script>const LN=[["to", "Luôn có cột Tờ số khi tôi gửi nhiều hơn một tờ."], ["so", "Số viết liền, không dấu chấm, không chữ \"đ\". Ngày dd/mm/yyyy."], ["doan", "Ô không chắc ghi [?] kèm cách bạn đọc được. Không đoán, không sửa cho hợp lý."], ["kiem", "Kiểm cuối: số tờ, số dòng; cộng cột tiền so với dòng Cộng; liệt kê ô [?]."]],L={"Phiếu thu/chi": {"cols": ["Loại", "Số phiếu", "Ngày", "Người nộp/nhận", "Số tiền", "Bằng chữ (nguyên văn)", "Số và chữ khớp?"], "rows": [["07a", ["Phiếu Thu", "PT-031", "18/11/2026", "Đặng Minh Châu", {"m": 1800000}, "Một triệu tám trăm nghìn đồng", "Có"]], ["07b", ["Phiếu Chi", "PC-027", "25/11/2026", "Lê Văn Thái", {"m": 245000}, ["Hai trăm năm mươi bốn nghìn đồng", "Hai trăm bốn mươi lăm nghìn đồng"], ["[?] KHÔNG: chữ ghi 254000", "Có"]]]], "kiem": "Tờ 07a, 07b: mỗi tờ 1 dòng. Ô [?]: tờ 07b, số và chữ không khớp.", "kiem_off": "Tờ 07a, 07b: mỗi tờ 1 dòng. Không có ô [?]."}, "Đơn hàng": {"cols": ["Dòng", "Chữ viết trên đơn", "Số lượng", "Mã hàng", "Mức chắc chắn"], "rows": [["10", ["7", "vở 200tr", "3", "VPP-007", ["không chắc", "chắc"]]], ["10", ["8", "bút xoá kéo", "2", ["KHÔNG KHỚP DANH MỤC", "VPP-016"], ["–", "chắc"]]]], "kiem": "Tờ 10: đang xem dòng 7–8. Dòng 8 không khớp danh mục; dòng 7 không chắc.", "kiem_off": "Tờ 10: đang xem dòng 7–8. Mọi dòng đã ghép mã."}, "Chấm công": {"cols": ["Họ và tên", "1", "2", "3", "4", "5", "6", "7"], "rows": [["11", ["Kiều Văn Tuấn", "CN", "x", ["[?] ½ hoặc x", "x"], "", "", "x", "x"]]], "kiem": "Tờ 11: đang xem ngày 1–7 của Kiều Văn Tuấn. Ô [?]: ngày 3.", "kiem_off": "Tờ 11: đang xem ngày 1–7 của Kiều Văn Tuấn. Không có ô [?]."}, "Bảng điểm": {"cols": ["STT", "Họ và tên", "Điểm"], "rows": [["14", ["19", "Thân Văn Nghĩa", "6,5"]], ["14", ["20", "Tiêu Thị Nhàn", ["[?] 7 hoặc 1", "1"]]], ["14", ["21", "Từ Văn Phong", "8"]]], "kiem": "Tờ 14: đang xem STT 19–21. Ô [?]: STT 20.", "kiem_off": "Tờ 14: đang xem STT 19–21. Không có ô [?]."}};
+const on={to:1,so:1,doan:1,kiem:1};const lg=document.getElementById('lg');
+Object.keys(L).forEach(k=>lg.add(new Option(k,k)));
+document.getElementById('ln').innerHTML=LN.map(x=>'<label style="display:block;font-size:13.5px;margin:3px 0"><input type="checkbox" data-k="'+x[0]+'" checked> '+x[1]+'</label>').join('');
+const money=n=>on.so?String(n):n.toLocaleString('vi-VN')+' đ';
+function cell(v){if(Array.isArray(v)){const s=on.doan?v[0]:v[1];const q=String(s).startsWith('[?]');return '<td'+(q?' style="background:var(--mark)"':(!on.doan?' class="err"':''))+'>'+s+'</td>'}
+if(v&&v.m!==undefined)return '<td class="n">'+money(v.m)+'</td>';return '<td>'+v+'</td>'}
+function draw(){const d=L[lg.value];let h='<tr>'+(on.to?'<th>Tờ số</th>':'')+d.cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
+d.rows.forEach(r=>{h+='<tr>'+(on.to?'<td>'+r[0]+'</td>':'')+r[1].map(cell).join('')+'</tr>'});tb.innerHTML=h;
+ft.textContent=on.kiem?(on.doan?d.kiem:d.kiem_off):'';
+pr.textContent='Bạn là trợ lý "Nhập liệu của tôi"…\nLoại giấy: '+lg.value+'\n'+LN.filter(x=>on[x[0]]).map(x=>'- '+x[1]).join('\n');
+const m=[];if(!on.doan)m.push('<span class="bad">Tắt "Không đoán":</span> ô [?] thành một con số hoặc một chữ đoán, trông chắc chắn như mọi ô khác (tô đỏ). Bạn không còn biết chỗ nào phải soát.');
+if(!on.to)m.push('<span class="warn">Tắt cột Tờ số:</span> khi một số lệch, bạn không biết mở tờ nào để soát.');
+if(!on.so)m.push('<span class="warn">Tắt "Số viết liền":</span> số có dấu chấm và chữ đ, dán vào bảng tính dễ thành chữ, hàm SUM bỏ qua.');
+if(!on.kiem)m.push('<span class="warn">Tắt Kiểm cuối:</span> không còn dòng đếm và liệt kê ô [?] dưới bảng.');
+cm.innerHTML=m.length?m.join('<br>'):'<span class="ok">Đủ 4 dòng.</span> Thử tắt dòng "Không đoán" để xem ô [?] biến thành gì.'}
+document.querySelectorAll('#ln input').forEach(i=>i.onchange=()=>{on[i.dataset.k]=i.checked?1:0;draw()});lg.onchange=draw;draw();</script>
+</body>
+</html>

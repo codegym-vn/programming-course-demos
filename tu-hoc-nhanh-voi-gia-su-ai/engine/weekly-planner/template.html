@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Tự học bất cứ kỹ năng nào nhanh gấp đôi với gia sư AI – CodeGym. Engine weekly-planner: xếp kỹ năng con vào 4 tuần, mỗi ngày 30 phút chia 4 bước. Tình huống giả định. -->
+<style>/*BASE*/
+.lay{display:grid;grid-template-columns:230px 1fr;gap:10px}
+@media (max-width:620px){.lay{grid-template-columns:1fr}.days{grid-template-columns:repeat(4,1fr)}}
+.sk{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;margin-bottom:4px;font-size:13px}
+.sk span{flex:1}.sk select{width:auto;padding:2px 4px;font-size:12.5px}
+.wk{border:1px solid var(--line);border-radius:10px;padding:6px 8px;margin-bottom:6px}
+.wk h4{margin:0 0 4px;font-size:13.5px}.wk h4 small{font-weight:400;color:var(--muted)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.d{border:1px solid var(--line);border-radius:7px;padding:3px 5px;font-size:11.5px;line-height:1.25;min-height:44px;cursor:pointer;background:var(--bg);color:var(--ink);text-align:left}
+.d b{display:block;font-size:11px;color:var(--muted)}
+.d.sel{outline:3px solid var(--blue);outline-offset:-1px}
+.d.rv{background:var(--amber-s)}.d.bk{background:var(--soft)}.d.ms{background:var(--green-s)}
+.det{font-size:13.5px}.det ol{margin:4px 0 0;padding-left:20px}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<div class="lay"><div><div class="small"><b>Kỹ năng con</b> <span class="muted">(chọn tuần)</span></div><div id="sks"></div></div>
+<div><div id="wks"></div></div></div>
+<div class="card det" id="det" aria-live="polite"></div>
+<div id="warn"></div>
+<div class="btns"><button class="on" id="cp">Sao chép kế hoạch</button><button id="rs">Về gợi ý</button></div><div id="msg"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,T=0,S=[],SEL=1;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';$('foot').textContent=D.foot||'';
+var WK=D.weeks||['Tuần 1: nền','Tuần 2: dự án nhỏ','Tuần 3: luyện sâu','Tuần 4: nhiệm vụ đích'];
+var STEPS=D.steps||['Nhớ lại 5 phút: tự kiểm tra bài hôm trước','Học ý mới 10 phút với gia sư','Luyện 12 phút','Nhật ký 3 phút: học gì, vướng gì, mai làm gì'];
+function reset(){S=D.plans.map(function(p){return p.skills.map(function(s){return s.week})})}
+function special(d){if(d==1)return['ms','Kiểm tra đầu vào, lập kế hoạch'];if(d==10)return['ms','Đo giữa chặng'];if(d==30)return['ms','Đo ngày 30: làm lại nhiệm vụ đích'];
+ if(d==29)return['bk','Dự phòng'];if(d%7==6)return['rv','Ôn cả tuần'];if(d%7==0)return['bk','Dự phòng hoặc nghỉ'];return null}
+function wkOf(d){return d<=7?1:d<=14?2:d<=21?3:4}
+function build(){var p=D.plans[T],s=S[T],days={};
+ for(var w=1;w<=4;w++){var ds=[];for(var d=1;d<=30;d++)if(wkOf(d)==w&&!special(d))ds.push(d);
+  var sk=p.skills.map(function(x,i){return i}).filter(function(i){return s[i]==w});
+  if(!sk.length){ds.forEach(function(d){days[d]={c:'',t:w==4?'Luyện nhiệm vụ đích trọn vẹn':'Luyện tự do'}});continue}
+  var per=Math.floor(ds.length/sk.length),extra=ds.length%sk.length,k=0;
+  sk.forEach(function(i,j){var n=Math.max(1,per+(j<extra?1:0));for(var q=0;q<n&&k<ds.length;q++){days[ds[k++]]={c:'',t:p.skills[i].name,i:i}}})}
+ for(var d=1;d<=30;d++){var sp=special(d);if(sp)days[d]={c:sp[0],t:sp[1]}}
+ return days}
+function tabs(){$('tabs').innerHTML=D.plans.length<2?'':D.plans.map(function(p,i){return '<button data-i="'+i+'" class="'+(i==T?'on':'')+'">'+esc(p.name)+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){T=+b.getAttribute('data-i');SEL=1;tabs();draw()}})}
+function draw(){var p=D.plans[T],s=S[T];
+ $('sks').innerHTML=p.skills.map(function(x,i){return '<div class="sk"><span>'+esc(x.name)+'</span><select data-i="'+i+'" aria-label="Tuần học: '+esc(x.name)+'">'+[1,2,3,4].map(function(w){return '<option value="'+w+'"'+(s[i]==w?' selected':'')+'>Tuần '+w+'</option>'}).join('')+'</select></div>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#sks select'),function(e){e.onchange=function(){s[+e.getAttribute('data-i')]=+e.value;draw()}});
+ var days=build(),h='';
+ for(var w=1;w<=4;w++){h+='<div class="wk"><h4>'+esc(WK[w-1])+'</h4><div class="days">';
+  for(var d=1;d<=30;d++)if(wkOf(d)==w){var x=days[d];h+='<button class="d '+x.c+(d==SEL?' sel':'')+'" data-d="'+d+'"><b>Ngày '+d+'</b>'+esc(x.t)+'</button>'}
+  h+='</div></div>'}
+ $('wks').innerHTML=h;Array.prototype.forEach.call(document.querySelectorAll('.d'),function(b){b.onclick=function(){SEL=+b.getAttribute('data-d');draw()}});
+ var x=days[SEL];$('det').innerHTML='<b>Ngày '+SEL+': '+esc(x.t)+'</b>'+(x.c?'':'<ol>'+STEPS.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ol>')+(x.c=='rv'?'<div class="small">Gia sư ra câu hỏi trộn mọi kỹ năng con trong tuần; ghi điểm vào Bảng theo dõi 30 ngày.</div>':'')+(x.c=='bk'?'<div class="small">Bù buổi đã lỡ trong tuần. Không lỡ buổi nào thì nghỉ.</div>':'');
+ var W=[],cnt=[0,0,0,0,0];s.forEach(function(w){cnt[w]++});for(w=1;w<=4;w++)if(cnt[w]>5)W.push('Tuần '+w+' có '+cnt[w]+' kỹ năng con: quá nhiều cho 5 buổi học.');
+ p.skills.forEach(function(x,i){(x.dep||[]).forEach(function(dn){var j=p.skills.map(function(y){return y.id}).indexOf(dn);if(j>=0&&s[j]>s[i])W.push('"'+x.name+'" đang học trước "'+p.skills[j].name+'" mà nó cần.')})});
+ if(cnt[4]>2)W.push('Tuần 4 nên dành chủ yếu cho luyện nhiệm vụ đích trọn vẹn.');
+ $('warn').innerHTML=W.length?'<div class="warn">'+W.map(esc).join('<br>')+'</div>':'<div class="rev">Kế hoạch cân đối: có ngày ôn, ngày dự phòng, ngày đo giữa chặng và ngày 30.</div>'}
+function text(){var p=D.plans[T],days=build(),t='Kế hoạch 30 ngày: '+p.name+'\nNhiệm vụ đích: '+p.task+'\nMỗi buổi 30 phút: '+STEPS.join(' | ')+'\n';
+ for(var d=1;d<=30;d++)t+='Ngày '+d+'\t'+WK[wkOf(d)-1]+'\t'+days[d].t+'\n';return t}
+$('cp').onclick=function(){var s=text();function ok(){$('msg').innerHTML='<div class="rev">Đã sao chép. Dán vào Bảng theo dõi 30 ngày hoặc gửi cho gia sư để góp ý.</div>'}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(ok,fb);else fb();
+ function fb(){$('msg').innerHTML='<div class="warn">Trình duyệt không cho sao chép tự động. Chọn và chép:</div><pre class="out">'+esc(s)+'</pre>'}};
+$('rs').onclick=function(){reset();draw();$('msg').innerHTML=''};
+reset();tabs();draw();
+</script></body></html>

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>So sánh câu lệnh giải giúp và câu lệnh gợi ý từng bước</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --kid:#fef3c7; --bot:#ffffff;
+    --ok:#15803d; --ok-soft:#dcfce7; --mark:#fff1b8; --mark-bar:#e0a800; --bad:#b91c1c; --bad-soft:#fee2e2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --kid:#3a2e0b; --bot:#1b1f27;
+      --ok:#4ade80; --ok-soft:#12301d; --mark:#4a3d0e; --mark-bar:#e0b400; --bad:#f87171; --bad-soft:#3a1414;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .cols{display:grid;gap:10px}
+  .cols.two{grid-template-columns:1fr 1fr}
+  .cols>*{min-width:0}
+  .col{background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;height:400px}
+  .head{padding:7px 10px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+  .dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+  .dot.a{background:var(--bad-soft);color:var(--bad)} .dot.b{background:var(--ok-soft);color:var(--ok)} .dot.n{background:var(--accent-soft);color:var(--accent)}
+  .msgs{flex:1;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:8px}
+  .msg{padding:8px 10px;border-radius:12px;white-space:pre-wrap;font-size:14px;line-height:1.5;border:1px solid var(--line);max-width:92%}
+  .msg.me{background:var(--me);align-self:flex-end;border-color:transparent}
+  .msg.kid{background:var(--kid);align-self:flex-end;border-color:transparent}
+  .msg.ai{background:var(--bot);align-self:flex-start}
+  .who{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}
+  .wait{color:var(--muted);font-size:14px;margin:0}
+  mark{background:transparent;color:inherit}
+  .hl mark{background:var(--mark);border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+  .bar{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;min-height:56px}
+  .note ul{margin:4px 0 0;padding-left:20px}
+  .note p{margin:0}
+  @media (max-width:640px){
+    .cols.two{grid-template-columns:1fr}
+    .col{height:auto;min-height:200px}
+    .msgs{max-height:340px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Cùng đề bài của bé Bin, hai câu lệnh khác nhau. Bấm <b>Gửi cho cả hai</b>, so hai cuộc trò chuyện, rồi bấm <b>Tô chỗ quan trọng</b>. <span class="tag">Giao diện mô phỏng, câu trả lời là ví dụ</span></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="cols" id="cols"></div>
+  <div class="bar">
+    <button class="btn" id="send">Gửi cho cả hai</button>
+    <button class="btn sec" id="hl" disabled>Tô chỗ quan trọng</button>
+    <button class="btn sec" id="reset">Làm lại</button>
+  </div>
+  <div class="note" id="note" aria-live="polite"></div>
+</div>
+<script>
+// Dữ liệu ví dụ (nhân vật giả lập). who: me = phụ huynh, kid = con, ai = trợ giảng AI. ==...== là chỗ tô.
+const CASES = [
+ {
+  "tab": "Bài của bé Bin",
+  "hint": "Cùng một đề bài, hai câu lệnh khác nhau. Bấm Gửi cho cả hai.",
+  "after": "Bên nào Bin tự nghĩ? Bấm Tô chỗ quan trọng để xem câu lệnh gợi ý từng bước làm được gì.",
+  "cols": [
+   {
+    "title": "Câu lệnh \"giải giúp\"",
+    "dot": "a",
+    "badge": "A",
+    "msgs": [
+     {
+      "who": "me",
+      "text": "Giải giúp con bài này: Lớp 4A có 32 học sinh, trong đó 3/8 số học sinh là học sinh nữ. Hỏi lớp 4A có bao nhiêu học sinh nữ?"
+     },
+     {
+      "who": "ai",
+      "text": "Bài giải\nSố học sinh nữ của lớp 4A là:\n==32 : 8 × 3 = 12 (học sinh)==\n==Đáp số: 12 học sinh nữ.=="
+     },
+     {
+      "who": "kid",
+      "name": "Bin",
+      "text": "Xong rồi! Con chép vào vở nhé."
+     }
+    ]
+   },
+   {
+    "title": "Câu lệnh \"gợi ý từng bước\"",
+    "dot": "b",
+    "badge": "B",
+    "msgs": [
+     {
+      "who": "me",
+      "text": "Lớp mấy: lớp 4, con ngồi cạnh tôi và tự trả lời.\nBài gì: Lớp 4A có 32 học sinh, trong đó 3/8 số học sinh là học sinh nữ. Hỏi lớp 4A có bao nhiêu học sinh nữ?\nBạn cần gì: Đóng vai cô giáo, mỗi lần hỏi một câu nhỏ rồi chờ con trả lời. Không đưa đáp án, kể cả khi con xin. Khen cụ thể.\nNói thế nào: Xưng cô, gọi con, câu ngắn."
+     },
+     {
+      "who": "ai",
+      "text": "Chào con! ==Đề bài cho biết lớp 4A có tất cả bao nhiêu bạn?=="
+     },
+     {
+      "who": "kid",
+      "name": "Bin",
+      "text": "32 bạn ạ."
+     },
+     {
+      "who": "ai",
+      "text": "Đúng rồi. Phân số 3/8 có mẫu số là 8. ==Mẫu số 8 cho biết ta chia số học sinh thành mấy phần bằng nhau?=="
+     },
+     {
+      "who": "kid",
+      "name": "Bin",
+      "text": "8 phần."
+     },
+     {
+      "who": "ai",
+      "text": "Chính xác! Vậy mỗi phần có bao nhiêu bạn? Con thử tìm bằng một phép tính."
+     },
+     {
+      "who": "kid",
+      "name": "Bin",
+      "text": "Cô cho con xem đáp án luôn đi."
+     },
+     {
+      "who": "ai",
+      "text": "==Cô tin con làm được.== Gợi ý nhỏ: chia đều 32 bạn thành 8 nhóm. Con dùng phép tính gì?"
+     },
+     {
+      "who": "kid",
+      "name": "Bin",
+      "text": "32 : 8 = 4. Mỗi phần 4 bạn."
+     },
+     {
+      "who": "ai",
+      "text": "Tuyệt, ==con đã tìm đúng một phần==! Số học sinh nữ là 3 phần như thế. Vậy có bao nhiêu bạn nữ?"
+     },
+     {
+      "who": "kid",
+      "name": "Bin",
+      "text": "4 × 3 = 12. Có 12 bạn nữ!"
+     },
+     {
+      "who": "ai",
+      "text": "Con tự tìm ra rồi! ==Con kể lại cho cô nghe: muốn tìm 3/8 của 32, con làm mấy bước?=="
+     }
+    ]
+   }
+  ],
+  "notes": [
+   "<b>A</b> đưa lời giải và đáp số ngay. Bin chép trong 30 giây, không phải nghĩ bước nào.",
+   "<b>B</b> mỗi lần chỉ hỏi một câu nhỏ rồi chờ, đúng như câu lệnh yêu cầu.",
+   "Khi Bin xin đáp án, <b>B</b> giữ vững, chỉ cho một gợi ý nhỏ.",
+   "<b>B</b> khen cụ thể (\"con đã tìm đúng một phần\") và cuối cùng nhờ con nói lại cách làm, để biết con hiểu thật."
+  ]
+ }
+];
+const WHO = {me:'Phụ huynh', kid:'Con', ai:'Trợ giảng AI'};
+const $ = id => document.getElementById(id);
+let cur = 0, timer = null, running = false, hl = false, autoHl = false;
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const marks = s => esc(s).replace(/==([\s\S]+?)==/g, '<mark>$1</mark>');
+if (CASES.length > 1) CASES.forEach((c,i) => {
+  const b = document.createElement('button');
+  b.textContent = c.tab; b.setAttribute('role','tab');
+  b.onclick = () => { cur = i; reset(); };
+  $('tabs').appendChild(b);
+}); else $('tabs').style.display = 'none';
+function reset(){
+  clearInterval(timer); running = false; hl = false;
+  const c = CASES[cur];
+  [...$('tabs').children].forEach((b,i) => b.setAttribute('aria-selected', i === cur));
+  $('cols').className = 'cols' + (c.cols.length > 1 ? ' two' : '');
+  $('cols').innerHTML = c.cols.map((col,k) => `<div class="col"><div class="head"><span class="dot ${col.dot||'n'}">${col.badge||(k+1)}</span>${esc(col.title)}</div><div class="msgs" id="m${k}"><p class="wait">Chưa gửi.</p></div></div>`).join('');
+  $('send').disabled = false; $('hl').disabled = true; $('hl').textContent = 'Tô chỗ quan trọng';
+  $('note').innerHTML = '<p class="wait">' + esc(c.hint || 'Bấm nút để xem cuộc trò chuyện.') + '</p>';
+}
+function bubble(k, m){
+  const box = $('m'+k); const w = box.querySelector('.wait'); if (w) w.remove();
+  const d = document.createElement('div'); d.className = 'msg ' + m.who;
+  d.innerHTML = `<span class="who">${esc(m.name || WHO[m.who])}</span><span class="t"></span>`;
+  box.appendChild(d); return d.querySelector('.t');
+}
+function send(){
+  if (running) return; running = true; $('send').disabled = true;
+  const c = CASES[cur];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // mỗi cột chạy song song: lần lượt từng tin nhắn
+  const st = c.cols.map(() => ({i:0, el:null, words:null, k:0, pause:0}));
+  timer = setInterval(() => {
+    let alive = false;
+    c.cols.forEach((col,ci) => {
+      const s = st[ci]; if (s.i >= col.msgs.length) return; alive = true;
+      if (s.pause > 0) { s.pause--; return; }
+      const m = col.msgs[s.i];
+      if (!s.el) { s.el = bubble(ci, m); s.words = m.text.split(/(\s+)/); s.k = 0; }
+      s.k = (reduce || m.who !== 'ai') ? s.words.length : Math.min(s.words.length, s.k + 4);
+      let t = s.words.slice(0, s.k).join(''); if ((t.match(/==/g) || []).length % 2) t = t.replace(/==(?!.*==)/s, '');
+      s.el.innerHTML = marks(t);
+      const box = $('m'+ci); box.scrollTop = box.scrollHeight;
+      if (s.k >= s.words.length) { s.i++; s.el = null; s.pause = reduce ? 0 : 8; }
+    });
+    if (!alive) { clearInterval(timer); done(); }
+  }, 40);
+}
+function done(){
+  $('hl').disabled = false;
+  $('note').innerHTML = '<p>' + esc(CASES[cur].after || 'Bấm Tô chỗ quan trọng để xem nhận xét.') + '</p>';
+  if (autoHl) { autoHl = false; toggle(); }
+}
+function toggle(){
+  hl = !hl; const c = CASES[cur];
+  $('cols').classList.toggle('hl', hl);
+  $('hl').textContent = hl ? 'Bỏ tô' : 'Tô chỗ quan trọng';
+  $('note').innerHTML = hl ? '<b>Nhận xét</b><ul>' + c.notes.map(d => `<li>${d}</li>`).join('') + '</ul>' : '<p>' + esc(c.after || '') + '</p>';
+}
+$('send').onclick = send; $('hl').onclick = toggle; $('reset').onclick = reset;
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && CASES[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+if (sp.has('gui')) { matchMedia = () => ({matches:true}); autoHl = sp.has('to'); send(); }
+</script>
+</body>
+</html>

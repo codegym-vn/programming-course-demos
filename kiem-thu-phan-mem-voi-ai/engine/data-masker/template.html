@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập -->
+<style>/*BASE*/
+textarea,.out{width:100%;font:12px/1.45 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);color:var(--ink)}
+textarea{height:170px;resize:vertical}.out{min-height:170px;max-height:230px;overflow:auto;white-space:pre-wrap;word-break:break-word;background:var(--soft)}
+.m{background:var(--green-s);border-radius:3px;padding:0 2px}.left{background:var(--red-s);outline:2px solid var(--red);border-radius:3px}
+.cnt{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.cnt span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+label.h{font-size:13px;font-weight:600;display:block;margin:4px 0 3px}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<label class="h" for="src">Log gốc (dán log của bạn vào đây nếu muốn, trang chạy hoàn toàn trên máy, không gửi đi đâu)</label>
+<textarea id="src" spellcheck="false"></textarea>
+<div class="btns"><button class="on" id="mask">Che dữ liệu</button><button id="eye" disabled>Rà lại bằng mắt</button><button id="cp" disabled>Sao chép bản đã che</button><button id="rs">Dùng lại log mẫu</button></div>
+<div class="cnt" id="cnt"></div>
+<div class="out" id="out" aria-live="polite">Bấm "Che dữ liệu" để xem kết quả.</div>
+<div id="note"></div>
+<script>
+var D=/*DATA*/;
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+var src=document.getElementById('src');src.value=D.text;
+var masked='',map={},n={};
+function esc(s){return s.replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function key(kind,val){var k=kind+'|'+val;if(!map[k]){n[kind]=(n[kind]||0)+1;map[k]='['+kind+(D.single.indexOf(kind)>=0?'':'_'+n[kind])+']'}return map[k]}
+var RULES=[
+ ['MẬT_KHẨU',/(:\/\/[^:\s\/]+:)([^@\s]+)(@)/g,2],
+ ['KHOÁ_API',/\b(sk|pk)_(test|live)_[A-Za-z0-9_]+/g,0],
+ ['KHOÁ_API',/(Bearer\s+)([A-Za-z0-9._\-]{12,})/g,2],
+ ['EMAIL',/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g,0],
+ ['SĐT',/\b0\d{2}[\s.]?\d{3}[\s.]?\d{3,4}\b/g,0],
+ ['ĐỊA_CHỈ',/Số \d+ đường [^",;\n]+/g,0]
+];
+function run(){
+ map={};n={};var s=src.value;var marks=[];
+ D.names.forEach(function(nm){s=s.split(nm).join('\u0001'+key('TÊN',nm)+'\u0002')});
+ RULES.forEach(function(r){s=s.replace(r[1],function(){var a=arguments;if(r[2]){return a[1]+'\u0001'+key(r[0],a[2])+'\u0002'+(a[3]&&typeof a[3]=='string'?a[3]:'')}return '\u0001'+key(r[0],a[0])+'\u0002'})});
+ masked=s.replace(/[\u0001\u0002]/g,'');
+ var html=esc(s).replace(/\u0001/g,'<span class="m">').replace(/\u0002/g,'</span>');
+ document.getElementById('out').innerHTML=html;
+ var c={};Object.keys(map).forEach(function(k){var t=k.split('|')[0];c[t]=(c[t]||0)+1});
+ document.getElementById('cnt').innerHTML=Object.keys(c).map(function(k){return '<span>'+k+': '+c[k]+'</span>'}).join('')||'<span>Không tìm thấy gì để che</span>';
+ document.getElementById('eye').disabled=false;document.getElementById('cp').disabled=false;
+ document.getElementById('note').innerHTML='<div class="warn">'+D.after+'</div>';
+}
+document.getElementById('mask').onclick=run;
+document.getElementById('eye').onclick=function(){
+ var o=document.getElementById('out');var h=o.innerHTML;var found=[];
+ D.missed.forEach(function(m){if(h.indexOf(esc(m.text))>=0){found.push(m);h=h.split(esc(m.text)).join('<span class="left" title="'+m.why+'">'+esc(m.text)+'</span>')}});
+ o.innerHTML=h;
+ document.getElementById('note').innerHTML=found.length?'<div class="bad"><b>Máy còn sót '+found.length+' chỗ (tô đỏ):</b><br>'+found.map(function(m){return '• <b>'+esc(m.text)+'</b>: '+m.why}).join('<br>')+'</div>':'<div class="rev">Không thấy chỗ sót trong danh sách kiểm. Vẫn đọc lại một lượt trước khi dán cho AI.</div>';
+};
+document.getElementById('cp').onclick=function(){try{navigator.clipboard.writeText(masked);this.textContent='Đã sao chép'}catch(e){}};
+document.getElementById('rs').onclick=function(){src.value=D.text;document.getElementById('out').textContent='Bấm "Che dữ liệu" để xem kết quả.';document.getElementById('cnt').innerHTML='';document.getElementById('note').innerHTML=''};
+</script></body></html>

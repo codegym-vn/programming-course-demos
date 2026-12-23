@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="700">
+<title>Bấm vào chỗ sai trong câu trả lời của Gemini</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309; --warn-soft:#fef3c7; --note:#f3f4f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3a1414; --warn:#fbbf24; --warn-soft:#3a2e0b; --note:#20252f;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1.35fr;gap:8px}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .card .h{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .notes{background:var(--note);font-family:inherit;font-size:13.5px;line-height:1.45;white-space:pre-wrap;margin:0;border-radius:8px;padding:6px 8px}
+  .ln{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:14.5px;padding:6px 8px;border-radius:8px;cursor:pointer;min-height:40px}
+  .ln:hover{background:var(--accent-soft)}
+  .ln .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--line);color:var(--text);margin-top:1px}
+  .ln.no{background:var(--ok-soft);border-color:var(--ok)}
+  .ln.yes{background:var(--bad-soft);border-color:var(--bad)}
+  .ln.yes .n{background:var(--bad);color:#fff}
+  .fb{margin-top:8px;border-radius:10px;padding:8px 10px;font-size:14px;min-height:44px;border:1px solid var(--line);background:var(--card)}
+  .fb.no{border-color:var(--ok);background:var(--ok-soft)}
+  .fb.yes{border-color:var(--bad);background:var(--bad-soft)}
+  .fb.done{border-color:var(--accent);background:var(--accent-soft)}
+  .fb p{margin:0 0 4px}
+  .bar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .count{color:var(--muted);font-size:13px;align-self:center}
+  .kind{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin-right:4px;background:var(--bad);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bên trái là tài liệu gốc, bên phải là câu trả lời của Gemini. Bấm vào những dòng <b>sai so với tài liệu</b>. Mỗi dòng sai thuộc một kiểu: bịa, nhầm tệp, bỏ sót, hiểu sai, dữ liệu bẩn. <span class="tag">Giao diện mô phỏng, dữ liệu CodeGym giả định</span></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid">
+    <div class="card"><div class="h" id="srcH">Tài liệu gốc</div><pre class="notes" id="notes"></pre></div>
+    <div class="card"><div class="h">Câu trả lời của Gemini</div><div id="lines"></div></div>
+  </div>
+  <div class="fb" id="fb" aria-live="polite"></div>
+  <div class="bar"><button class="btn" id="show">Xem đáp án</button><button class="btn" id="reset">Làm lại</button><span class="count" id="count"></span></div>
+</div>
+<script>
+// Trích từ tệp ghi-chu-hop-su-kien và danh-sach-hoc-sinh-An-Binh của bộ khởi đầu (giả định). bad = kiểu sai.
+const CASES = [
+ {
+  tab: "Tóm tắt ghi chú họp hội thảo",
+  srcH: "Trích ghi chú họp 02/12 (ghi-chu-hop-su-kien)",
+  notes: "— Ngày: chốt thứ Năm 18/3/2027.\n— Khách: mời 220, dự kiến ~200. A. Việt lo danh sách KH. Hạn chốt danh sách mời: 15/1.\n— Ăn uống (HSX báo): tiệc trà 85k/khách; trưa buffet 350k/khách.\n— Diễn giả: 2 khách mời ngoài, 15tr/người. MC thuê ngoài 8tr. A. Việt muốn tự dẫn → a. Nam: thuê MC, Việt lo phiên hỏi đáp.\n— Dự phòng 5%. A. Nam: tổng không quá 360tr.\n— VIỆC: Minh làm dự toán + tờ trình trước 10/12. Bảo Anh mẫu thư mời trước 20/12. A. Việt danh sách KH trước 15/1. C. Lan chuẩn bị tạm ứng cọc sau khi tờ trình được duyệt.\n— Chưa chốt: có livestream không, có mời báo chí không.",
+  lines: [
+   {t:"Hội thảo ngày thứ Năm 18/3/2027, dự kiến khoảng 200 khách.", fb:"Dòng này khớp ghi chú."},
+   {t:"Ăn trưa buffet 380.000 đ/khách, tiệc trà 85.000 đ/khách.", bad:"Nhầm tệp", fb:"Đúng, dòng này sai! 380.000 đ là số trong tệp dự toán, không phải ghi chú họp (350k/khách). Gemini đã lấy nhầm nguồn."},
+   {t:"Anh Quốc Việt dẫn chương trình và phụ trách phiên hỏi đáp.", bad:"Hiểu sai", fb:"Đúng, dòng này sai! Ghi chú viết vội: anh Việt MUỐN tự dẫn, nhưng anh Nam quyết thuê MC; anh Việt chỉ lo phiên hỏi đáp."},
+   {t:"Tổng kinh phí không vượt 360 triệu đồng, đã gồm dự phòng 5%.", fb:"Dòng này khớp ghi chú: dự phòng 5%, tổng không quá 360tr."},
+   {t:"Hội thảo sẽ livestream phiên sáng trên trang của công ty.", bad:"Bịa", fb:"Đúng, dòng này sai! Ghi chú ghi rõ livestream CHƯA CHỐT. Câu này biến một điều đang phân vân thành quyết định."},
+   {t:"Chỉ có hai việc được giao: anh Đức Minh làm dự toán và tờ trình trước 10/12; chị Bảo Anh làm mẫu thư mời trước 20/12.", bad:"Bỏ sót", fb:"Đúng, dòng này sai! Còn hai việc nữa: anh Việt làm danh sách khách trước 15/1, chị Lan chuẩn bị tạm ứng cọc sau khi tờ trình được duyệt."}
+  ],
+  sum: "Bốn dòng sai, bốn kiểu: nhầm tệp (380k), hiểu sai viết tắt (ai dẫn chương trình), bịa (livestream), bỏ sót (hai việc). Dòng nào cũng viết rất tự tin."
+ },
+ {
+  tab: "Nhận xét điểm lớp 8A",
+  srcH: "Trích bảng điểm giữa kỳ lớp 8A (26 học sinh)",
+  notes: "Lớp 8A, 26 học sinh, thang điểm 10.\n5. Đỗ Quang Duy: Toán 5 · Văn 5,5 · Anh 4,5 · vắng P 3, KP 4\n9. Ngô Đức Hiếu: Toán 4,5 · Văn 5 · Anh 5 · vắng P 2, KP 3\n14. Trịnh Hà My: Toán 7,5 · Văn 85 · Anh 8 · vắng P 1, KP 0\n16. Cao Bảo Ngọc: Toán 6,5 · Văn 7 · Anh (trống) · vắng P 4, KP 0\n21. Mạc Gia Huy: Toán 6 · Văn 4,5 · Anh 5 · vắng P 2, KP 2\n... 21 học sinh khác, mọi điểm từ 5 trở lên.\nCộng cả lớp: vắng có phép 22, không phép 15.",
+  lines: [
+   {t:"Điểm trung bình Toán của lớp là 7,35 (26 học sinh).", fb:"Dòng này đúng: tính lại bằng =AVERAGE trên 26 ô ra 7,35."},
+   {t:"Điểm trung bình Ngữ văn là 10,15, cao nhất trong ba môn.", bad:"Dữ liệu bẩn", fb:"Đúng, dòng này sai! Điểm không thể vượt 10. Ô 85 của em Hà My là gõ nhầm 8,5; tính lại ra 7,21."},
+   {t:"Ba em có môn dưới 5: Đỗ Quang Duy, Ngô Đức Hiếu, Mạc Gia Huy.", fb:"Dòng này đúng: Duy (Anh 4,5), Hiếu (Toán 4,5), Huy (Văn 4,5)."},
+   {t:"Em Cao Bảo Ngọc được 0 điểm Tiếng Anh, cần phụ đạo gấp.", bad:"Hiểu sai", fb:"Đúng, dòng này sai! Ô để trống không phải điểm 0. Cần hỏi giáo viên bộ môn, không tự kết luận."},
+   {t:"Cả lớp vắng 37 buổi, trong đó 22 buổi không phép.", bad:"Bịa", fb:"Đúng, dòng này sai! Tổng 37 đúng, nhưng 22 là có phép, 15 mới là không phép. Hai con số bị đảo."},
+   {t:"Em Đỗ Quang Duy vắng không phép nhiều nhất lớp: 4 buổi.", fb:"Dòng này đúng."}
+  ],
+  sum: "Ba dòng sai: trung bình Văn bị ô 85 kéo lên, ô trống bị coi là điểm 0, số vắng có phép và không phép bị đảo. Luôn kiểm thang điểm và tự tính lại một con số."
+ }
+];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let cur = 0, found = 0, total = 0, tries = 0;
+CASES.forEach((c,i) => { const b = document.createElement('button'); b.textContent = c.tab; b.setAttribute('role','tab'); b.onclick = () => { cur = i; reset(); }; $('tabs').appendChild(b); });
+function reset(){
+  const c = CASES[cur]; found = 0; tries = 0; total = c.lines.filter(l => l.bad).length;
+  [...$('tabs').children].forEach((b,i) => b.setAttribute('aria-selected', i === cur));
+  $('srcH').textContent = c.srcH; $('notes').textContent = c.notes;
+  $('lines').innerHTML = c.lines.map((l,i) => `<button class="ln" data-i="${i}"><span class="n">${i+1}</span><span>${esc(l.t)}</span></button>`).join('');
+  [...$('lines').children].forEach(b => b.onclick = () => pick(+b.dataset.i, b));
+  $('fb').className = 'fb'; $('fb').innerHTML = `<p>Câu trả lời này có <b>${total}</b> dòng sai. Đọc từng dòng, dò lại tài liệu bên trái.</p>`;
+  upd();
+}
+function upd(){ $('count').textContent = `Đã tìm: ${found}/${total} · Số lần chọn: ${tries}`; }
+function tagOf(l){ return `<span class="kind">${esc(l.bad)}</span>`; }
+function pick(i, el){
+  if (el.classList.contains('yes') || el.classList.contains('no')) return;
+  const c = CASES[cur], l = c.lines[i]; tries++;
+  if (l.bad){
+    found++; el.classList.add('yes');
+    el.querySelector('span:last-child').insertAdjacentHTML('afterbegin', tagOf(l));
+    if (found === total){ $('fb').className = 'fb done'; $('fb').innerHTML = `<p>${tagOf(l)}<b>${esc(l.fb)}</b></p><p><b>Tìm đủ!</b> ${esc(c.sum)}</p>`; }
+    else { $('fb').className = 'fb yes'; $('fb').innerHTML = `<p>${tagOf(l)}${esc(l.fb)}</p><p>Còn ${total - found} dòng nữa.</p>`; }
+  } else {
+    el.classList.add('no'); $('fb').className = 'fb no'; $('fb').innerHTML = '<p>' + esc(l.fb) + '</p>';
+  }
+  upd();
+}
+$('show').onclick = () => { const c = CASES[cur]; [...$('lines').children].forEach((b,i) => { const l = c.lines[i]; if (l.bad && !b.classList.contains('yes')) { b.classList.add('yes'); b.querySelector('span:last-child').insertAdjacentHTML('afterbegin', tagOf(l)); } }); found = total; upd(); $('fb').className = 'fb done'; $('fb').innerHTML = '<p>' + esc(c.sum) + '</p>'; };
+$('reset').onclick = reset;
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && CASES[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="780">
+<title>Phiếu dữ kiện và chữ trên trang: câu nào có nguồn</title>
+<link rel="stylesheet" href="../../../engine/base.css">
+<style>
+.row{display:flex;gap:6px;border-bottom:1px solid var(--line);padding:5px 4px;font-size:13.5px;border-radius:6px}
+.row b{min-width:96px;flex:none;color:var(--muted);font-weight:600}
+.row.hl{background:var(--mark)}
+.sent{display:block;width:100%;text-align:left;border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);padding:6px 9px;margin:5px 0;font:inherit;font-size:14px;cursor:pointer}
+.sent.src{border-left-color:var(--ok)}.sent.nosrc{border-left-color:var(--bad);background:var(--bad-soft)}.sent.miss{border-left-color:var(--warn);background:var(--warn-soft)}
+.sent.on{outline:3px solid var(--accent)}
+.sum{font-size:13.5px;margin:6px 0}
+#why{margin-top:6px;font-size:14px;min-height:42px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><p class="lead">Bên trái: phiếu dữ kiện chị Hằng điền. Bên phải: chữ AI viết lên trang. Bấm một câu để xem nó lấy từ dòng nào của phiếu.</p><span class="sim">Giao diện mô phỏng</span></div>
+<div class="tabs"><button class="tab" data-v="no">AI viết khi không có phiếu</button><button class="tab" data-v="yes">AI viết từ phiếu</button></div>
+<div class="grid2">
+ <div class="card"><div class="note" style="margin-bottom:4px">Phiếu dữ kiện sản phẩm – Hộp quà Tết CodeGym</div><div id="sheet"></div></div>
+ <div><div class="sum" id="sum"></div><div id="page"></div><div class="card" id="why">Bấm một câu ở trên.</div></div>
+</div>
+</div>
+<script>
+const F=[
+ ['ten','Tên','Hộp quà Tết CodeGym: An Khang, Phát Lộc, Thịnh Vượng'],
+ ['tp','Thành phần','An Khang 5 món, Phát Lộc 6 món, Thịnh Vượng 7 món (tên món, khối lượng ghi từng món)'],
+ ['gia','Giá','450.000đ / 690.000đ / 990.000đ'],
+ ['han','Hạn đặt','23:59 thứ Hai 25/01/2027; giao 26/01–30/01/2027'],
+ ['phi','Phí giao','Nội thành 30.000đ/đơn, miễn phí từ 2 hộp; tỉnh báo khi chốt đơn'],
+ ['doi','Đổi trả','Đổi trong 24 giờ nếu hộp móp méo, hư hỏng khi nhận (có ảnh mở hộp)'],
+ ['bc','Bằng chứng','Ảnh chụp hộp thật đợt này. Nhận xét khách: chưa có'],
+ ['hoi','Khách hay hỏi','Giao tỉnh? Hoá đơn công ty? Đặt nhiều có giảm? Thiệp chúc Tết? Hạn dùng?'],
+ ['hd','Hạn dùng các món','(trống)']
+];
+const P={
+ no:[
+  ['nosrc','','Quà Tết sang trọng bậc nhất, được hơn 5.000 khách tin dùng.','Con số 5.000 khách không có trong phiếu: AI tự nghĩ ra. Bỏ, hoặc thay bằng số thật.'],
+  ['src','gia','Hộp An Khang 450.000đ, Phát Lộc 690.000đ, Thịnh Vượng 990.000đ.','Khớp dòng Giá (bạn đã nói giá trong câu lệnh).'],
+  ['nosrc','','Giao hàng toàn quốc trong 2 giờ.','Phiếu ghi giao nội thành, tỉnh báo phí khi chốt. "Toàn quốc trong 2 giờ" là lời hứa sai.'],
+  ['nosrc','','Cam kết rẻ nhất thị trường, hoàn tiền nếu tìm được nơi rẻ hơn.','Không có trong phiếu, là lời cam kết bạn không làm được. Bỏ.'],
+  ['nosrc','','Hạt điều nhập khẩu giúp giảm cholesterol, tốt cho tim mạch.','Nói công dụng sức khoẻ của thực phẩm khi không có căn cứ: bỏ. Hàng thực phẩm chỉ ghi thành phần, khối lượng.'],
+  ['nosrc','','"Quà rất đẹp, giao siêu nhanh!" – Chị Lan, Hà Nội','Nhận xét bịa: phiếu ghi "chưa có nhận xét". Không đăng nhận xét không có thật.'],
+  ['nosrc','','Số lượng có hạn, chỉ còn 10 hộp cuối cùng!','Không có số tồn kho trong phiếu. Tạo khan hiếm giả làm khách mất tin.']
+ ],
+ yes:[
+  ['src','ten','Hộp quà Tết CodeGym 2027: ghi rõ từng món, giao tận nơi trước 23 tháng Chạp.','Lấy từ Tên và Hạn đặt (30/01/2027 là 23 tháng Chạp).'],
+  ['src','gia','Ba hộp 450.000đ, 690.000đ và 990.000đ, giá đã gồm hộp và thiệp in.','Giá khớp dòng Giá. Nhưng "đã gồm thiệp in" không có trong phiếu: AI thêm vào. Câu này cần sửa, đừng bỏ qua chỉ vì giá đúng.','nosrc'],
+  ['src','han','Đặt trước 23:59 thứ Hai 25/01/2027, giao từ 26/01 đến 30/01/2027.','Khớp dòng Hạn đặt.'],
+  ['src','phi','Phí giao nội thành 30.000đ, miễn phí từ 2 hộp. Ngoại thành, tỉnh: báo phí khi chốt đơn.','Khớp dòng Phí giao.'],
+  ['src','doi','Hộp móp méo khi nhận: gửi ảnh mở hộp trong 24 giờ để đổi hộp mới.','Khớp dòng Đổi trả.'],
+  ['src','bc','Ảnh trên trang là ảnh chụp hộp thật của đợt này.','Khớp dòng Bằng chứng.'],
+  ['miss','hd','Hạn dùng các món: [CẦN BỔ SUNG]','Ô Hạn dùng trong phiếu còn trống, AI ghi [CẦN BỔ SUNG] thay vì tự nghĩ. Bạn điền rồi nhờ AI cập nhật.'],
+  ['miss','hoi','Có xuất hoá đơn cho công ty không? [CẦN BỔ SUNG]','Khách hay hỏi nhưng phiếu chưa có câu trả lời: đúng cách là để trống chờ bạn trả lời.']
+ ]
+};
+let v='no',cur=-1;
+function draw(){
+ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===v));
+ const L=P[v];const s=L[cur];const hl=s?s[1]:'';
+ document.getElementById('sheet').innerHTML=F.map(r=>'<div class="row'+(r[0]===hl?' hl':'')+'"><b>'+r[1]+'</b><span>'+r[2]+'</span></div>').join('');
+ document.getElementById('page').innerHTML=L.map((x,i)=>'<button class="sent '+(x[4]||x[0])+(i===cur?' on':'')+'" data-i="'+i+'">'+x[2]+'</button>').join('');
+ document.querySelectorAll('.sent').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;draw()});
+ const c={src:0,nosrc:0,miss:0};L.forEach(x=>c[x[4]||x[0]]++);
+ document.getElementById('sum').innerHTML='<span class="chip ok">'+c.src+' câu có nguồn</span><span class="chip bad">'+c.nosrc+' câu không có nguồn</span><span class="chip warn">'+c.miss+' chỗ [CẦN BỔ SUNG]</span>';
+ document.getElementById('why').innerHTML=s?'<b class="'+({src:'ok',nosrc:'bad',miss:'warn'}[s[4]||s[0]])+'">'+({src:'Có nguồn.',nosrc:'Không có nguồn.',miss:'Chờ bổ sung.'}[s[4]||s[0]])+'</b> '+s[3]:'Bấm một câu ở trên.';
+}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{v=t.dataset.v;cur=-1;draw()});
+const q=new URLSearchParams(location.search);if(q.get('ban')==='phieu')v='yes';if(q.get('cau'))cur=+q.get('cau')-1;draw();
+</script>
+</body>
+</html>

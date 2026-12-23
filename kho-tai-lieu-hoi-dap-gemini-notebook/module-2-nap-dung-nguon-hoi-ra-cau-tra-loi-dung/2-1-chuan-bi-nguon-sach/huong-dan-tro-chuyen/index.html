@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Ghép hướng dẫn trò chuyện cho notebook</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --paper:#fffdf8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --paper:#1b1f27;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .fields{display:flex;flex-direction:column;gap:6px;height:520px;overflow-y:auto;padding-right:4px}
+  label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px}
+  label .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px}
+  label .st{margin-left:auto;font-size:12px;font-weight:600}
+  textarea,input{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;resize:vertical}
+  textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .hint{font-size:12.5px;color:var(--muted);margin:-2px 0 2px}
+  .out{height:400px;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;line-height:1.5}
+  .out b{color:var(--accent)}
+  .meter{display:flex;gap:4px;margin:8px 0 4px}
+  .meter span{flex:1;height:8px;border-radius:4px;background:var(--line)}
+  .meter span.on{background:var(--ok)}
+  .status{font-size:13.5px;min-height:40px}
+  .status .ok{color:var(--ok);font-weight:600}
+  .status .warn{color:var(--warn);font-weight:600}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .h{font-weight:700;font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .fields{height:auto;max-height:none}
+    .out{height:260px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Sửa 4 ô cho hợp với notebook của bạn. Bên phải là bản hướng dẫn trò chuyện hoàn chỉnh; bấm <b>Sao chép</b> rồi dán vào phần cấu hình trò chuyện của notebook (tên nút có thể khác). <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="grid">
+    <div class="card">
+      <p class="h">Tên notebook</p>
+      <input id="name" aria-label="Tên notebook">
+      <p class="h" style="margin-top:8px">Hướng dẫn trò chuyện (4 phần)</p>
+      <div class="fields" id="fields"></div>
+    </div>
+    <div class="card">
+      <p class="h">Bản sẽ dán vào notebook</p>
+      <div class="out" id="out" aria-live="polite"></div>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <div class="status" id="status"></div>
+      <div class="btns">
+        <button class="btn primary" id="copy">Sao chép</button>
+        <button class="btn" id="sample">Dùng lại mẫu</button>
+        <button class="btn" id="clear">Xoá hết</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// Mẫu hướng dẫn trò chuyện cho notebook Quy định nội bộ CodeGym (giả định).
+const PARTS = [
+  {k:'vaitro', t:'Vai trò', hint:'Notebook trả lời với tư cách ai, cho ai.',
+   v:'Bạn là người hướng dẫn quy định nội bộ của Công ty CodeGym, trả lời câu hỏi của nhân viên về công tác phí, nghỉ phép và mua sắm.'},
+  {k:'phamvi', t:'Phạm vi và nguồn', hint:'Chỉ dùng nguồn nào, ưu tiên bản nào.',
+   v:'Chỉ trả lời dựa trên các nguồn trong notebook. Nếu hai nguồn mâu thuẫn, ưu tiên văn bản có ngày hiệu lực mới hơn và nói rõ điều đó. Mọi con số, thời hạn, số tiền phải kèm trích dẫn.'},
+  {k:'dinhdang', t:'Định dạng trả lời', hint:'Câu trả lời trông như thế nào.',
+   v:'Trả lời ngắn gọn, gạch đầu dòng. Câu đầu tiên trả lời thẳng câu hỏi. Cuối câu trả lời ghi tên văn bản và điều khoản đã dùng. Xưng "mình", gọi người hỏi là "bạn".'},
+  {k:'khongthay', t:'Khi không tìm thấy', hint:'Làm gì khi nguồn không có thông tin.',
+   v:'Nếu các nguồn không có thông tin, trả lời: "Tài liệu trong notebook chưa có thông tin này", không suy đoán, và gợi ý người cần hỏi theo bảng đầu mối trong sổ tay nhân viên.'},
+];
+const NAME = 'Quy định nội bộ CodeGym';
+const $ = id => document.getElementById(id);
+const fields = $('fields');
+PARTS.forEach((p,i) => {
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<label for="f-${p.k}"><span class="n">${i+1}</span>${p.t}<span class="st" id="st-${p.k}"></span></label>
+    <p class="hint">${p.hint}</p><textarea id="f-${p.k}" rows="3"></textarea>`;
+  fields.appendChild(wrap);
+});
+const meter = $('meter');
+PARTS.forEach(() => meter.appendChild(document.createElement('span')));
+function fill(sample){
+  $('name').value = sample ? NAME : '';
+  PARTS.forEach(p => $('f-'+p.k).value = sample ? p.v : '');
+  render();
+}
+function esc(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function text(){
+  return PARTS.map(p => $('f-'+p.k).value.trim()).filter(Boolean).join('\n');
+}
+function render(){
+  let html = '', done = 0;
+  PARTS.forEach((p,i) => {
+    const v = $('f-'+p.k).value.trim();
+    const ok = v.length >= 15;
+    if (ok) done++;
+    $('st-'+p.k).innerHTML = ok ? '<span style="color:var(--ok)">✓ đủ</span>' : (v ? '<span style="color:var(--warn)">hơi ngắn</span>' : '<span style="color:var(--warn)">còn trống</span>');
+    meter.children[i].className = ok ? 'on' : '';
+    if (v) html += `${esc(v)}\n`;
+  });
+  $('out').innerHTML = html || '<span style="color:var(--muted)">Điền vào các ô bên trái, bản hướng dẫn sẽ hiện ở đây.</span>';
+  const missing = PARTS.filter(p => $('f-'+p.k).value.trim().length < 15).map(p => p.t);
+  const name = $('name').value.trim();
+  $('status').innerHTML = (missing.length === 0 && name)
+    ? `<span class="ok">Đủ 4 phần.</span> Mở notebook "${esc(name)}", vào phần cấu hình trò chuyện, chọn kiểu Tuỳ chỉnh, dán bản hướng dẫn rồi lưu.`
+    : `<span class="warn">Còn thiếu:</span> ${[!name ? 'tên notebook' : '', ...missing].filter(Boolean).join(', ')}.`;
+}
+fields.addEventListener('input', render);
+$('name').addEventListener('input', render);
+$('sample').onclick = () => fill(true);
+$('clear').onclick = () => fill(false);
+$('copy').onclick = async () => {
+  const t = text();
+  if (!t) { $('status').innerHTML = '<span class="warn">Chưa có gì để sao chép.</span>'; return; }
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Đã sao chép ✓'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent = 'Đã bôi đen, bấm Ctrl+C'; }
+  setTimeout(() => $('copy').textContent = 'Sao chép', 2500);
+};
+fill(true);
+</script>
+</body>
+</html>

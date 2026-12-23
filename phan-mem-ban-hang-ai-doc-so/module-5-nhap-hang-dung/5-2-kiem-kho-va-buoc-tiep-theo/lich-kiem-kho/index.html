@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="700">
+<title>Lịch kiểm kho cuốn chiếu 8 tuần</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309; --warn-soft:#fef3c7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3b1414; --warn:#fbbf24; --warn-soft:#3a2e0b;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .wk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+  .wk button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px;text-align:left;padding:6px 8px;min-height:62px;border-radius:9px;cursor:pointer}
+  .wk button b{display:block;font-size:12px;color:var(--muted);font-weight:600}
+  .wk button span{display:block;font-weight:600;line-height:1.25}
+  .wk button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .panel h3{margin:0 0 4px;font-size:15px}
+  .panel p{margin:2px 0 6px;font-size:13.5px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:12.5px}
+  td.neg{color:var(--bad);font-weight:700} td.pos{color:var(--warn);font-weight:700}
+  tr.zero td{color:var(--muted)}
+  tfoot td{font-weight:700;border-bottom:0}
+  .hyp{margin-top:6px;font-size:13.5px;background:var(--warn-soft);border-radius:8px;padding:6px 8px}
+  .hyp b{color:var(--warn)}
+  .hyp ul{margin:2px 0 0;padding-left:18px}
+  .empty td{height:26px;color:var(--muted)}
+  @media (max-width:560px){ .wk{grid-template-columns:repeat(2,minmax(0,1fr))} .tbl{overflow-x:auto} table{min-width:420px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Kế hoạch 8 tuần để kiểm hết 75 mã hàng của một cửa hàng, mỗi tuần một nhóm. Bấm một tuần để xem. Tuần 1 (Bánh kẹo, Cửa hàng 1) có số liệu giả định thật của mini mart; các tuần còn lại là bảng trống để bạn tự điền. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="wk" id="wk"></div>
+  <div class="panel" id="panel" aria-live="polite"></div>
+</div>
+<script>
+// Số mã hàng và giá trị tồn theo nhóm của Cửa hàng 1: 06-ton-kho.xlsx. Tuần 1: 10-kiem-kho-banh-keo-ch1.xlsx. Thứ tự tuần là gợi ý.
+const W=[
+ {g:'Bánh kẹo',ma:9,gt:14984900,why:'Bán nhanh, nhiều gói nhỏ dễ lấy nhầm, từng hết hàng nhiều lần (Snack khoai).'},
+ {g:'Đồ uống',ma:10,gt:9494800,why:'Bán nhiều, nhập theo thùng nên dễ ghi lệch số lẻ.'},
+ {g:'Sữa',ma:5,gt:19664900,why:'Giá trị tồn lớn và có hạn dùng: kiểm kèm hạn.'},
+ {g:'Trứng - rau - tươi và Đông lạnh',ma:10,gt:11865000,why:'Hạn ngắn, hao hụt tự nhiên: kiểm sớm và kèm hạn.'},
+ {g:'Mì - đồ khô',ma:7,gt:22294700,why:'Giá trị tồn lớn, ít lệch nhưng lệch là lệch nhiều.'},
+ {g:'Gia vị',ma:12,gt:23651000,why:'Nhiều mã, chai lọ giống nhau dễ nhầm.'},
+ {g:'Hoá phẩm',ma:10,gt:27452000,why:'Giá trị tồn lớn nhất, hàng cồng kềnh, kiểm tốn công.'},
+ {g:'Chăm sóc cá nhân và Đồ dùng học tập',ma:12,gt:15626000,why:'Hàng nhỏ, giá trị cao trên đơn vị: dễ thất thoát.'}
+];
+const R=[
+ ['Bánh xốp phủ sô cô la hộp 12 cái',99,95,-4,-144000],
+ ['Snack khoai tây vị tảo 52g',47,40,-7,-59500],
+ ['Kẹo cao su bạc hà vỉ',149,140,-9,-34200],
+ ['Bánh mì sandwich gói 6 lát',204,203,-1,-15500],
+ ['Snack bắp vị bơ 40g',184,187,3,14400],
+ ['Bánh mì que pate gói 2 que',175,175,0,0],['Bánh quy bơ hộp thiếc 340g',55,55,0,0],['Kẹo dẻo trái cây gói 70g',106,106,0,0],['Bánh gạo vị phô mai hộp 150g',17,17,0,0]
+];
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('vi-VN');
+$('wk').innerHTML=W.map((w,i)=>`<button data-i="${i}" aria-pressed="false"><b>Tuần ${i+1}</b><span>${w.g}</span></button>`).join('');
+function show(i){
+  document.querySelectorAll('#wk button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+  const w=W[i];
+  let h=`<h3>Tuần ${i+1}: ${w.g}</h3><p>${w.ma} mã hàng, giá trị tồn khoảng ${fmt(w.gt)} đ ở Cửa hàng 1. Vì sao xếp tuần này: ${w.why}</p>`;
+  if(i===0){
+    h+=`<div class="tbl"><table><thead><tr><th>Mặt hàng</th><th>Phần mềm</th><th>Đếm thực tế</th><th>Chênh lệch</th><th>Giá trị (đ)</th></tr></thead><tbody>`+
+      R.map(r=>`<tr class="${r[3]===0?'zero':''}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[3]<0?'neg':r[3]>0?'pos':''}">${r[3]>0?'+':''}${r[3]}</td><td class="${r[4]<0?'neg':r[4]>0?'pos':''}">${r[4]>0?'+':''}${fmt(r[4])}</td></tr>`).join('')+
+      `</tbody><tfoot><tr><td>Tổng 9 dòng</td><td></td><td></td><td></td><td class="neg">-238.800</td></tr></tfoot></table></div>`+
+      `<div class="hyp"><b>Giả thuyết cần hỏi lại, chưa phải kết luận:</b><ul>`+
+      `<li>Sô cô la thiếu 4 hộp (giá trị lớn nhất): hỏng bỏ chưa ghi, nhập thiếu so với phiếu, hay mất ngoài quầy?</li>`+
+      `<li>Snack khoai thiếu 7 trong khi Snack bắp thừa 3: có thể quét nhầm mã khi bán hoặc nhập.</li>`+
+      `<li>Kẹo cao su thiếu 9 vỉ: hàng nhỏ để gần quầy, hỏi ca và quy định lấy dùng.</li></ul></div>`;
+  } else {
+    h+=`<div class="tbl"><table><thead><tr><th>Mặt hàng</th><th>Phần mềm</th><th>Đếm thực tế</th><th>Chênh lệch</th><th>Giá trị (đ)</th></tr></thead><tbody>`+
+      '<tr class="empty"><td>(bạn điền)</td><td></td><td></td><td></td><td></td></tr>'.repeat(3)+`</tbody></table></div>`+
+      `<div class="hyp"><b>Cách làm tuần này:</b> xuất phiếu kiểm của nhóm ${w.g}, đếm trong giờ vắng, nhập số đếm, rồi đưa tệp cho AI xếp chênh lệch theo giá trị. Bảng trên để trống vì bộ dữ liệu mẫu chỉ có phiếu kiểm của tuần 1.</div>`;
+  }
+  $('panel').innerHTML=h;
+}
+$('wk').onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)};
+show(0);
+</script>
+</body>
+</html>

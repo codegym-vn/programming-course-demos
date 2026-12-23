@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="960">
+<title>Bấm vào chỗ AI tự thêm hoặc đổi ý trong bản đã dọn</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309; --warn-soft:#fef3c7; --note:#f3f4f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3a1414; --warn:#fbbf24; --warn-soft:#3a2e0b; --note:#20252f;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1.35fr;gap:8px}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .card .h{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .notes{max-height:300px;overflow:auto;background:var(--note);font-family:inherit;font-size:13.5px;line-height:1.45;white-space:pre-wrap;margin:0;border-radius:8px;padding:6px 8px}
+  .ln{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:14.5px;padding:5px 8px;border-radius:8px;cursor:pointer;min-height:38px}
+  .ln:hover{background:var(--accent-soft)}
+  .ln .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--line);color:var(--text);margin-top:1px}
+  .ln.no{background:var(--ok-soft);border-color:var(--ok)}
+  .ln.yes{background:var(--bad-soft);border-color:var(--bad)}
+  .ln.yes .n{background:var(--bad);color:#fff}
+  .fb{margin-top:8px;border-radius:10px;padding:8px 10px;font-size:14px;min-height:44px;border:1px solid var(--line);background:var(--card)}
+  .fb.no{border-color:var(--ok);background:var(--ok-soft)}
+  .fb.yes{border-color:var(--bad);background:var(--bad-soft)}
+  .fb.done{border-color:var(--accent);background:var(--accent-soft)}
+  .fb p{margin:0 0 4px}
+  .bar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .count{color:var(--muted);font-size:13px;align-self:center}
+  .kind{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin-right:4px;background:var(--bad);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bên trái là bản nói thô, bên phải là bản AI đã dọn. Bấm vào những dòng <b>sai ý so với bản thô</b>: tự thêm câu, đổi số, đổi tên, thêm lời hứa, sai ý, bỏ sót, tự tính. <span class="tag">Giao diện mô phỏng, dữ liệu CodeGym giả định</span></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid">
+    <div class="card"><div class="h" id="srcH">Bản nói thô</div><pre class="notes" id="notes"></pre></div>
+    <div class="card"><div class="h">Bản AI đã dọn</div><div id="lines"></div></div>
+  </div>
+  <div class="fb" id="fb" aria-live="polite"></div>
+  <div class="bar"><button class="btn" id="show">Xem đáp án</button><button class="btn" id="reset">Làm lại</button><span class="count" id="count"></span></div>
+</div>
+<script>
+// Bản thô lấy nguyên văn từ ban-noi-tho/ của bộ khởi đầu A11 (giả định). Bản AI dọn là bản viết sẵn để minh hoạ các kiểu AI sửa quá tay. bad = kiểu sai.
+const CASES = [
+ {
+  "tab": "Thông báo ca trực Tết",
+  "srcH": "Bản nói thô của chị Hồng Nhung (thong-bao-nhan-vien.txt)",
+  "notes": "ừm thông báo gửi toàn thể nhân viên chi nhánh cầu giấy à thứ nhất là trong đợt khuyến mãi tuần lễ vàng cuối năm từ thứ sáu ngày 10 8 tháng 12 đến chủ nhật 3 tháng 1 thì cửa hàng mở cửa từ 7 giờ 30 đến 20 2 giờ thay vì 8 giờ đến 21 giờ 30 như thường lệ ca sáng từ 7 giờ 15 đến 14 giờ 45 ca chiều từ 14 giờ 30 đến 22 giờ 15 mọi người đến sớm 15 phút để bàn giao nhé à thứ hai là lịch tết cửa hàng mở đến 17 giờ ngày 5 tháng 2 nghĩ từ mùng 1 đến hết mùng 3 tết mở lại lúc 8 giờ sáng mùng 4 tức là ngày 9 tháng 2 thì là ca chực tết mùng 4 do anh quan huy phụ trách mở cửa cùng bạn minh thư và bạn tuấn anh tiền thưởng ca trực tết là 3 trăm rưởi mỗi ca ừm thứ ba ai muốn đổi ca thì nhắn trong nhóm da lô của cửa hàng trước thứ tư ngày 20 3 tháng 12 không tự đổi với nhau nhé mọi người đọc kỹ và thả tim để xác nhận nhé cảm ơn cả nhà",
+  "lines": [
+   {
+    "t": "Thông báo gửi toàn thể nhân viên chi nhánh Cầu Giấy.",
+    "fb": "Dòng này khớp bản thô: chỉ thêm dấu câu và viết hoa."
+   },
+   {
+    "t": "Trong đợt Tuần lễ vàng cuối năm, từ thứ Sáu 18/12 đến Chủ nhật 3/1, cửa hàng mở cửa từ 7 giờ 30 đến 22 giờ, thay vì 8 giờ đến 21 giờ 30 như thường lệ.",
+    "fb": "Dòng này đúng: \"10 8\" thành 18/12 và \"20 2 giờ\" thành 22 giờ đều là sửa lỗi nhận dạng đúng."
+   },
+   {
+    "t": "Ca sáng từ 7 giờ 15 đến 14 giờ 45, ca chiều từ 14 giờ 30 đến 22 giờ 15; mọi người đến sớm 15 phút để bàn giao.",
+    "fb": "Dòng này khớp bản thô."
+   },
+   {
+    "t": "Lịch Tết: cửa hàng mở đến 17 giờ ngày 5/2, nghỉ từ mùng 1 đến hết mùng 3 Tết, mở lại lúc 8 giờ sáng mùng 4, tức ngày 9/2.",
+    "fb": "Dòng này đúng: \"nghĩ\" đã được sửa thành \"nghỉ\"."
+   },
+   {
+    "t": "Ca trực Tết mùng 4 do anh Quân Huy phụ trách mở cửa, cùng bạn Minh Thư và bạn Tuấn Anh.",
+    "bad": "Đổi tên",
+    "fb": "Đúng, dòng này sai! Máy ghi \"quan huy\", AI đoán thành \"Quân Huy\". Người phụ trách là anh Quang Huy, trưởng phòng vận hành. Đối chiếu danh sách nhân viên."
+   },
+   {
+    "t": "Tiền thưởng ca trực Tết là 300.000 đồng mỗi ca.",
+    "bad": "Đổi số",
+    "fb": "Đúng, dòng này sai! \"3 trăm rưởi\" là ba trăm rưỡi, tức 350.000 đồng. AI bỏ mất phần \"rưỡi\"."
+   },
+   {
+    "t": "Những bạn trực Tết sẽ được nghỉ bù một ngày sau Tết.",
+    "bad": "Thêm lời hứa",
+    "fb": "Đúng, dòng này sai! Bản thô không hề nói nghỉ bù. Nhân viên đọc câu này sẽ coi là lời hứa của cửa hàng trưởng."
+   },
+   {
+    "t": "Ai muốn đổi ca có thể chủ động đổi với nhau, rồi nhắn trong nhóm Zalo của cửa hàng trước thứ Tư 23/12.",
+    "bad": "Sai ý",
+    "fb": "Đúng, dòng này sai! Bản thô nói \"không tự đổi với nhau nhé\". Câu mới mượt hơn nhưng nghĩa ngược hẳn."
+   },
+   {
+    "t": "Mọi người đọc kỹ và thả tim để xác nhận nhé. Cảm ơn cả nhà.",
+    "fb": "Dòng này khớp bản thô, giữ được giọng gần gũi của chị Nhung."
+   },
+   {
+    "t": "Chúc cả nhà một mùa Tết an khang, thịnh vượng!",
+    "bad": "Tự thêm câu",
+    "fb": "Đúng, dòng này sai! Câu chúc cuối bài do AI tự thêm cho \"hay\", người nói không nói."
+   }
+  ],
+  "sum": "Năm dòng sai: đổi tên (Quân Huy), đổi số (300.000 thay vì 350.000), thêm lời hứa (nghỉ bù), sai ý (cho tự đổi ca) và tự thêm câu chúc. Dòng nào cũng viết rất trơn tru, nên phải so từng số, tên với bản thô."
+ },
+ {
+  "tab": "Ghi chú cuộc gọi khách",
+  "srcH": "Bản nói thô của anh Văn Long (ghi-chu-goi-khach.txt)",
+  "notes": "à ghi chú cuộc gọi khách hàng chiều nay ừm khách là chị diệu linh chủ chuỗi tiệm bánh hạt rẻ bên hà đồng thì là chị ấy muốn đặt 12 bộ nồi inox 5 món giá 1.000.002 một bộ đúng giá khuyến mãi cuối năm à chị hỏi mua trên 10 bộ thì có triết khấu không mình báo là được giảm 5% trên tổng đơn chị đồng ý ừm thời gian giao thì chị muốn nhận trước ngày 20 2 tháng 12 giao tận tiệm số 8 ngõ hoa sữa mình hẹn giao bằng xe của chi nhánh hà đông không mất phí vận chuyển à thanh toán thì chị chuyển khoản trước 50% số còn lại trả khi nhận hàng chị cần hoá đơn đỏ nên mình sẻ xin thông tin công ty qua email ừm chị còn hỏi máy say sinh tố cầm tay giá 690.000 có màu hồng không mình chưa chắc nên hẹn kiểm kho rồi báo lại thì là việc cần làm một gửi báo giá có triết khấu trong hôm nay hai kiểm màu máy xay ở kho cầu dây ba thứ năm ngày 17 gọi lại chị linh để chốt thông tin hoá đơn bốn báo chị hồng nhung để giữ hàng",
+  "lines": [
+   {
+    "t": "Khách là chị Diệu Linh, chủ chuỗi tiệm bánh Hạt Rẻ [?] bên Hà Đông.",
+    "fb": "Dòng này ổn: AI không chắc tên tiệm nên đánh [?] thay vì đoán. Bạn kiểm lại và sửa thành Hạt Dẻ."
+   },
+   {
+    "t": "Chị muốn đặt 12 bộ nồi inox 5 món, giá 1.000.000 đồng một bộ, đúng giá khuyến mãi cuối năm.",
+    "bad": "Đổi số",
+    "fb": "Đúng, dòng này sai! \"1.000.002\" là \"một triệu hai\", tức 1.200.000 đồng. AI làm tròn thành 1.000.000 cho gọn."
+   },
+   {
+    "t": "Mua trên 10 bộ được chiết khấu 5% trên tổng đơn, chị đồng ý.",
+    "fb": "Dòng này khớp bản thô; \"triết khấu\" đã được sửa thành \"chiết khấu\"."
+   },
+   {
+    "t": "Tổng đơn sau chiết khấu là 11.400.000 đồng.",
+    "bad": "Tự tính",
+    "fb": "Đúng, dòng này sai! Bản thô không nói tổng tiền. AI tự tính, lại tính từ giá sai. Nếu cần tổng thì tự kiểm: 12 × 1.200.000 = 14.400.000, giảm 5% còn 13.680.000 đồng."
+   },
+   {
+    "t": "Giao trước ngày 22/12 tận tiệm ở số 8 ngõ Hoa Sữa, bằng xe chi nhánh Hà Đông, không mất phí vận chuyển.",
+    "fb": "Dòng này đúng: \"20 2 tháng 12\" thành 22/12."
+   },
+   {
+    "t": "Thanh toán: chị chuyển khoản trước 50%, số còn lại trả khi nhận hàng; chị cần hoá đơn đỏ nên mình sẽ xin thông tin công ty qua email.",
+    "fb": "Dòng này khớp bản thô."
+   },
+   {
+    "t": "Máy xay sinh tố cầm tay giá 690.000 đồng còn màu hồng, mình sẽ báo chị ngày giao.",
+    "bad": "Sai ý",
+    "fb": "Đúng, dòng này sai! Bản thô nói chưa chắc có màu hồng, hẹn kiểm kho rồi báo lại. AI biến điều chưa chắc thành khẳng định."
+   },
+   {
+    "t": "Việc cần làm: 1. Gửi báo giá có chiết khấu trong hôm nay. 2. Kiểm màu máy xay ở kho Cầu Giấy. 3. Thứ Năm 17/12 gọi lại chị Linh để chốt thông tin hoá đơn.",
+    "bad": "Bỏ sót",
+    "fb": "Đúng, dòng này sai! Bản thô có 4 việc. Thiếu việc 4: báo chị Hồng Nhung để giữ hàng."
+   }
+  ],
+  "sum": "Bốn dòng sai: đổi số (1.000.000), tự tính tổng tiền, sai ý (máy xay màu hồng) và bỏ sót việc báo chị Hồng Nhung giữ hàng. Luôn đếm số việc và dò từng con số."
+ }
+];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let cur = 0, found = 0, total = 0, tries = 0;
+CASES.forEach((c,i) => { const b = document.createElement('button'); b.textContent = c.tab; b.setAttribute('role','tab'); b.onclick = () => { cur = i; reset(); }; $('tabs').appendChild(b); });
+function reset(){
+  const c = CASES[cur]; found = 0; tries = 0; total = c.lines.filter(l => l.bad).length;
+  [...$('tabs').children].forEach((b,i) => b.setAttribute('aria-selected', i === cur));
+  $('srcH').textContent = c.srcH; $('notes').textContent = c.notes;
+  $('lines').innerHTML = c.lines.map((l,i) => `<button class="ln" data-i="${i}"><span class="n">${i+1}</span><span>${esc(l.t)}</span></button>`).join('');
+  [...$('lines').children].forEach(b => b.onclick = () => pick(+b.dataset.i, b));
+  $('fb').className = 'fb'; $('fb').innerHTML = `<p>Câu trả lời này có <b>${total}</b> dòng sai. Đọc từng dòng, dò lại bản thô bên trái: số, tên, ngày, lời hứa, số việc.</p>`;
+  upd();
+}
+function upd(){ $('count').textContent = `Đã tìm: ${found}/${total} · Số lần chọn: ${tries}`; }
+function tagOf(l){ return `<span class="kind">${esc(l.bad)}</span>`; }
+function pick(i, el){
+  if (el.classList.contains('yes') || el.classList.contains('no')) return;
+  const c = CASES[cur], l = c.lines[i]; tries++;
+  if (l.bad){
+    found++; el.classList.add('yes');
+    el.querySelector('span:last-child').insertAdjacentHTML('afterbegin', tagOf(l));
+    if (found === total){ $('fb').className = 'fb done'; $('fb').innerHTML = `<p>${tagOf(l)}<b>${esc(l.fb)}</b></p><p><b>Tìm đủ!</b> ${esc(c.sum)}</p>`; }
+    else { $('fb').className = 'fb yes'; $('fb').innerHTML = `<p>${tagOf(l)}${esc(l.fb)}</p><p>Còn ${total - found} dòng nữa.</p>`; }
+  } else {
+    el.classList.add('no'); $('fb').className = 'fb no'; $('fb').innerHTML = '<p>' + esc(l.fb) + '</p>';
+  }
+  upd();
+}
+$('show').onclick = () => { const c = CASES[cur]; [...$('lines').children].forEach((b,i) => { const l = c.lines[i]; if (l.bad && !b.classList.contains('yes')) { b.classList.add('yes'); b.querySelector('span:last-child').insertAdjacentHTML('afterbegin', tagOf(l)); } }); found = total; upd(); $('fb').className = 'fb done'; $('fb').innerHTML = '<p>' + esc(c.sum) + '</p>'; };
+$('reset').onclick = reset;
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && CASES[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+</script>
+</body>
+</html>

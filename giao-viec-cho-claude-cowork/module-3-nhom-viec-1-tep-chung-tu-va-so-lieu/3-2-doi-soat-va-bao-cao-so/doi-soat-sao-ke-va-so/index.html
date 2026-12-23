@@ -1,0 +1,2493 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Đối soát sao kê ngân hàng và sổ thu chi</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#dfe3ea;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--bad:#b91c1c;--bad-soft:#fee2e2;--warn:#b45309;--warn-soft:#fef3c7;--pur:#7c3aed;--pur-soft:#ede9fe;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--bad:#f87171;--bad-soft:#3b1414;--warn:#fbbf24;--warn-soft:#3a2d10;--pur:#c4b5fd;--pur-soft:#2a1f45}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:8px 10px}
+.lead{margin:0 0 6px;color:var(--muted);font-size:13.5px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.flt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.flt button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;cursor:pointer}
+.flt button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.flt button i{font-style:normal;display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pane{border:1px solid var(--line);border-radius:10px;background:var(--card);min-width:0;display:flex;flex-direction:column}
+.pane h4{margin:0;padding:6px 10px;font-size:13px;border-bottom:1px solid var(--line);background:var(--accent-soft);border-radius:10px 10px 0 0}
+.pane h4 span{font-weight:400;color:var(--muted)}
+.tw{overflow:auto;height:300px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);z-index:1}
+td.n{text-align:right;font-family:var(--mono)}
+tr{cursor:pointer}tr:hover td{background:var(--bg)}
+tr.k-lech td{background:var(--warn-soft)}tr.k-sk td{background:var(--pur-soft)}tr.k-so td{background:var(--bad-soft)}tr.k-tm td{color:var(--muted)}
+tr.sel td{outline:2px solid var(--accent);outline-offset:-2px}
+tr.dim{display:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.why{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:13px;min-height:54px}
+.why b{display:block;margin-bottom:2px}
+.tot{margin-top:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tot div{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:5px 8px;font-size:12px}
+.tot div b{display:block;font-size:14px;font-family:var(--mono)}
+.tot div.ok{border-color:var(--ok);background:var(--ok-soft)}
+.sw{display:none;margin-bottom:6px}.sw button{border:1px solid var(--line);background:var(--card);color:var(--text);padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+.sw button:first-child{border-radius:8px 0 0 8px}.sw button:last-child{border-radius:0 8px 8px 0}.sw button.on{background:var(--accent-soft);border-color:var(--accent)}
+.note{margin-top:6px;color:var(--muted);font-size:12px}
+@media (max-width:700px){.two{grid-template-columns:1fr}.sw{display:flex}.pane.hide{display:none}.tot{grid-template-columns:1fr 1fr}.tw{height:260px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead"><span id="lead"></span><span class="tag">Giao diện mô phỏng</span></p>
+<div class="flt" id="flt"></div>
+<div class="sw" id="sw"><button class="on" data-p="0">Sổ</button><button data-p="1">Sao kê</button></div>
+<div class="two">
+ <div class="pane" id="p0"><h4 id="h0"></h4><div class="tw" id="t0"></div></div>
+ <div class="pane" id="p1"><h4 id="h1"></h4><div class="tw" id="t1"></div></div>
+</div>
+<div class="why" id="why"></div>
+<div class="tot" id="tot"></div>
+<div class="note" id="note"></div>
+</div>
+<script type="application/json" id="data">
+{
+ "lead": "Kết quả đối soát sổ thu chi với sao kê tháng 9–11. Bấm một dòng có màu để xem dòng ghép ở bên kia và lý do; lọc theo nhóm ở hàng nút. Lý do là gợi ý cho kế toán, không phải kết luận.",
+ "kinds": {
+  "khop": {
+   "t": "Khớp",
+   "c": "#16a34a",
+   "n": 86
+  },
+  "lech": {
+   "t": "Lệch tiền",
+   "c": "#d97706",
+   "n": 4
+  },
+  "sk": {
+   "t": "Chỉ có ở sao kê",
+   "c": "#7c3aed",
+   "n": 5
+  },
+  "so": {
+   "t": "Chỉ có ở sổ",
+   "c": "#dc2626",
+   "n": 3
+  },
+  "tm": {
+   "t": "Tiền mặt, không đối soát",
+   "c": "#9ca3af",
+   "n": 6
+  }
+ },
+ "left": {
+  "title": "Sổ thu chi (so-thu-chi-su-kien-T9-T11-2026.xlsx)",
+  "cols": [
+   "Ngày",
+   "Số CT",
+   "Nội dung",
+   "Tiền",
+   "HT"
+  ],
+  "num": [
+   3
+  ],
+  "rows": [
+   {
+    "id": "b0",
+    "c": [
+     "01/09",
+     "PC090100",
+     "Thuê xe Nhanh Việt",
+     "-3.630.000",
+     "CK"
+    ],
+    "pair": "s0",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b1",
+    "c": [
+     "01/09",
+     "PC090101",
+     "Khách sạn Biển Xanh",
+     "-5.010.000",
+     "CK"
+    ],
+    "pair": "s1",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b2",
+    "c": [
+     "02/09",
+     "PC090202",
+     "Văn phòng phẩm Ánh Dương",
+     "-310.000",
+     "CK"
+    ],
+    "pair": "s2",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b3",
+    "c": [
+     "03/09",
+     "PC090303",
+     "In ấn Hoa Sen",
+     "-12.500.000",
+     "CK"
+    ],
+    "pair": "s3",
+    "k": "lech",
+    "why": "Sổ 12.500.000, sao kê 12.050.000, chênh 450.000. Có thể: sổ gõ nhầm số (12.500.000 thay vì 12.050.000). Không sửa sổ: kế toán kiểm chứng từ rồi quyết định."
+   },
+   {
+    "id": "b4",
+    "c": [
+     "04/09",
+     "PC090404",
+     "In ấn Hoa Sen",
+     "-490.000",
+     "CK"
+    ],
+    "pair": "s4",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b5",
+    "c": [
+     "05/09",
+     "PC090505",
+     "Khách sạn Biển Xanh",
+     "-4.080.000",
+     "CK"
+    ],
+    "pair": "s5",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b6",
+    "c": [
+     "06/09",
+     "PC090606",
+     "Thuê xe Nhanh Việt",
+     "-4.150.000",
+     "CK"
+    ],
+    "pair": "s7",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày)."
+   },
+   {
+    "id": "b7",
+    "c": [
+     "07/09",
+     "PC090707",
+     "Thuê âm thanh Đông Phong",
+     "-5.920.000",
+     "CK"
+    ],
+    "pair": "s6",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b8",
+    "c": [
+     "08/09",
+     "PC090808",
+     "Văn phòng phẩm Ánh Dương",
+     "-1.200.000",
+     "CK"
+    ],
+    "pair": "s8",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b9",
+    "c": [
+     "09/09",
+     "PC090909",
+     "Khách sạn Biển Xanh",
+     "-5.860.000",
+     "CK"
+    ],
+    "pair": "s9",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b10",
+    "c": [
+     "10/09",
+     "PC091010",
+     "Hoa Mộc Lan",
+     "-1.300.000",
+     "CK"
+    ],
+    "pair": "s10",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b11",
+    "c": [
+     "10/09",
+     "PC0910TM",
+     "Chi tiền mặt tạp vụ sự kiện",
+     "-350.000",
+     "TM"
+    ],
+    "k": "tm",
+    "why": "Tiền mặt: không có trên sao kê, không đưa vào đối soát."
+   },
+   {
+    "id": "b12",
+    "c": [
+     "11/09",
+     "PT091111",
+     "Học phí lớp kỹ năng",
+     "6.000.000",
+     "CK"
+    ],
+    "pair": "s11",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b13",
+    "c": [
+     "12/09",
+     "PC091212",
+     "Thuê âm thanh Đông Phong",
+     "-710.000",
+     "CK"
+    ],
+    "pair": "s12",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b14",
+    "c": [
+     "13/09",
+     "PC091313",
+     "Suất ăn Bếp Việt",
+     "-1.450.000",
+     "CK"
+    ],
+    "pair": "s13",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b15",
+    "c": [
+     "14/09",
+     "PT091414",
+     "Học phí lớp kỹ năng",
+     "3.360.000",
+     "CK"
+    ],
+    "pair": "s14",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b16",
+    "c": [
+     "15/09",
+     "PC091516",
+     "Thuê âm thanh Đông Phong",
+     "-780.000",
+     "CK"
+    ],
+    "pair": "s15",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b17",
+    "c": [
+     "15/09",
+     "PT091515",
+     "Tài trợ sự kiện",
+     "4.540.000",
+     "CK"
+    ],
+    "pair": "s16",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b18",
+    "c": [
+     "16/09",
+     "PC091617",
+     "Thuê xe Nhanh Việt",
+     "-2.950.000",
+     "CK"
+    ],
+    "pair": "s17",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b19",
+    "c": [
+     "17/09",
+     "PC091718",
+     "Khách sạn Biển Xanh",
+     "-4.450.000",
+     "CK"
+    ],
+    "pair": "s18",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b20",
+    "c": [
+     "18/09",
+     "PC091819",
+     "Văn phòng phẩm Ánh Dương",
+     "-3.040.000",
+     "CK"
+    ],
+    "pair": "s19",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b21",
+    "c": [
+     "18/09",
+     "PC0918TM",
+     "Chi tiền mặt tạp vụ sự kiện",
+     "-550.000",
+     "TM"
+    ],
+    "k": "tm",
+    "why": "Tiền mặt: không có trên sao kê, không đưa vào đối soát."
+   },
+   {
+    "id": "b22",
+    "c": [
+     "19/09",
+     "PC091920",
+     "Khách sạn Biển Xanh",
+     "-5.930.000",
+     "CK"
+    ],
+    "pair": "s20",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b23",
+    "c": [
+     "20/09",
+     "PC092021",
+     "In ấn Hoa Sen",
+     "-3.640.000",
+     "CK"
+    ],
+    "pair": "s21",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b24",
+    "c": [
+     "21/09",
+     "PC092122",
+     "Khách sạn Biển Xanh",
+     "-1.040.000",
+     "CK"
+    ],
+    "pair": "s22",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b25",
+    "c": [
+     "22/09",
+     "PC092223",
+     "Thuê âm thanh Đông Phong",
+     "-1.420.000",
+     "CK"
+    ],
+    "pair": "s23",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b26",
+    "c": [
+     "23/09",
+     "PC092324",
+     "In ấn Hoa Sen",
+     "-5.470.000",
+     "CK"
+    ],
+    "pair": "s24",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b27",
+    "c": [
+     "24/09",
+     "PT092425",
+     "Vé hội thảo",
+     "480.000",
+     "CK"
+    ],
+    "pair": "s25",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b28",
+    "c": [
+     "25/09",
+     "PC092526",
+     "Thuê âm thanh Đông Phong",
+     "-1.160.000",
+     "CK"
+    ],
+    "pair": "s26",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b29",
+    "c": [
+     "26/09",
+     "PC092627",
+     "Thuê âm thanh Đông Phong",
+     "-3.600.000",
+     "CK"
+    ],
+    "pair": "s27",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b30",
+    "c": [
+     "27/09",
+     "PC092728",
+     "Hoa Mộc Lan",
+     "-4.750.000",
+     "CK"
+    ],
+    "pair": "s28",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b31",
+    "c": [
+     "28/09",
+     "PC092829",
+     "Suất ăn Bếp Việt",
+     "-2.620.000",
+     "CK"
+    ],
+    "pair": "s29",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b32",
+    "c": [
+     "01/10",
+     "PC100101",
+     "Thuê âm thanh Đông Phong",
+     "-3.590.000",
+     "CK"
+    ],
+    "pair": "s31",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b33",
+    "c": [
+     "01/10",
+     "PT100100",
+     "Vé hội thảo",
+     "1.100.000",
+     "CK"
+    ],
+    "pair": "s32",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b34",
+    "c": [
+     "02/10",
+     "PT100202",
+     "Vé hội thảo",
+     "4.500.000",
+     "CK"
+    ],
+    "pair": "s35",
+    "k": "lech",
+    "why": "Sổ 4.500.000, sao kê 4.489.000, chênh 11.000. Có thể: người chuyển bị trừ phí 11.000 đồng. Không sửa sổ: kế toán kiểm chứng từ rồi quyết định."
+   },
+   {
+    "id": "b35",
+    "c": [
+     "03/10",
+     "PC100303",
+     "Thuê xe Nhanh Việt",
+     "-3.230.000",
+     "CK"
+    ],
+    "pair": "s33",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b36",
+    "c": [
+     "04/10",
+     "PC100404",
+     "Thuê âm thanh Đông Phong",
+     "-4.070.000",
+     "CK"
+    ],
+    "pair": "s34",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b37",
+    "c": [
+     "04/10",
+     "PC100497",
+     "Thuê âm thanh Đông Phong",
+     "-4.070.000",
+     "CK"
+    ],
+    "k": "so",
+    "why": "Ghi trùng với PC100404 (cùng ngày, cùng nội dung, cùng số tiền). Kế toán xem và quyết định."
+   },
+   {
+    "id": "b38",
+    "c": [
+     "05/10",
+     "PC100505",
+     "Thuê xe Nhanh Việt",
+     "-1.760.000",
+     "CK"
+    ],
+    "pair": "s36",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b39",
+    "c": [
+     "06/10",
+     "PC100606",
+     "In ấn Hoa Sen",
+     "-2.600.000",
+     "CK"
+    ],
+    "pair": "s37",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b40",
+    "c": [
+     "07/10",
+     "PT100707",
+     "Tài trợ sự kiện",
+     "3.420.000",
+     "CK"
+    ],
+    "pair": "s38",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b41",
+    "c": [
+     "08/10",
+     "PC100808",
+     "Khách sạn Biển Xanh",
+     "-8.650.800",
+     "CK"
+    ],
+    "pair": "s39",
+    "k": "lech",
+    "why": "Sổ 8.650.800, sao kê 8.560.800, chênh 90.000. Có thể: đảo chữ số khi ghi sổ. Không sửa sổ: kế toán kiểm chứng từ rồi quyết định."
+   },
+   {
+    "id": "b42",
+    "c": [
+     "09/10",
+     "PC100909",
+     "Suất ăn Bếp Việt",
+     "-4.260.000",
+     "CK"
+    ],
+    "pair": "s40",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b43",
+    "c": [
+     "10/10",
+     "PC101010",
+     "Suất ăn Bếp Việt",
+     "-2.630.000",
+     "CK"
+    ],
+    "pair": "s41",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b44",
+    "c": [
+     "10/10",
+     "PC1010TM",
+     "Chi tiền mặt tạp vụ sự kiện",
+     "-150.000",
+     "TM"
+    ],
+    "k": "tm",
+    "why": "Tiền mặt: không có trên sao kê, không đưa vào đối soát."
+   },
+   {
+    "id": "b45",
+    "c": [
+     "11/10",
+     "PC101111",
+     "Khách sạn Biển Xanh",
+     "-3.620.000",
+     "CK"
+    ],
+    "pair": "s42",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b46",
+    "c": [
+     "12/10",
+     "PC101212",
+     "Thuê xe Nhanh Việt",
+     "-1.360.000",
+     "CK"
+    ],
+    "pair": "s43",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b47",
+    "c": [
+     "13/10",
+     "PC101313",
+     "Thuê âm thanh Đông Phong",
+     "-4.990.000",
+     "CK"
+    ],
+    "pair": "s44",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b48",
+    "c": [
+     "14/10",
+     "PT101414",
+     "Học phí lớp kỹ năng",
+     "2.420.000",
+     "CK"
+    ],
+    "pair": "s45",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b49",
+    "c": [
+     "15/10",
+     "PC101515",
+     "Suất ăn Bếp Việt",
+     "-5.310.000",
+     "CK"
+    ],
+    "pair": "s46",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b50",
+    "c": [
+     "15/10",
+     "PC101516",
+     "Thuê xe Nhanh Việt",
+     "-1.040.000",
+     "CK"
+    ],
+    "pair": "s47",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b51",
+    "c": [
+     "16/10",
+     "PC101617",
+     "Khách sạn Biển Xanh",
+     "-3.500.000",
+     "CK"
+    ],
+    "pair": "s48",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b52",
+    "c": [
+     "17/10",
+     "PC101718",
+     "In ấn Hoa Sen",
+     "-250.000",
+     "CK"
+    ],
+    "pair": "s49",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b53",
+    "c": [
+     "18/10",
+     "PC1018TM",
+     "Chi tiền mặt tạp vụ sự kiện",
+     "-750.000",
+     "TM"
+    ],
+    "k": "tm",
+    "why": "Tiền mặt: không có trên sao kê, không đưa vào đối soát."
+   },
+   {
+    "id": "b54",
+    "c": [
+     "18/10",
+     "PT101819",
+     "Vé hội thảo",
+     "3.700.000",
+     "CK"
+    ],
+    "pair": "s50",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b55",
+    "c": [
+     "19/10",
+     "PC101920",
+     "In ấn Hoa Sen",
+     "-4.800.000",
+     "CK"
+    ],
+    "pair": "s51",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b56",
+    "c": [
+     "20/10",
+     "PC102021",
+     "Suất ăn Bếp Việt",
+     "-2.570.000",
+     "CK"
+    ],
+    "pair": "s52",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b57",
+    "c": [
+     "21/10",
+     "PT102122",
+     "Học phí lớp kỹ năng",
+     "3.000.000",
+     "CK"
+    ],
+    "pair": "s54",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b58",
+    "c": [
+     "22/10",
+     "PC102223",
+     "Thuê âm thanh Đông Phong",
+     "-4.930.000",
+     "CK"
+    ],
+    "pair": "s55",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b59",
+    "c": [
+     "23/10",
+     "PC102324",
+     "Thuê âm thanh Đông Phong",
+     "-3.940.000",
+     "CK"
+    ],
+    "pair": "s56",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b60",
+    "c": [
+     "24/10",
+     "PC102425",
+     "In ấn Hoa Sen",
+     "-2.140.000",
+     "CK"
+    ],
+    "pair": "s57",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b61",
+    "c": [
+     "25/10",
+     "PT102526",
+     "Học phí lớp kỹ năng",
+     "3.320.000",
+     "CK"
+    ],
+    "pair": "s58",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b62",
+    "c": [
+     "26/10",
+     "PC102627",
+     "Thuê xe Nhanh Việt",
+     "-1.140.000",
+     "CK"
+    ],
+    "pair": "s59",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày)."
+   },
+   {
+    "id": "b63",
+    "c": [
+     "27/10",
+     "PC102728",
+     "Suất ăn Bếp Việt",
+     "-5.710.000",
+     "CK"
+    ],
+    "pair": "s60",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b64",
+    "c": [
+     "28/10",
+     "PC102829",
+     "Khách sạn Biển Xanh",
+     "-560.000",
+     "CK"
+    ],
+    "pair": "s61",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b65",
+    "c": [
+     "01/11",
+     "PC110100",
+     "Thuê xe Nhanh Việt",
+     "-3.930.000",
+     "CK"
+    ],
+    "pair": "s63",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b66",
+    "c": [
+     "01/11",
+     "PT110101",
+     "Học phí lớp kỹ năng",
+     "5.120.000",
+     "CK"
+    ],
+    "pair": "s64",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b67",
+    "c": [
+     "02/11",
+     "PT110202",
+     "Vé hội thảo",
+     "1.640.000",
+     "CK"
+    ],
+    "pair": "s65",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b68",
+    "c": [
+     "03/11",
+     "PC110303",
+     "Hoa Mộc Lan",
+     "-2.770.000",
+     "CK"
+    ],
+    "pair": "s66",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b69",
+    "c": [
+     "04/11",
+     "PT110404",
+     "Tài trợ sự kiện",
+     "30.000.000",
+     "CK"
+    ],
+    "pair": "s67",
+    "k": "lech",
+    "why": "Sổ 30.000.000, sao kê 3.000.000, chênh 27.000.000. Có thể: đối tác mới chuyển đợt 1 (3.000.000), sổ ghi cả hợp đồng. Không sửa sổ: kế toán kiểm chứng từ rồi quyết định."
+   },
+   {
+    "id": "b70",
+    "c": [
+     "05/11",
+     "PT110505",
+     "Vé hội thảo",
+     "3.400.000",
+     "CK"
+    ],
+    "pair": "s68",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b71",
+    "c": [
+     "06/11",
+     "PT110606",
+     "Vé hội thảo",
+     "840.000",
+     "CK"
+    ],
+    "pair": "s69",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b72",
+    "c": [
+     "07/11",
+     "PC110707",
+     "Khách sạn Biển Xanh",
+     "-2.670.000",
+     "CK"
+    ],
+    "pair": "s70",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b73",
+    "c": [
+     "08/11",
+     "PC110808",
+     "Khách sạn Biển Xanh",
+     "-3.230.000",
+     "CK"
+    ],
+    "pair": "s71",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b74",
+    "c": [
+     "09/11",
+     "PC110909",
+     "Hoa Mộc Lan",
+     "-1.050.000",
+     "CK"
+    ],
+    "pair": "s72",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b75",
+    "c": [
+     "10/11",
+     "PC111010",
+     "Thuê xe Nhanh Việt",
+     "-5.870.000",
+     "CK"
+    ],
+    "pair": "s74",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày)."
+   },
+   {
+    "id": "b76",
+    "c": [
+     "10/11",
+     "PC1110TM",
+     "Chi tiền mặt tạp vụ sự kiện",
+     "-650.000",
+     "TM"
+    ],
+    "k": "tm",
+    "why": "Tiền mặt: không có trên sao kê, không đưa vào đối soát."
+   },
+   {
+    "id": "b77",
+    "c": [
+     "11/11",
+     "PC111111",
+     "Thuê xe Nhanh Việt",
+     "-4.850.000",
+     "CK"
+    ],
+    "pair": "s73",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b78",
+    "c": [
+     "12/11",
+     "PT111212",
+     "Học phí lớp kỹ năng",
+     "2.320.000",
+     "CK"
+    ],
+    "pair": "s75",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b79",
+    "c": [
+     "13/11",
+     "PC111313",
+     "Khách sạn Biển Xanh",
+     "-1.830.000",
+     "CK"
+    ],
+    "pair": "s76",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b80",
+    "c": [
+     "14/11",
+     "PC111414",
+     "Khách sạn Biển Xanh",
+     "-2.330.000",
+     "CK"
+    ],
+    "pair": "s77",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b81",
+    "c": [
+     "15/11",
+     "PC111515",
+     "In ấn Hoa Sen",
+     "-530.000",
+     "CK"
+    ],
+    "pair": "s78",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b82",
+    "c": [
+     "15/11",
+     "PC111516",
+     "Khách sạn Biển Xanh",
+     "-5.930.000",
+     "CK"
+    ],
+    "pair": "s79",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b83",
+    "c": [
+     "16/11",
+     "PC111617",
+     "Suất ăn Bếp Việt",
+     "-260.000",
+     "CK"
+    ],
+    "pair": "s80",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b84",
+    "c": [
+     "17/11",
+     "PT111718",
+     "Tài trợ sự kiện",
+     "4.640.000",
+     "CK"
+    ],
+    "pair": "s81",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b85",
+    "c": [
+     "18/11",
+     "PC111819",
+     "Khách sạn Biển Xanh",
+     "-4.900.000",
+     "CK"
+    ],
+    "pair": "s82",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày)."
+   },
+   {
+    "id": "b86",
+    "c": [
+     "18/11",
+     "PC1118TM",
+     "Chi tiền mặt tạp vụ sự kiện",
+     "-600.000",
+     "TM"
+    ],
+    "k": "tm",
+    "why": "Tiền mặt: không có trên sao kê, không đưa vào đối soát."
+   },
+   {
+    "id": "b87",
+    "c": [
+     "19/11",
+     "PC111920",
+     "Hoa Mộc Lan",
+     "-1.810.000",
+     "CK"
+    ],
+    "pair": "s83",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b88",
+    "c": [
+     "20/11",
+     "PC112021",
+     "Thuê xe Nhanh Việt",
+     "-3.300.000",
+     "CK"
+    ],
+    "pair": "s84",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b89",
+    "c": [
+     "21/11",
+     "PC112122",
+     "In ấn Hoa Sen",
+     "-5.370.000",
+     "CK"
+    ],
+    "pair": "s85",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b90",
+    "c": [
+     "22/11",
+     "PC112223",
+     "Suất ăn Bếp Việt",
+     "-1.390.000",
+     "CK"
+    ],
+    "pair": "s86",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b91",
+    "c": [
+     "23/11",
+     "PC112324",
+     "In ấn Hoa Sen",
+     "-2.680.000",
+     "CK"
+    ],
+    "pair": "s87",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b92",
+    "c": [
+     "24/11",
+     "PT112425",
+     "Tài trợ sự kiện",
+     "4.860.000",
+     "CK"
+    ],
+    "pair": "s88",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b93",
+    "c": [
+     "25/11",
+     "PC112526",
+     "Hoa Mộc Lan",
+     "-2.900.000",
+     "CK"
+    ],
+    "pair": "s89",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b94",
+    "c": [
+     "26/11",
+     "PC112627",
+     "Thuê xe Nhanh Việt",
+     "-3.560.000",
+     "CK"
+    ],
+    "pair": "s90",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày)."
+   },
+   {
+    "id": "b95",
+    "c": [
+     "27/11",
+     "PC112728",
+     "Hoa Mộc Lan",
+     "-1.850.000",
+     "CK"
+    ],
+    "pair": "s91",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b96",
+    "c": [
+     "28/11",
+     "PC112829",
+     "Thuê âm thanh Đông Phong",
+     "-160.000",
+     "CK"
+    ],
+    "pair": "s92",
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày."
+   },
+   {
+    "id": "b97",
+    "c": [
+     "30/11",
+     "PC113099",
+     "Hoa Mộc Lan (lệnh chuyển 30/11)",
+     "-5.551.200",
+     "CK"
+    ],
+    "k": "so",
+    "why": "Lệnh chuyển ngày 30/11, ngân hàng xử lý sang tháng 12. Kế toán xem và quyết định."
+   },
+   {
+    "id": "b98",
+    "c": [
+     "30/11",
+     "PT113098",
+     "Học phí lớp kỹ năng (khách hẹn chuyển)",
+     "7.200.000",
+     "CK"
+    ],
+    "k": "so",
+    "why": "Tiền chưa về đến 30/11. Kế toán xem và quyết định."
+   }
+  ]
+ },
+ "right": {
+  "title": "Sao kê (3 tệp CSV)",
+  "cols": [
+   "Ngày",
+   "Diễn giải",
+   "Tiền"
+  ],
+  "num": [
+   2
+  ],
+  "rows": [
+   {
+    "id": "s0",
+    "c": [
+     "01/09",
+     "CK PC090100 NHANH VIET",
+     "-3.630.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b0"
+   },
+   {
+    "id": "s1",
+    "c": [
+     "01/09",
+     "CK PC090101 BIEN XANH",
+     "-5.010.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b1"
+   },
+   {
+    "id": "s2",
+    "c": [
+     "02/09",
+     "CK PC090202 ANH DUONG",
+     "-310.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b2"
+   },
+   {
+    "id": "s3",
+    "c": [
+     "03/09",
+     "CK PC090303 HOA SEN",
+     "-12.050.000"
+    ],
+    "k": "lech",
+    "why": "Sổ 12.500.000, sao kê 12.050.000, chênh 450.000. Có thể: sổ gõ nhầm số (12.500.000 thay vì 12.050.000). Không sửa sổ: kế toán kiểm chứng từ rồi quyết định.",
+    "pair": "b3"
+   },
+   {
+    "id": "s4",
+    "c": [
+     "04/09",
+     "CK PC090404 HOA SEN",
+     "-490.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b4"
+   },
+   {
+    "id": "s5",
+    "c": [
+     "05/09",
+     "CK PC090505 BIEN XANH",
+     "-4.080.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b5"
+   },
+   {
+    "id": "s6",
+    "c": [
+     "07/09",
+     "CK PC090707 DONG PHONG",
+     "-5.920.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b7"
+   },
+   {
+    "id": "s7",
+    "c": [
+     "08/09",
+     "CK PC090606 NHANH VIET",
+     "-4.150.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày).",
+    "pair": "b6"
+   },
+   {
+    "id": "s8",
+    "c": [
+     "08/09",
+     "CK PC090808 ANH DUONG",
+     "-1.200.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b8"
+   },
+   {
+    "id": "s9",
+    "c": [
+     "09/09",
+     "CK PC090909 BIEN XANH",
+     "-5.860.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b9"
+   },
+   {
+    "id": "s10",
+    "c": [
+     "10/09",
+     "CK PC091010 MOC LAN",
+     "-1.300.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b10"
+   },
+   {
+    "id": "s11",
+    "c": [
+     "11/09",
+     "CK PT091111 HOC VIEN",
+     "6.000.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b12"
+   },
+   {
+    "id": "s12",
+    "c": [
+     "12/09",
+     "CK PC091212 DONG PHONG",
+     "-710.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b13"
+   },
+   {
+    "id": "s13",
+    "c": [
+     "13/09",
+     "CK PC091313 BEP VIET",
+     "-1.450.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b14"
+   },
+   {
+    "id": "s14",
+    "c": [
+     "14/09",
+     "CK PT091414 HOC VIEN",
+     "3.360.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b15"
+   },
+   {
+    "id": "s15",
+    "c": [
+     "15/09",
+     "CK PC091516 DONG PHONG",
+     "-780.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b16"
+   },
+   {
+    "id": "s16",
+    "c": [
+     "15/09",
+     "CK PT091515 TAI TRO",
+     "4.540.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b17"
+   },
+   {
+    "id": "s17",
+    "c": [
+     "16/09",
+     "CK PC091617 NHANH VIET",
+     "-2.950.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b18"
+   },
+   {
+    "id": "s18",
+    "c": [
+     "17/09",
+     "CK PC091718 BIEN XANH",
+     "-4.450.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b19"
+   },
+   {
+    "id": "s19",
+    "c": [
+     "18/09",
+     "CK PC091819 ANH DUONG",
+     "-3.040.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b20"
+   },
+   {
+    "id": "s20",
+    "c": [
+     "19/09",
+     "CK PC091920 BIEN XANH",
+     "-5.930.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b22"
+   },
+   {
+    "id": "s21",
+    "c": [
+     "20/09",
+     "CK PC092021 HOA SEN",
+     "-3.640.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b23"
+   },
+   {
+    "id": "s22",
+    "c": [
+     "21/09",
+     "CK PC092122 BIEN XANH",
+     "-1.040.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b24"
+   },
+   {
+    "id": "s23",
+    "c": [
+     "22/09",
+     "CK PC092223 DONG PHONG",
+     "-1.420.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b25"
+   },
+   {
+    "id": "s24",
+    "c": [
+     "23/09",
+     "CK PC092324 HOA SEN",
+     "-5.470.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b26"
+   },
+   {
+    "id": "s25",
+    "c": [
+     "24/09",
+     "CK PT092425 VE HOI THAO",
+     "480.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b27"
+   },
+   {
+    "id": "s26",
+    "c": [
+     "25/09",
+     "CK PC092526 DONG PHONG",
+     "-1.160.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b28"
+   },
+   {
+    "id": "s27",
+    "c": [
+     "26/09",
+     "CK PC092627 DONG PHONG",
+     "-3.600.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b29"
+   },
+   {
+    "id": "s28",
+    "c": [
+     "27/09",
+     "CK PC092728 MOC LAN",
+     "-4.750.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b30"
+   },
+   {
+    "id": "s29",
+    "c": [
+     "28/09",
+     "CK PC092829 BEP VIET",
+     "-2.620.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b31"
+   },
+   {
+    "id": "s30",
+    "c": [
+     "30/09",
+     "PHI QUAN LY TAI KHOAN",
+     "-11.000"
+    ],
+    "k": "sk",
+    "why": "Phí ngân hàng: sổ chưa ghi. Kế toán lập phiếu chi bổ sung nếu cần."
+   },
+   {
+    "id": "s31",
+    "c": [
+     "01/10",
+     "CK PC100101 DONG PHONG",
+     "-3.590.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b32"
+   },
+   {
+    "id": "s32",
+    "c": [
+     "01/10",
+     "CK PT100100 VE HOI THAO",
+     "1.100.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b33"
+   },
+   {
+    "id": "s33",
+    "c": [
+     "03/10",
+     "CK PC100303 NHANH VIET",
+     "-3.230.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b35"
+   },
+   {
+    "id": "s34",
+    "c": [
+     "04/10",
+     "CK PC100404 DONG PHONG",
+     "-4.070.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b36"
+   },
+   {
+    "id": "s35",
+    "c": [
+     "04/10",
+     "CK PT100202 VE HOI THAO",
+     "4.489.000"
+    ],
+    "k": "lech",
+    "why": "Sổ 4.500.000, sao kê 4.489.000, chênh 11.000. Có thể: người chuyển bị trừ phí 11.000 đồng. Không sửa sổ: kế toán kiểm chứng từ rồi quyết định.",
+    "pair": "b34"
+   },
+   {
+    "id": "s36",
+    "c": [
+     "05/10",
+     "CK PC100505 NHANH VIET",
+     "-1.760.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b38"
+   },
+   {
+    "id": "s37",
+    "c": [
+     "06/10",
+     "CK PC100606 HOA SEN",
+     "-2.600.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b39"
+   },
+   {
+    "id": "s38",
+    "c": [
+     "07/10",
+     "CK PT100707 TAI TRO",
+     "3.420.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b40"
+   },
+   {
+    "id": "s39",
+    "c": [
+     "08/10",
+     "CK PC100808 BIEN XANH",
+     "-8.560.800"
+    ],
+    "k": "lech",
+    "why": "Sổ 8.650.800, sao kê 8.560.800, chênh 90.000. Có thể: đảo chữ số khi ghi sổ. Không sửa sổ: kế toán kiểm chứng từ rồi quyết định.",
+    "pair": "b41"
+   },
+   {
+    "id": "s40",
+    "c": [
+     "09/10",
+     "CK PC100909 BEP VIET",
+     "-4.260.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b42"
+   },
+   {
+    "id": "s41",
+    "c": [
+     "10/10",
+     "CK PC101010 BEP VIET",
+     "-2.630.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b43"
+   },
+   {
+    "id": "s42",
+    "c": [
+     "11/10",
+     "CK PC101111 BIEN XANH",
+     "-3.620.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b45"
+   },
+   {
+    "id": "s43",
+    "c": [
+     "12/10",
+     "CK PC101212 NHANH VIET",
+     "-1.360.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b46"
+   },
+   {
+    "id": "s44",
+    "c": [
+     "13/10",
+     "CK PC101313 DONG PHONG",
+     "-4.990.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b47"
+   },
+   {
+    "id": "s45",
+    "c": [
+     "14/10",
+     "CK PT101414 HOC VIEN",
+     "2.420.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b48"
+   },
+   {
+    "id": "s46",
+    "c": [
+     "15/10",
+     "CK PC101515 BEP VIET",
+     "-5.310.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b49"
+   },
+   {
+    "id": "s47",
+    "c": [
+     "15/10",
+     "CK PC101516 NHANH VIET",
+     "-1.040.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b50"
+   },
+   {
+    "id": "s48",
+    "c": [
+     "16/10",
+     "CK PC101617 BIEN XANH",
+     "-3.500.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b51"
+   },
+   {
+    "id": "s49",
+    "c": [
+     "17/10",
+     "CK PC101718 HOA SEN",
+     "-250.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b52"
+   },
+   {
+    "id": "s50",
+    "c": [
+     "18/10",
+     "CK PT101819 VE HOI THAO",
+     "3.700.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b54"
+   },
+   {
+    "id": "s51",
+    "c": [
+     "19/10",
+     "CK PC101920 HOA SEN",
+     "-4.800.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b55"
+   },
+   {
+    "id": "s52",
+    "c": [
+     "20/10",
+     "CK PC102021 BEP VIET",
+     "-2.570.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b56"
+   },
+   {
+    "id": "s53",
+    "c": [
+     "21/10",
+     "CK DEN TU 0900111222 ND THANH TOAN",
+     "2.000.000"
+    ],
+    "k": "sk",
+    "why": "Khoản thu không rõ nội dung: không tự gán cho khách nào. Hỏi ngân hàng hoặc người chuyển."
+   },
+   {
+    "id": "s54",
+    "c": [
+     "21/10",
+     "CK PT102122 HOC VIEN",
+     "3.000.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b57"
+   },
+   {
+    "id": "s55",
+    "c": [
+     "22/10",
+     "CK PC102223 DONG PHONG",
+     "-4.930.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b58"
+   },
+   {
+    "id": "s56",
+    "c": [
+     "23/10",
+     "CK PC102324 DONG PHONG",
+     "-3.940.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b59"
+   },
+   {
+    "id": "s57",
+    "c": [
+     "24/10",
+     "CK PC102425 HOA SEN",
+     "-2.140.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b60"
+   },
+   {
+    "id": "s58",
+    "c": [
+     "25/10",
+     "CK PT102526 HOC VIEN",
+     "3.320.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b61"
+   },
+   {
+    "id": "s59",
+    "c": [
+     "27/10",
+     "CK PC102627 NHANH VIET",
+     "-1.140.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày).",
+    "pair": "b62"
+   },
+   {
+    "id": "s60",
+    "c": [
+     "27/10",
+     "CK PC102728 BEP VIET",
+     "-5.710.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b63"
+   },
+   {
+    "id": "s61",
+    "c": [
+     "28/10",
+     "CK PC102829 BIEN XANH",
+     "-560.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b64"
+   },
+   {
+    "id": "s62",
+    "c": [
+     "31/10",
+     "PHI QUAN LY TAI KHOAN",
+     "-11.000"
+    ],
+    "k": "sk",
+    "why": "Phí ngân hàng: sổ chưa ghi. Kế toán lập phiếu chi bổ sung nếu cần."
+   },
+   {
+    "id": "s63",
+    "c": [
+     "01/11",
+     "CK PC110100 NHANH VIET",
+     "-3.930.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b65"
+   },
+   {
+    "id": "s64",
+    "c": [
+     "01/11",
+     "CK PT110101 HOC VIEN",
+     "5.120.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b66"
+   },
+   {
+    "id": "s65",
+    "c": [
+     "02/11",
+     "CK PT110202 VE HOI THAO",
+     "1.640.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b67"
+   },
+   {
+    "id": "s66",
+    "c": [
+     "03/11",
+     "CK PC110303 MOC LAN",
+     "-2.770.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b68"
+   },
+   {
+    "id": "s67",
+    "c": [
+     "04/11",
+     "CK PT110404 TAI TRO",
+     "3.000.000"
+    ],
+    "k": "lech",
+    "why": "Sổ 30.000.000, sao kê 3.000.000, chênh 27.000.000. Có thể: đối tác mới chuyển đợt 1 (3.000.000), sổ ghi cả hợp đồng. Không sửa sổ: kế toán kiểm chứng từ rồi quyết định.",
+    "pair": "b69"
+   },
+   {
+    "id": "s68",
+    "c": [
+     "05/11",
+     "CK PT110505 VE HOI THAO",
+     "3.400.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b70"
+   },
+   {
+    "id": "s69",
+    "c": [
+     "06/11",
+     "CK PT110606 VE HOI THAO",
+     "840.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b71"
+   },
+   {
+    "id": "s70",
+    "c": [
+     "07/11",
+     "CK PC110707 BIEN XANH",
+     "-2.670.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b72"
+   },
+   {
+    "id": "s71",
+    "c": [
+     "08/11",
+     "CK PC110808 BIEN XANH",
+     "-3.230.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b73"
+   },
+   {
+    "id": "s72",
+    "c": [
+     "09/11",
+     "CK PC110909 MOC LAN",
+     "-1.050.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b74"
+   },
+   {
+    "id": "s73",
+    "c": [
+     "11/11",
+     "CK PC111111 NHANH VIET",
+     "-4.850.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b77"
+   },
+   {
+    "id": "s74",
+    "c": [
+     "12/11",
+     "CK PC111010 NHANH VIET",
+     "-5.870.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày).",
+    "pair": "b75"
+   },
+   {
+    "id": "s75",
+    "c": [
+     "12/11",
+     "CK PT111212 HOC VIEN",
+     "2.320.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b78"
+   },
+   {
+    "id": "s76",
+    "c": [
+     "13/11",
+     "CK PC111313 BIEN XANH",
+     "-1.830.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b79"
+   },
+   {
+    "id": "s77",
+    "c": [
+     "14/11",
+     "CK PC111414 BIEN XANH",
+     "-2.330.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b80"
+   },
+   {
+    "id": "s78",
+    "c": [
+     "15/11",
+     "CK PC111515 HOA SEN",
+     "-530.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b81"
+   },
+   {
+    "id": "s79",
+    "c": [
+     "15/11",
+     "CK PC111516 BIEN XANH",
+     "-5.930.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b82"
+   },
+   {
+    "id": "s80",
+    "c": [
+     "16/11",
+     "CK PC111617 BEP VIET",
+     "-260.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b83"
+   },
+   {
+    "id": "s81",
+    "c": [
+     "17/11",
+     "CK PT111718 TAI TRO",
+     "4.640.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b84"
+   },
+   {
+    "id": "s82",
+    "c": [
+     "19/11",
+     "CK PC111819 BIEN XANH",
+     "-4.900.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày).",
+    "pair": "b85"
+   },
+   {
+    "id": "s83",
+    "c": [
+     "19/11",
+     "CK PC111920 MOC LAN",
+     "-1.810.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b87"
+   },
+   {
+    "id": "s84",
+    "c": [
+     "20/11",
+     "CK PC112021 NHANH VIET",
+     "-3.300.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b88"
+   },
+   {
+    "id": "s85",
+    "c": [
+     "21/11",
+     "CK PC112122 HOA SEN",
+     "-5.370.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b89"
+   },
+   {
+    "id": "s86",
+    "c": [
+     "22/11",
+     "CK PC112223 BEP VIET",
+     "-1.390.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b90"
+   },
+   {
+    "id": "s87",
+    "c": [
+     "23/11",
+     "CK PC112324 HOA SEN",
+     "-2.680.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b91"
+   },
+   {
+    "id": "s88",
+    "c": [
+     "24/11",
+     "CK PT112425 TAI TRO",
+     "4.860.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b92"
+   },
+   {
+    "id": "s89",
+    "c": [
+     "25/11",
+     "CK PC112526 MOC LAN",
+     "-2.900.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b93"
+   },
+   {
+    "id": "s90",
+    "c": [
+     "27/11",
+     "CK PC112627 NHANH VIET",
+     "-3.560.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, lệch ngày 1–2 ngày (trong mức cho phép 3 ngày).",
+    "pair": "b94"
+   },
+   {
+    "id": "s91",
+    "c": [
+     "27/11",
+     "CK PC112728 MOC LAN",
+     "-1.850.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b95"
+   },
+   {
+    "id": "s92",
+    "c": [
+     "28/11",
+     "CK PC112829 DONG PHONG",
+     "-160.000"
+    ],
+    "k": "khop",
+    "why": "Cùng số chứng từ và số tiền, cùng ngày.",
+    "pair": "b96"
+   },
+   {
+    "id": "s93",
+    "c": [
+     "30/11",
+     "PHI QUAN LY TAI KHOAN",
+     "-11.000"
+    ],
+    "k": "sk",
+    "why": "Phí ngân hàng: sổ chưa ghi. Kế toán lập phiếu chi bổ sung nếu cần."
+   },
+   {
+    "id": "s94",
+    "c": [
+     "30/11",
+     "TRA LAI KHONG KY HAN",
+     "38.450"
+    ],
+    "k": "sk",
+    "why": "Lãi tiền gửi: sổ chưa ghi. Kế toán ghi bổ sung."
+   }
+  ]
+ },
+ "totals": [
+  {
+   "t": "Sổ CK: thu − chi",
+   "v": "95.860.000 − 236.902.000"
+  },
+  {
+   "t": "Sao kê: có − nợ",
+   "v": "63.687.450 − 226.773.800"
+  },
+  {
+   "t": "Chênh lệch ròng",
+   "v": "22.044.350"
+  },
+  {
+   "t": "Tổng ảnh hưởng 12 dòng ngoại lệ",
+   "v": "22.044.350",
+   "ok": true
+  }
+ ],
+ "hint": "Gợi ý: bấm nút \"Lệch tiền\" rồi bấm dòng PT110404.",
+ "note": "Số liệu là giả định, theo bộ khởi đầu của khoá. Sổ gốc không bị sửa: kết quả nằm ở tệp doi-soat-T9-T11.xlsx."
+}
+</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent);
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('lead').textContent=D.lead;$('note').textContent=D.note||'';
+var filt='all',sel=null,idx={};
+var K=D.kinds;
+function cnt(k){var n=0;[D.left,D.right].forEach(function(s,si){s.rows.forEach(function(r){if(r.k===k&&(si===0||!r.pair||k==='sk'))n++})});return n}
+function renderF(){var h='<button data-f="all" class="'+(filt==='all'?'on':'')+'">Tất cả</button>';
+ Object.keys(K).forEach(function(k){if(K[k].hideF)return;h+='<button data-f="'+k+'" class="'+(filt===k?'on':'')+'"><i style="background:'+K[k].c+'"></i>'+esc(K[k].t)+' ('+(K[k].n!=null?K[k].n:cnt(k))+')</button>'});
+ $('flt').innerHTML=h;Array.prototype.forEach.call($('flt').querySelectorAll('button'),function(b){b.onclick=function(){filt=b.getAttribute('data-f');renderF();renderT()}})}
+function tbl(s,side){var h='<table><tr>'+s.cols.map(function(c,i){return'<th'+(s.num&&s.num.indexOf(i)>=0?' style="text-align:right"':'')+'>'+esc(c)+'</th>'}).join('')+'</tr>';
+ s.rows.forEach(function(r){idx[r.id]=r;var cls='k-'+r.k+(filt!=='all'&&r.k!==filt?' dim':'')+(sel&&(sel===r.id||idx[sel]&&idx[sel].pair===r.id)?' sel':'');
+  h+='<tr id="r-'+esc(r.id)+'" data-id="'+esc(r.id)+'" class="'+cls+'">'+r.c.map(function(v,i){return'<td'+(s.num&&s.num.indexOf(i)>=0?' class="n"':'')+'>'+(i===0?'<span class="dot" style="background:'+(K[r.k]?K[r.k].c:'#999')+'"></span>':'')+esc(v)+'</td>'}).join('')+'</tr>'});
+ return h+'</table>'}
+function renderT(){D.left.rows.forEach(function(r){idx[r.id]=r});D.right.rows.forEach(function(r){idx[r.id]=r});
+ $('h0').innerHTML=esc(D.left.title)+' <span>('+D.left.rows.length+' dòng)</span>';$('h1').innerHTML=esc(D.right.title)+' <span>('+D.right.rows.length+' dòng)</span>';
+ $('t0').innerHTML=tbl(D.left,0);$('t1').innerHTML=tbl(D.right,1);
+ Array.prototype.forEach.call(document.querySelectorAll('tr[data-id]'),function(tr){tr.onclick=function(){pick(tr.getAttribute('data-id'),true)}})}
+function pick(id,scroll){sel=id;renderT();var r=idx[id],p=r.pair?idx[r.pair]:null;
+ var h='<b><span class="dot" style="background:'+(K[r.k]?K[r.k].c:'#999')+'"></span>'+esc(K[r.k]?K[r.k].t:'')+'</b>'+esc(r.why||(K[r.k]&&K[r.k].why)||'');
+ if(p)h+='<div style="color:var(--muted);margin-top:3px">Dòng ghép: '+esc(p.c.join(' · '))+'</div>';else if(r.k!=='tm')h+='<div style="color:var(--muted);margin-top:3px">Không có dòng ghép ở bên kia.</div>';
+ $('why').innerHTML=h;
+ if(scroll&&p){var el=$('r-'+p.id);if(el){var tw=el.closest('.tw');tw.scrollTop=el.offsetTop-tw.clientHeight/2}}
+ if(window.innerWidth<=700&&p){}}
+function renderTot(){$('tot').innerHTML=(D.totals||[]).map(function(t){return'<div class="'+(t.ok?'ok':'')+'">'+esc(t.t)+'<b>'+esc(t.v)+'</b></div>'}).join('')}
+Array.prototype.forEach.call($('sw').querySelectorAll('button'),function(b){b.onclick=function(){Array.prototype.forEach.call($('sw').querySelectorAll('button'),function(x){x.classList.remove('on')});b.classList.add('on');var p=b.getAttribute('data-p');$('p0').classList.toggle('hide',p!=='0');$('p1').classList.toggle('hide',p!=='1')}});
+if(window.innerWidth<=700)$('p1').classList.add('hide');
+$('why').innerHTML='<span style="color:var(--muted)">'+esc(D.hint||'Bấm một dòng có màu để xem lý do.')+'</span>';
+renderF();renderT();renderTot();
+var q=new URLSearchParams(location.search);if(q.get('loc')){filt=q.get('loc');renderF();renderT()}if(q.get('chon'))pick(q.get('chon'),true);
+})();
+</script>
+</body>
+</html>
