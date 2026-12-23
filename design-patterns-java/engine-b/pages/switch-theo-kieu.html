@@ -1,0 +1,138 @@
+<!-- out: module-5-java-hien-dai/5-1-pattern-java-21/switch-theo-kieu | title: Pattern matching for switch: thử từng case | height: 640 -->
+<style>
+  .rec{border:1.5px solid var(--purple);border-radius:8px;padding:3px 8px;background:var(--purple-soft);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
+  .rec .oh{color:var(--purple);font-weight:700}
+  .cases{display:flex;flex-direction:column;gap:4px}
+  .case{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1.5px solid var(--node-line);border-radius:7px;padding:2px 8px;font:11.5px ui-monospace,Menlo,Consolas,monospace;background:var(--node)}
+  .case.on{border-color:var(--cur-bar);background:var(--cur)}
+  .case.yes{border-color:var(--true);background:var(--true-soft)}
+  .case.no{opacity:.55}
+  .case .pill{flex:none}
+  .bind{font-size:11.5px;color:var(--str);margin-top:3px;min-height:17px}
+  .console{max-height:96px}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>): <code>switch</code> thử các <code>case</code> từ trên xuống và chọn case <b>đầu tiên</b> khớp cả kiểu lẫn điều kiện <code>when</code>.</p>
+<div id="ctrl"></div>
+<div class="ops"><span class="lbl">Gọi thêm:</span>
+  <button class="btn op" data-op="ap">moTa(new ApMa("MA", pt))</button>
+  <label class="hint" style="display:inline">pt <input type="number" id="pt" min="0" max="100" value="50"></label>
+  <button class="btn op" data-op="them">moTa(new ThemMon(…))</button>
+  <button class="btn op" data-op="huy">moTa(new HuyMon(…))</button>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Đối tượng đang xét</p><div id="rec"></div><div class="bind" id="bind"></div></div>
+    <div class="card"><p class="panel-title">Các case, thử từ trên xuống</p><div class="cases" id="cases"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+document.getElementById('ctrl').outerHTML = CTRL;
+var HEAD = [
+'import java.util.List;',
+'',
+'sealed interface Lenh',
+'    permits ThemMon, HuyMon, ApMa {}',
+'',
+'record ThemMon(String ten, long gia)',
+'    implements Lenh {}',
+'record HuyMon(String ten)',
+'    implements Lenh {}',
+'record ApMa(String ma, int pt)',
+'    implements Lenh {}',
+'',
+'public class Main {',
+'  static String moTa(Lenh l) {',
+'    return switch (l) {',
+'      case ThemMon(var t, var g) ->',
+'          "Them " + t + ": " + g;',
+'      case HuyMon h ->',
+'          "Huy " + h.ten();',
+'      case ApMa a when a.pt() > 50 ->',
+'          "Tu choi ma " + a.ma();',
+'      case ApMa a ->',
+'          "Giam " + a.pt() + "%";',
+'    };',
+'  }',
+'',
+'  public static void main(',
+'      String[] args) {',
+'    List<Lenh> ds = List.of(',
+'        new ThemMon("Bac xiu", 35000),',
+'        new ApMa("SALE10", 10),',
+'        new ApMa("HACK", 90),',
+'        new HuyMon("Bac xiu"));',
+'    for (Lenh l : ds) {',
+'      System.out.println(moTa(l));',
+'    }'];
+var CASES = ['case ThemMon(var t, var g)', 'case HuyMon h', 'case ApMa a when a.pt() > 50', 'case ApMa a'];
+var ITEMS = [{k:'ThemMon', a:'Bac xiu', b:35000}, {k:'ApMa', a:'SALE10', b:10}, {k:'ApMa', a:'HACK', b:90}, {k:'HuyMon', a:'Bac xiu'}];
+function recStr(r){ return r.k === 'ThemMon' ? 'ThemMon[ten=' + r.a + ', gia=' + r.b + ']' : r.k === 'HuyMon' ? 'HuyMon[ten=' + r.a + ']' : 'ApMa[ma=' + r.a + ', pt=' + r.b + ']'; }
+function newStr(r){ return r.k === 'ThemMon' ? 'new ThemMon("' + r.a + '", ' + r.b + ')' : r.k === 'HuyMon' ? 'new HuyMon("' + r.a + '")' : 'new ApMa("' + r.a + '", ' + r.b + ')'; }
+function build(ops){
+  var p = Prog(); p.add(HEAD);
+  var at = ops.map(function(o){ return p.add('    System.out.println(moTa(' + newStr(o.r) + '));', 'user', 'bạn thêm'); });
+  p.add(['  }', '}']);
+  var C = [p.find('case ThemMon(var t'), p.find('case HuyMon h'), p.find('case ApMa a when'), p.find('case ApMa a ->')];
+  var LP = p.find('for (Lenh l : ds)'), PR = p.find('System.out.println(moTa(l))'), SW = p.find('return switch (l)');
+  var S = [], out = [], nOut = 0;
+  function snap(op, ln, title, body, x){ S.push(Object.assign({op: op, ln: ln, title: title, body: body, out: out.slice(), nOut: nOut, rec: null, st: [], bind: ''}, x)); nOut = 0; }
+  function run(op, r, callLn){
+    var st = ['', '', '', ''], base = {rec: r};
+    snap(op, SW, 'switch (l)', 'Vào <code>moTa</code> với <code>l = ' + esc(recStr(r)) + '</code>. Bắt đầu thử từ case đầu tiên.', Object.assign({st: st.slice()}, base));
+    for (var j = 0; j < 4; j++) {
+      var typeOk = (j === 0 && r.k === 'ThemMon') || (j === 1 && r.k === 'HuyMon') || (j >= 2 && r.k === 'ApMa');
+      st[j] = 'on';
+      if (!typeOk) { snap(op, C[j], 'Case ' + (j + 1) + ': sai kiểu', '<code>l</code> là <code>' + r.k + '</code>, không phải kiểu của case này: bỏ qua.', Object.assign({st: st.slice()}, base)); st[j] = 'no'; continue; }
+      var bind, res, body;
+      if (j === 0) { bind = 't = "' + r.a + '", g = ' + r.b; res = 'Them ' + r.a + ': ' + r.b; body = 'Khớp kiểu <code>ThemMon</code>, và <b>record pattern</b> tách luôn hai thành phần ra biến <code>t</code>, <code>g</code>.'; }
+      else if (j === 1) { bind = 'h = ' + recStr(r); res = 'Huy ' + r.a; body = 'Khớp kiểu <code>HuyMon</code>; biến <code>h</code> đã có kiểu <code>HuyMon</code>, không cần ép kiểu.'; }
+      else if (j === 2) {
+        var g = r.b > 50;
+        snap(op, C[j], 'Case 3: đúng kiểu, xét when', 'Khớp kiểu <code>ApMa</code> (<code>a = ' + esc(recStr(r)) + '</code>). Còn điều kiện: <code>a.pt() &gt; 50</code> → <code>' + r.b + ' &gt; 50</code> → <b>' + g + '</b>.', Object.assign({st: st.slice(), bind: 'a = ' + recStr(r)}, base));
+        if (!g) { st[j] = 'no'; continue; }
+        bind = 'a = ' + recStr(r); res = 'Tu choi ma ' + r.a; body = 'Điều kiện <code>when</code> đúng: chọn case này.';
+      } else { bind = 'a = ' + recStr(r); res = 'Giam ' + r.b + '%'; body = 'Case 3 đã bị loại vì <code>when</code> sai; case 4 không có điều kiện nên khớp mọi <code>ApMa</code> còn lại.'; }
+      st[j] = 'yes';
+      snap(op, [C[j], C[j] + 1], 'Chọn case ' + (j + 1), body + ' Kết quả: <code>"' + esc(res) + '"</code>. Các case sau không được xét.', Object.assign({st: st.slice(), bind: bind}, base));
+      out.push(res); nOut = 1;
+      snap(op, callLn, 'In kết quả', 'In <code>' + esc(res) + '</code>.', Object.assign({st: st.slice(), bind: bind}, base));
+      return;
+    }
+  }
+  snap(-1, [p.find('List<Lenh> ds'), p.find('new HuyMon("Bac xiu"));')], 'Danh sách lệnh', 'Bốn record, mỗi record một dòng khai báo: <code>equals</code>, <code>toString</code>, getter đều sinh sẵn.', {});
+  ITEMS.forEach(function(r, i){
+    snap(-1, LP, 'Phần tử ' + (i + 1), '<code>l = ' + esc(recStr(r)) + '</code>; gọi <code>moTa(l)</code>.', {rec: r});
+    run(-1, r, PR);
+  });
+  ops.forEach(function(o, i){ snap(i, at[i], 'Lệnh bạn thêm', 'Gọi <code>moTa(' + esc(newStr(o.r)) + ')</code>.', {rec: o.r}); run(i, o.r, at[i]); });
+  snap(ops.length - 1, null, 'Kết thúc', 'Thứ tự case quan trọng: case có <code>when</code> phải đứng trước case <code>ApMa a</code> không điều kiện. Thử thêm <code>ApMa</code> với <code>pt</code> = 50 và 51.', {});
+  return {snaps: S, p: p};
+}
+var stp = Stepper({
+  initial: [], build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln); scrollToCur($('code'));
+    var r = sn.rec;
+    $('rec').innerHTML = r ? '<div class="rec"><div class="oh">' + r.k + ' <span class="hint">record, bất biến</span></div>' + esc(recStr(r)) + '</div>' : '<span class="hint">(chưa xét phần tử nào)</span>';
+    $('bind').textContent = sn.bind ? 'Biến được gán: ' + sn.bind : '';
+    $('cases').innerHTML = CASES.map(function(c, j){
+      var s = sn.st[j] || '';
+      return '<div class="case ' + s + '"><span>' + esc(c) + '</span>' + (s === 'yes' ? '<span class="pill ok">khớp</span>' : s === 'no' ? '<span class="pill no">bỏ qua</span>' : s === 'on' ? '<span class="pill">đang thử</span>' : '') + '</div>';
+    }).join('');
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+  }
+});
+document.querySelectorAll('[data-op]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var k = b.dataset.op, r;
+    if (k === 'ap') { var v = parseInt($('pt').value, 10); if (isNaN(v) || v < 0) v = 0; if (v > 100) v = 100; $('pt').value = v; r = {k:'ApMa', a:'MA', b:v}; }
+    else if (k === 'them') r = {k:'ThemMon', a:'Tra dao', b:40000};
+    else r = {k:'HuyMon', a:'Tra dao'};
+    stp.doOp({r: r, user: true});
+  });
+});
+stp.reset();
+</script>

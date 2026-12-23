@@ -1,0 +1,156 @@
+<!-- out: module-3-mau-hanh-vi-1/3-5-template-method/khung-xuat-bao-cao | title: Template Method: lớp cha gọi xuống lớp con | height: 640 -->
+<style>
+  .hier{display:flex;flex-direction:column;align-items:center;gap:0}
+  .cl{border:1.5px solid var(--node-line);border-radius:8px;background:var(--node);font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;min-width:0}
+  .cl .cn{font-weight:700;padding:2px 8px;border-bottom:1.5px solid var(--node-line);text-align:center}
+  .cl .cn i{font-weight:500;font-style:italic}
+  .cl .mt{padding:0 8px;white-space:nowrap}
+  .cl .mt small{font:600 10px system-ui,sans-serif;color:var(--muted);margin-left:4px}
+  .cl .mt.run{background:var(--cur);font-weight:700}
+  .cl .mt.dim{opacity:.45}
+  .cl.self{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .subs{display:flex;gap:10px;justify-content:center}
+  .tri{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:10px solid var(--arrow);margin-top:1px}
+  .inh{height:12px;border-left:1.5px solid var(--arrow)}
+  .inhbar{height:12px;border:1.5px solid var(--arrow);border-bottom:none;width:55%}
+  .stack{min-height:0}
+  .console{max-height:84px}
+  .cl .mt{line-height:1.35}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để xem phương thức khung <code>xuat()</code> của lớp cha gọi xuống các bước của lớp con.</p>
+<div id="ctrl"></div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Lớp của this và phương thức đang chạy</p><div id="hier"></div></div>
+    <div class="card"><p class="panel-title">Call stack</p><div class="stack" id="stack"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+document.getElementById('ctrl').outerHTML = CTRL.replace('<span class="hint" id="hint"></span>', '<label class="switch"><input type="checkbox" id="hook" checked> <code>XuatCsv</code> ghi đè hook <code>canTongKet()</code></label>');
+function lines(hook){
+  var a = [
+'import java.util.List;',
+'',
+'abstract class XuatBaoCao {',
+'  // Phuong thuc khung: co dinh',
+'  final void xuat(List<String> ds) {',
+'    moDau();',
+'    for (String d : ds) {',
+'      dong(d);',
+'    }',
+'    if (canTongKet()) {',
+'      System.out.println("Tong: "',
+'          + ds.size());',
+'    }',
+'  }',
+'',
+'  abstract void moDau();',
+'  abstract void dong(String d);',
+'',
+'  // Hook: lop con ghi de neu muon',
+'  boolean canTongKet() {',
+'    return true;',
+'  }',
+'}',
+'',
+'class XuatCsv extends XuatBaoCao {',
+'  void moDau() {',
+'    System.out.println("mon");',
+'  }',
+'  void dong(String d) {',
+'    System.out.println(d);',
+'  }'];
+  if (hook) a = a.concat(['  boolean canTongKet() {', '    return false;', '  }']);
+  return a.concat(['}',
+'',
+'class XuatDanhSach',
+'    extends XuatBaoCao {',
+'  void moDau() {',
+'    System.out.println("== Mon ==");',
+'  }',
+'  void dong(String d) {',
+'    System.out.println("* " + d);',
+'  }',
+'}',
+'',
+'public class Main {',
+'  public static void main(',
+'      String[] args) {',
+'    List<String> ds =',
+'        List.of("Bac xiu", "Tra dao");',
+'    new XuatCsv().xuat(ds);',
+'    new XuatDanhSach().xuat(ds);',
+'  }',
+'}']);
+}
+var DS = ['Bac xiu', 'Tra dao'];
+function build(){
+  var hook = $('hook').checked, p = Prog(); p.add(lines(hook));
+  function inCls(cls, text){ return p.find(text, p.find('class ' + cls)); }
+  var L = {ds: [p.find('List<String> ds ='), p.find('List.of("Bac')], m1: p.find('new XuatCsv().xuat'), m2: p.find('new XuatDanhSach().xuat'),
+    mo: p.find('    moDau();'), loop: p.find('for (String d : ds)'), dong: p.find('      dong(d);'), iff: p.find('if (canTongKet())'), tong: [p.find('println("Tong: "'), p.find('+ ds.size());')],
+    hookP: p.find('    return true;')};
+  var S = [], out = [], nOut = 0, stack = [];
+  function snap(ln, title, body, x){
+    S.push(Object.assign({ln: ln, title: title, body: body, out: out.slice(), nOut: nOut, stack: stack.slice()}, x || {}));
+    nOut = 0;
+  }
+  stack.push('main');
+  snap(L.ds, 'Danh sách món', '<code>ds</code> có hai món: Bac xiu, Tra dao.', {});
+  [['XuatCsv', L.m1], ['XuatDanhSach', L.m2]].forEach(function(c){
+    var cls = c[0], self = {self: cls};
+    snap(c[1], 'new ' + cls + '().xuat(ds)', 'Tạo một <code>' + cls + '</code> rồi gọi <code>xuat</code>. Lớp con không có <code>xuat</code>: nó dùng phương thức khung <code>final</code> của lớp cha.', self);
+    stack.push('xuat · XuatBaoCao');
+    snap(L.mo, 'Bước 1: moDau()', 'Khung gọi <code>moDau()</code>. Ở lớp cha nó là <code>abstract</code>; vì <code>this</code> là <b>' + cls + '</b> nên Java chạy phiên bản của ' + cls + '.', {self: cls, run: 'XuatBaoCao.xuat'});
+    stack.push('moDau · ' + cls);
+    var t = cls === 'XuatCsv' ? 'mon' : '== Mon ==';
+    out.push(t); nOut = 1;
+    snap(inCls(cls, 'System.out.println'), cls + '.moDau()', 'Lớp con in phần mở đầu của nó.', {self: cls, run: cls + '.moDau'});
+    stack.pop();
+    DS.forEach(function(d){
+      snap(L.loop, 'Vòng lặp', 'Khung tự duyệt danh sách; <code>d = "' + d + '"</code>.', {self: cls, run: 'XuatBaoCao.xuat'});
+      snap(L.dong, 'Bước 2: dong(d)', 'Gọi xuống lớp con.', {self: cls, run: 'XuatBaoCao.xuat'});
+      stack.push('dong · ' + cls);
+      var u = cls === 'XuatCsv' ? d : '* ' + d; out.push(u); nOut = 1;
+      snap(inCls(cls, 'void dong') + 1, cls + '.dong("' + d + '")', 'In <code>' + u + '</code>.', {self: cls, run: cls + '.dong'});
+      stack.pop();
+    });
+    snap(L.iff, 'Bước 3: hook', 'Khung hỏi <code>canTongKet()</code>: lớp con có muốn in dòng tổng không?', {self: cls, run: 'XuatBaoCao.xuat'});
+    var over = cls === 'XuatCsv' && hook;
+    stack.push('canTongKet · ' + (over ? cls : 'XuatBaoCao'));
+    if (over) snap(inCls(cls, 'return false'), 'XuatCsv.canTongKet()', '<code>XuatCsv</code> <b>ghi đè</b> hook, trả <code>false</code>: bỏ dòng tổng.', {self: cls, run: 'XuatCsv.canTongKet'});
+    else snap(L.hookP, 'XuatBaoCao.canTongKet()', '<code>' + cls + '</code> không ghi đè hook nên dùng cài đặt mặc định của lớp cha: trả <code>true</code>.', {self: cls, run: 'XuatBaoCao.canTongKet'});
+    stack.pop();
+    if (!over) { out.push('Tong: ' + DS.length); nOut = 1; snap(L.tong, 'In tổng', 'In <code>Tong: 2</code>.', {self: cls, run: 'XuatBaoCao.xuat'}); }
+    stack.pop();
+    snap(c[1], 'xuat xong', 'Thứ tự các bước do lớp cha quyết định; ' + cls + ' chỉ điền nội dung từng bước.', {});
+  });
+  stack.pop();
+  snap(null, 'Kết thúc', 'Hai định dạng dùng chung một khung. Thử bỏ đánh dấu ô "ghi đè hook" ở trên rồi chạy lại.', {});
+  return {snaps: S, p: p, hook: hook};
+}
+function hierHtml(sn, hook){
+  function mt(id, txt, tag, dim){ return '<div class="mt' + (sn.run === id ? ' run' : '') + (dim ? ' dim' : '') + '">' + txt + (tag ? '<small>' + tag + '</small>' : '') + '</div>'; }
+  return '<div class="hier"><div class="cl"><div class="cn"><i>XuatBaoCao</i></div>' +
+    mt('XuatBaoCao.xuat', 'xuat()', 'final, khung') + mt('', 'moDau()', 'abstract', 1) + mt('', 'dong(d)', 'abstract', 1) + mt('XuatBaoCao.canTongKet', 'canTongKet()', 'hook: true') + '</div>' +
+    '<div class="tri"></div><div class="inh"></div><div class="inhbar"></div>' +
+    '<div class="subs"><div class="cl' + (sn.self === 'XuatCsv' ? ' self' : '') + '"><div class="cn">XuatCsv</div>' + mt('XuatCsv.moDau', 'moDau()') + mt('XuatCsv.dong', 'dong(d)') + (hook ? mt('XuatCsv.canTongKet', 'canTongKet()', 'false') : '') + '</div>' +
+    '<div class="cl' + (sn.self === 'XuatDanhSach' ? ' self' : '') + '"><div class="cn">XuatDanhSach</div>' + mt('XuatDanhSach.moDau', 'moDau()') + mt('XuatDanhSach.dong', 'dong(d)') + '</div></div></div>';
+}
+var stp = Stepper({
+  initial: [], build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln); scrollToCur($('code'));
+    $('hier').innerHTML = hierHtml(sn, m.hook);
+    flip($('stack'), function(){
+      $('stack').innerHTML = sn.stack.map(function(f, i){ var top = i === sn.stack.length - 1; return '<div class="frame' + (top ? ' active' : '') + '" data-k="' + esc(f) + i + '"><span>' + esc(f) + '</span><small>' + (top ? 'đang chạy' : 'chờ') + '</small></div>'; }).join('') || '<div class="hint">Stack trống</div>';
+    });
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+  }
+});
+$('hook').addEventListener('change', function(){ stp.reset(); });
+stp.reset();
+</script>

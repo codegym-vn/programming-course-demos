@@ -1,0 +1,163 @@
+<!-- out: module-4-mau-hanh-vi-2/4-2-iterator/bo-duyet-thuc-don | title: Iterator: for-each gọi bộ duyệt như thế nào | height: 640 -->
+<style>
+  .arr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin-top:3px}
+  .cell{border:1.5px solid var(--node-line);border-radius:5px;background:var(--node);text-align:center;font-size:11px;padding:1px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .cell .ix{display:block;font-size:9.5px;color:var(--muted)}
+  .cell.empty{border-style:dashed;color:var(--muted)}
+  .cell.hi{border-color:var(--cur-bar);background:var(--cur)}
+  .cell.new{border-color:var(--true);background:var(--true-soft)}
+  .cell.end{border-color:var(--false);background:var(--false-soft)}
+  .itrow{display:flex;gap:10px;align-items:flex-start;margin-top:22px;flex-wrap:wrap}
+  .mem{min-height:0}
+  .console{max-height:96px}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>): vòng for-each thực chất gọi <code>iterator()</code>, <code>hasNext()</code>, <code>next()</code>.</p>
+<div id="ctrl"></div>
+<div class="ops"><span class="lbl">Gọi thêm:</span>
+  <button class="btn op" data-op="them">td.them(…)</button>
+  <select id="mon" aria-label="Món"><option>Ca phe</option><option>Banh flan</option><option>Sinh to</option></select>
+  <button class="btn op" data-op="foreach">for (String m : td) …</button>
+  <button class="btn op" data-op="het">while + next() thêm 1 lần</button>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="mem v host" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+document.getElementById('ctrl').outerHTML = CTRL;
+var HEAD = [
+'import java.util.*;',
+'',
+'class ThucDon',
+'    implements Iterable<String> {',
+'  // Ben trong la mang co dinh',
+'  private final String[] mon =',
+'      new String[10];',
+'  private int soMon = 0;',
+'',
+'  void them(String ten) {',
+'    mon[soMon++] = ten;',
+'  }',
+'',
+'  public Iterator<String> iterator() {',
+'    return new Iterator<>() {',
+'      private int viTri = 0;',
+'',
+'      public boolean hasNext() {',
+'        return viTri < soMon;',
+'      }',
+'',
+'      public String next() {',
+'        if (!hasNext()) {',
+'          throw new',
+'            NoSuchElementException();',
+'        }',
+'        return mon[viTri++];',
+'      }',
+'    };',
+'  }',
+'}',
+'',
+'public class Main {',
+'  public static void main(',
+'      String[] args) {',
+'    ThucDon td = new ThucDon();'];
+var INITIAL = [{t:'them', ten:'Bac xiu'}, {t:'them', ten:'Tra dao'}, {t:'them', ten:'Banh mi'}, {t:'foreach'}];
+function opLines(o){
+  if (o.t === 'them') return ['    td.them("' + o.ten + '");'];
+  if (o.t === 'foreach') return ['    for (String m : td) {', '      System.out.println(m);', '    }'];
+  return ['    Iterator<String> it =', '        td.iterator();', '    while (it.hasNext()) {', '      System.out.println(it.next());', '    }', '    it.next(); // goi them'];
+}
+function build(ops){
+  var p = Prog(); p.add(HEAD);
+  var L = {td: p.find('ThucDon td = new'), them: p.find('mon[soMon++] = ten'), itr: [p.find('return new Iterator<>()'), p.find('private int viTri = 0')],
+    has: p.find('return viTri < soMon'), chk: p.find('if (!hasNext())'), thr: [p.find('throw new'), p.find('NoSuchElementException();')], nx: p.find('return mon[viTri++]')};
+  var at = ops.map(function(o){ return p.add(opLines(o), o.user ? 'user' : '', o.user ? 'bạn thêm' : ''); });
+  p.add(['  }', '}']);
+  var S = [], out = [], nOut = 0, mon = [], its = [], cur = null, mVar = null, hi = {}, dead = false, nid = 0;
+  function snap(op, ln, title, body, bad){
+    S.push({op: op, ln: ln, bad: bad, title: title, body: body, out: out.slice(), nOut: nOut, mon: mon.slice(), its: its.map(function(x){ return Object.assign({}, x); }), cur: cur, mVar: mVar, hi: hi, dead: dead});
+    nOut = 0; hi = {};
+  }
+  snap(-1, L.td, 'Tạo thực đơn', 'Bên trong <code>ThucDon</code> là mảng 10 ô và biến đếm <code>soMon = 0</code>. Bên ngoài không thấy mảng này (<code>private</code>).');
+  function loop(i, o, ln){
+    var isFe = o.t === 'foreach', it = {id: ++nid, viTri: 0, name: isFe ? '(ẩn)' : 'it'};
+    its = [it]; cur = it.id; mVar = null;
+    var head = isFe ? ln[0] : [ln[0], ln[0] + 1], wh = isFe ? ln[0] : ln[0] + 2, body = ln[0] + (isFe ? 1 : 3);
+    snap(i, head, isFe ? 'for-each gọi iterator()' : 'td.iterator()', isFe ? 'Vòng for-each gọi <code>td.iterator()</code> một lần, lấy về một bộ duyệt mới.' : 'Lấy một bộ duyệt mới, gán vào biến <code>it</code>.');
+    hi.it = 1; snap(i, L.itr, 'Bộ duyệt mới', 'Lớp ẩn danh tạo một đối tượng <code>Iterator</code> có vị trí riêng <code>viTri = 0</code>. Nó đọc được mảng <code>mon</code> của thực đơn.');
+    while (true) {
+      var ok = it.viTri < mon.length;
+      hi.it = 1; hi.cmp = 1;
+      snap(i, L.has, 'hasNext()', '<code>viTri &lt; soMon</code> → <code>' + it.viTri + ' &lt; ' + mon.length + '</code> → <b>' + ok + '</b>' + (ok ? '' : ': hết phần tử, vòng lặp dừng.'));
+      if (!ok) break;
+      hi.cell = it.viTri; hi.it = 1;
+      var v = mon[it.viTri]; it.viTri++;
+      snap(i, L.nx, 'next()', 'Trả về <code>mon[' + (it.viTri - 1) + '] = "' + v + '"</code> rồi tăng <code>viTri</code> lên ' + it.viTri + '.');
+      if (isFe) mVar = v;
+      out.push(v); nOut = 1;
+      snap(i, body, 'In ' + v, isFe ? 'Biến <code>m = "' + v + '"</code>, thân vòng lặp in ra.' : 'In phần tử vừa lấy.');
+    }
+    mVar = null;
+    if (!isFe) {
+      hi.it = 1; snap(i, ln[0] + 5, 'Gọi next() khi đã hết', 'Vòng <code>while</code> đã dừng vì <code>hasNext()</code> là <code>false</code>, nhưng code vẫn gọi <code>next()</code> thêm một lần.');
+      hi.it = 1; snap(i, L.chk, 'Kiểm tra hợp đồng', '<code>hasNext()</code> trả <code>false</code> nên vào nhánh ném ngoại lệ.');
+      dead = true; out.push({t: 'Exception in thread "main" java.util.NoSuchElementException', c: 'err'});
+      snap(i, L.thr, 'NoSuchElementException', 'Đúng hợp đồng của <code>Iterator</code>: hết phần tử thì <code>next()</code> ném ngoại lệ. Không ai bắt nên chương trình dừng (kèm vết ngăn xếp).', true);
+      return false;
+    }
+    snap(i, ln[2], 'Hết vòng for-each', 'Bộ duyệt này đã đi hết. Muốn duyệt lại, for-each sau sẽ xin một bộ duyệt <b>mới</b>.');
+    return true;
+  }
+  for (var i = 0; i < ops.length; i++) {
+    var o = ops[i], ln = at[i];
+    if (o.t === 'them') {
+      snap(i, ln, 'td.them("' + o.ten + '")', 'Thêm món qua phương thức công khai.');
+      if (mon.length >= 10) { dead = true; out.push({t: 'Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 10 out of bounds for length 10', c: 'err'});
+        snap(i, L.them, 'Mảng đầy', 'Mảng cố định chỉ có 10 ô, <code>mon[10]</code> không tồn tại: chương trình dừng với <code>ArrayIndexOutOfBoundsException</code>. Đây là chi tiết bên trong mà nơi dùng không nên phải biết.', true); break; }
+      mon.push(o.ten); hi.cell = mon.length - 1; hi.newCell = 1;
+      snap(i, L.them, 'mon[soMon++] = ten', 'Ghi vào ô <code>' + (mon.length - 1) + '</code>, rồi <code>soMon</code> tăng lên ' + mon.length + '.');
+    } else if (!loop(i, o, ln)) break;
+  }
+  if (!dead) snap(ops.length - 1, null, 'Kết thúc main', '<code>main</code> không hề biết bên trong là mảng: nó chỉ dùng for-each. Bấm các lệnh ở hàng trên để thử tiếp.');
+  return {snaps: S, p: p};
+}
+var stp = Stepper({
+  initial: INITIAL, build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln, sn.bad); scrollToCur($('code'));
+    var mem = $('mem'), it = sn.its.filter(function(x){ return x.id === sn.cur; })[0];
+    flip(mem, function(){
+      var cells = '';
+      for (var k = 0; k < 10; k++) {
+        var v = sn.mon[k], c = 'cell' + (v === undefined ? ' empty' : '') + (sn.hi.cell === k ? (sn.hi.newCell ? ' new' : ' hi') : '') + (it && sn.hi.cmp && it.viTri === k && k >= sn.mon.length ? ' end' : '');
+        cells += '<div class="' + c + '" id="c' + k + '"><span class="ix">' + k + '</span>' + (v === undefined ? 'null' : esc(v)) + '</div>';
+      }
+      var vars = '<div class="var" id="vtd">td <span class="dot"></span></div>' + (sn.mVar ? '<div class="var chg">m <span class="vv">"' + esc(sn.mVar) + '"</span></div>' : '') ;
+      var h = '<div class="vars"><span class="memlbl">Biến:</span>' + vars + '</div>' +
+        '<div class="obj" id="otd"><div class="oh">ThucDon<small>Iterable&lt;String&gt;</small></div><div class="fld"><span>mon <span class="hint">String[10], private</span></span><span>soMon <b>' + sn.mon.length + '</b></span></div><div class="arr">' + cells + '</div></div>';
+      h += '<div class="itrow">' + (it && it.name === 'it' ? '<div class="var" id="vit" style="align-self:center">it <span class="dot"></span></div>' : '') + sn.its.map(function(x){
+        return '<div class="obj' + (x.old ? ' old' : '') + (x.id === sn.cur && sn.hi.it ? ' hi' : '') + '" id="' + (x.id === sn.cur ? 'oit' : 'ox' + x.id) + '" data-k="it' + x.id + '"><div class="oh">ThucDon$1<small>Iterator</small></div><div class="fld"><span>viTri</span><span class="fv" id="' + (x.id === sn.cur ? 'pvt' : '') + '">' + x.viTri + ' <span class="dot"></span></span></div></div>';
+      }).join('') + '</div>';
+      mem.innerHTML = h;
+    });
+    var A = [{from: 'vtd', to: 'otd', fromDot: true, out: 'b', side: 't', cls: 'dash'}];
+    if (it) { if (it.viTri < 10) A.push({from: 'pvt', to: 'c' + it.viTri, fromDot: true, out: 't', side: 'b', cls: sn.hi.it ? 'hi' : 'acc'}); if (it.name === 'it') A.push({from: 'vit', to: 'oit', fromDot: true, out: 'r', side: 'l', cls: 'dash'}); }
+    arrows(mem, A);
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+    document.querySelectorAll('[data-op]').forEach(function(b){ b.disabled = !!sn.dead; });
+    $('hint').textContent = sn.dead ? 'Chương trình đã dừng: Lùi lại hoặc Làm lại.' : '';
+  }
+});
+document.querySelectorAll('[data-op]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var k = b.dataset.op;
+    stp.doOp(k === 'them' ? {t:'them', ten: $('mon').value, user:true} : {t:k, user:true});
+  });
+});
+stp.reset();
+</script>

@@ -1,0 +1,163 @@
+<!-- out: module-3-mau-hanh-vi-1/3-4-command/undo-gio-hang | title: Command: giỏ hàng có Undo | height: 640 -->
+<style>
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;min-height:22px}
+  .chip{border:1.5px solid var(--node-line);border-radius:6px;padding:0 6px;background:var(--code-bg);font-size:11.5px}
+  .chip.new{border-color:var(--true);background:var(--true-soft);color:var(--true)}
+  .chip.del{border-color:var(--false);background:var(--false-soft);color:var(--false);text-decoration:line-through}
+  .stk{display:flex;flex-direction:column;gap:4px;margin-top:3px}
+  .cmd{border:1.5px solid var(--node-line);border-radius:6px;padding:1px 6px;background:var(--node);font-size:11.5px;display:flex;justify-content:space-between;gap:6px}
+  .cmd small{color:var(--muted);font:600 10px system-ui,sans-serif}
+  .cmd.new{border-color:var(--true);background:var(--true-soft)}
+  .cmd.pop{border-color:var(--false);background:var(--false-soft);border-style:dashed}
+  .cmd.run{border-color:var(--cur-bar);background:var(--cur)}
+  .bottom{font:600 10px system-ui,sans-serif;color:var(--muted);text-align:center;border-top:2px solid var(--line);margin-top:2px}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để chạy <code>main</code>; chạy xong, tự thêm món, undo và in giỏ.</p>
+<div id="ctrl"></div>
+<div class="ops"><span class="lbl">Gọi thêm:</span>
+  <button class="btn op" data-op="chay">bdk.chay(new ThemMon(gio, …))</button>
+  <select id="mon" aria-label="Món"><option>Banh</option><option>Tra</option><option>Sua</option><option>Kem</option></select>
+  <button class="btn op" data-op="undo">bdk.undo()</button>
+  <button class="btn op" data-op="in">println(gio.mon)</button>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="mem v host" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+document.getElementById('ctrl').outerHTML = CTRL;
+var HEAD = [
+'import java.util.*;',
+'',
+'interface Lenh {',
+'  void thucHien();',
+'  void hoanTac();',
+'}',
+'',
+'// Receiver: biet cach lam that',
+'class GioHang {',
+'  List<String> mon =',
+'      new ArrayList<>();',
+'}',
+'',
+'class ThemMon implements Lenh {',
+'  private final GioHang gio;',
+'  private final String ten;',
+'',
+'  ThemMon(GioHang g, String t) {',
+'    gio = g;',
+'    ten = t;',
+'  }',
+'  public void thucHien() {',
+'    gio.mon.add(ten);',
+'  }',
+'  public void hoanTac() {',
+'    gio.mon.remove(',
+'        gio.mon.size() - 1);',
+'  }',
+'}',
+'',
+'// Invoker: chay lenh, nho lich su',
+'class BoDieuKhien {',
+'  private final Deque<Lenh> ls =',
+'      new ArrayDeque<>();',
+'',
+'  void chay(Lenh l) {',
+'    l.thucHien();',
+'    ls.push(l);',
+'  }',
+'  void undo() {',
+'    if (!ls.isEmpty()) {',
+'      ls.pop().hoanTac();',
+'    }',
+'  }',
+'}',
+'',
+'public class Main {',
+'  public static void main(',
+'      String[] args) {'];
+var INITIAL = [{t:'gio'}, {t:'bdk'}, {t:'chay', ten:'Tra'}, {t:'chay', ten:'Sua'}, {t:'chay', ten:'Kem'}, {t:'in'}, {t:'undo'}, {t:'undo'}, {t:'in'}];
+function opLines(o){
+  if (o.t === 'gio') return ['    GioHang gio = new GioHang();'];
+  if (o.t === 'bdk') return ['    BoDieuKhien bdk =', '        new BoDieuKhien();'];
+  if (o.t === 'chay') return ['    bdk.chay(new ThemMon(gio, "' + o.ten + '"));'];
+  if (o.t === 'undo') return ['    bdk.undo();'];
+  return ['    System.out.println(gio.mon);'];
+}
+function build(ops){
+  var p = Prog(); p.add(HEAD);
+  var L = {ctor: [p.find('ThemMon(GioHang g'), p.find('    ten = t;')], th: p.find('gio.mon.add(ten)'), hoan: [p.find('gio.mon.remove('), p.find('gio.mon.size() - 1);')],
+    run: p.find('l.thucHien();'), push: p.find('ls.push(l);'), if1: p.find('if (!ls.isEmpty())'), pop: p.find('ls.pop().hoanTac();')};
+  var at = ops.map(function(o){ return p.add(opLines(o), o.user ? 'user' : '', o.user ? 'bạn thêm' : ''); });
+  p.add(['  }', '}']);
+  var S = [], out = [], vars = [], mon = [], ls = [], nid = 0, nOut = 0, hi = {}, pend = null;
+  function snap(op, ln, title, body){
+    S.push({op: op, ln: ln, title: title, body: body, out: out.slice(), nOut: nOut, vars: vars.slice(), mon: mon.slice(), ls: ls.slice(), hi: hi, pend: pend});
+    nOut = 0; hi = {};
+  }
+  snap(-1, null, 'Bắt đầu', 'Bộ nhớ còn trống.');
+  ops.forEach(function(o, i){
+    var ln = at[i];
+    if (o.t === 'gio') { vars.push('gio'); hi.v = 'gio'; snap(i, ln, 'Receiver', 'Tạo <code>GioHang</code>: đối tượng làm việc thật, giữ danh sách món.'); }
+    else if (o.t === 'bdk') { vars.push('bdk'); hi.v = 'bdk'; snap(i, ln, 'Invoker', 'Tạo <code>BoDieuKhien</code>: kích hoạt lệnh và giữ lịch sử <code>ls</code> (ngăn xếp, đang rỗng).'); }
+    else if (o.t === 'chay') {
+      pend = {id: ++nid, ten: o.ten};
+      snap(i, L.ctor, 'new ThemMon(gio, "' + o.ten + '")', 'Thao tác "thêm ' + o.ten + '" được đóng gói thành một <b>đối tượng</b>: nó nhớ giỏ nào và món nào.');
+      snap(i, ln, 'bdk.chay(lệnh)', 'Đưa đối tượng lệnh cho bộ điều khiển. <code>BoDieuKhien</code> không cần biết lệnh này làm gì.');
+      hi.pend = 1; snap(i, L.run, 'l.thucHien()', 'Invoker chỉ gọi <code>thucHien()</code> qua interface <code>Lenh</code>.');
+      mon.push(o.ten); hi.monNew = 1; hi.pend = 1;
+      snap(i, L.th, 'ThemMon.thucHien()', 'Lệnh nhờ receiver làm việc: <code>gio.mon.add("' + o.ten + '")</code>.');
+      ls.unshift(pend); pend = null; hi.top = 'new';
+      snap(i, L.push, 'ls.push(l)', 'Đẩy lệnh lên <b>đỉnh</b> ngăn xếp lịch sử. Ngăn xếp có ' + ls.length + ' lệnh.');
+    } else if (o.t === 'undo') {
+      snap(i, ln, 'bdk.undo()', 'Yêu cầu hoàn tác.');
+      if (!ls.length) { snap(i, L.if1, 'Lịch sử rỗng', '<code>ls.isEmpty()</code> là <code>true</code> nên không làm gì: không có lỗi, giỏ giữ nguyên.'); return; }
+      snap(i, L.if1, 'Còn lệnh', 'Ngăn xếp còn ' + ls.length + ' lệnh.');
+      pend = ls.shift(); hi.pop = 1;
+      snap(i, L.pop, 'ls.pop()', 'Lấy lệnh trên <b>đỉnh</b> (lệnh gần nhất): <code>ThemMon "' + pend.ten + '"</code>, rồi gọi <code>hoanTac()</code> của nó.');
+      hi.del = mon.length - 1; hi.pop = 1;
+      snap(i, L.hoan, 'ThemMon.hoanTac()', 'Đảo ngược việc đã làm: bỏ phần tử cuối của giỏ (<code>' + mon[mon.length - 1] + '</code>).');
+      mon.pop(); pend = null;
+      snap(i, ln, 'Đã hoàn tác', 'Giỏ còn ' + mon.length + ' món, lịch sử còn ' + ls.length + ' lệnh.');
+    } else {
+      out.push('[' + mon.join(', ') + ']'); nOut = 1;
+      snap(i, ln, 'In giỏ', '<code>List.toString()</code> in <code>' + esc(out[out.length - 1]) + '</code>.');
+    }
+  });
+  snap(ops.length - 1, null, 'Kết thúc main', 'Thứ tự hoàn tác luôn ngược với thứ tự thực hiện. Bấm các lệnh ở hàng trên để thử tiếp.');
+  return {snaps: S, p: p};
+}
+var stp = Stepper({
+  initial: INITIAL, build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln); scrollToCur($('code'));
+    var mem = $('mem');
+    flip(mem, function(){
+      var h = '<div class="vars"><span class="memlbl">Biến:</span>' + (sn.vars.length ? sn.vars.map(function(v){ return '<div class="var' + (sn.hi.v === v ? ' chg' : '') + '" id="v' + v + '">' + v + ' <span class="dot"></span></div>'; }).join('') : '<span class="hint">(chưa có)</span>') + '</div><div class="row2">';
+      if (sn.vars.indexOf('gio') >= 0) h += '<div class="obj' + (sn.hi.monNew || sn.hi.del !== undefined ? ' hi' : '') + '" id="ogio"><div class="oh">GioHang<small>Receiver</small></div><div class="fld"><span>mon</span><span class="hint">size = ' + sn.mon.length + '</span></div><div class="chips">' +
+        (sn.mon.length ? sn.mon.map(function(x, j){ return '<span class="chip' + (sn.hi.monNew && j === sn.mon.length - 1 ? ' new' : '') + (sn.hi.del === j ? ' del' : '') + '" data-k="m' + j + x + '">' + x + '</span>'; }).join('') : '<span class="hint">[ ]</span>') + '</div>' +
+        (sn.pend ? '<div class="cmd ' + (sn.hi.pop ? 'pop' : 'run') + '" style="margin-top:8px" data-k="c' + sn.pend.id + '"><span>ThemMon "' + sn.pend.ten + '"</span><small>' + (sn.hi.pop ? 'đang hoàn tác' : 'lệnh mới') + '</small></div>' : '') + '</div>';
+      else h += '<div></div>';
+      if (sn.vars.indexOf('bdk') >= 0) h += '<div class="obj" id="obdk"><div class="oh">BoDieuKhien<small>Invoker</small></div><div class="fld"><span>ls</span><span class="hint">đỉnh ↓</span></div><div class="stk">' +
+        sn.ls.map(function(c, j){ return '<div class="cmd' + (j === 0 && sn.hi.top ? ' new' : '') + '" data-k="c' + c.id + '"><span>ThemMon "' + c.ten + '"</span>' + (j === 0 ? '<small>đỉnh</small>' : '') + '</div>'; }).join('') + '<div class="bottom">' + (sn.ls.length ? 'đáy' : 'rỗng') + '</div></div></div>';
+      mem.innerHTML = h + '</div>';
+    });
+    var A = [];
+    sn.vars.forEach(function(v){ A.push({from: 'v' + v, to: 'o' + v, fromDot: true, out: 'b', side: 't', cls: 'dash'}); });
+    arrows(mem, A);
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+  }
+});
+document.querySelectorAll('[data-op]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var k = b.dataset.op;
+    stp.doOp(k === 'chay' ? {t:'chay', ten: $('mon').value, user:true} : {t:k, user:true});
+  });
+});
+stp.reset();
+</script>

@@ -1,0 +1,153 @@
+<!-- out: module-3-mau-hanh-vi-1/3-3-observer/dang-ky-thong-bao | title: Observer: đăng ký và thông báo | height: 640 -->
+<style>
+  .slots{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+  .slot{border:1.5px solid var(--node-line);border-radius:6px;padding:0 6px;display:flex;align-items:center;gap:5px;background:var(--code-bg);font-size:11.5px}
+  .slot.hi{border-color:var(--cur-bar);background:var(--cur)}
+  .slot.new{border-color:var(--true);background:var(--true-soft)}
+  .obsrow{display:flex;gap:10px;justify-content:space-between;margin-top:24px}
+  #oquay{align-self:flex-start;min-width:170px}
+  .sval{font-size:11.5px;color:var(--str)}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để chạy <code>main</code>; chạy xong, tự đăng ký, huỷ đăng ký và pha món.</p>
+<div id="ctrl"></div>
+<div class="ops"><span class="lbl">Gọi thêm:</span>
+  <button class="btn op" data-op="dk:manHinh">quay.dangKy(manHinh)</button>
+  <button class="btn op" data-op="dk:app">quay.dangKy(app)</button>
+  <button class="btn op" data-op="huy:manHinh">quay.huyDangKy(manHinh)</button>
+  <button class="btn op" data-op="huy:app">quay.huyDangKy(app)</button>
+  <button class="btn op" data-op="pha">quay.phaXong(…)</button>
+  <select id="mon" aria-label="Món"><option>Ca phe sua</option><option>Bac xiu</option><option>Tra dao</option></select>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="mem v host" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+document.getElementById('ctrl').outerHTML = CTRL;
+var HEAD = [
+'import java.util.ArrayList;',
+'import java.util.List;',
+'',
+'interface NguoiNghe {',
+'  void capNhat(String suKien);',
+'}',
+'',
+'class QuayPhaChe {',
+'  private final List<NguoiNghe> ds =',
+'      new ArrayList<>();',
+'',
+'  void dangKy(NguoiNghe n) {',
+'    ds.add(n);',
+'  }',
+'',
+'  void huyDangKy(NguoiNghe n) {',
+'    ds.remove(n);',
+'  }',
+'',
+'  void phaXong(String mon) {',
+'    String s = mon + " da xong";',
+'    for (NguoiNghe n : ds) {',
+'      n.capNhat(s);',
+'    }',
+'  }',
+'}',
+'',
+'class ManHinhGoiSo',
+'    implements NguoiNghe {',
+'  public void capNhat(String s) {',
+'    System.out.println("[Man hinh] "',
+'        + s);',
+'  }',
+'}',
+'',
+'public class Main {',
+'  public static void main(',
+'      String[] args) {'];
+var INITIAL = [{t:'quay'}, {t:'mh'}, {t:'app'}, {t:'dk', n:'manHinh', pre:['']}, {t:'dk', n:'app'}, {t:'pha', mon:'Bac xiu'}, {t:'huy', n:'app', pre:['']}, {t:'pha', mon:'Tra dao'}];
+function opLines(o){
+  if (o.t === 'quay') return ['    QuayPhaChe quay =', '        new QuayPhaChe();'];
+  if (o.t === 'mh') return ['    NguoiNghe manHinh =', '        new ManHinhGoiSo();'];
+  if (o.t === 'app') return ['    NguoiNghe app = s ->', '        System.out.println(', '            "[App] " + s);'];
+  if (o.t === 'dk') return ['    quay.dangKy(' + o.n + ');'];
+  if (o.t === 'huy') return ['    quay.huyDangKy(' + o.n + ');'];
+  return ['    quay.phaXong("' + o.mon + '");'];
+}
+var LBL = {manHinh: 'ManHinhGoiSo', app: 'λ app'};
+function build(ops){
+  var p = Prog(); p.add(HEAD);
+  var L = {add: p.find('ds.add(n)'), rem: p.find('ds.remove(n)'), s: p.find('String s = mon'), loop: p.find('for (NguoiNghe n : ds)'),
+    call: p.find('n.capNhat(s);'), mh: [p.find('System.out.println("[Man hinh] "'), p.find('        + s);')], fld: [p.find('private final List<NguoiNghe> ds'), p.find('new ArrayList<>();')]};
+  var at = ops.map(function(o){ if (o.pre) p.add(o.pre); return p.add(opLines(o), o.user ? 'user' : '', o.user ? 'bạn thêm' : ''); });
+  p.add(['  }', '}']);
+  var appAt = null; ops.forEach(function(o, i){ if (o.t === 'app') appAt = at[i]; });
+  var S = [], out = [], vars = [], ds = [], hasQuay = false, sVal = null, nOut = 0, hi = {}, chgVar = null;
+  function snap(op, ln, title, body){
+    S.push({op: op, ln: ln, title: title, body: body, out: out.slice(), nOut: nOut, vars: vars.slice(), ds: ds.slice(), hasQuay: hasQuay, sVal: sVal, hi: hi, chgVar: chgVar});
+    nOut = 0; hi = {}; chgVar = null;
+  }
+  snap(-1, null, 'Bắt đầu', 'Bộ nhớ còn trống.');
+  ops.forEach(function(o, i){
+    var ln = at[i];
+    if (o.t === 'quay') { hasQuay = true; hi.quay = 1; snap(i, L.fld, 'Tạo Subject', 'Tạo <code>QuayPhaChe</code>; trường <code>ds</code> là danh sách người nghe, đang rỗng.'); vars.push('quay'); chgVar = 'quay'; snap(i, ln, 'Biến quay', 'Biến <code>quay</code> trỏ tới quầy pha chế.'); }
+    else if (o.t === 'mh') { vars.push('manHinh'); chgVar = 'manHinh'; hi.manHinh = 1; snap(i, ln, 'Observer là lớp có tên', 'Tạo <code>ManHinhGoiSo</code>, một lớp hiện thực <code>NguoiNghe</code>. Chưa đăng ký nên quầy chưa biết nó.'); }
+    else if (o.t === 'app') { vars.push('app'); chgVar = 'app'; hi.app = 1; snap(i, ln, 'Observer là lambda', 'Lambda tạo một đối tượng hiện thực <code>NguoiNghe</code>; thân lambda chính là <code>capNhat</code> của nó.'); }
+    else if (o.t === 'dk') {
+      snap(i, ln, 'dangKy(' + o.n + ')', 'Đăng ký (attach) <code>' + o.n + '</code> với quầy.');
+      ds.push(o.n); hi.slot = ds.length - 1; hi.newSlot = 1;
+      snap(i, L.add, 'ds.add(n)', 'Thêm vào cuối danh sách: <code>ds</code> có ' + ds.length + ' phần tử.' + (ds.indexOf(o.n) < ds.length - 1 ? ' <b>Đăng ký trùng</b>: <code>' + o.n + '</code> có mặt hai lần nên sẽ được báo hai lần.' : ''));
+    } else if (o.t === 'huy') {
+      snap(i, ln, 'huyDangKy(' + o.n + ')', 'Huỷ đăng ký (detach) <code>' + o.n + '</code>.');
+      var k = ds.indexOf(o.n);
+      if (k >= 0) { ds.splice(k, 1); snap(i, L.rem, 'ds.remove(n)', 'Xoá <code>' + o.n + '</code> khỏi danh sách (lần xuất hiện đầu tiên). Còn ' + ds.length + ' người nghe.'); }
+      else snap(i, L.rem, 'ds.remove(n)', '<code>' + o.n + '</code> không có trong danh sách: <code>remove</code> trả <code>false</code>, <code>ds</code> không đổi, không có lỗi.');
+    } else {
+      snap(i, ln, 'phaXong("' + o.mon + '")', 'Có sự kiện: pha xong một món.');
+      sVal = o.mon + ' da xong';
+      snap(i, L.s, 'Tạo thông điệp', '<code>s = "' + sVal + '"</code>');
+      if (!ds.length) snap(i, L.loop, 'Không ai nghe', 'Danh sách rỗng: vòng lặp không chạy lần nào, không ai được báo.');
+      ds.forEach(function(n, j){
+        hi.slot = j; snap(i, L.loop, 'Duyệt ds[' + j + ']', 'Phần tử thứ ' + (j + 1) + ' là <code>' + n + '</code>.');
+        hi.slot = j; hi[n] = 1; snap(i, L.call, 'n.capNhat(s)', 'Quầy chỉ biết interface <code>NguoiNghe</code>; Java chạy <code>capNhat</code> của đối tượng thật: <b>' + LBL[n] + '</b>.');
+        var line = n === 'manHinh' ? '[Man hinh] ' + sVal : '[App] ' + sVal; out.push(line); nOut = 1; hi[n] = 1;
+        snap(i, n === 'manHinh' ? L.mh : [appAt[0] + 1, appAt[1]], n === 'manHinh' ? 'ManHinhGoiSo.capNhat' : 'Thân lambda app', 'In <code>' + esc(line) + '</code>.');
+      });
+      sVal = null;
+      snap(i, ln, 'phaXong xong', ds.length ? 'Đã báo cho ' + ds.length + ' lượt người nghe, theo đúng thứ tự trong <code>ds</code>.' : 'Không có dòng nào được in.');
+    }
+  });
+  snap(ops.length - 1, null, 'Kết thúc main', 'Quầy pha chế không đổi dòng code nào dù người nghe đến rồi đi. Bấm các lệnh ở hàng trên để thử tiếp.');
+  return {snaps: S, p: p};
+}
+var stp = Stepper({
+  initial: INITIAL, build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln); scrollToCur($('code'));
+    var mem = $('mem'), T = {quay: 'QuayPhaChe', manHinh: 'NguoiNghe', app: 'NguoiNghe'};
+    flip(mem, function(){
+      var h = '<div class="vars"><span class="memlbl">Biến:</span>' + (sn.vars.length ? sn.vars.map(function(v){ return '<div class="var' + (sn.chgVar === v ? ' chg' : '') + '" id="v' + v + '">' + v + ' <span class="dot"></span></div>'; }).join('') : '<span class="hint">(chưa có)</span>') + '</div><div class="heap">';
+      if (sn.hasQuay) h += '<div class="obj' + (sn.hi.quay ? ' hi' : '') + '" id="oquay" data-k="oquay"><div class="oh">QuayPhaChe</div><div class="fld"><span>ds</span><span class="hint">size = ' + sn.ds.length + '</span></div><div class="slots">' +
+        (sn.ds.length ? sn.ds.map(function(n, j){ return '<span class="slot' + (sn.hi.slot === j ? (sn.hi.newSlot ? ' new' : ' hi') : '') + '" id="s' + j + '">[' + j + '] <span class="dot"></span></span>'; }).join('') : '<span class="hint">[ ] rỗng</span>') + '</div></div>';
+      h += '<div class="obsrow">';
+      if (sn.vars.indexOf('manHinh') >= 0) h += '<div class="obj' + (sn.hi.manHinh ? ' hi' : '') + '" id="omanHinh" data-k="omh"><div class="oh">ManHinhGoiSo</div><div class="hint">in "[Man hinh] …"</div></div>';
+      if (sn.vars.indexOf('app') >= 0) h += '<div class="obj lam' + (sn.hi.app ? ' hi' : '') + '" id="oapp" data-k="oapp"><div class="oh">λ s -&gt; …</div><div class="hint">in "[App] …"</div></div>';
+      mem.innerHTML = h + '</div></div>';
+    });
+    var A = [];
+    sn.vars.forEach(function(v){ A.push({from: 'v' + v, to: 'o' + v, fromDot: true, out: 'b', side: v === 'quay' ? 't' : 'r', cls: 'dash'}); });
+    sn.ds.forEach(function(n, j){ A.push({from: 's' + j, to: 'o' + n, fromDot: true, out: 'b', side: 't', cls: sn.hi.slot === j ? 'hi' : 'acc'}); });
+    arrows(mem, A);
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+  }
+});
+document.querySelectorAll('[data-op]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var k = b.dataset.op.split(':');
+    stp.doOp(k[0] === 'pha' ? {t:'pha', mon: $('mon').value, user:true} : {t:k[0], n:k[1], user:true});
+  });
+});
+stp.reset();
+</script>

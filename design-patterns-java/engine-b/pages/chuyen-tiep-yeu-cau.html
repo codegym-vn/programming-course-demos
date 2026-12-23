@@ -1,0 +1,140 @@
+<!-- out: module-4-mau-hanh-vi-2/4-3-chain-of-responsibility/chuyen-tiep-yeu-cau | title: Chain of Responsibility: yêu cầu đi qua chuỗi | height: 640 -->
+<style>
+  .chain{display:flex;gap:20px;align-items:stretch;margin-top:20px}
+  .chain .obj{flex:1;min-width:0;padding:3px 6px}
+  .chain .oh{white-space:nowrap}
+  .chain .hint{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chain .pill{white-space:nowrap;font-size:10px;padding:0 6px}
+  .nul{font:italic 11.5px ui-monospace,Menlo,monospace;color:var(--muted)}
+  .mem{min-height:0}
+  .stack{min-height:0}
+  .console{max-height:84px}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để xem từng yêu cầu đi qua chuỗi; đổi thứ tự lắp ráp hoặc gửi thêm yêu cầu.</p>
+<div id="ctrl"></div>
+<div class="ops"><span class="lbl">Thứ tự:</span>
+  <select id="order" aria-label="Thứ tự chuỗi"><option value="0">Bot → NhanVien → KyThuat</option><option value="1">KyThuat → Bot → NhanVien</option><option value="2">NhanVien → KyThuat → Bot</option></select>
+  <span class="lbl">Gửi thêm:</span>
+  <button class="btn op" data-op="xuly">dau.xuLy(…)</button>
+  <select id="loai" aria-label="Loại yêu cầu"><option>DOI_MON</option><option>GIO_MO_CUA</option><option>LOI_APP</option><option>HOP_TAC</option></select>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="mem v host" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Call stack</p><div class="stack" id="stack"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+document.getElementById('ctrl').outerHTML = CTRL;
+var HEAD = [
+'abstract class BoXuLy {',
+'  private BoXuLy tiep;',
+'',
+'  BoXuLy noiTiep(BoXuLy b) {',
+'    tiep = b;',
+'    return b;',
+'  }',
+'',
+'  void xuLy(String loai) {',
+'    if (coTheXuLy(loai)) {',
+'      traLoi(loai);',
+'    } else if (tiep != null) {',
+'      tiep.xuLy(loai);',
+'    } else {',
+'      System.out.println(loai',
+'          + ": chuyen email");',
+'    }',
+'  }',
+'',
+'  abstract boolean coTheXuLy(',
+'      String loai);',
+'  abstract void traLoi(String loai);',
+'}'];
+var H = {
+  Bot: {k: 'GIO_MO_CUA', msg: 'Bot tra loi'},
+  NhanVien: {k: 'DOI_MON', msg: 'Nhan vien xu ly'},
+  KyThuat: {k: 'LOI_APP', msg: 'Ky thuat xu ly'}
+};
+var ORD = [['Bot', 'NhanVien', 'KyThuat'], ['KyThuat', 'Bot', 'NhanVien'], ['NhanVien', 'KyThuat', 'Bot']];
+function clsLines(c){
+  return ['', 'class ' + c + ' extends BoXuLy {', '  boolean coTheXuLy(String l) {', '    return l.equals("' + H[c].k + '");', '  }', '  void traLoi(String l) {', '    System.out.println(l', '        + ": ' + H[c].msg + '");', '  }', '}'];
+}
+function build(ops){
+  var ord = ORD[+$('order').value], p = Prog(); p.add(HEAD);
+  ['Bot', 'NhanVien', 'KyThuat'].forEach(function(c){ p.add(clsLines(c)); });
+  p.add(['', 'public class Main {', '  public static void main(', '      String[] args) {']);
+  var asm = p.add(['    BoXuLy dau = new ' + ord[0] + '();', '    dau.noiTiep(new ' + ord[1] + '())', '       .noiTiep(new ' + ord[2] + '());', '']);
+  function inCls(c, t){ return p.find(t, p.find('class ' + c + ' ')); }
+  var L = {set: p.find('    tiep = b;'), ret: p.find('    return b;'), iff: p.find('if (coTheXuLy(loai))'), tra: p.find('      traLoi(loai);'), elif: p.find('} else if (tiep != null)'), fwd: p.find('tiep.xuLy(loai);'), mail: [p.find('System.out.println(loai'), p.find('": chuyen email");')]};
+  var at = ops.map(function(o){ return p.add(['    dau.xuLy("' + o.loai + '");'], o.user ? 'user' : '', o.user ? 'bạn thêm' : ''); });
+  p.add(['  }', '}']);
+  var fwd = -1, S = [], out = [], nOut = 0, links = 0, objs = 0, stack = ['main'], cur = -1, mark = {}, hasDau = false;
+  function snap(op, ln, title, body){
+    S.push({op: op, ln: ln, title: title, body: body, out: out.slice(), nOut: nOut, links: links, objs: objs, stack: stack.slice(), cur: cur, mark: Object.assign({}, mark), hasDau: hasDau, ord: ord, fwd: fwd});
+    nOut = 0; fwd = -1;
+  }
+  objs = 1; hasDau = true; cur = 0;
+  snap(-1, asm[0], 'Mắt xích đầu', 'Tạo <code>' + ord[0] + '</code>; biến <code>dau</code> trỏ tới nó. Người gửi chỉ giữ mắt xích này.');
+  objs = 2; cur = 1; snap(-1, asm[0] + 1, 'noiTiep(new ' + ord[1] + '())', 'Tạo <code>' + ord[1] + '</code> và gọi <code>noiTiep</code> trên <code>' + ord[0] + '</code>.');
+  links = 1; cur = 0; snap(-1, L.set, 'tiep = b', 'Trường <code>tiep</code> của <code>' + ord[0] + '</code> trỏ tới <code>' + ord[1] + '</code>.');
+  cur = 1; snap(-1, L.ret, 'return b', 'Trả về chính mắt xích vừa nối (<code>' + ord[1] + '</code>), nên gọi tiếp <code>.noiTiep(...)</code> được trên nó.');
+  objs = 3; links = 2; cur = 2; snap(-1, asm[0] + 2, '.noiTiep(new ' + ord[2] + '())', '<code>' + ord[1] + '.tiep</code> trỏ tới <code>' + ord[2] + '</code>. Mắt xích cuối có <code>tiep = null</code>.');
+  ops.forEach(function(o, i){
+    var loai = o.loai; mark = {}; cur = -1;
+    snap(i, at[i], 'dau.xuLy("' + loai + '")', 'Gửi yêu cầu vào <b>đầu</b> chuỗi; người gửi không biết ai sẽ xử lý.');
+    for (var j = 0; j < 3; j++) {
+      var c = ord[j], ok = H[c].k === loai;
+      stack.push('xuLy · ' + c); cur = j;
+      snap(i, L.iff, c + ': coTheXuLy?', 'Khung <code>xuLy</code> đang chạy trên <code>' + c + '</code>; nó hỏi <code>coTheXuLy("' + loai + '")</code>.');
+      mark[j] = ok ? 'ok' : 'no';
+      snap(i, inCls(c, 'return l.equals'), c + '.coTheXuLy → ' + ok, c + ' chỉ nhận <code>' + H[c].k + '</code>, nên trả <b>' + ok + '</b>.');
+      if (ok) {
+        snap(i, L.tra, 'traLoi(loai)', '<code>' + c + '</code> xử lý được: gọi <code>traLoi</code> và <b>dừng</b>, không chuyển tiếp nữa.');
+        out.push(loai + ': ' + H[c].msg); nOut = 1;
+        snap(i, [inCls(c, 'System.out.println(l'), inCls(c, 'System.out.println(l') + 1], c + '.traLoi', 'In <code>' + loai + ': ' + H[c].msg + '</code>.');
+        break;
+      }
+      if (j < 2) { fwd = j; snap(i, [L.elif, L.fwd], 'Chuyển tiếp', '<code>tiep</code> khác <code>null</code>: gọi <code>tiep.xuLy(loai)</code> trên <code>' + ord[j + 1] + '</code>. Một khung <code>xuLy</code> mới chồng lên stack.'); }
+      else {
+        snap(i, L.elif, 'Hết chuỗi', '<code>' + c + '</code> là mắt xích cuối: <code>tiep == null</code>.');
+        out.push(loai + ': chuyen email'); nOut = 1;
+        snap(i, L.mail, 'Không ai xử lý', 'Rơi vào nhánh <code>else</code>: in <code>' + loai + ': chuyen email</code>.');
+      }
+    }
+    while (stack.length > 1) stack.pop();
+    cur = -1;
+    snap(i, at[i], 'Quay về main', 'Các khung <code>xuLy</code> lần lượt kết thúc theo thứ tự ngược lại.');
+  });
+  mark = {};
+  snap(ops.length - 1, null, 'Kết thúc main', 'Đổi thứ tự lắp ráp ở trên: mỗi mắt xích chỉ nhận một loại yêu cầu, nên kết quả in ra giống nhau, chỉ khác đường đi qua chuỗi.');
+  return {snaps: S, p: p};
+}
+var INITIAL = [{loai:'GIO_MO_CUA'}, {loai:'LOI_APP'}, {loai:'HOP_TAC'}];
+var stp = Stepper({
+  initial: INITIAL, build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln); scrollToCur($('code'));
+    var mem = $('mem');
+    mem.innerHTML = '<div class="vars"><span class="memlbl">Biến:</span><div class="var" id="vdau">dau <span class="dot"></span></div></div><div class="chain">' +
+      sn.ord.slice(0, sn.objs).map(function(c, j){
+        var mk = sn.mark[j];
+        return '<div class="obj' + (sn.cur === j ? ' hi' : '') + '" id="h' + j + '"><div class="oh">' + c + '</div><div class="hint">nhận ' + H[c].k + '</div>' +
+          '<div class="fld" id="t' + j + '"><span>tiep</span>' + (j < sn.links ? '<span class="dot"></span>' : '<span class="nul">null</span>') + '</div>' +
+          (mk ? '<span class="pill ' + mk + '">' + (mk === 'ok' ? 'xử lý' : 'chuyển tiếp') + '</span>' : '') + '</div>';
+      }).join('') + '</div>';
+    var A = [{from: 'vdau', to: 'h0', fromDot: true, out: 'b', side: 't', cls: 'dash'}];
+    for (var j = 0; j < sn.links; j++) A.push({from: 't' + j, to: 'h' + (j + 1), fromDot: true, out: 'r', side: 'l', cls: sn.fwd === j ? 'hi' : 'acc'});
+    arrows(mem, A);
+    flip($('stack'), function(){
+      $('stack').innerHTML = sn.stack.map(function(f, i){ var top = i === sn.stack.length - 1; return '<div class="frame' + (top ? ' active' : '') + '" data-k="f' + i + f + '"><span>' + esc(f) + '</span><small>' + (top ? 'đang chạy' : 'chờ') + '</small></div>'; }).join('');
+    });
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+  }
+});
+document.querySelector('[data-op]').addEventListener('click', function(){ stp.doOp({loai: $('loai').value, user: true}); });
+$('order').addEventListener('change', function(){ stp.rerun(stp.ops()); });
+stp.reset();
+</script>

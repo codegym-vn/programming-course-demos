@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Strategy: đổi cách tính phí lúc chạy</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc;
+    --true:#15803d; --true-soft:#e3f4e8; --false:#b42318; --false-soft:#fbe9e7;
+    --code-bg:#f3f5f8; --cur:#fff1b8; --cur-bar:#e0a800;
+    --con-bg:#111827; --con-text:#e5e7eb;
+    --kw:#7c3aed; --str:#047857; --num:#c2410c; --cmt:#6b7280;
+    --node:#ffffff; --node-line:#c9ced8; --arrow:#5d6676;
+    --purple:#7c3aed; --purple-soft:#efe9fd; --teal:#0f766e; --teal-soft:#dcf3f0;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44;
+      --true:#4ade80; --true-soft:#13301f; --false:#f87171; --false-soft:#3a1717;
+      --code-bg:#11151c; --cur:#3d3412; --cur-bar:#e0b400;
+      --con-bg:#05070b; --con-text:#e5e7eb;
+      --kw:#c4a1ff; --str:#6ee7b7; --num:#fdba74; --cmt:#8b93a1;
+      --node:#1d222c; --node-line:#3a4250; --arrow:#9aa3b2;
+      --purple:#c4a1ff; --purple-soft:#2a2140; --teal:#5eead4; --teal-soft:#123330;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);
+    font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:8px 12px 8px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:13.5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+  .controls{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:8px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:5px 11px;border-radius:8px;
+    cursor:pointer;font:inherit;font-weight:600;font-size:13.5px}
+  .btn.ghost{background:transparent;color:var(--accent)}
+  .btn.op{background:var(--accent-soft);color:var(--accent);font:600 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:4px 8px}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .ops{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:8px}
+  .ops .lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-right:2px}
+  select,input[type=number]{font:12.5px ui-monospace,Menlo,Consolas,monospace;padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)}
+  input[type=number]{width:78px}
+  .switch{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+  .switch input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+  .hint{color:var(--muted);font-size:12.5px}
+  .hint:empty{display:none}
+  .status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;
+    padding:4px 12px;margin-bottom:8px;min-height:54px;font-size:13.5px}
+  .status>b{display:block;font-size:12.5px;color:var(--accent)}
+  .status code{font-size:12.5px}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .grid>*{min-width:0}
+  .col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  @media (max-width:600px){.grid{grid-template-columns:1fr !important}.code{max-height:230px !important}}
+  .panel-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
+  .code{background:var(--code-bg);border-radius:8px;padding:4px 0;overflow:auto;position:relative;max-height:372px;
+    font:11.5px/1.36 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .ln{display:flex;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent;transition:background .2s;width:max-content;min-width:100%}
+  .ln .no{width:26px;flex:none;text-align:right;padding-right:8px;color:var(--muted);opacity:.6;user-select:none}
+  .ln.user{background:var(--teal-soft)}
+  .ln.dim{opacity:.5}
+  .ln.cur{background:var(--cur);border-left-color:var(--cur-bar);opacity:1}
+  .ln.curf{background:var(--false-soft);border-left-color:var(--false);opacity:1}
+  .ln .tagln{margin-left:10px;font:600 10.5px system-ui,sans-serif;color:var(--teal);align-self:center}
+  .kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cmt);font-style:italic}
+  .console{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:6px 10px;min-height:46px;max-height:130px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+    font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .console .ph{color:#9aa3b2;font-family:system-ui,sans-serif;font-size:12.5px}
+  .console .err{color:#fca5a5}
+  .console .new{color:#fde68a}
+  kbd{font:11px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+  /* bo nho */
+  .host{position:relative}
+  .arrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .ar path{fill:none;stroke:var(--arrow);stroke-width:1.7}
+  .ar polygon{fill:var(--arrow)}
+  .ar.acc path{stroke:var(--accent)} .ar.acc polygon{fill:var(--accent)}
+  .ar.dash path{stroke-dasharray:4 3}
+  .ar.hi path{stroke:var(--cur-bar);stroke-width:3}
+  .ar.hi polygon{fill:var(--cur-bar)}
+  .mem{display:flex;gap:30px;align-items:flex-start;min-height:120px}
+  .mem .vars{display:flex;flex-direction:column;gap:6px;flex:none}
+  .mem .heap{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0;align-items:flex-start}
+  .memlbl{font:600 10.5px system-ui,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .var{display:flex;align-items:center;gap:6px;background:var(--code-bg);border:1.5px solid transparent;border-radius:7px;padding:2px 8px;
+    font:12px ui-monospace,Menlo,Consolas,monospace;transition:all .25s;white-space:nowrap}
+  .var .vt{color:var(--muted);font-size:10.5px}
+  .var .vv{font-weight:700}
+  .var .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+  .var.chg{border-color:var(--cur-bar);background:var(--cur)}
+  .obj{border:1.5px solid var(--node-line);background:var(--node);border-radius:8px;padding:3px 8px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;transition:background .25s,border-color .25s,opacity .25s;max-width:100%}
+  .obj .oh{font:700 11.5px ui-monospace,Menlo,Consolas,monospace;color:var(--accent)}
+  .obj .oh small{font:500 10.5px system-ui,sans-serif;color:var(--muted);margin-left:4px}
+  .obj.lam .oh{color:var(--purple)}
+  .obj.hi{border-color:var(--cur-bar);background:var(--cur)}
+  .obj.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .obj.old{opacity:.4;border-style:dashed}
+  .fld{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .fld .fv{font-weight:700}
+  .fld.hi{background:var(--cur);border-radius:4px}
+  .pill{display:inline-block;border-radius:999px;padding:0 8px;font:600 11px system-ui,sans-serif;background:var(--code-bg);color:var(--muted)}
+  .pill.ok{background:var(--true-soft);color:var(--true)} .pill.no{background:var(--false-soft);color:var(--false)}
+  .stack{display:flex;flex-direction:column-reverse;gap:4px;padding:5px;border:2px dashed var(--line);border-top:none;border-radius:0 0 10px 10px;min-height:40px}
+  .frame{border:1.5px solid var(--node-line);border-radius:7px;background:var(--node);padding:2px 8px;display:flex;justify-content:space-between;align-items:center;gap:6px;font:600 11.5px ui-monospace,Menlo,Consolas,monospace}
+  .frame small{font:600 10.5px system-ui,sans-serif;color:var(--muted);white-space:nowrap}
+  .frame.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .frame.active small{color:var(--accent)}
+  @media (prefers-reduced-motion: reduce){*{transition:none !important}}
+  .mem.v{flex-direction:column;gap:20px;align-items:stretch}
+  .mem.v .vars{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}
+  .mem.v .heap{align-items:stretch}
+
+.heap .obj{min-width:150px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để chạy <code>main</code>; chạy xong, gọi thêm lệnh hoặc đổi số km.</p>
+<div id="ctrl"></div>
+<div class="ops"><span class="lbl">Gọi thêm:</span>
+  <button class="btn op" data-op="TieuChuan">don.doiCach(new PhiTieuChuan())</button>
+  <button class="btn op" data-op="HoaToc">don.doiCach(new PhiHoaToc())</button>
+  <button class="btn op" data-op="lam0">don.doiCach(km -&gt; 0)</button>
+  <button class="btn op" data-op="phi">println(don.phi())</button>
+  <label class="hint" style="display:inline">km: <input type="number" id="km" min="0" max="50" value="4"></label>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="mem host" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+</div>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  var KW = 'import|public|private|protected|class|interface|enum|record|sealed|permits|extends|implements|abstract|final|static|void|int|long|double|char|boolean|String|if|else|return|for|while|new|true|false|null|this|super|switch|case|default|when|var|throw|throws|try|catch';
+  var HLRE = new RegExp('("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')|(\\/\\/.*$)|\\b(' + KW + ')\\b|(\\b\\d+L?\\b)', 'g');
+  function hl(src){
+    var out = '', last = 0, m; HLRE.lastIndex = 0;
+    while ((m = HLRE.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      if (m[1]) out += '<span class="str">' + esc(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="cm">' + esc(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="kw">' + m[3] + '</span>';
+      else out += '<span class="num">' + m[4] + '</span>';
+      last = HLRE.lastIndex;
+    }
+    return out + esc(src.slice(last));
+  }
+  // Bo dung code: add(dong | [dong], lop, nhan) -> [tu, den] (chi so tu 0)
+  function Prog(){
+    var lines = [], cls = {}, tags = {};
+    return {
+      lines: lines, cls: cls, tags: tags,
+      add: function(ls, c, tag){
+        if (!Array.isArray(ls)) ls = [ls];
+        var a = lines.length;
+        ls.forEach(function(l, i){ lines.push(l); if (c) cls[a + i] = c; if (tag && i === 0) tags[a] = tag; });
+        return [a, lines.length - 1];
+      },
+      find: function(text, from){ for (var i = from || 0; i < lines.length; i++) if (lines[i].indexOf(text) >= 0) return i; return -1; }
+    };
+  }
+  function codeHtml(p, cur, bad){
+    var none = cur === undefined || cur === null;
+    var a = none ? -1 : (Array.isArray(cur) ? cur[0] : cur), b = none ? -1 : (Array.isArray(cur) ? cur[1] : cur);
+    return p.lines.map(function(l, i){
+      var c = 'ln' + (p.cls[i] ? ' ' + p.cls[i] : '') + (i >= a && i <= b ? (bad ? ' curf' : ' cur') : '');
+      return '<div class="' + c + '"><span class="no">' + (i + 1) + '</span><span>' + hl(l) + '</span>' +
+        (p.tags[i] ? '<span class="tagln">' + esc(p.tags[i]) + '</span>' : '') + '</div>';
+    }).join('');
+  }
+  function scrollToCur(box){
+    var el = box.querySelector('.ln.cur,.ln.curf'); if (!el) return;
+    if (box.scrollHeight <= box.clientHeight + 2) return;
+    var top = el.offsetTop, h = el.offsetHeight;
+    if (top < box.scrollTop + 20 || top + h > box.scrollTop + box.clientHeight - 20)
+      box.scrollTop = Math.max(0, top - box.clientHeight / 2 + h / 2);
+  }
+  function qs(name){ var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
+  // out: mang chuoi hoac {t, c}; nNew: so dong cuoi moi in o buoc nay
+  function conHtml(out, nNew){
+    if (!out.length) return '<span class="ph">Chưa có kết quả.</span>';
+    return out.map(function(o, i){
+      var t = typeof o === 'string' ? o : o.t, c = typeof o === 'string' ? '' : (o.c || '');
+      if (nNew && i >= out.length - nNew && !c) c = 'new';
+      return c ? '<span class="' + c + '">' + esc(t) + '</span>' : esc(t);
+    }).join('\n');
+  }
+  function scrollCon(el){ el.scrollTop = el.scrollHeight; }
+
+  // cfg.build(ops) -> {snaps:[{op, title, body, ...}], ...model}; cfg.render(snap, model, i)
+  // cfg.initial: danh sach thao tac mac dinh (code cua bai); doOp(op) them thao tac cua hoc vien.
+  function Stepper(cfg){
+    var ops = [], model = null, step = 0, timer = null, jump = parseInt(qs('buoc'), 10);
+    function snaps(){ return model.snaps; }
+    function stop(){ if (timer) { clearInterval(timer); timer = null; } }
+    function draw(){
+      var S = snaps(), sn = S[step], run = timer !== null;
+      $('status').innerHTML = '<b>Bước ' + (step + 1) + '/' + S.length + ' · ' + esc(sn.title) + '</b><span>' + sn.body + '</span>';
+      cfg.render(sn, model, step);
+      $('next').disabled = step >= S.length - 1 || run;
+      $('prev').disabled = step <= 0 || run;
+      $('all').disabled = run || step >= S.length - 1;
+      if (cfg.after) cfg.after(sn, model, step);
+    }
+    function rebuild(){ model = cfg.build(ops); }
+    function reset(){
+      stop(); ops = (cfg.initial || []).slice(); rebuild(); step = 0;
+      if (jump > 0) { step = Math.min(jump - 1, snaps().length - 1); jump = 0; }
+      draw();
+    }
+    function next(){ if (step < snaps().length - 1) { step++; draw(); } }
+    function prev(){ if (step > 0) { step--; draw(); } }
+    function doOp(op){
+      stop();
+      var k = snaps()[step].op; if (k === undefined) k = -1;
+      ops = ops.slice(0, k + 1); ops.push(op); rebuild();
+      var S = snaps(); step = S.length - 1;
+      for (var i = 0; i < S.length; i++) if (S[i].op === ops.length - 1) { step = i; break; }
+      draw();
+    }
+    function rerun(newOps){ stop(); ops = newOps.slice(); rebuild(); step = 0; draw(); }
+    $('next').addEventListener('click', next);
+    $('prev').addEventListener('click', prev);
+    $('reset').addEventListener('click', function(){ if (cfg.onReset) cfg.onReset(); reset(); });
+    $('all').addEventListener('click', function(){
+      if (timer) return;
+      timer = setInterval(function(){ if (step < snaps().length - 1) step++; if (step >= snaps().length - 1) stop(); draw(); }, 550);
+      draw();
+    });
+    document.addEventListener('keydown', function(e){
+      var t = e.target && e.target.tagName;
+      if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || timer) return;
+      if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+    });
+    window.addEventListener('resize', function(){ if (model) cfg.render(snaps()[step], model, step); });
+    return {reset: reset, doOp: doOp, rerun: rerun, ops: function(){ return ops; }, model: function(){ return model; }, step: function(){ return step; }};
+  }
+
+  // Ve lai host; phan tu co data-k truot tu vi tri cu sang vi tri moi.
+  function flip(host, paint){
+    var old = {}, had = false;
+    host.querySelectorAll('[data-k]').forEach(function(el){ old[el.dataset.k] = el.getBoundingClientRect(); had = true; });
+    paint();
+    if (!had || !host.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    host.querySelectorAll('[data-k]').forEach(function(el){
+      var o = old[el.dataset.k], n = el.getBoundingClientRect();
+      if (!o) { el.animate([{opacity:0},{opacity:1}], {duration:260}); return; }
+      var dx = o.left - n.left, dy = o.top - n.top;
+      if (Math.abs(dx) > .5 || Math.abs(dy) > .5)
+        el.animate([{transform:'translate(' + dx + 'px,' + dy + 'px)'},{transform:'none'}], {duration:340, easing:'ease-out'});
+    });
+  }
+  // list: [{from:id, to:id, out:'r'|'l'|'b'|'t', side:'l'|'r'|'t'|'b', cls:''}]
+  function arrows(host, list){
+    var old = host.querySelector(':scope > svg.arrows'); if (old) old.remove();
+    var H = host.getBoundingClientRect(), parts = '';
+    list.forEach(function(a){
+      var f = document.getElementById(a.from), t = document.getElementById(a.to); if (!f || !t) return;
+      var fr = f.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      var out = a.out || 'r', side = a.side || 'l';
+      var fx = (out === 'r' ? fr.right - 6 : out === 'l' ? fr.left + 6 : fr.left + fr.width / 2) - H.left;
+      var fy = (out === 'b' ? fr.bottom - 4 : out === 't' ? fr.top + 4 : fr.top + fr.height / 2) - H.top;
+      if (a.fromDot) { var d0 = f.querySelector('.dot'); if (d0) { var dr = d0.getBoundingClientRect(); fx = dr.left + dr.width / 2 - H.left; fy = dr.top + dr.height / 2 - H.top; } }
+      var L = tr.left - H.left, R = tr.right - H.left, T = tr.top - H.top, B = tr.bottom - H.top, x, y, ux = 0, uy = 0;
+      if (side === 'l') { x = L; y = Math.min(Math.max(fy, T + 9), B - 9); ux = 1; }
+      else if (side === 'r') { x = R; y = Math.min(Math.max(fy, T + 9), B - 9); ux = -1; }
+      else if (side === 't') { x = Math.min(Math.max(fx, L + 10), R - 10); y = T; uy = 1; }
+      else { x = Math.min(Math.max(fx, L + 10), R - 10); y = B; uy = -1; }
+      var d = Math.max(12, Math.min(44, (Math.abs(x - fx) + Math.abs(y - fy)) * .4));
+      var ox = out === 'r' ? d : out === 'l' ? -d : 0, oy = out === 'b' ? d : out === 't' ? -d : 0;
+      var ex = x - ux * 6, ey = y - uy * 6;
+      var path = 'M' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ' C' + (fx + ox).toFixed(1) + ' ' + (fy + oy).toFixed(1) + ' ' + (ex - ux * d).toFixed(1) + ' ' + (ey - uy * d).toFixed(1) + ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1);
+      var px = -uy * 4.5, py = ux * 4.5;
+      var head = x.toFixed(1) + ',' + y.toFixed(1) + ' ' + (ex + px).toFixed(1) + ',' + (ey + py).toFixed(1) + ' ' + (ex - px).toFixed(1) + ',' + (ey - py).toFixed(1);
+      parts += '<g class="ar ' + (a.cls || '') + '"><path d="' + path + '"/><polygon points="' + head + '"/></g>';
+    });
+    host.insertAdjacentHTML('beforeend', '<svg class="arrows" aria-hidden="true">' + parts + '</svg>');
+  }
+  var CTRL = '<div class="controls"><div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div><span class="hint" id="hint"></span></div>';
+
+document.getElementById('ctrl').outerHTML = CTRL;
+var HEAD = [
+'interface CachTinhPhi {',
+'  long tinh(int km);',
+'}',
+'',
+'class PhiTieuChuan',
+'    implements CachTinhPhi {',
+'  public long tinh(int km) {',
+'    return 15000 + 3000L * km;',
+'  }',
+'}',
+'',
+'class PhiHoaToc',
+'    implements CachTinhPhi {',
+'  public long tinh(int km) {',
+'    return 30000 + 5000L * km;',
+'  }',
+'}',
+'',
+'class DonGiao {',
+'  private final int km;',
+'  private CachTinhPhi cach =',
+'      new PhiTieuChuan();',
+'',
+'  DonGiao(int km) { this.km = km; }',
+'',
+'  void doiCach(CachTinhPhi c) {',
+'    cach = c;',
+'  }',
+'',
+'  long phi() { return cach.tinh(km); }',
+'}',
+'',
+'public class Main {',
+'  public static void main(',
+'      String[] args) {'];
+var NAME = {TieuChuan: 'PhiTieuChuan', HoaToc: 'PhiHoaToc', lam0: 'λ km -> 0'};
+function initial(km){
+  return [{t:'new', km:km}, {t:'phi'}, {t:'doi', c:'HoaToc', pre:['']}, {t:'phi'}, {t:'doi', c:'lam0', pre:['', '    // Chien luoc moi bang lambda']}, {t:'phi'}];
+}
+function opLines(o){
+  if (o.t === 'new') return ['    DonGiao don = new DonGiao(' + o.km + ');'];
+  if (o.t === 'phi') return ['    System.out.println(don.phi());'];
+  if (o.c === 'lam0') return ['    don.doiCach(km -> 0);'];
+  return ['    don.doiCach(new Phi' + o.c + '());'];
+}
+function build(ops){
+  var p = Prog(); p.add(HEAD);
+  var L = {
+    tcTinh: p.find('return 15000'), htTinh: p.find('return 30000'),
+    fld: [p.find('private CachTinhPhi cach'), p.find('new PhiTieuChuan();')],
+    ctor: p.find('DonGiao(int km) {'), doi: p.find('cach = c;'), phi: p.find('long phi()')
+  };
+  var at = ops.map(function(o, i){ if (o.pre) p.add(o.pre, o.user ? 'user' : ''); return p.add(opLines(o), o.user ? 'user' : '', o.user ? 'bạn thêm' : ''); });
+  p.add(['  }', '}']);
+  var S = [], out = [], objs = [], nid = 0, don = null, nOut = 0, hiObj = null, hiFld = false, chg = false;
+  function snap(op, ln, title, body){
+    S.push({op: op, ln: ln, title: title, body: body, out: out.slice(), nOut: nOut,
+      objs: objs.map(function(o){ return Object.assign({}, o); }), don: don, hiObj: hiObj, hiFld: hiFld, chg: chg});
+    nOut = 0; hiObj = null; hiFld = false; chg = false;
+  }
+  function mk(c){ var o = {id: 'o' + (++nid), c: c, old: false}; objs.push(o); return o; }
+  function strat(){ return objs.filter(function(o){ return o.id === dg().cach; })[0]; }
+  function dg(){ return objs.filter(function(o){ return o.c === 'DonGiao'; })[0]; }
+  function gc(){ objs = objs.filter(function(o){ return !o.old; }); }
+  snap(-1, null, 'Bắt đầu', 'Bộ nhớ còn trống. <code>main</code> sắp tạo một đơn giao.');
+  ops.forEach(function(o, i){
+    var ln = at[i]; gc();
+    if (o.t === 'new') {
+      var d = mk('DonGiao'); d.km = '?'; d.cach = null;
+      hiObj = d.id; snap(i, ln, 'new DonGiao(' + o.km + ')', 'Tạo đối tượng <code>DonGiao</code>. Trước khi chạy constructor, Java chạy phần khởi tạo trường.');
+      var s = mk('TieuChuan'); d.cach = s.id;
+      hiObj = s.id; hiFld = true; snap(i, L.fld, 'Chiến lược mặc định', 'Trường <code>cach</code> được gán một <code>PhiTieuChuan</code>: đơn mới luôn có sẵn một cách tính phí.');
+      d.km = o.km; hiObj = d.id; snap(i, L.ctor, 'Constructor', 'Constructor gán <code>this.km = ' + o.km + '</code>.');
+      don = d.id; chg = true; snap(i, ln, 'Biến don', 'Biến <code>don</code> trỏ tới đối tượng vừa tạo.');
+    } else if (o.t === 'phi') {
+      var d2 = dg(), st = strat(), km = d2.km, v;
+      snap(i, ln, 'Gọi don.phi()', '<code>main</code> chỉ hỏi phí, không biết đơn đang dùng cách tính nào.');
+      hiFld = true; hiObj = st.id;
+      snap(i, L.phi, 'Uỷ quyền', '<code>phi()</code> gọi <code>cach.tinh(' + km + ')</code>. Lúc này <code>cach</code> trỏ tới <b>' + esc(NAME[st.c]) + '</b>, nên phương thức của đối tượng đó chạy.');
+      if (st.c === 'TieuChuan') { v = 15000 + 3000 * km; hiObj = st.id; snap(i, L.tcTinh, 'PhiTieuChuan.tinh(' + km + ')', '15000 + 3000 × ' + km + ' = <b>' + v + '</b>'); }
+      else if (st.c === 'HoaToc') { v = 30000 + 5000 * km; hiObj = st.id; snap(i, L.htTinh, 'PhiHoaToc.tinh(' + km + ')', '30000 + 5000 × ' + km + ' = <b>' + v + '</b>'); }
+      else { v = 0; hiObj = st.id; var li = -1; ops.forEach(function(x, j){ if (x.c === 'lam0' && j <= i && li < 0) li = at[j][1]; });
+        snap(i, li, 'Thân lambda', 'Chiến lược là lambda <code>km -&gt; 0</code>: thân của nó nằm ngay trong <code>main</code>, trả về <b>0</b>.'); }
+      out.push(String(v)); nOut = 1;
+      snap(i, ln, 'In ' + v, 'Kết quả quay về <code>main</code> và được in ra.');
+    } else {
+      var d3 = dg(), oldS = strat(), ns = mk(o.c);
+      hiObj = ns.id;
+      snap(i, ln, o.c === 'lam0' ? 'Tạo chiến lược bằng lambda' : 'new Phi' + o.c + '()', o.c === 'lam0' ? 'Lambda <code>km -&gt; 0</code> tạo một đối tượng hiện thực <code>CachTinhPhi</code>, không cần viết lớp.' : 'Tạo một đối tượng chiến lược mới, chưa gắn vào đơn.');
+      d3.cach = ns.id; oldS.old = true; hiFld = true; hiObj = ns.id;
+      snap(i, L.doi, 'doiCach(...)', '<code>cach = c;</code> Mũi tên <code>cach</code> chuyển sang <b>' + esc(NAME[o.c]) + '</b>. Đối tượng cũ không còn ai trỏ tới (mờ) và sẽ bị bộ dọn rác thu hồi. Lớp <code>DonGiao</code> không đổi một dòng.');
+    }
+  });
+  gc();
+  snap(ops.length - 1, null, 'Kết thúc main', 'Chương trình chạy xong. Vẫn là một đối tượng <code>don</code>, nhưng chiến lược tính phí đã đổi lúc chạy. Bấm các lệnh ở hàng trên để thử tiếp.');
+  return {snaps: S, p: p};
+}
+function objHtml(o, sn){
+  var cls = 'obj' + (o.c === 'lam0' ? ' lam' : '') + (sn.hiObj === o.id ? ' hi' : '') + (o.old ? ' old' : '');
+  if (o.c === 'DonGiao') {
+    return '<div class="' + cls + '" id="' + o.id + '" data-k="' + o.id + '"><div class="oh">DonGiao</div>' +
+      '<div class="fld"><span>km</span><span class="fv">' + o.km + '</span></div>' +
+      '<div class="fld' + (sn.hiFld ? ' hi' : '') + '" id="' + o.id + 'c"><span>cach</span><span class="dot"></span></div></div>';
+  }
+  var head = o.c === 'lam0' ? 'λ km -&gt; 0<small>CachTinhPhi</small>' : 'Phi' + o.c + '<small>CachTinhPhi</small>';
+  var body = o.c === 'TieuChuan' ? 'tinh: 15000+3000·km' : o.c === 'HoaToc' ? 'tinh: 30000+5000·km' : 'tinh: trả 0';
+  return '<div class="' + cls + '" id="' + o.id + '" data-k="' + o.id + '"><div class="oh">' + head + '</div><div class="hint">' + body + '</div></div>';
+}
+var CFG = {
+  initial: initial(4), build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln); scrollToCur($('code'));
+    var mem = $('mem');
+    flip(mem, function(){
+      mem.innerHTML = '<div class="vars"><span class="memlbl">Biến</span>' + (sn.don ? '<div class="var' + (sn.chg ? ' chg' : '') + '" id="vdon"><span class="vt">DonGiao</span> don <span class="dot"></span></div>' : '<span class="hint">(chưa có)</span>') + '</div>' +
+        '<div class="heap"><span class="memlbl">Đối tượng</span>' + sn.objs.map(function(o){ return objHtml(o, sn); }).join('') + '</div>';
+    });
+    var A = [];
+    if (sn.don) A.push({from: 'vdon', to: sn.don, fromDot: true, out: 'r', side: 'l'});
+    sn.objs.forEach(function(o){ if (o.c === 'DonGiao' && o.cach) A.push({from: o.id + 'c', to: o.cach, fromDot: true, out: 'r', side: 'r', cls: sn.hiFld ? 'hi' : 'acc'}); });
+    arrows(mem, A);
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+  }
+};
+var stp = Stepper(CFG);
+document.querySelectorAll('[data-op]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var k = b.dataset.op;
+    stp.doOp(k === 'phi' ? {t:'phi', user:true} : {t:'doi', c:k, user:true});
+  });
+});
+$('km').addEventListener('change', function(){
+  var v = parseInt($('km').value, 10); if (isNaN(v) || v < 0) v = 0; if (v > 50) v = 50; $('km').value = v;
+  CFG.initial = initial(v); stp.rerun(CFG.initial);
+});
+stp.reset();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!-- out: module-3-mau-hanh-vi-1/3-1-on-nhanh-lambda/lambda-la-doi-tuong | title: Lambda là một đối tượng của functional interface | height: 640 -->
+<style>
+  .mem{gap:34px}
+  .heap .obj{width:100%}
+  .lsig{font-size:10.5px;color:var(--muted)}
+  .ret{font-size:11.5px;color:var(--str)}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>): mỗi lambda tạo ra một đối tượng có đúng một phương thức; gọi phương thức đó là chạy thân lambda.</p>
+<div id="ctrl"></div>
+<div class="ops"><span class="lbl">Đổi số:</span>
+  <label class="hint" style="display:inline">ngưỡng trong <code>dat</code> <input type="number" id="ng" min="0" max="1000000" step="5000" value="30000"></label>
+  <label class="hint" style="display:inline"><code>dat.test(</code><input type="number" id="gia" min="0" max="1000000" step="5000" value="25000"><code>)</code></label>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="mem host" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+document.getElementById('ctrl').outerHTML = CTRL;
+function num(id, d){ var v = parseInt($(id).value, 10); if (isNaN(v) || v < 0) v = d; if (v > 1000000) v = 1000000; $(id).value = v; return v; }
+var OBJ = {
+  dat: {t: 'Predicate<Integer>', m: 'test', b: function(ng){ return 'gia -> gia >= ' + ng; }},
+  nhan: {t: 'Function<Integer, String>', m: 'apply', b: function(){ return 'gia -> gia + " VND"'; }},
+  chao: {t: 'Supplier<String>', m: 'get', b: function(){ return '() -> "Xin chao CodeGym"'; }},
+  'in': {t: 'Consumer<String>', m: 'accept', b: function(){ return 'System.out::println'; }}
+};
+function build(){
+  var ng = num('ng', 30000), gia = num('gia', 25000), p = Prog();
+  p.add(['import java.util.function.*;', '', 'public class Main {', '  public static void main(', '      String[] args) {']);
+  var L = {};
+  L.dat = p.add(['    Predicate<Integer> dat =', '        gia -> gia >= ' + ng + ';']);
+  L.nhan = p.add(['    Function<Integer, String> nhan =', '        gia -> gia + " VND";']);
+  L.chao = p.add(['    Supplier<String> chao =', '        () -> "Xin chao CodeGym";']);
+  L['in'] = p.add(['    Consumer<String> in =', '        System.out::println;']);
+  p.add('');
+  L.a1 = p.add('    in.accept(chao.get());'); L.a2 = p.add('    in.accept(nhan.apply(45000));');
+  L.ok = p.add('    boolean ok = dat.test(' + gia + ');'); L.pr = p.add('    System.out.println(ok);');
+  p.add(['  }', '}']);
+  var S = [], out = [], nOut = 0, objs = [], ok = null, hi = null, ret = null;
+  function snap(ln, title, body){ S.push({ln: ln, title: title, body: body, out: out.slice(), nOut: nOut, objs: objs.slice(), ok: ok, hi: hi, ret: ret}); nOut = 0; hi = null; ret = null; }
+  snap(null, 'Bắt đầu', 'Bốn biến sắp được gán bốn lambda, mỗi biến một kiểu functional interface.');
+  [['dat', 'Lambda <code>gia -&gt; gia &gt;= ' + ng + '</code> tạo một đối tượng hiện thực <code>Predicate&lt;Integer&gt;</code>. Thân lambda trở thành phương thức <code>test</code>; nó <b>chưa chạy</b>.'],
+   ['nhan', 'Đối tượng <code>Function&lt;Integer, String&gt;</code>: phương thức <code>apply</code> nhận số, trả chuỗi.'],
+   ['chao', 'Đối tượng <code>Supplier&lt;String&gt;</code>: phương thức <code>get</code> không nhận gì, trả lời chào.'],
+   ['in', 'Method reference <code>System.out::println</code> cũng tạo một đối tượng: <code>Consumer&lt;String&gt;</code> có phương thức <code>accept</code> gọi <code>println</code>.']].forEach(function(x){
+    objs.push(x[0]); hi = x[0]; snap(L[x[0]], 'Biến ' + x[0], x[1]);
+  });
+  hi = 'chao'; ret = {k: 'chao', v: '"Xin chao CodeGym"'}; snap(L.a1, 'chao.get()', 'Biểu thức bên trong chạy trước: gọi <code>get()</code> của đối tượng <code>chao</code>, thân lambda chạy và trả về <code>"Xin chao CodeGym"</code>.');
+  hi = 'in'; out.push('Xin chao CodeGym'); nOut = 1; snap(L.a1, 'in.accept(...)', 'Chuỗi vừa có được truyền vào <code>accept</code> của <code>in</code>, tức là <code>System.out.println</code>.');
+  hi = 'nhan'; ret = {k: 'nhan', v: '"45000 VND"'}; snap(L.a2, 'nhan.apply(45000)', '<code>apply(45000)</code> chạy thân lambda: <code>45000 + " VND"</code> → <code>"45000 VND"</code>.');
+  hi = 'in'; out.push('45000 VND'); nOut = 1; snap(L.a2, 'in.accept(...)', 'In chuỗi kết quả.');
+  var r = gia >= ng; hi = 'dat'; ret = {k: 'dat', v: String(r)}; ok = r;
+  snap(L.ok, 'dat.test(' + gia + ')', '<code>test(' + gia + ')</code> chạy thân lambda: <code>' + gia + ' &gt;= ' + ng + '</code> → <b>' + r + '</b>. Gán vào <code>ok</code>.');
+  out.push(String(r)); nOut = 1; snap(L.pr, 'In ok', 'In <code>' + r + '</code>.');
+  snap(null, 'Kết thúc', 'Gọi <code>test</code>, <code>apply</code>, <code>get</code>, <code>accept</code> là cách duy nhất để thân lambda chạy. Thử đổi các số ở trên.');
+  return {snaps: S, p: p, ng: ng};
+}
+var stp = Stepper({
+  initial: [], build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln); scrollToCur($('code'));
+    var mem = $('mem');
+    mem.innerHTML = '<div class="vars"><span class="memlbl">Biến</span>' + (sn.objs.length ? sn.objs.map(function(k){ return '<div class="var' + (sn.hi === k ? ' chg' : '') + '" id="v' + k + '">' + k + ' <span class="dot"></span></div>'; }).join('') : '<span class="hint">(chưa có)</span>') +
+      (sn.ok !== null ? '<div class="var chg">ok <span class="vv">' + sn.ok + '</span></div>' : '') + '</div>' +
+      '<div class="heap"><span class="memlbl">Đối tượng</span>' + sn.objs.map(function(k){
+        var o = OBJ[k];
+        return '<div class="obj lam' + (sn.hi === k ? ' hi' : '') + '" id="o' + k + '"><div class="oh">' + esc(o.b(m.ng)) + '</div><div class="lsig">' + esc(o.t) + ' · phương thức <b>' + o.m + '</b></div>' +
+          (sn.ret && sn.ret.k === k ? '<div class="ret">→ trả về ' + esc(sn.ret.v) + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
+    arrows(mem, sn.objs.map(function(k){ return {from: 'v' + k, to: 'o' + k, fromDot: true, out: 'r', side: 'l', cls: sn.hi === k ? 'hi' : 'acc'}; }));
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+  }
+});
+['ng', 'gia'].forEach(function(id){ $(id).addEventListener('change', function(){ stp.reset(); }); });
+stp.reset();
+</script>
