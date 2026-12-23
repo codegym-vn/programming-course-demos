@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Nhiễm sắc thể</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--soft:#eef3fd}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;min-height:100%}
+#stage{position:relative;flex:1 1 0;min-height:250px}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage.drag canvas{cursor:grab;touch-action:pan-y}
+#stage.drag canvas:active{cursor:grabbing}
+#pause{margin-left:auto;width:38px;height:38px;border:1px solid #aeb8c7;border-radius:8px;background:#fff;padding:0;cursor:pointer;display:grid;place-items:center}
+#pause svg{width:14px;height:14px;fill:var(--ink)}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:13px;color:var(--muted)}
+select,button.b{font:inherit;font-size:15px;min-height:38px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 12px}
+select{padding-right:6px;max-width:100%}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;flex-wrap:wrap;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:36px;border:0;background:#fff;color:var(--ink);padding:4px 12px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+.f.r{flex:1 1 220px}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+#out{min-height:var(--out,66px);margin:0}
+#out p{margin:0}
+#out .cols{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
+#out .eq{font-weight:600;font-size:16px;white-space:nowrap}
+.an{color:#b91c1c}.ca{color:#1d4ed8}
+@media(max-width:480px){body{padding:6px 4px 8px}#out{font-size:14px}#out .eq{font-size:14px}.seg button{padding:4px 9px}#ctl{gap:8px 10px}}
+#out b{font-weight:650}
+#out .num{font-variant-numeric:tabular-nums}
+#out .ok{color:#15803d;font-weight:600}
+#out .no{color:#b91c1c;font-weight:600}
+</style>
+</head>
+<body style="--out:66px">
+<div id="stage"><canvas role="img" aria-label="Phóng to từ tế bào tới nhiễm sắc thể và DNA; ghép cặp bộ nhiễm sắc thể của ruồi giấm; các dạng đột biến nhiễm sắc thể"></canvas><button id="pause" type="button"></button></div>
+<div id="ctl"></div>
+<div id="out" aria-live="polite"></div>
+<script>
+// Khung chung: canvas tự co theo khung nhúng, nút tạm dừng, bộ điều khiển, hàm vẽ.
+const $=id=>document.getElementById(id);
+const K={ink:'#1f2937',mut:'#526074',line:'#475569',blue:'#2563eb',red:'#dc2626',green:'#15803d',vio:'#7c3aed',org:'#b45309',e:'#2563eb'};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),TAU=Math.PI*2;
+const vn=(x,d)=>(x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
+function rng(s){return()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+let running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ctl=$('ctl');
+function field(label,el,cls){const d=document.createElement(el.tagName==='SELECT'||el.type==='range'?'label':'div');d.className='f '+(cls||'');
+  if(label){const s=document.createElement('span');s.textContent=label;d.append(s);if(d.tagName==='DIV'){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.lab=s}
+  d.append(el);ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v===val));s.onchange=()=>cb(s.value);field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});
+  w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,step,val,fmt,cb){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step,value:val});const d=field(label,r,'r');
+  const up=()=>{d.lab.textContent=label+': '+fmt(+r.value);r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.textContent=text;b.onclick=cb;ctl.append(b);return b}
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+// ---- vẽ ----
+let g,U=1;
+function T(s,x,y,o={}){g.font=`${o.w||500} ${Math.max(o.min||12,(o.s||14)*U)}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;g.textAlign=o.a||'center';g.textBaseline='middle';
+  if(o.halo){g.lineWidth=4;g.lineJoin='round';g.strokeStyle=o.halo===true?'#fff':o.halo;g.strokeText(s,x,y)}g.fillStyle=o.c||K.ink;g.fillText(s,x,y);return g.measureText(s).width}
+function ball(x,y,r,fill,label,tc,st){g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=fill;g.fill();g.lineWidth=1.4;g.strokeStyle=st||'rgba(31,41,55,.65)';g.stroke();
+  if(label){let f=r*.95;g.textAlign='center';g.textBaseline='middle';const F=()=>g.font=`700 ${f}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;F();const w=g.measureText(label).width;if(w>r*1.75){f*=r*1.75/w;F()}g.fillStyle=tc||K.ink;g.fillText(label,x,y+.5)}}
+function line(p,c,w,dash){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.strokeStyle=c||K.line;g.lineWidth=w||2;g.lineJoin=g.lineCap='round';g.setLineDash(dash||[]);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c,w=2.5){const a=Math.atan2(y2-y1,x2-x1),h=5+w*2;line([[x1,y1],[x2-Math.cos(a)*h*.7,y2-Math.sin(a)*h*.7]],c,w);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-h*Math.cos(a-.45),y2-h*Math.sin(a-.45));g.lineTo(x2-h*Math.cos(a+.45),y2-h*Math.sin(a+.45));g.fillStyle=c;g.fill()}
+function box(x,y,w,h,r,fill,st,lw){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(st){g.strokeStyle=st;g.lineWidth=lw||2;g.stroke()}}
+function along(p,s){const L=[];let tot=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);tot+=d}let d=clamp(s,0,1)*tot;for(let i=0;i<L.length;i++){if(d<=L[i]||i===L.length-1){const k=L[i]?d/L[i]:0;return[lerp(p[i][0],p[i+1][0],k),lerp(p[i][1],p[i+1][1],k)]}d-=L[i]}}
+// ---- vật lí ----
+// Nhãn đại lượng: 'v_0' -> chỉ số dưới; o.v = true vẽ mũi tên vectơ trên chữ cái đầu. Trả về bề rộng.
+function L(s,x,y,o={}){const fs=Math.max(o.min||12,(o.s||15)*U),F=(k,i)=>`${i?'italic ':''}${o.w||600} ${fs*k}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;
+  const[a,b='']=s.split('_');g.font=F(1,1);const wa=g.measureText(a).width;g.font=F(.72);const wb=b?g.measureText(b).width+1:0,w=wa+wb,x0=o.a==='left'?x:o.a==='right'?x-w:x-w/2;
+  g.textAlign='left';g.textBaseline='middle';const put=(t,px,py)=>{g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#fff';g.strokeText(t,px,py);g.fillStyle=o.c||K.ink;g.fillText(t,px,py)};
+  g.font=F(1,1);put(a,x0,y);if(b){g.font=F(.72);put(b,x0+wa+1,y+fs*.28)}
+  if(o.v){const ty=y-fs*.62,x1=x0+wa+1;line([[x0+1,ty],[x1,ty]],o.c||K.ink,1.4);line([[x1-3.5,ty-2.5],[x1,ty],[x1-3.5,ty+2.5]],o.c||K.ink,1.4)}return w}
+// Vectơ có nhãn đặt lệch ra ngoài đầu mũi tên. dx,dy tính bằng px; quá ngắn thì không vẽ.
+function vec(x,y,dx,dy,c,name,o={}){const d=Math.hypot(dx,dy);if(d<3)return;arrow(x,y,x+dx,y+dy,c,o.lw||3);if(name){const k=(o.gap||15)*Math.max(.9,U);L(name,x+dx+dx/d*k+(o.ox||0),y+dy+dy/d*k+(o.oy||0),{c,v:true,s:o.s})}}
+// Hệ trục đồ thị trong hộp (x,y,w,h). Trả X(t), Y(v) đổi giá trị sang px. o: {x:[min,max,bước],y:[min,max,bước],xl:'t (s)',yl:'v (m/s)',xd,yd: số chữ số thập phân}
+function axes(x,y,w,h,o){const[xa,xb,xs]=o.x,[ya,yb,ys]=o.y,X=v=>x+(v-xa)/(xb-xa)*w,Y=v=>y+h-(v-ya)/(yb-ya)*h,y0=Y(clamp(0,ya,yb)),x0=X(clamp(0,xa,xb));
+  for(let i=0;i<=Math.round((xb-xa)/xs);i++){const v=xa+i*xs;line([[X(v),y],[X(v),y+h]],'#e5e9f0',1);if(Math.abs(v)>1e-9||ya<0&&0)T(vn(v,o.xd||0),X(v),y0+11,{s:12,min:11,c:K.mut,halo:true})}
+  for(let i=0;i<=Math.round((yb-ya)/ys);i++){const v=ya+i*ys;line([[x,Y(v)],[x+w,Y(v)]],'#e5e9f0',1);T(vn(v,o.yd||0),x0-6,Y(v),{s:12,min:11,a:'right',c:K.mut,halo:true})}
+  arrow(x-2,y0,x+w+14,y0,K.line,1.6);arrow(x0,y+h+2,x0,y-14,K.line,1.6);T(o.xl||'',x+w+14,y0-12,{s:13,a:'right',halo:true});T(o.yl||'',x0+9,y-10,{s:13,a:'left',halo:true});return{X,Y}}
+// Mặt đất / giá đỡ gạch chéo từ (x1,y) đến (x2,y); up = true gạch phía trên
+function ground(x1,x2,y,up){line([[x1,y],[x2,y]],K.line,2.5);for(let x=x1+4;x<x2;x+=12)line([[x,y],[x-6,y+(up?-7:7)]],'#94a3b8',1.2)}
+// Kéo thả: hs = () => [{x,y,r?,on(px,py)}]. Phím mũi tên dành cho thanh trượt tương ứng (luôn phải có).
+function drags(hs){const st=$('stage'),c=st.firstElementChild;st.classList.add('drag');let h=null;const P=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  const near=(x,y)=>hs().some(q=>Math.hypot(q.x-x,q.y-y)<Math.max(26,q.r||0));
+  // chỉ chặn cuộn trang khi ngón tay đặt đúng tay nắm
+  c.addEventListener('touchstart',e=>{const t=e.touches[0],r=c.getBoundingClientRect();if(near(t.clientX-r.left,t.clientY-r.top))e.preventDefault()},{passive:false});c.addEventListener('pointerdown',e=>{const[x,y]=P(e);let b=1e9;h=null;for(const q of hs()){const d=Math.hypot(q.x-x,q.y-y);if(d<Math.max(26,q.r||0)&&d<b){b=d;h=q}}if(h){c.setPointerCapture(e.pointerId);e.preventDefault()}});
+  c.addEventListener('pointermove',e=>{if(h)h.on(...P(e))});c.addEventListener('pointerup',()=>h=null);c.addEventListener('pointercancel',()=>h=null)}
+const Q=new URLSearchParams(location.search),G=9.8;
+// draw(W,H,dt): dt = 0 khi tạm dừng. opts.ui: chuyển cảnh vẫn chạy khi tạm dừng.
+function start(draw,opts={}){const st=$('stage'),c=st.firstElementChild,pb=$('pause');let W=0,H=0,last=0,vis=true;
+  g=c.getContext('2d');if(opts.noPause)pb.remove();else ctl.append(pb);
+  const ic=()=>{pb.innerHTML=running?'<svg viewBox="0 0 14 14"><path d="M2 1h4v12H2zM8 1h4v12H8z"/></svg>':'<svg viewBox="0 0 14 14"><path d="M2 0l11 7-11 7z"/></svg>';pb.setAttribute('aria-label',running?'Tạm dừng chuyển động':'Chạy chuyển động')};
+  ic();pb.onclick=()=>{running=!running;ic()};
+  new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(st);
+  const fit=()=>{const r=st.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);U=clamp(Math.min(W/700,H/330),.72,1.3)};
+  new ResizeObserver(fit).observe(st);fit();
+  const f=n=>{requestAnimationFrame(f);const dt=Math.min(.05,(n-last)/1000);last=n;if(!vis||W<10)return;g.clearRect(0,0,W,H);draw(W,H,running||opts.noPause?dt:0,dt)};requestAnimationFrame(f)}
+// Lò xo xoắn từ (x1,y1) đến (x2,y2): r bán kính vòng, n số vòng.
+function spring(x1,y1,x2,y2,r=9,n=12,c='#64748b',w=2.2){const d=Math.hypot(x2-x1,y2-y1)||1,ux=(x2-x1)/d,uy=(y2-y1)/d,e=Math.min(9,d*.12),m=n*14,p=[[x1,y1]],k=Math.max(r*.38,(d-2*e)/n*.27);
+  for(let i=0;i<=m;i++){const a=i/m*n*TAU,s=e+(d-2*e)*i/m+Math.sin(a)*k*Math.min(1,i/8,(m-i)/8),q=-Math.cos(a)*r*Math.min(1,i/5,(m-i)/5);p.push([x1+ux*s-uy*q,y1+uy*s+ux*q])}p.push([x2,y2]);line(p,c,w)}
+// Đồ thị hàm f trên [a,b] với hai hàm đổi trục X, Y trả về từ axes.
+function plot(A,f,a,b,c,w,dash,n=140){const p=[];for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;p.push([A.X(t),A.Y(f(t))])}line(p,c,w||2.4,dash)}
+// Màu gần đúng của ánh sáng đơn sắc bước sóng nm (380-760), k: độ sáng 0..1. Trả về [r,g,b].
+function mauSang(n,k=1){const m=n<440?[(440-n)/60,0,1]:n<490?[0,(n-440)/50,1]:n<510?[0,1,(510-n)/20]:n<580?[(n-510)/70,1,0]:n<645?[1,(645-n)/65,0]:[1,0,0],e=n<420?.35+.65*(n-380)/40:n>690?.35+.65*(760-n)/70:1;return m.map(c=>Math.round(255*Math.pow(clamp(c*clamp(e,.3,1)*k,0,1),.8)))}
+// ---- không gian 3 chiều: x sang phải, y lên trên, z ra phía người xem (tam diện thuận). Chỉ một tên toàn cục: V3 ----
+const V3={cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],add:(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],mul:(a,k)=>a.map(x=>x*k),len:a=>Math.hypot(...a),nrm:a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)},
+  // Máy quay: yaw > 0 thì trục z chĩa xuống bên trái màn hình, pitch > 0 là nhìn từ trên xuống. P(điểm) = [x, y, hệ số phóng, độ gần]
+  cam(yaw,pitch,s,ox,oy,D=16){const ca=Math.cos(yaw),sa=Math.sin(yaw),cb=Math.cos(pitch),sb=Math.sin(pitch),P=p=>{const x=p[0]*ca-p[2]*sa,w=p[0]*sa+p[2]*ca,y=p[1]*cb-w*sb,z=p[1]*sb+w*cb,k=D/(D-z);return[ox+s*k*x,oy-s*k*y,k*s,z]};return P},
+  sh(c,k){const n=parseInt(c.slice(1),16),f=v=>Math.round(k>0?v+(255-v)*k:v*(1+k));return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`},
+  poly(pts,fill,st,lw){g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(st){g.strokeStyle=st;g.lineWidth=lw||1.2;g.lineJoin='round';g.stroke()}},
+  front(q){let a=0;for(let i=0;i<q.length;i++){const u=q[i],v=q[(i+1)%q.length];a+=u[0]*v[1]-v[0]*u[1]}return a<0},
+  // Khối hộp tâm c, nửa cạnh h, màu col (hoặc hàm mặt -> màu); chỉ vẽ mặt nhìn thấy. Trả về tâm các mặt thấy được.
+  box(P,c,h,col,st){const F={R:[[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]],L:[[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]],T:[[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]],B:[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]],F:[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],K:[[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]]},S={R:-.12,L:-.12,T:.22,B:-.3,F:0,K:-.1},see={};
+    for(const f in F){const q=F[f].map(v=>P([c[0]+v[0]*h[0],c[1]+v[1]*h[1],c[2]+v[2]*h[2]]));if(V3.front(q)){V3.poly(q,V3.sh(typeof col==='function'?col(f):col,S[f]),st||'rgba(15,23,42,.45)',1.1);see[f]=q}}return see},
+  // Mũi tên đặc có chiều sâu: thấy đáy nón = đi vào trong, thấy chóp tròn = đi ra. v là vectơ 3 chiều, r bán kính thân.
+  arr(P,o,v,c,name,e={}){const l=V3.len(v);if(l<.12)return;const u=V3.nrm(v),r=e.r||.07,hl=Math.min(l*.6,r*6.5),R=Math.min(r*2.9,hl*.6),tip=V3.add(o,v),b=V3.add(o,u,l-hl),a=V3.nrm(V3.cross(u,Math.abs(u[1])<.9?[0,1,0]:[1,0,0])),d=V3.cross(u,a),n=20,ring=(m,k)=>Array.from({length:n},(_,i)=>P(V3.add(V3.add(m,a,k*Math.cos(i/n*TAU)),d,k*Math.sin(i/n*TAU))));
+    const C=ring(b,R),t=P(tip),q0=P(o),q1=P(b),away=V3.front(C.slice().reverse()),dark=V3.sh(c,-.28),li=V3.sh(c,.3);
+    const shaft=()=>{const A=ring(o,r),B=ring(b,r);for(let i=0;i<n;i++){const j=(i+1)%n,f=[A[i],A[j],B[j],B[i]];if(V3.front(f)){const k=i/n*TAU,m=V3.add(V3.mul(a,Math.cos(k)),d,Math.sin(k)),h=V3.sh(c,clamp(m[1]*.3+m[2]*.12,-.28,.32));V3.poly(f,h,h,.6)}}if(V3.front(A.slice().reverse()))V3.poly(A,dark)};
+    const cone=()=>{for(let i=0;i<n;i++){const j=(i+1)%n,f=[C[i],C[j],t];if(V3.front(f)){const k=(i+.5)/n*TAU,m=V3.add(V3.mul(a,Math.cos(k)),d,Math.sin(k)),h=V3.sh(c,clamp(m[1]*.3+m[2]*.12,-.28,.32));V3.poly(f,h,h,.6)}}if(away)V3.poly(C,li,dark,1)};
+    if(away){cone();shaft()}else{shaft();cone()}
+    if(name){let dx=t[0]-q0[0],dy=t[1]-q0[1],m=Math.hypot(dx,dy)||1,k=(e.gap||15)*Math.max(.9,U);L(name,t[0]+dx/m*k+(e.ox||0),t[1]+dy/m*k+(e.oy||0),{c,v:e.v!==0,s:e.s||17})}}};
+// ---- nhiệt và chất khí (tên bắt đầu bằng nh) ----
+// Ẩn hoặc hiện một điều khiển; xếp nhiều thanh trượt trên cùng hàng.
+function nhHien(on,...es){for(const e of es)(e.closest('.f')||e).style.display=on?'':'none'}
+function nhNua(b,...rs){for(const r of rs)r.closest('.f').style.flex='1 1 '+b+'px'}
+// Màu lạnh (k = 0, xanh dương) tới nóng (k = 1, đỏ cam); a: độ đậm
+function nhMau(k,a=1){k=clamp(k,0,1);const S=[[59,130,246],[118,128,222],[236,120,86],[234,72,28]],i=Math.min(2,Math.floor(k*3)),f=k*3-i;return`rgba(${S[i].map((v,j)=>Math.round(lerp(v,S[i+1][j],f)))},${a})`}
+// Ngọn lửa cao s, chân ở (x,y); t: thời gian để lập loè
+function nhLua(x,y,s,t=0){for(const[k,c]of[[1,'#f97316'],[.68,'#fbbf24'],[.36,'#fef3c7']]){const h=s*k*(1+.05*Math.sin(t*11+k*5)),w=s*.3*k,q=Math.sin(t*7+k*3)*s*.04*k;g.beginPath();g.moveTo(x+q,y-h);g.bezierCurveTo(x+w*.5,y-h*.62,x+w*1.25,y-h*.35,x+w*.6,y-h*.06);g.quadraticCurveTo(x,y+h*.06,x-w*.6,y-h*.06);g.bezierCurveTo(x-w*1.25,y-h*.35,x-w*.5,y-h*.62,x+q,y-h);g.fillStyle=c;g.fill()}}
+// Đèn cồn: đáy ở (x,y), cao s (chưa kể lửa); on: đang cháy, lửa cao lua
+function nhDen(x,y,s,t,on,lua=s*.8){const w=s*.62;g.beginPath();g.moveTo(x-w*.78,y);g.lineTo(x+w*.78,y);g.bezierCurveTo(x+w*1.25,y-s*.2,x+w*.75,y-s*.62,x+w*.3,y-s*.72);g.lineTo(x-w*.3,y-s*.72);g.bezierCurveTo(x-w*.75,y-s*.62,x-w*1.25,y-s*.2,x-w*.78,y);g.fillStyle='#eef6fb';g.fill();
+  g.save();g.clip();g.fillStyle='#a5b4fc';g.fillRect(x-w*1.3,y-s*.4,w*2.6,s*.4);g.restore();g.strokeStyle='#64748b';g.lineWidth=1.6;g.stroke();line([[x,y-s*.8],[x+w*.1,y-s*.3],[x-w*.15,y-s*.08]],'#e7d9b5',3);box(x-w*.36,y-s*.84,w*.72,s*.14,2,'#94a3b8','#475569',1.2);box(x-2.5,y-s*.96,5,s*.14,1,'#e7d9b5','#8a7a55',1);if(on)nhLua(x,y-s*.93,lua,t)}
+// Cốc thuỷ tinh: góc trên trái (x,y), k: phần nước 0..1, c: màu nước. Trả về y mặt nước.
+function nhCoc(x,y,w,h,k,c='rgba(125,190,240,.45)'){const e=Math.min(7,w*.05),Y=y+h-3-(h-6)*k;if(k>.004){g.beginPath();g.moveTo(x+2,Y);g.lineTo(x+2,y+h-9);g.quadraticCurveTo(x+2,y+h-2,x+10,y+h-2);g.lineTo(x+w-10,y+h-2);g.quadraticCurveTo(x+w-2,y+h-2,x+w-2,y+h-9);g.lineTo(x+w-2,Y);g.fillStyle=c;g.fill();g.beginPath();g.ellipse(x+w/2,Y,w/2-2,e,0,0,TAU);g.fillStyle='rgba(255,255,255,.5)';g.fill();g.strokeStyle='rgba(37,99,235,.45)';g.lineWidth=1.2;g.stroke()}
+  g.beginPath();g.moveTo(x-6,y-3);g.quadraticCurveTo(x,y,x,y+7);g.lineTo(x,y+h-10);g.quadraticCurveTo(x,y+h,x+10,y+h);g.lineTo(x+w-10,y+h);g.quadraticCurveTo(x+w,y+h,x+w,y+h-10);g.lineTo(x+w,y+7);g.quadraticCurveTo(x+w,y,x+w+5,y-3);g.strokeStyle='#64748b';g.lineWidth=2.2;g.lineCap='round';g.stroke();return Y}
+// Nhiệt kế: tâm x, đỉnh y, cao h, mức k 0..1
+function nhNhietKe(x,y,h,k,r=5,c='#ea580c'){const b=r*1.7,Y=y+h-b*2;box(x-r,y,r*2,h-b,r,'#fff','#64748b',1.5);ball(x,y+h-b,b,c,'','','#64748b');const t=y+r+4,q=lerp(Y,t,clamp(k,0,1));g.fillStyle=c;g.fillRect(x-r*.45,q,r*.9,Y-q+b);for(let i=0;i<=5;i++){const u=lerp(Y-2,t,i/5);line([[x+r*.35,u],[x+r-1,u]],'#64748b',1)}}
+// Áp kế kim: tâm (x,y), bán kính r, giá trị v trên thang 0..m, chữ số hiện ở dưới
+function nhApKe(x,y,r,v,m,chu){ball(x,y,r,'#e2e8f0','','','#475569');ball(x,y,r*.86,'#fff','','','#94a3b8');const A=k=>Math.PI*(.8+1.4*k);for(let i=0;i<=10;i++){const a=A(i/10),q=i%5?.72:.64;line([[x+Math.cos(a)*r*q,y+Math.sin(a)*r*q],[x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.8]],'#475569',i%5?1:1.8)}
+  const a=A(clamp(v/m,0,1.02));line([[x-Math.cos(a)*r*.16,y-Math.sin(a)*r*.16],[x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62]],K.vio,2.6);ball(x,y,r*.1,'#1f2937');T('p',x,y+r*.5,{s:13,min:11,w:700,c:K.vio});if(chu)T(chu,x,y+r+13,{s:15,min:13,w:700,c:K.vio,halo:true})}
+// Xi lanh thẳng đứng hở đầu trên: (x,y,w,h), đáy pit-tông ở py, tay đẩy dài can. Vẽ nền khí trước, rồi hạt, rồi gọi nhXi.
+function nhXi(x,y,w,h,py,can=34,o={}){const q=o.day||5;line([[x-q/2,y],[x-q/2,y+h+q/2],[x+w+q/2,y+h+q/2],[x+w+q/2,y]],'#64748b',q);line([[x-q/2+1,y+3],[x-q/2+1,y+h]],'rgba(255,255,255,.6)',1.4);if(can){box(x+w/2-5,py-14-can,10,can+2,2,'#cbd5e1','#64748b',1.3);box(x+w/2-w*.2,py-20-can,w*.4,8,4,'#475569')}
+  box(x+1,py-14,w-2,14,3,'#94a3b8','#475569',1.5);line([[x+3,py-9.5],[x+w-3,py-9.5]],'#1f2937',2);line([[x+3,py-4.5],[x+w-3,py-4.5]],'#1f2937',2)}
+// Khí minh hoạ: n hạt bay thẳng, dội vào thành; buoc(dt,w,h,v) với v là tốc độ trung bình px/s; ve(x,y,w,h,r,màu)
+function nhKhi(n,seed=7){const r=rng(seed*9973),P=Array.from({length:n},()=>{const a=r()*TAU,s=Math.sqrt(-Math.log(1-.97*r()))*1.13;return{x:r(),y:r(),u:Math.cos(a)*s,v:Math.sin(a)*s}});
+  return{P,buoc(dt,w,h,v){for(const p of P){p.x+=p.u*v*dt/w;p.y+=p.v*v*dt/h;if(p.x<0||p.x>1){p.u=p.x<0?Math.abs(p.u):-Math.abs(p.u);p.x=clamp(p.x,0,1)}if(p.y<0||p.y>1){p.v=p.y<0?Math.abs(p.v):-Math.abs(p.v);p.y=clamp(p.y,0,1)}}},
+  ve(x,y,w,h,R,c,k=P.length){for(let i=0;i<k&&i<P.length;i++){const p=P[i];g.beginPath();g.arc(x+R+p.x*(w-2*R),y+R+p.y*(h-2*R),R,0,TAU);g.fillStyle=c;g.fill()}}}}
+// Số giả ngẫu nhiên 0..1 cố định theo i, dùng để rải bọt khí, khói
+function nhNg(i){const v=Math.sin(i*78.233+1)*43758.5;return v-Math.floor(v)}
+// Bảng số liệu nằm ngang: (x,y,w), mỗi hàng cao rh, cột tên rộng hd, n cột số; R = [[tên, màu, [chuỗi số]]]
+function nhBang(x,y,w,rh,hd,n,R){const c=(w-hd)/n;box(x,y,w,rh*R.length,3,'#f8fafc','#cbd5e1',1);R.forEach(([t,k,v],i)=>{const Y=y+rh*(i+.5);if(i)line([[x,y+rh*i],[x+w,y+rh*i]],'#cbd5e1',1);T(t,x+hd/2,Y,{s:12,min:11,w:700,c:k});for(let j=0;j<n;j++){if(!i)line([[x+hd+c*j,y],[x+hd+c*j,y+rh*R.length]],'#e2e8f0',1);if(v[j]!==undefined)T(v[j],x+hd+c*(j+.5),Y,{s:13,min:11,w:i?600:500})}})}
+// ---- mạch điện (tên bắt đầu bằng dn) ----
+// Đồng hồ kim ở trường học: tâm (x,y), rộng w; ten 'A' hoặc 'V', giá trị v trên thang 0..m, số đọc so
+function dnMay(x,y,w,ten,v,m,so,c){const h=w*.96,x0=x-w/2,y0=y-h/2,cy=y+h*.1,r=w*.39;box(x0,y0,w,h,w*.1,c,'#1f2937',1.4);box(x0+w*.07,y0+h*.07,w*.86,h*.58,w*.06,'#fffef8');
+  g.save();g.beginPath();g.rect(x0+w*.07,y0+h*.07,w*.86,h*.58);g.clip();const A=k=>Math.PI*(1.16+.68*k);for(let i=0;i<=10;i++){const a=A(i/10),q=i%5?.84:.74;line([[x+Math.cos(a)*r,cy+Math.sin(a)*r],[x+Math.cos(a)*r*q,cy+Math.sin(a)*r*q]],K.line,i%5?1:1.8)}
+  const a=A(clamp(v/m,0,1.03));line([[x,cy],[x+Math.cos(a)*r*.92,cy+Math.sin(a)*r*.92]],K.red,2);g.restore();ball(x,cy,w*.035,'#1f2937');T(ten,x,cy-r*.36,{s:w*.17/U,min:10,w:800,c:'#1f2937',halo:true});T(so,x,y+h*.33,{s:Math.min(15,w*.2)/U,min:11,w:700,c:'#fff'})}
+// Bóng đèn trên đế: giữa đáy đế (x,y), cỡ s, độ sáng k 0..1; thao = đã tháo bóng. Chốt nối dây ở (x ± s*.75, y - s*.14)
+function dnDen(x,y,s,k,thao){box(x-s*.75,y-s*.28,s*1.5,s*.28,s*.07,'#15803d','#14532d',1.3);for(const q of[-1,1])ball(x+q*s*.62,y-s*.15,s*.07,'#e2e8f0');box(x-s*.27,y-s*.5,s*.54,s*.23,s*.04,thao?'#475569':'#cbd5e1','#475569',1.2);if(thao)return;
+  const Y=y-s*1.12,r=s*.46;if(k>.01){const q=r*(1.6+1.7*k),G=g.createRadialGradient(x,Y,r*.4,x,Y,q);G.addColorStop(0,`rgba(251,191,36,${.25+.65*k})`);G.addColorStop(1,'rgba(251,191,36,0)');g.fillStyle=G;g.beginPath();g.arc(x,Y,q,0,TAU);g.fill()}
+  box(x-s*.2,y-s*.62,s*.4,s*.16,s*.03,'#94a3b8','#475569',1.1);g.beginPath();g.moveTo(x-s*.19,y-s*.62);g.bezierCurveTo(x-s*.22,y-s*.78,x-r,y-s*.86,x-r,Y);g.arc(x,Y,r,Math.PI,0);g.bezierCurveTo(x+r,y-s*.86,x+s*.22,y-s*.78,x+s*.19,y-s*.62);g.closePath();g.fillStyle=`rgba(${Math.round(lerp(241,255,k))},${Math.round(lerp(245,236,k))},${Math.round(lerp(249,140,k))},.88)`;g.fill();g.strokeStyle='#64748b';g.lineWidth=1.4;g.stroke();
+  line([[x-s*.08,y-s*.62],[x-s*.16,Y]],'#78716c',1.1);line([[x+s*.08,y-s*.62],[x+s*.16,Y]],'#78716c',1.1);const p=[];for(let i=0;i<=8;i++)p.push([x-s*.16+i*s*.04,Y+(i%2?-1:1)*s*.045]);line(p,k>.01?'#ea580c':'#57534e',1.7)}
+// Hạt chỉ chiều dòng điện chạy dọc đường gấp khúc p, pha s (px), cách nhau d px
+function dnHat(p,s,d=26,c='#ea580c',r=3.2){let n=0;for(let i=1;i<p.length;i++)n+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);for(let q=((s%d)+d)%d;q<n;q+=d){const v=along(p,q/n);g.beginPath();g.arc(v[0],v[1],r,0,TAU);g.fillStyle=c;g.fill();g.strokeStyle='#fff';g.lineWidth=1;g.stroke()}}
+// ---- hoá học (tên bắt đầu bằng hh) ----
+// Ống nghiệm: tâm x, miệng y, rộng w, cao h, phần chất lỏng k 0..1 màu c; ve(Y mặt nước, Y đáy) vẽ vật bên trong (đã cắt theo ống). Trả về Y mặt nước.
+function hhOng(x,y,w,h,k,c,ve){const r=w/2,Y=y+h-k*h,P=()=>{g.beginPath();g.moveTo(x-r,y);g.lineTo(x-r,y+h-r);g.arc(x,y+h-r,r,Math.PI,0,true);g.lineTo(x+r,y)};
+  g.save();P();g.closePath();g.fillStyle='rgba(241,246,251,.75)';g.fill();g.clip();if(k>0){g.fillStyle=c;g.fillRect(x-r,Y,w,h);g.beginPath();g.ellipse(x,Y,r,Math.min(4,w*.07),0,0,TAU);g.fillStyle='rgba(255,255,255,.45)';g.fill();line([[x-r,Y],[x+r,Y]],'rgba(51,90,130,.45)',1.1)}if(ve)ve(Y,y+h);g.restore();
+  line([[x-r*.62,y+10],[x-r*.62,y+h-r]],'rgba(255,255,255,.75)',Math.max(1.5,w*.06));P();g.strokeStyle='#64748b';g.lineWidth=2;g.stroke();line([[x-r-3,y],[x+r+3,y]],'#64748b',3);return Y}
+// n bọt khí nổi từ các điểm p ([[x,y],...]) lên mặt thoáng Y; v: tốc độ (vòng mỗi giây), R: cỡ bọt
+function hhBot(p,Y,t,n,v=.6,R=2.6){for(let i=0;i<n;i++){const s=t*v*(.75+.5*nhNg(i))+nhNg(i+50),q=s%1,a=along(p,nhNg(i*3+Math.floor(s)));const y=lerp(a[1],Y,q);if(a[1]<Y)continue;g.beginPath();g.arc(a[0]+Math.sin(q*9+i)*2.2,y,R*(.55+.6*nhNg(i+9))*(.7+.4*q),0,TAU);g.fillStyle='rgba(255,255,255,.92)';g.fill();g.strokeStyle='rgba(71,85,105,.75)';g.lineWidth=1;g.stroke()}}
+// Nguyên tử [màu, màu chữ] và liên kết n nét giữa hai điểm
+const HH={H:['#ffffff','#1f2937'],C:['#4b5563','#ffffff'],O:['#dc2626','#ffffff'],Br:['#8b3a1e','#ffffff'],N:['#2563eb','#ffffff'],Na:['#7c3aed','#ffffff'],Cl:['#16a34a','#ffffff'],Ag:['#cbd5e1','#1f2937']};
+function hhNt(x,y,r,e,nhan=e){ball(x,y,r,HH[e][0],nhan,HH[e][1],e==='H'?'#94a3b8':'rgba(31,41,55,.7)')}
+function hhLk(a,b,n=1,w=3.5,c='#334155',gap=7){const d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/d,ny=(b[0]-a[0])/d;for(let i=0;i<n;i++){const o=(i-(n-1)/2)*gap;line([[a[0]+nx*o,a[1]+ny*o],[b[0]+nx*o,b[1]+ny*o]],c,w)}}
+
+// ---- di truyền (tên bắt đầu bằng dt) ----
+const DTM={A:'#2fa35b',T:'#e0524a',G:'#e0a713',C:'#3b7fe0',U:'#8b5cf6'},dtBu={A:'T',T:'A',G:'C',C:'G',U:'A'};
+// Một nucleotide: gốc trên khung mạch ở (x,y), rộng w, chĩa xuống (d = 1) hoặc lên (d = -1); h: khoảng cách hai mạch. A khớp T (U), G khớp C nhờ hình đầu; A, G dài hơn.
+function dtNuc(k,x,y,w,h,d=1,o={}){const big=k==='A'||k==='G',L=h*(big?.56:.44)-w*.05,e=w*.26*(big?1:-1),s=w/2,Y=v=>y+d*v;g.beginPath();g.moveTo(x-s,Y(0));g.lineTo(x-s,Y(L));
+  if(k==='A'||k==='T'||k==='U'){g.lineTo(x,Y(L+e));g.lineTo(x+s,Y(L))}else g.bezierCurveTo(x-s*.7,Y(L+e*1.35),x+s*.7,Y(L+e*1.35),x+s,Y(L));g.lineTo(x+s,Y(0));g.closePath();g.globalAlpha=o.a??1;g.fillStyle=DTM[k];g.fill();g.strokeStyle=o.st||'rgba(31,41,55,.55)';g.lineWidth=o.lw||1.2;g.lineJoin='round';g.stroke();
+  const f=Math.min(w*.72,L*.62);g.font=`700 ${f}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(k,x,Y((L+(big?0:e))*.5)+f*.05);g.globalAlpha=1}
+// Nhiễm sắc thể: tâm động ở (x,y), dài s, rộng w, màu c; o.kep: hai chromatid; o.a: góc xoay; o.tam: vị trí tâm động 0..1 tính từ đầu trên; o.be: độ gập hai cánh về bên phải (0 = thẳng, 1,2 = chữ V)
+function dtNST(x,y,s,w,c,o={}){const t=o.tam??.5,D=V3.sh(c,-.35),m=o.kep?[-1,1]:[0],be=o.be||0,up=s*t,dn=s*(1-t);g.save();g.translate(x,y);g.rotate(o.a||0);g.lineCap=g.lineJoin='round';
+  for(const[lw,cl]of[[w+2.4,D],[w,c]])for(const k of m){const p=w*.56*k,q=w*1.15*k;g.beginPath();if(be){const s1=Math.sin(be),c1=Math.cos(be);g.moveTo(up*s1+q*c1*.8,-up*c1+q*s1*.8);g.lineTo(0,0);g.lineTo(dn*s1-q*c1*.8,dn*c1+q*s1*.8)}else{g.moveTo(q,-up);g.quadraticCurveTo(p,-up*.35,p*.8,0);g.quadraticCurveTo(p,dn*.35,q,dn)}g.lineWidth=lw;g.strokeStyle=cl;g.stroke()}
+  g.beginPath();g.arc(0,0,w*(o.kep?.55:.42),0,TAU);g.fillStyle=D;g.fill();g.restore()}
+
+// ?che-do=phong-to|bo-nst|dot-bien ; z: mức phóng 0..4 ; tb: cai|duc|trung ; ghep: số cặp đã ghép ; db: mat|lap|dao|chuyen|thua|thieu|tam ; do=1: câu đố
+const CH=['phong-to','bo-nst','dot-bien'],rd=rng(Q.has('tb')||Q.has('db')?9:Date.now()%1e6),MN='#e2557b',CB='#3b82f6';
+let che=CH.includes(Q.get('che-do'))?Q.get('che-do'):'phong-to',z=+(Q.get('z')||0),zz=z;
+seg('',[['phong-to','Phóng to'],['bo-nst','Ghép cặp'],['dot-bien','Đột biến']],che,v=>{che=v;ui()});
+const MUC=['tế bào','nhân','nhiễm sắc thể','sợi nhiễm sắc','DNA và gene'],rz=range('Đang xem',0,4,.02,z,v=>MUC[Math.round(v)],v=>z=v),bp=button('Phóng to thêm',()=>{z=Math.round(z)>=4?0:Math.round(z)+1;rz.put(z)},true);
+rz.closest('.f').style.flex='1 1 150px';const TB=[['cai','Ruồi giấm cái'],['duc','Ruồi giấm đực'],['trung','Trứng']];let tb=TB.some(t=>t[0]===Q.get('tb'))?Q.get('tb'):'cai';
+const st=select('Tế bào của',TB,tb,v=>{tb=v;napB()}),bg=button('Ghép giúp một cặp',()=>{const a=NS.filter(n=>!n.xong);for(const n of a){const m=a.find(q=>q!==n&&q.c===n.c);if(m){noi(n,m);return}}loiB='Không còn hai chiếc nào tương đồng để ghép.'});
+const DB=[['mat','Mất đoạn'],['lap','Lặp đoạn'],['dao','Đảo đoạn'],['chuyen','Chuyển đoạn'],['thua','Thừa một chiếc'],['thieu','Thiếu một chiếc'],['tam','Tam bội (3n)']];
+let db=DB.some(d=>d[0]===Q.get('db'))?Q.get('db'):'mat',td=0,vt=1,doi=0,tl='';
+const sd=select('Dạng đột biến',[['','Chọn...'],...DB],db,v=>{if(doi){if(v){tl=v;if(v===db)doi=0}}else if(v){db=v;td=0}else sd.value=db}),bv=button('Đổi đoạn',()=>{vt=vt%3+1;td=0}),bd=button('Đố em',()=>{const o=DB.map(d=>d[0]).filter(x=>x!==db);db=o[rd()*o.length|0];vt=1+(rd()*3|0);doi=1;tl='';td=1;sd.value=''});
+const hien=(b,...e)=>{for(const x of e)(x.closest('.f')||x).style.display=b?'':'none'};
+function ui(){hien(che==='phong-to',rz,bp);hien(che==='bo-nst',st,bg);hien(che==='dot-bien',sd,bd,bv)}
+// ---- phóng to
+const hon=(x,y,t,tx,ty,a)=>{line([[x,y],[tx,ty]],'#475569',1.3);ball(x,y,2.6,'#475569');T(t,tx+(a==='right'?-5:5),ty,{a:a||'left',s:14,min:12,w:600,halo:true})};
+// sợi mảnh cuộn rối trong một vùng riêng của nhân
+function soi(x,y,R,i,c,w){const r=rng(i*911+77),k=i<6?R*.62:0,a=i/6*TAU+.4,cx=x+k*Math.cos(a),cy=y+k*Math.sin(a),q=R*.4,p=[[cx,cy]];let u=0,v=0,d=r()*6;for(let n=0;n<26;n++){d+=(r()-.5)*2.6;let X=u+Math.cos(d)*q*.5,Y=v+Math.sin(d)*q*.5;if(Math.hypot(X,Y)>q){d=Math.atan2(-v,-u)+(r()-.5)*1.2;X=u+Math.cos(d)*q*.5;Y=v+Math.sin(d)*q*.5}u=X;v=Y;p.push([cx+u,cy+v])}
+  g.beginPath();g.moveTo(...p[0]);for(let n=1;n<p.length-1;n++)g.quadraticCurveTo(p[n][0],p[n][1],(p[n][0]+p[n+1][0])/2,(p[n][1]+p[n+1][1])/2);g.strokeStyle=c;g.lineWidth=w;g.lineJoin=g.lineCap='round';g.stroke()}
+const C4=['#e2557b','#f59e0b','#3b82f6','#16a34a'];
+const CANH=[(x,y,s)=>{// tế bào
+  g.beginPath();for(let i=0;i<=40;i++){const a=i/40*TAU,k=s*(.95+.03*Math.sin(a*3+1));g.lineTo(x+k*1.15*Math.cos(a),y+k*Math.sin(a))}g.fillStyle='#fdeedd';g.fill();g.strokeStyle='#d99a5b';g.lineWidth=4;g.stroke();
+  for(const[a,b,r]of[[-.78,-.3,.4],[.75,.35,-.5],[-.5,.62,.2],[.62,-.55,.9]]){g.save();g.translate(x+a*s,y+b*s);g.rotate(r);box(-s*.13,-s*.06,s*.26,s*.12,s*.06,'#f3a98a','#c46a48',1.5);line([[-s*.08,-s*.03],[-s*.04,s*.03],[0,-s*.03],[s*.04,s*.03],[s*.08,-s*.03]],'#c46a48',1.2);g.restore()}
+  ball(x,y,s*.42,'#e3e0fa','','','#7c6fd0');for(let i=0;i<7;i++)soi(x,y,s*.4,i,C4[i%4],1.2)},
+(x,y,s)=>{ball(x,y,s*.94,'#e9e6fb','','','#7c6fd0');g.setLineDash([s*.16,s*.05]);g.beginPath();g.arc(x,y,s*.88,0,TAU);g.strokeStyle='#7c6fd0';g.lineWidth=3;g.stroke();g.setLineDash([]);for(let i=0;i<8;i++)soi(x,y,s*.86,i,C4[i%4],Math.max(1.6,s*.018));ball(x+s*.3,y-s*.35,s*.15,'#b9aef0','','','#7c6fd0')},
+(x,y,s)=>dtNST(x,y-s*.16,s*1.5,s*.23,MN,{kep:1,tam:.4}),
+(x,y,s)=>{const P=i=>[x+(i-4)*s*.38,y+Math.sin(i*1.25)*s*.3],n=s*.15,p=[];for(let i=-1;i<=9;i+=.1)p.push(P(i));line(p,'#1e3a8a',Math.max(2,s*.02));for(let i=0;i<9;i++){const[a,b]=P(i);ball(a,b,n,'#f6c453','','','#a16207');ball(a-n*.3,b-n*.3,n*.28,'#fde9b0','','','rgba(0,0,0,0)');for(const k of[-.38,.38]){g.beginPath();g.ellipse(a+k*n,b,n*.28,n*1.12,.25,0,TAU);g.strokeStyle='#1e3a8a';g.lineWidth=Math.max(2,s*.022);g.stroke()}}},
+(x,y,s)=>{const L=s*1.75,b=s*.1,R=s*.3,V=[],m=Math.round(L*2/b),P=(u,k)=>{const a=u*TAU/10+k*Math.PI;return[x-L+u*b,y-R*Math.cos(a),R*Math.sin(a)]};for(const k of[0,1])for(let u=0;u<m;u+=.5){const p=P(u,k),q=P(u+.5,k);V.push([p[2],()=>line([p,q],V3.sh(k?'#64748b':'#1e3a8a',.5-.5*p[2]/R),lerp(3,6.5,.5+.5*p[2]/R))])}
+  for(let u=.5;u<m;u++){const p=P(u,0),q=P(u,1),c='ATGC'[(nhNg(u*3)*4)|0],e=[(p[0]+q[0])/2,(p[1]+q[1])/2];V.push([0,()=>{g.lineCap='butt';for(const[f,h]of[[p,c],[q,dtBu[c]]]){g.beginPath();g.moveTo(f[0],f[1]);g.lineTo(e[0],e[1]);g.lineWidth=b*.5;g.strokeStyle=DTM[h];g.stroke()}}])}V.sort((a,b)=>a[0]-b[0]).forEach(v=>v[1]())}];
+const LOI=['Tế bào, rộng khoảng 20 µm. Phóng to dần để tìm xem <b>gene</b> nằm ở đâu.','Trong nhân (khoảng 6 µm), các nhiễm sắc thể đang ở dạng <b>sợi mảnh</b>, đan vào nhau nên khó đếm.','Khi tế bào sắp phân chia, nhiễm sắc thể <b>co xoắn</b> lại, dài vài µm. Nó đã nhân đôi nên có hai chromatid dính ở tâm động.','Gỡ xoắn một chromatid: <b>một phân tử DNA</b> rất dài quấn quanh các hạt protein histone (mỗi hạt rộng khoảng 10 nm).','DNA chỉ dày 2 nm. Mỗi <b>gene</b> là một đoạn DNA; các gene xếp nối tiếp dọc nhiễm sắc thể (hình vẽ rút ngắn).'];
+function phong(W,H,rt){zz+=clamp(z-zz,-rt*1.6,rt*1.6);const w=W>560,s=Math.min(H/2-4,W*(w?.3:.4)),x=W/2,y=H/2,i=Math.min(4,Math.floor(zz)),f=zz-i,R=k=>k===4?w?s:W/2.3:k===3?w?s:W/3.4:s;
+  g.save();g.beginPath();g.rect(0,0,W,H);g.clip();g.globalAlpha=clamp(1-f*1.5,0,1);if(f<.67)CANH[i](x,y,R(i)*(1+f*f*9));if(f>.2&&i<4){g.globalAlpha=clamp((f-.2)/.6,0,1);CANH[i+1](x,y,R(i+1)*lerp(.12,1,ease(f)))}g.restore();g.globalAlpha=1;
+  const k=Math.round(zz),r=R(k);if(Math.abs(zz-k)<.06){if(k===0){hon(x+r*.25,y-r*.2,'nhân',x+r*(w?1.45:.5),y-r*(w?.62:1.12));hon(x-r*1.02,y-r*.2,'màng tế bào',w?x-r*1.22:x-r*.75,y-r*(w?.7:1.12),w?'right':'center')}
+    if(k===1){hon(x+r*.6,y-r*.1,'nhiễm sắc thể',w?x+r*1.25:x+r*.35,y-r*(w?.5:1.12));hon(x-r*.78,y+r*.45,'màng nhân',w?x-r*1.3:x-r*.6,y+r*(w?.75:1.12),w?'right':'center')}
+    if(k===2){const q=w?1:.62,e=w?r*1.05:W/2-74;hon(x+r*.2,y-r*.6,'cánh ngắn',x+e,y-r*.62);hon(x+r*.05,y-r*.16,'tâm động',x+e,y-r*.16);hon(x+r*.22,y+r*.4,'cánh dài',x+e,y+r*.4);hon(x-r*.25,y+r*.62,'chromatid',x-e+(w?0:4),y+r*.62,'right')}
+    if(k===3){hon(x,y-r*.35,'protein histone',x+r*.1,y-r*.85);hon(x-r*.19,y-r*.28,'DNA',x-r*.3,y+r*.8)}
+    if(k===4)for(const[a,b,t,c]of w?[[-1.6,-.35,'gene 1','#7c3aed'],[.1,1.55,'gene 2','#b45309']]:[[-1.05,-.15,'gene 1','#7c3aed'],[.1,1.05,'gene 2','#b45309']]){const Y=y-r*.5;line([[x+a*r,Y+10],[x+a*r,Y],[x+b*r,Y],[x+b*r,Y+10]],c,2.5);T(t,x+(a+b)/2*r,Y-13,{s:15,w:700,c})}}
+  bp.textContent=Math.round(z)>=4?'Về tế bào':'Phóng to thêm';say('<p>'+LOI[k]+'</p>')}
+// ---- ghép cặp: ruồi giấm 2n = 8. Hình [dài, vị trí tâm động, độ gập]
+const HD={X:[46,.12,0],Y:[42,.3,.75],2:[60,.5,.95],3:[78,.5,.95],4:[9,.5,0]};let NS=[],chon=null,loiB='',sc=0;
+function napB(){const b=tb==='trung'?[]:[['X',tb==='duc'?'Y':'X',CB],['2','2',CB],['3','3',CB],['4','4',CB]].map(([c,h])=>({c,h,mau:CB}));NS=[...['X','2','3','4'].map(c=>({c,h:c,mau:MN})),...b];const o=[0,1,2,3,4,5,6,7].sort(()=>rd()-.5);NS.forEach((n,i)=>{n.o=o[i];n.a=rd()*6;n.t=0});chon=null;loiB='';sc=0}
+function noi(a,b){a.xong=b.xong=true;a.ph=0;b.ph=1;chon=null;loiB='';sc++}
+const TO=[[-.5,-.5],[0,-.58],[.52,-.42],[-.6,.06],[.02,.02],[.6,.1],[-.3,.56],[.33,.56]];
+function bam(n){if(n.xong)return;if(!chon||chon===n){chon=chon===n?null:n;loiB='';return}if(chon.c===n.c)noi(chon,n);else{loiB='Hai chiếc này khác nhau về kích thước hoặc hình dạng, không phải một cặp tương đồng.';chon=null}}
+function veN(n,x,y,k,a,m,u){const[l,t,b]=HD[n.h];if(m){g.beginPath();g.arc(x,y,Math.max(16,l*k*.48),0,TAU);g.fillStyle='rgba(250,204,21,.35)';g.fill();g.strokeStyle='#ca8a04';g.lineWidth=2;g.stroke()}const e=b?l*k*.16*(1-u):0;dtNST(x-e*Math.cos(a),y-e*Math.sin(a)-(b?0:(.5-t)*l*k*u),l*k,9*k,n.mau,{tam:t,be:b,a})}
+function bo(W,H,rt){const w=W>560,R=w?Math.min(H/2-6,170):Math.min(W*.36,(H-104)/2),cx=w?R+24:W/2,cy=w?H/2:R+4,k=R/(w?150:125),gx=w?cx+R+36:2,gw=W-gx-4,gy=w?H*.16:H-96,gh=w?H*.68:94,c=gw/4;
+  ball(cx,cy,R,'#f3f1fd','','','#7c6fd0');['X','2','3','4'].forEach((q,i)=>{box(gx+c*i+3,gy,c-6,gh-18,8,'#f8fafc','#d5dbe5',1.2);T(q==='X'?'giới tính':'cặp '+(+q-1),gx+c*(i+.5),gy+gh-7,{s:13,min:11,c:K.mut})});hb=[];
+  for(const n of NS){n.t=clamp(n.t+(n.xong?rt:-rt)*2,0,1);const u=ease(n.t),[a,b]=TO[n.o],i=['X','2','3','4'].indexOf(n.c),kk=Math.min(k,c/100),B=HD[n.h][2],px=gx+c*(i+.5)+(n.ph?1:-1)*(B?c*.08:c*.14),py=gy+(gh-18)/2,x=lerp(cx+a*R*.95,px,u),y=lerp(cy+b*R*.95,py,u);veN(n,x,y,lerp(k,kk,u),lerp(n.a,n.ph?0:B?Math.PI:0,u),chon===n,u);n.px=x;n.py=y}
+  const con=NS.filter(n=>!n.xong).length;if(!con)T('2n = 8',cx,cy,{s:34,w:750,c:'#6d5fc7'});T(w?'màu xanh: nhận từ bố':'xanh: từ bố',w?gx+gw/2:3,w?H*.88:10,{a:w?'center':'left',s:13,min:12,w:600,c:CB});T(w?'màu hồng: nhận từ mẹ':'hồng: từ mẹ',w?gx+gw/2:W-3,w?H*.88+20:10,{a:w?'center':'right',s:13,min:12,w:600,c:'#be3a60'});
+  say(loiB&&con?`<p>${tb==='trung'?'Trứng chỉ có <b>n = 4</b> nhiễm sắc thể, mỗi cặp tương đồng còn một chiếc, nên không ghép được.':`<span class="no">${loiB}</span>`}</p>`:!con?`<p><span class="ok">Đủ 4 cặp, bộ lưỡng bội 2n = 8.</span> ${tb==='duc'?'Ở con đực, cặp giới tính XY có hai chiếc khác hình dạng.':'Mỗi cặp có một chiếc từ bố và một chiếc từ mẹ.'}</p>`:chon?'<p>Tìm chiếc còn lại có cùng kích thước và hình dạng.</p>':tb==='trung'?'<p>Đây là nhiễm sắc thể trong một trứng. Bấm chọn thử: có ghép được cặp nào không?</p>':`<p>${sc?`Đã ghép ${sc} cặp. `:''}Bấm lần lượt vào hai nhiễm sắc thể giống nhau về kích thước và hình dạng để ghép cặp.${tb==='duc'?' Chú ý cặp giới tính.':''}</p>`)}
+$('stage').firstElementChild.addEventListener('pointerdown',e=>{if(che!=='bo-nst')return;const r=e.target.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let b=null,m=34;for(const n of NS)if(!n.xong&&n.px!==undefined){const d=Math.hypot(n.px-x,n.py-y);if(d<m){m=d;b=n}}if(b)bam(b)});
+// ---- đột biến
+const G1=[...'ABCDEFGH'],G2=[...'MNOPQR'],M1='#93b5f7',M2='#f6b27a';
+function ketqua(){const a=G1.map((c,i)=>({c,i,h:0})),b=G2.map((c,i)=>({c,i,h:1})),l=db==='dao'?3:2,s=db==='dao'?Math.min(vt,2):vt,d=a.slice(s,s+l);if(db==='mat')return[[...a.slice(0,s),...a.slice(s+l)],null,d,s,l];if(db==='lap')return[[...a.slice(0,s+l),...d,...a.slice(s+l)],null,d,s,l];if(db==='dao')return[[...a.slice(0,s),...d.slice().reverse(),...a.slice(s+l)],null,d,s,l];return[[...b.slice(0,3),...a.slice(2)],[...a.slice(0,2),...b.slice(3)],a.slice(0,2),0,2]}
+function day(A,x,y,c,h,y0,x0f,t,vien){let X=x;A.forEach((q,i)=>{const e=q.h?'R':'F',p=q.c===e?8:0;X+=p;const tx=X,f=x0f(q),px=lerp(f[0],tx,t),py=lerp(f[1],y,t),dau=i===0,cu=i===A.length-1,sau=A[i+1]&&A[i+1].c===(A[i+1].h?'R':'F');
+  if(p&&t>.98)box(X-11,y+h*.3,14,h*.4,3,'#475569');const r=h*.46;box(px+.5,py,c-1,h,[dau||p?r:3,cu||sau?r:3,cu||sau?r:3,dau||p?r:3],q.h?M2:M1,vien&&vien(q,i)?'#dc2626':q.h?'#b45309':'#1d4ed8',vien&&vien(q,i)?3:1.3);T(q.c,px+c/2,py+h/2+1,{s:17,min:14,w:750});X+=c})}
+function dot(W,H,rt){td=Math.min(1,td+rt/1.1);const w=W>560,t=ease(td),ten=DB.find(d=>d[0]===db)[1],so=['thua','thieu','tam'].includes(db);hien(!so&&db!=='chuyen'&&!doi,bv);
+  if(!so){const[A,B,d,s,l]=ketqua(),c=Math.min(50,(W-30)/10.4),h=Math.min(c*.95,H*.13),x=w?(W-c*9.5)/2:8,y1=H*(B?.14:.2),y2=H*(B?.3:.2),y3=H*(B?.62:.62),y4=H*.8,pos=q=>q.h?[x+q.i*c+(q.i>4?8:0),y2]:[x+q.i*c+(q.i>4?8:0),y1];
+    T('Trước đột biến',x,y1-18,{a:'left',s:14,min:13,w:650,c:K.mut});day(G1.map((c,i)=>({c,i,h:0})),x,y1,c,h,0,q=>pos(q),1,doi?null:q=>d.some(e=>e.c===q.c));if(B)day(G2.map((c,i)=>({c,i,h:1})),x,y2,c,h,0,q=>pos(q),1,q=>!doi&&q.i<3);
+    arrow(W/2,lerp(B?y2+h:y1+h,y3,.2),W/2,lerp(B?y2+h:y1+h,y3,.2)+(w?30:22),'#94a3b8',3);T('Sau đột biến',x,y3-18,{a:'left',s:14,min:13,w:650,c:K.red});day(A,x,y3,c,h,0,pos,t,doi?null:(q,i)=>db==='mat'?0:db==='chuyen'?q.h:db==='lap'?i>=s+l&&i<s+2*l:i>=s&&i<s+l);if(B)day(B,x,y4,c,h,0,pos,t,q=>!doi&&!q.h)}
+  else{const R=Math.min(H*.41,W*.2),n=db==='tam'?[3,3]:db==='thua'?[3,2]:[1,2];[[.26,'Tế bào bình thường',[2,2],0],[.74,'Tế bào đột biến',n,1]].forEach(([fx,t0,m,q])=>{const X=W*fx,Y=H*.5;ball(X,Y,R,q?'#fff5f3':'#f3f1fd','','',q?'#d98a7a':'#7c6fd0');T(t0,X,Y-R-14,{s:15,min:13,w:700,c:q?K.red:K.ink});
+      for(const[j,L,yy,cl]of[[0,R*.62,-.36,'#3b82f6'],[1,R*.36,.4,'#16a34a']])for(let i=0;i<m[j];i++){const moi=q&&i>=2,u=moi?t:1;g.globalAlpha=u;dtNST(X+(i-(m[j]-1)/2)*R*.34,Y+yy*R-(1-u)*40,L,R*.12,cl,{tam:j?.3:.5});g.globalAlpha=1}if(q&&db==='thieu')T('?',X+R*.34,Y-.36*R,{s:24,w:700,c:K.red});T(q?{tam:'3n = 6',thua:'2n + 1 = 5',thieu:'2n − 1 = 3'}[db]:'2n = 4',X,Y+R+15,{s:16,min:14,w:700})});arrow(W*.5-14,H*.5,W*.5+14,H*.5,'#94a3b8',3)}
+  const k=ketqua(),sg=so?'':k[2].map(q=>q.c).join('');
+  say(doi?`<p>${tl?`<span class="no">Không phải ${DB.find(d=>d[0]===tl)[1].toLowerCase()}.</span> So từng chữ cái, từng chiếc trước và sau rồi chọn lại.`:'Đây là dạng đột biến nào? So trước với sau rồi chọn câu trả lời ở ô <b>Dạng đột biến</b>.'}</p>`:`<p>${tl===db?`<span class="ok">Đúng, ${ten.toLowerCase()}.</span> `:''}${{mat:`Đoạn ${sg} bị mất, nên các gene nằm trên đoạn đó cũng mất theo.`,lap:`Đoạn ${sg} lặp lại, nên số bản sao của các gene ở đó tăng lên.`,dao:`Đoạn ${sg} đứt ra, quay 180° rồi nối lại. Không mất gene, chỉ đổi trình tự.`,chuyen:'Hai nhiễm sắc thể khác cặp trao đổi đoạn cho nhau: AB đổi chỗ với MNO.',thua:'Chỉ <b>một cặp</b> bị thừa một chiếc: đột biến lệch bội. Ở người, thừa một nhiễm sắc thể số 21 gây hội chứng Down.',thieu:'Chỉ <b>một cặp</b> bị thiếu một chiếc: đột biến lệch bội.',tam:'<b>Mọi cặp</b> đều có thêm một chiếc: đột biến đa bội. Chuối, dưa hấu không hạt thường là 3n.'}[db]}</p>`)}
+napB();for(let i=+(Q.get('ghep')||0);i-->0;)bg.onclick();for(const n of NS)if(n.xong)n.t=1;if(Q.has('db'))td=1;if(+Q.get('do')){doi=1;sd.value=''}ui();
+start((W,H,dt,rt)=>che==='phong-to'?phong(W,H,rt):che==='bo-nst'?bo(W,H,rt):dot(W,H,rt),{noPause:true});
+</script>
+</body>
+</html>
