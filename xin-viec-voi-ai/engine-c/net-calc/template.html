@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Xin việc với AI – CodeGym. Công cụ minh hoạ, đối chiếu với nhân sự. -->
+<style>/*BASE*/
+.in{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.in label{font-size:13px;font-weight:600;display:block}
+.in input,.in select{width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);color:var(--ink);margin-top:2px}
+.row2{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-top:8px}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:700;background:var(--green-s)}
+tr.sub td{color:var(--muted)}
+.big{font-size:20px;font-weight:700}
+@media (max-width:560px){.in{grid-template-columns:1fr 1fr}.row2{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="in">
+<div><label for="g">Lương gộp (gross), đồng/tháng</label><input id="g" inputmode="numeric" value="22.000.000"></div>
+<div><label for="dep">Số người phụ thuộc đã đăng ký</label><input id="dep" type="number" min="0" max="10" value="1"></div>
+<div><label for="vung">Vùng nơi làm việc</label><select id="vung"><option value="0">Vùng I</option><option value="1">Vùng II</option><option value="2">Vùng III</option><option value="3">Vùng IV</option></select></div>
+<div><label for="ky">Thời điểm áp dụng</label><select id="ky"></select></div>
+<div><label for="bh">Lương đóng bảo hiểm, đồng/tháng</label><input id="bh" inputmode="numeric" placeholder="Bỏ trống = bằng lương gộp"></div>
+<div><label for="tv">Lương thử việc, % lương chính thức</label><input id="tv" type="number" min="0" max="100" value="85"></div>
+</div>
+<div class="row2">
+<div class="card"><table class="t" id="tb"></table></div>
+<div><div class="card"><div class="small muted">Lương thực nhận (net) ước tính</div><div class="big ok" id="net"></div><div class="small" id="pct"></div></div>
+<div class="card small" id="tvbox"></div><div class="warn small" id="warn"></div></div>
+</div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/;
+function $(i){return document.getElementById(i)}
+$('hint').innerHTML=D.hint+'<span class="tag">Minh hoạ, đối chiếu với nhân sự</span>';$('foot').innerHTML=D.foot;
+$('ky').innerHTML=D.periods.map(function(p,i){return '<option value="'+i+'">'+p.name+'</option>'}).join('');
+function num(s){s=(s||'').replace(/[^\d]/g,'');return s?parseInt(s,10):0}
+function f(n){return Math.round(n).toLocaleString('vi-VN')}
+function fmt(e){var v=num(e.value);e.value=v?f(v):''}
+function tax(t){var s=0,lo=0,det=[];D.brackets.forEach(function(b){var hi=b[0]===null?Infinity:b[0];if(t>lo){var x=(Math.min(t,hi)-lo)*b[1];s+=x;det.push([lo,hi,b[1],x])}lo=hi});return [Math.round(s),det]}
+function calc(g,base,dep,P,v){var c1=D.capBhxhTimes*P.ref,c2=D.capBhtnTimes*P.lttv[v];
+ var bx=Math.round(Math.min(base,c1)*D.rates.bhxh),by=Math.round(Math.min(base,c1)*D.rates.bhyt),bt=Math.round(Math.min(base,c2)*D.rates.bhtn);
+ var ins=bx+by+bt,ded=D.self+D.dep*dep,ti=Math.max(0,g-ins-ded),tx=tax(ti);
+ return {bx:bx,by:by,bt:bt,ins:ins,ded:ded,ti:ti,tax:tx[0],det:tx[1],net:g-ins-tx[0],c1:c1,c2:c2}}
+function upd(){var g=num($('g').value),b=num($('bh').value)||g,dep=Math.max(0,Math.min(10,parseInt($('dep').value||'0',10)||0)),P=D.periods[+$('ky').value],v=+$('vung').value;
+ var w=[];if(b>g)w.push('Lương đóng bảo hiểm đang lớn hơn lương gộp: kiểm tra lại số nhập.');
+ var r=calc(g,b,dep,P,v),h='<tr><th>Khoản</th><th class="n">Số tiền</th></tr>';
+ h+='<tr><td>Lương gộp</td><td class="n">'+f(g)+'</td></tr>';
+ h+='<tr><td>BHXH '+D.rates.bhxh*100+'% (trần '+f(r.c1)+')</td><td class="n">− '+f(r.bx)+'</td></tr>';
+ h+='<tr><td>BHYT '+(D.rates.bhyt*100).toString().replace('.',',')+'% (trần '+f(r.c1)+')</td><td class="n">− '+f(r.by)+'</td></tr>';
+ h+='<tr><td>BHTN '+D.rates.bhtn*100+'% (trần '+f(r.c2)+')</td><td class="n">− '+f(r.bt)+'</td></tr>';
+ h+='<tr class="sub"><td>Giảm trừ gia cảnh: bản thân + '+dep+' người phụ thuộc</td><td class="n">'+f(r.ded)+'</td></tr>';
+ h+='<tr class="sub"><td>Thu nhập tính thuế</td><td class="n">'+f(r.ti)+'</td></tr>';
+ r.det.forEach(function(d){h+='<tr class="sub"><td>&nbsp;&nbsp;Bậc '+(d[2]*100)+'%: '+f(d[0])+(d[1]===Infinity?' trở lên':' – '+f(d[1]))+'</td><td class="n">'+f(d[3])+'</td></tr>'});
+ h+='<tr><td>Thuế thu nhập cá nhân tạm tính</td><td class="n">− '+f(r.tax)+'</td></tr>';
+ h+='<tr class="tot"><td>Lương thực nhận (net)</td><td class="n">'+f(r.net)+'</td></tr>';
+ $('tb').innerHTML=h;$('net').textContent=f(r.net)+' đ';$('pct').textContent=g?'bằng khoảng '+Math.round(100*r.net/g)+'% lương gộp':'';
+ var tp=Math.max(0,Math.min(100,parseFloat($('tv').value)||0));
+ if(tp&&tp<D.probMin)w.push('Lương thử việc dưới '+D.probMin+'% lương của công việc đó là trái Điều 26 Bộ luật Lao động 2019.');
+ var tg=Math.round(g*tp/100),rt=calc(tg,Math.round(b*tp/100),dep,P,v);
+ $('tvbox').innerHTML='<b>Thời gian thử việc</b><br>Lương gộp thử việc: '+f(tg)+' đ<br>Thực nhận nếu khấu trừ như lương chính thức: <b>'+f(rt.net)+' đ</b><br><span class="muted">'+D.probNote+'</span>';
+ $('warn').innerHTML=w.length?w.join('<br>'):D.warn}
+['g','bh'].forEach(function(i){$(i).addEventListener('change',function(){fmt($(i));upd()});$(i).addEventListener('input',upd)});
+['dep','vung','ky','tv'].forEach(function(i){$(i).addEventListener('input',upd);$(i).addEventListener('change',upd)});
+var q=new URLSearchParams(location.search);if(q.get('gross')){$('g').value=f(num(q.get('gross')))}if(q.get('pt'))$('dep').value=q.get('pt');if(q.get('ky'))$('ky').value=q.get('ky');
+upd();
+</script></body></html>
