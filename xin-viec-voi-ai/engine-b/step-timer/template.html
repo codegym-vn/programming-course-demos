@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/">
+<title>/*TITLE*/</title>
+<style>/*BASE*/
+.bar{display:flex;gap:4px;margin:0 0 8px}
+.bar div{flex:1;height:30px;border-radius:6px;background:var(--soft);border:1px solid var(--line);font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;padding:0 2px}
+.bar div.now{background:var(--blue);color:#fff;border-color:var(--blue)}.bar div.done{background:var(--green-s);border-color:var(--green)}
+.clock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin-bottom:8px}
+.clock .t{font:700 26px/1 ui-monospace,Menlo,Consolas,monospace}.clock .t.late{color:var(--red)}
+.clock .s{font-size:13px;color:var(--muted);flex:1;min-width:150px}
+.card h4{margin:2px 0 4px;font-size:15px}.who{font-size:12px;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:1px}
+.who.ai{background:var(--blue-s)}.who.me{background:var(--amber-s)}
+.k{font-size:12.5px;font-weight:700;color:var(--muted);margin:6px 0 2px}
+pre{white-space:pre-wrap;margin:0;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border-radius:8px;padding:6px 8px;max-height:150px;overflow:auto}
+.res{font-size:13.5px;border-left:4px solid var(--green);padding:4px 8px;background:var(--green-s);border-radius:6px;max-height:170px;overflow:auto}
+.res p{margin:2px 0}
+</style>
+</head>
+<body>
+<p class="hint"><span id="lead"></span><span class="tag">Giao diện mô phỏng, tình huống giả định</span></p>
+<div class="bar" id="bar"></div>
+<div class="clock"><span class="t" id="t">00:00</span><span class="s" id="s"></span><button id="b-go" class="on">Bắt đầu</button></div>
+<div class="card" id="card"></div>
+<div class="btns"><button id="b-prev">Lùi lại</button><button id="b-next" class="on">Bước tiếp</button><button id="b-reset">Làm lại</button><span class="st" id="st"></span></div>
+<p class="foot" id="foot"></p>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var k=0,t0=null,tick=null,el=0,LIM=(D.minutes||15)*60;
+$('lead').textContent=D.lead;$('foot').textContent=D.foot||'';
+function fmt(x){x=Math.max(0,Math.floor(x));var m=Math.floor(x/60),s=x%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s}
+function budget(i){var b=0;for(var j=0;j<=i&&j<D.steps.length;j++)b+=D.steps[j].min;return b}
+function render(){
+ var end=k>=D.steps.length;
+ $('bar').innerHTML=D.steps.map(function(s,i){return '<div class="'+(i===k?'now':(i<k?'done':''))+'">'+(i+1)+'. '+esc(s.short)+'</div>'}).join('');
+ $('t').textContent=fmt(el);$('t').className='t'+(el>LIM?' late':'');
+ $('s').textContent=!t0?'Bấm "Bắt đầu" để đếm giờ như khi bạn làm thật. Mục tiêu: '+(D.minutes||15)+' phút.':(end?'Xong cả 5 bước.':'Bước '+(k+1)+': nên xong trước phút '+budget(k)+'.');
+ if(end){$('card').innerHTML='<h4>'+esc(D.doneTitle)+'</h4><div class="rev">'+esc(D.done)+(t0?' Thời gian của bạn: '+fmt(el)+'.':'')+'</div>'}
+ else{var s=D.steps[k];
+  $('card').innerHTML='<h4>Bước '+(k+1)+'. '+esc(s.t)+' <span class="who '+(s.who==='ai'?'ai':'me')+'">'+(s.who==='ai'?'AI làm':'Bạn làm')+', '+s.min+' phút</span></h4>'+
+  '<div>'+esc(s.do)+'</div>'+(s.prompt?'<p class="k">'+(s.who==='ai'?'Câu lệnh (trích)':'Việc cần làm')+'</p><pre>'+esc(s.prompt)+'</pre>':'')+
+  '<p class="k">Kết quả mẫu của Minh Anh</p><div class="res">'+s.result.map(function(r){return '<p>'+esc(r)+'</p>'}).join('')+'</div>'+(s.warn?'<div class="warn">'+esc(s.warn)+'</div>':'')}
+ $('b-prev').disabled=k===0;$('b-next').disabled=end;$('st').textContent=end?'':'Bước '+(k+1)+'/'+D.steps.length;
+}
+function start(){if(t0)return;t0=Date.now()-el*1000;tick=setInterval(function(){if(k>=D.steps.length){clearInterval(tick);return}el=(Date.now()-t0)/1000;render()},1000);$('b-go').disabled=true;render()}
+$('b-go').onclick=start;
+$('b-next').onclick=function(){if(k<D.steps.length){k++;render()}};
+$('b-prev').onclick=function(){if(k>0){k--;render()}};
+$('b-reset').onclick=function(){clearInterval(tick);t0=null;el=0;k=0;$('b-go').disabled=false;render()};
+document.addEventListener('keydown',function(e){if(e.key==='ArrowRight')$('b-next').onclick();if(e.key==='ArrowLeft')$('b-prev').onclick()});
+var q=new URLSearchParams(location.search);if(q.get('buoc'))k=Math.min(D.steps.length,Math.max(0,(+q.get('buoc')||1)-1));
+render();
+})();
+</script>
+</body>
+</html>
