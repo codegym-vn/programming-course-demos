@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="780">
+<title>Tính lượt gọi AI và chi phí ước tính của đội agent</title>
+<link rel="stylesheet" href="../../engine/base.css">
+<style>
+.f{display:grid;grid-template-columns:1fr 120px;gap:6px 10px;align-items:center;font-size:14px}
+.f input[type=number]{font:inherit;width:100%;border:1px solid var(--line);border-radius:8px;padding:5px 7px;background:var(--card);color:var(--text);text-align:right}
+.f .sub{grid-column:1/-1;font-weight:700;font-size:13px;color:var(--muted);margin-top:6px}
+.big{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+.kpi>div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.kpi .l{font-size:12.5px;color:var(--muted)}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0}
+.alert{border-left:4px solid var(--warn);background:var(--warn-soft);padding:6px 10px;border-radius:6px;font-size:13.5px;margin:6px 0}
+.alert.bad{border-color:var(--bad);background:var(--bad-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><p class="lead">Nhập số của doanh nghiệp bạn. Số mặc định là ví dụ CodeGym Coffee (giả định), giá lấy từ trang giá Gemini API ngày 23/12/2026.</p><span class="sim">Giao diện mô phỏng</span></div>
+<div class="grid2">
+ <div class="card">
+  <div class="f">
+   <div class="sub">Việc mỗi ngày</div>
+   <label for="khach">Tin khách mới (hỏi giá, đặt tiệc, hỏi khác)</label><input type="number" id="khach" value="3.2" step="0.1" min="0">
+   <label for="phan">Phản hồi, phàn nàn mới</label><input type="number" id="phan" value="1.4" step="0.1" min="0">
+   <label for="hd">Ảnh hoá đơn, email nhắc nợ</label><input type="number" id="hd" value="2.8" step="0.1" min="0">
+   <label for="bc">Báo cáo do AI viết nhận xét</label><input type="number" id="bc" value="1.2" step="0.1" min="0">
+   <label for="chay">Tổng số lần chạy của cả đội</label><input type="number" id="chay" value="149" step="1" min="0">
+   <div class="sub">Mỗi lượt gọi AI (giả định)</div>
+   <label for="tin">Token gửi vào</label><input type="number" id="tin" value="2000" step="100" min="0">
+   <label for="tout">Token trả về</label><input type="number" id="tout" value="400" step="50" min="0">
+   <label for="pin">Giá gửi vào (USD / 1 triệu token)</label><input type="number" id="pin" value="0.30" step="0.01" min="0">
+   <label for="pout">Giá trả về (USD / 1 triệu token)</label><input type="number" id="pout" value="2.50" step="0.01" min="0">
+   <label for="tg">Tỉ giá (đ / USD, giả định)</label><input type="number" id="tg" value="26000" step="100" min="0">
+  </div>
+  <label class="chk"><input type="checkbox" id="moi"> <span>Đoạn mã gọi AI ở <b>mọi</b> lần chạy (kể cả khi không có dòng mới)</span></label>
+ </div>
+ <div class="card">
+  <div class="kpi">
+   <div><div class="l">Lượt gọi AI mỗi ngày</div><div class="big" id="o1"></div></div>
+   <div><div class="l">Lượt gọi AI mỗi tháng (30 ngày)</div><div class="big" id="o2"></div></div>
+   <div><div class="l">Chi phí ước tính mỗi tháng (gói trả phí)</div><div class="big" id="o3"></div></div>
+   <div><div class="l">Quy ra tiền Việt</div><div class="big" id="o4"></div></div>
+  </div>
+  <div id="al"></div>
+  <div class="f" style="margin-top:8px">
+   <div class="sub">So với giờ làm của bạn</div>
+   <label for="gio">Một giờ của bạn đáng (đ, tự điền)</label><input type="number" id="gio" value="100000" step="10000" min="0">
+   <label for="bot">Số giờ đội agent bớt cho bạn mỗi tuần (tự đo)</label><input type="number" id="bot" value="1" step="0.5" min="0">
+  </div>
+  <p id="so" style="font-size:14px"></p>
+ </div>
+</div>
+<p class="note small">Ước tính thô để so thứ tự lớn nhỏ, không phải hoá đơn. Gói miễn phí không tính tiền nhưng có hạn mức và dùng nội dung gửi lên để cải thiện sản phẩm. Tên gói, hạn mức và giá có thể thay đổi; kiểm trên trang của nhà cung cấp.</p>
+</div>
+<script src="../../engine/agt.js"></script>
+<script>
+const $=id=>document.getElementById(id), v=id=>Math.max(0,parseFloat($(id).value)||0);
+const so=(n,d)=>n.toLocaleString('vi-VN',{maximumFractionDigits:d||0});
+function calc(){
+ const viec=v('khach')+v('phan')+v('hd')+v('bc');
+ const ngay=$('moi').checked?Math.max(viec,v('chay')):viec;
+ const thang=ngay*30, usd1=(v('tin')*v('pin')+v('tout')*v('pout'))/1e6, usd=thang*usd1, vnd=usd*v('tg');
+ $('o1').textContent=so(ngay,1); $('o2').textContent=so(thang); $('o3').textContent=so(usd,2)+' USD'; $('o4').textContent=so(Math.round(vnd/50)*50)+' đ';
+ let a='';
+ if($('moi').checked) a+='<div class="alert bad">Gọi AI ở mọi lần chạy làm số lượt tăng từ '+so(viec,1)+' lên '+so(ngay,1)+' lượt mỗi ngày. Sửa: chỉ gọi khi có dòng mới.</div>';
+ a+='<div class="alert">Dữ liệu khách (tên, nội dung phàn nàn, đơn tiệc) nên đi qua gói trả phí của tài khoản công ty: gói miễn phí dùng nội dung để cải thiện sản phẩm.</div>';
+ $('al').innerHTML=a;
+ const thangGio=v('gio')*v('bot')*30/7;
+ $('so').innerHTML='Giờ bạn được bớt mỗi tháng quy ra khoảng <b>'+so(Math.round(thangGio/1000)*1000)+' đ</b>, so với tiền AI ước tính <b>'+so(Math.round(vnd/50)*50)+' đ</b>. Hai con số này là của riêng bạn; hãy đo thật bằng 3 con số mốc.';
+}
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',calc)); calc();
+</script>
+</body>
+</html>

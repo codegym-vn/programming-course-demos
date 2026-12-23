@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Ma trận quyền của Tổng hành dinh: ai mở, ai sửa, chỗ nào cấp thừa</title>
+<link rel="stylesheet" href="../../engine/base.css">
+<style>
+.lv{display:inline-block;min-width:84px;text-align:center;font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 8px;border:1px solid var(--line)}
+.lv.l0{color:var(--muted)}.lv.l1{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.lv.l2{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}.lv.l3{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+tr.thua td{background:var(--bad-soft)}
+.warnbox{border-left:4px solid var(--bad);background:var(--bad-soft);padding:6px 10px;border-radius:6px;font-size:13.5px;margin:6px 0}
+.okbox{border-left:4px solid var(--ok);background:var(--ok-soft);padding:6px 10px;border-radius:6px;font-size:13.5px;margin:6px 0}
+.sw2{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><p class="lead">Chọn một vai trò để xem họ mở và sửa được gì. Chuyển giữa "Trước khi sắp lại" và "Nên là" để thấy chỗ cấp thừa.</p><span class="sim">Giao diện mô phỏng</span></div>
+<div class="tabs" id="roles"></div>
+<div class="sw2" id="mode"></div>
+<div class="card">
+ <div class="scroll"><table class="t" id="tbl"></table></div>
+ <div id="msg"></div>
+</div>
+<div class="legend"><span><span class="lv l0">Không</span></span><span><span class="lv l1">Xem / dùng</span></span><span><span class="lv l2">Sửa</span></span><span><span class="lv l3">Chủ sở hữu</span></span></div>
+<p class="note small">CodeGym Coffee và mọi tài khoản là giả định. Tên quyền trên Google Drive có thể khác (Người xem, Người nhận xét, Người chỉnh sửa, Chủ sở hữu).</p>
+</div>
+<script src="../../engine/agt.js"></script>
+<script>
+const R=['Chủ (anh Quân)','Quản lý (chị Lan)','Kế toán (Vy)','Nhân viên kho (Bảo)','Người đã nghỉ','Agent'];
+const RES=['Tổng hành dinh (cả file)','Trang Cài đặt (ngưỡng, email)','Duyệt mục trong Hàng chờ','Dự án Apps Script, lịch chạy','Khoá Gemini API','Thư mục hoá đơn trên Drive','Biểu mẫu nhập kho'];
+const L=['Không','Xem / dùng','Sửa','Chủ sở hữu'];
+// [trước khi sắp lại, nên là, ghi chú]
+const M={
+'Chủ (anh Quân)':[[1,3,'File đang nằm trong Gmail của Vy; chuyển chủ sở hữu về tài khoản công ty do anh Quân giữ.'],[2,2,''],[2,2,'Duyệt mọi mục.'],[0,3,'Lịch chạy phải do tài khoản công ty đặt.'],[0,3,'Lấy khoá bằng tài khoản công ty.'],[1,3,''],[1,3,'']],
+'Quản lý (chị Lan)':[[2,2,''],[2,1,'Quản lý không cần sửa ngưỡng; đổi ngưỡng là quyết định của chủ.'],[2,2,'Chỉ duyệt mục trong ngưỡng quản lý (giảm đến 5%).'],[2,0,'Không cần mở đoạn mã.'],[1,0,'Không cần thấy khoá API.'],[2,1,''],[1,1,'']],
+'Kế toán (Vy)':[[3,2,'Vy đang là chủ sở hữu file: khi Vy nghỉ, cả hệ thống đi theo.'],[2,1,''],[2,2,'Sửa bản nháp nhắc nợ; không duyệt chi.'],[3,0,'Lịch chạy của agent kế toán đang gắn với tài khoản của Vy.'],[1,0,'Khoá API đang lấy bằng tài khoản của Vy.'],[2,2,''],[1,1,'']],
+'Nhân viên kho (Bảo)':[[2,0,'Có link sửa cả file chỉ để nhập kho: dễ xoá nhầm công thức.'],[1,0,''],[0,0,''],[0,0,''],[0,0,''],[1,1,'Chụp ảnh hoá đơn bỏ vào thư mục.'],[1,1,'Nhập kho qua biểu mẫu.']],
+'Người đã nghỉ':[[2,0,'Nhân viên cũ vẫn còn quyền sửa: phải gỡ ngay ngày cuối.'],[0,0,''],[0,0,''],[0,0,''],[1,0,'Từng thấy khoá API: tạo khoá mới, xoá khoá cũ.'],[1,0,''],[1,0,'']],
+'Agent':[[2,2,'Đọc, ghi đúng các trang trong bản mô tả.'],[1,1,'Chỉ đọc ngưỡng, không sửa.'],[0,0,'Agent chỉ thêm mục, không duyệt.'],[0,0,''],[1,1,'Dùng khoá qua Thuộc tính tập lệnh, không ghi khoá ra bảng.'],[1,1,'Đọc ảnh hoá đơn.'],[0,0,'']]
+};
+let role=0, mode=0;
+const $=id=>document.getElementById(id), esc=AGT.esc;
+function draw(){
+ const rows=M[R[role]]; let thua=0, notes=[];
+ let h='<tr><th>Thứ cần quyền</th><th>'+(mode?'Nên là':'Trước khi sắp lại')+'</th><th>Ghi chú</th></tr>';
+ rows.forEach((x,k)=>{const v=mode?x[1]:x[0], over=!mode&&x[0]>x[1]; if(over){thua++;}
+  h+='<tr class="'+(over?'thua':'')+'"><td>'+esc(RES[k])+'</td><td><span class="lv l'+v+'">'+L[v]+'</span></td><td class="small">'+esc(over?(x[2]||('Cấp thừa: hạ xuống '+L[x[1]]+'.')):(mode?x[2]:''))+'</td></tr>';});
+ $('tbl').innerHTML=h;
+ $('msg').innerHTML=mode?'<div class="okbox">Mỗi người chỉ có quyền cần cho việc của họ. Tài khoản công ty là chủ sở hữu mọi thứ.</div>':
+  (thua?'<div class="warnbox"><b>'+thua+' chỗ cấp thừa</b> (tô đỏ). Chuyển sang "Nên là" để xem cách sửa.</div>':
+  '<div class="okbox">Không có chỗ cấp thừa cho vai trò này. Vẫn cần chuyển chủ sở hữu về tài khoản công ty nếu đang thiếu.</div>');
+}
+AGT.tabs($('roles'),R,k=>{role=k;draw();});
+AGT.tabs($('mode'),['Trước khi sắp lại','Nên là'],k=>{mode=k;draw();});
+</script>
+</body>
+</html>
