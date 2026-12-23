@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/">
+<title>/*TITLE*/</title>
+<style>/*BASE*/
+.ctx{font-size:14px;margin:0 0 8px}
+.wrap{overflow-x:auto}
+table.t td.num,table.t th.num{text-align:right;white-space:nowrap}
+table.t input{width:100%;min-width:90px;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--bg);color:var(--ink);text-align:right}
+tr.wrong td{background:var(--red-s)}tr.right td.ai{color:var(--green)}
+td.res{font-size:12.5px}
+#out div{margin-top:6px}
+@media (max-width:480px){table.t{font-size:12px}table.t .f{display:none}}
+</style>
+</head>
+<body>
+<p class="hint"><span id="lead"></span><span class="tag">Giao diện mô phỏng, tình huống giả định</span></p>
+<p class="ctx" id="ctx"></p>
+<div class="wrap"><table class="t" id="tb"></table></div>
+<div class="btns"><button id="b-check" class="on">Kiểm</button><button id="b-show">Hiện ước lượng mẫu</button><button id="b-reset">Làm lại</button><span class="st" id="st"></span></div>
+<div id="out" aria-live="polite"></div>
+<p class="foot" id="foot"></p>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var fmt=function(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.')};
+var parse=function(s){s=String(s||'').trim().toLowerCase().replace(/\s/g,'');if(!s)return NaN;var m=1;
+ if(/tr(iệu)?$/.test(s)){m=1e6;s=s.replace(/tr(iệu)?$/,'')}else if(/(k|nghìn|ngàn)$/.test(s)){m=1e3;s=s.replace(/(k|nghìn|ngàn)$/,'')}
+ if(m>1)s=s.replace(',','.');else s=s.replace(/[\.,]/g,'');var n=parseFloat(s);return isNaN(n)?NaN:n*m};
+$('lead').textContent=D.lead;$('ctx').textContent=D.context;$('foot').textContent=D.foot||'';
+function build(){
+ var h='<tr><th>Dòng</th><th class="f">Phép tính</th><th class="num">AI ghi</th><th class="num">Ước lượng của bạn</th><th>Kết quả</th></tr>';
+ D.rows.forEach(function(r,i){h+='<tr id="r'+i+'"><td>'+esc(r.label)+'</td><td class="f small">'+esc(r.formula)+'</td><td class="num ai">'+fmt(r.ai)+'</td><td><input id="e'+i+'" inputmode="decimal" placeholder="vd 29tr" aria-label="Ước lượng cho '+esc(r.label)+'"></td><td class="res" id="x'+i+'"></td></tr>'});
+ $('tb').innerHTML=h;$('out').innerHTML='';$('st').textContent='';
+}
+function check(){
+ var caught=0,wrong=0,filled=0,msgs='';
+ D.rows.forEach(function(r,i){
+  var est=parse($('e'+i).value),tr=$('r'+i),x=$('x'+i),bad=Math.abs(r.ai-r.correct)>Math.max(1,Math.abs(r.correct)*0.005);
+  if(!isNaN(est))filled++;
+  var flag=!isNaN(est)&&Math.abs(r.ai-est)>Math.abs(est)*0.2;
+  if(bad){wrong++;tr.className='wrong';x.innerHTML='<b class="no">Sai.</b> Đúng: '+fmt(r.correct)+(flag?' <span class="ok">· bạn bắt được</span>':(isNaN(est)?'':' · ước lượng chưa bắt được'));if(flag)caught++;
+   msgs+='<div class="bad"><b>'+esc(r.label)+':</b> '+esc(r.why)+'</div>'}
+  else{tr.className='right';x.innerHTML='<span class="ok">Khớp</span>'+(flag?' · ước lượng lệch nhiều, thử nhẩm lại':'')}
+ });
+ $('st').textContent=filled?('Bạn ước lượng '+filled+'/'+D.rows.length+' dòng'):'Bạn chưa nhập ước lượng';
+ $('out').innerHTML='<div class="'+(caught===wrong?'rev':'warn')+'">Bảng có <b>'+wrong+'</b> ô sai; ước lượng của bạn bắt được <b>'+caught+'</b>. '+esc(D.tip||'')+'</div>'+msgs;
+}
+$('b-check').onclick=check;
+$('b-show').onclick=function(){D.rows.forEach(function(r,i){$('e'+i).value=r.estimate||''});check()};
+$('b-reset').onclick=build;
+build();
+})();
+</script>
+</body>
+</html>

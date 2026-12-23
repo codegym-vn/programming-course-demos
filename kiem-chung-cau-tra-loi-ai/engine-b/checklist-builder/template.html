@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/">
+<title>/*TITLE*/</title>
+<style>/*BASE*/
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.top input{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:var(--bg);color:var(--ink);min-width:200px;flex:1}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.pick label{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;cursor:pointer;user-select:none}
+.pick label.on{background:var(--blue-s);border-color:var(--blue)}
+.pick input{display:none}
+.lv{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:2px 4px;background:var(--bg);color:var(--ink)}
+.lv.x{border-color:var(--green)}.lv.v{border-color:var(--amber)}.lv.d{border-color:var(--red)}
+table.t td textarea{width:100%;min-width:110px;font:inherit;font-size:12.5px;line-height:1.3;border:1px solid transparent;border-radius:5px;padding:2px 4px;background:transparent;color:var(--ink);resize:vertical}
+table.t td textarea:focus{border-color:var(--blue);outline:0;background:var(--bg)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.wrap{overflow-x:auto}
+#checks div{margin-top:6px}
+@media print{.top,.pick,.btns,.hint,#checks,.foot,.lbl{display:none!important}body{padding:0}table.t{font-size:11pt}.lv{border:0;appearance:none}}
+</style>
+</head>
+<body>
+<p class="hint"><span id="lead"></span><span class="tag">Giao diện mô phỏng, tình huống giả định</span></p>
+<div class="top"><input id="team" aria-label="Tên nhóm" placeholder="Tên nhóm, ví dụ: Phòng kinh doanh"><button id="b-ex">Điền mẫu CodeGym</button></div>
+<div class="small muted">1. Chọn loại việc nhóm hay dùng AI (5–8 việc):</div>
+<div class="pick" id="pick"></div>
+<div class="top"><input id="newt" placeholder="Thêm loại việc khác của nhóm bạn" aria-label="Thêm loại việc"><button id="b-add">Thêm</button></div>
+<div class="small muted">2. Đặt mức, sửa ô "Kiểm gì", "Nguồn chuẩn", "Người duyệt" (bấm vào ô để sửa):</div>
+<div class="wrap"><table class="t" id="tb"></table></div>
+<div class="btns"><button id="b-copy" class="on">Sao chép dạng bảng</button><button id="b-print">In / lưu PDF</button><button id="b-clear">Xoá hết</button><span class="st" id="st"></span></div>
+<div id="checks" aria-live="polite"></div>
+<p class="foot" id="foot"></p>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var LV={x:'Xanh',v:'Vàng',d:'Đỏ'};
+var tasks=D.tasks.map(function(t){return {name:t.name,lv:t.lv,check:t.check,src:t.src,who:t.who,on:false}});
+$('lead').textContent=D.lead;$('foot').textContent=D.foot||'';
+function pick(){$('pick').innerHTML=tasks.map(function(t,i){return '<label class="'+(t.on?'on':'')+'"><input type="checkbox" data-i="'+i+'"'+(t.on?' checked':'')+'>'+esc(t.name)+'</label>'}).join('');
+ Array.prototype.forEach.call($('pick').querySelectorAll('input'),function(c){c.onchange=function(){tasks[+c.getAttribute('data-i')].on=c.checked;render()}})}
+function render(){
+ pick();var on=tasks.filter(function(t){return t.on});
+ var h='<tr><th>Loại việc</th><th>Mức</th><th>Kiểm gì</th><th>Nguồn chuẩn</th><th>Người duyệt (mức đỏ)</th></tr>';
+ tasks.forEach(function(t,i){if(!t.on)return;h+='<tr><td>'+esc(t.name)+'</td><td><select class="lv '+t.lv+'" data-i="'+i+'" aria-label="Mức của '+esc(t.name)+'">'+['x','v','d'].map(function(k){return '<option value="'+k+'"'+(k===t.lv?' selected':'')+'>'+LV[k]+'</option>'}).join('')+'</select></td>'+
+  ['check','src','who'].map(function(f){return '<td><textarea rows="2" data-i="'+i+'" data-f="'+f+'" aria-label="'+f+'">'+esc(t[f]||'')+'</textarea></td>'}).join('')+'</tr>'});
+ if(!on.length)h+='<tr><td colspan="5" class="muted">Chưa chọn loại việc nào.</td></tr>';
+ $('tb').innerHTML=h;
+ Array.prototype.forEach.call($('tb').querySelectorAll('select'),function(s){s.onchange=function(){tasks[+s.getAttribute('data-i')].lv=s.value;render()}});
+ Array.prototype.forEach.call($('tb').querySelectorAll('textarea'),function(x){x.oninput=function(){tasks[+x.getAttribute('data-i')][x.getAttribute('data-f')]=x.value;checks()}});
+ checks();
+}
+function checks(){
+ var on=tasks.filter(function(t){return t.on}),c='';
+ var nd=on.filter(function(t){return t.lv==='d'}).length,nx=on.filter(function(t){return t.lv==='x'}).length;
+ if(on.length&&on.length<5)c+='<div class="warn">Mới có '+on.length+' loại việc. Bảng tốt thường có 5–8 dòng.</div>';
+ if(on.length>8)c+='<div class="warn">'+on.length+' dòng là hơi dài. Gộp việc giống nhau để giữ bảng trong một trang.</div>';
+ if(on.length>=4&&nd===on.length)c+='<div class="warn">Mọi việc đều là mức đỏ: mọi người sẽ bỏ qua cả bảng. Chỉ đỏ khi sai thì mất tiền, phạm luật, hại người.</div>';
+ if(on.length>=4&&nx===0)c+='<div class="warn">Không có dòng xanh nào. Thêm việc nháp, ý tưởng để nhóm thấy phần lớn việc không cần kiểm thêm.</div>';
+ on.forEach(function(t){if(t.lv==='d'&&!(t.who||'').trim())c+='<div class="bad">Dòng đỏ "'+esc(t.name)+'" chưa có người duyệt.</div>';
+  if(t.lv!=='x'&&!(t.src||'').trim())c+='<div class="bad">Dòng "'+esc(t.name)+'" chưa có nguồn chuẩn.</div>'});
+ if(!c&&on.length>=5)c='<div class="rev">Bảng đủ cột và cân đối. In ra hoặc dán vào tài liệu chung, ghi ngày xem lại.</div>';
+ $('checks').innerHTML=c;
+}
+function md(){var on=tasks.filter(function(t){return t.on});var team=$('team').value.trim()||'[tên nhóm]';
+ return 'Bảng kiểm một trang: '+team+'\n\n| Loại việc | Mức | Kiểm gì | Nguồn chuẩn | Người duyệt |\n|---|---|---|---|---|\n'+on.map(function(t){return '| '+[t.name,LV[t.lv],t.check||'',t.src||'',t.who||''].map(function(s){return String(s).replace(/\|/g,'/')}).join(' | ')+' |'}).join('\n')}
+$('b-copy').onclick=function(){var s=md();try{navigator.clipboard.writeText(s).then(function(){$('st').textContent='Đã sao chép'},function(){$('st').textContent='Không sao chép được, hãy chọn và chép tay'})}catch(e){$('st').textContent='Không sao chép được'}};
+$('b-print').onclick=function(){window.print()};
+$('b-clear').onclick=function(){tasks.forEach(function(t){t.on=false});$('team').value='';$('st').textContent='';render()};
+$('b-ex').onclick=function(){tasks.forEach(function(t,i){t.on=(D.example||[]).indexOf(t.name)>=0;var o=D.tasks[i];if(o){t.lv=o.lv;t.check=o.check;t.src=o.src;t.who=o.who}});$('team').value=D.exampleTeam||'';$('st').textContent='Đã điền mẫu giả định';render()};
+$('b-add').onclick=function(){var n=$('newt').value.trim();if(!n)return;tasks.push({name:n,lv:'v',check:'',src:'',who:'',on:true});$('newt').value='';render()};
+$('newt').onkeydown=function(e){if(e.key==='Enter')$('b-add').click()};
+render();
+})();
+</script>
+</body>
+</html>
