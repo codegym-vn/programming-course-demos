@@ -1,0 +1,155 @@
+<!-- out: module-2-refactoring-va-code-smell/2-4-smell-ve-trung-lap/doi-quy-dinh-giam-gia | title: Đổi quy định giảm giá: phải sửa mấy chỗ? | height: 640 -->
+<style>
+  .grid{grid-template-columns:1.25fr 1fr}
+  .code{max-height:440px}
+  .req{display:flex;flex-direction:column;gap:6px}
+  .req .btn{text-align:left}
+  .cnt{font-size:13.5px;margin-top:6px}
+  .cnt b{font-size:18px}
+  table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.t th,table.t td{border-bottom:1px solid var(--line);padding:3px 5px;text-align:left}
+  table.t th{font-size:11.5px;color:var(--muted)}
+  table.t td.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+  table.t td.bad{color:var(--false);font-weight:700}
+</style>
+<p class="lead">Chọn bản code, rồi chọn một yêu cầu đổi quy định: dòng tô đỏ là chỗ phải sửa. Thử "sửa nhưng quên một chỗ" để xem hậu quả.</p>
+<div class="controls"><span id="mbox"></span></div>
+<div class="grid">
+  <div class="card"><p class="panel-title" id="fname">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Yêu cầu từ cửa hàng</p><div class="req">
+      <button class="btn ghost" data-r="a">Ngưỡng giảm giá: 300000 → 400000</button>
+      <button class="btn ghost" data-r="b">Giảm 10% → giảm 12%</button>
+    </div><div class="cnt" id="cnt"></div><div class="btns" id="apply" style="margin-top:6px"></div></div>
+    <div class="card"><p class="panel-title">Output với tong = 350000</p><div id="tab"></div></div>
+  </div>
+</div>
+<script>
+var TRUOC = [
+'public class Main {',
+'  static long thanhToanOnline(',
+'      long tong) {',
+'    if (tong >= 300000) {',
+'      tong = tong * 90 / 100;',
+'    }',
+'    return tong + 30000;',
+'  }',
+'',
+'  static long thanhToanTaiQuay(',
+'      long tong) {',
+'    if (tong >= 300000) {',
+'      tong = tong * 90 / 100;',
+'    }',
+'    return tong;',
+'  }',
+'',
+'  static long thanhToanGiaoNhanh(',
+'      long tong) {',
+'    if (tong >= 300000) {',
+'      tong = tong * 90 / 100;',
+'    }',
+'    return tong + 50000;',
+'  }',
+'',
+'  public static void main(',
+'      String[] args) {',
+'    System.out.println(',
+'        thanhToanOnline(350000));',
+'    System.out.println(',
+'        thanhToanTaiQuay(350000));',
+'    System.out.println(',
+'        thanhToanGiaoNhanh(350000));',
+'  }',
+'}'];
+var SAU = [
+'public class Main {',
+'  static final long NGUONG_GIAM_GIA =',
+'      300000;',
+'  static final long PHAN_TRAM_PHAI_TRA =',
+'      90;',
+'  static final long PHI_SHIP_THUONG =',
+'      30000;',
+'  static final long PHI_SHIP_NHANH =',
+'      50000;',
+'',
+'  static long apGiamGia(long tong) {',
+'    if (tong >= NGUONG_GIAM_GIA) {',
+'      return tong * PHAN_TRAM_PHAI_TRA',
+'          / 100;',
+'    }',
+'    return tong;',
+'  }',
+'',
+'  static long thanhToanOnline(',
+'      long tong) {',
+'    return apGiamGia(tong)',
+'        + PHI_SHIP_THUONG;',
+'  }',
+'',
+'  static long thanhToanTaiQuay(',
+'      long tong) {',
+'    return apGiamGia(tong);',
+'  }',
+'',
+'  static long thanhToanGiaoNhanh(',
+'      long tong) {',
+'    return apGiamGia(tong)',
+'        + PHI_SHIP_NHANH;',
+'  }',
+'',
+'  public static void main(',
+'      String[] args) {',
+'    System.out.println(',
+'        thanhToanOnline(350000));',
+'    System.out.println(',
+'        thanhToanTaiQuay(350000));',
+'    System.out.println(',
+'        thanhToanGiaoNhanh(350000));',
+'  }',
+'}'];
+// Ket qua chay that (javac --release 21), thu tu: Online, TaiQuay, GiaoNhanh
+var RES = {goc: [345000, 315000, 365000], a: [380000, 350000, 400000], aq: [380000, 350000, 365000], b: [338000, 308000, 358000], bq: [338000, 308000, 365000]};
+var R = {a: {find: '300000', to: '400000', ten: 'ngưỡng'}, b: {find: '90', to: '88', ten: 'tỉ lệ'}};
+var mode = qs('vd') === 'sau' ? 'sau' : 'truoc', req = null, ap = null; // ap: null | 'all' | 'quen'
+function lines(){ return mode === 'truoc' ? TRUOC : SAU; }
+function hits(){
+  if (!req) return [];
+  var f = R[req].find, out = [];
+  lines().forEach(function(l, i){
+    if (req === 'a' ? /^\s+(if \(tong >= 300000|300000;)/.test(l) : /(\* 90 \/|^\s+90;)/.test(l)) out.push(i);
+  });
+  return out;
+}
+function render(){
+  var L = lines().slice(), H = hits(), cls = {}, tags = {};
+  var skip = ap === 'quen' ? H[H.length - 1] : -1;
+  H.forEach(function(i){
+    if (ap) { if (i !== skip) { L[i] = L[i].replace(req === 'a' ? '300000' : /\b90\b/, R[req].to); cls[i] = 'new'; } else { cls[i] = 'edit'; tags[i] = 'quên sửa'; } }
+    else { cls[i] = 'edit'; tags[i] = 'phải sửa'; }
+  });
+  $('fname').textContent = mode === 'truoc' ? 'Trước refactor: đoạn giảm giá chép 3 lần' : 'Sau refactor: một hàm dùng chung + hằng số';
+  $('code').innerHTML = codeHtml(L, {cls: cls, tags: tags});
+  var box = $('code'), el = box.querySelector('.ln.edit,.ln.new');
+  if (el) box.scrollTop = Math.max(0, el.offsetTop - 30); else box.scrollTop = 0;
+  document.querySelectorAll('[data-r]').forEach(function(b){ b.classList.toggle('ghost', b.dataset.r !== req); });
+  if (!req) { $('cnt').innerHTML = '<span class="hint">Chọn một yêu cầu ở trên.</span>'; $('apply').innerHTML = ''; }
+  else {
+    $('cnt').innerHTML = 'Phải sửa <b>' + H.length + '</b> chỗ' + (mode === 'truoc' ? ' ở 3 hàm khác nhau.' : ', ở đúng một hằng số.');
+    $('apply').innerHTML = '<button class="btn" id="b-all">Sửa hết</button>' + (H.length > 1 ? '<button class="btn ghost" id="b-quen">Sửa nhưng quên 1 chỗ</button>' : '');
+    $('b-all').onclick = function(){ ap = 'all'; render(); };
+    if ($('b-quen')) $('b-quen').onclick = function(){ ap = 'quen'; render(); };
+  }
+  var key = !ap ? 'goc' : req + (ap === 'quen' ? 'q' : ''), r = RES[key], want = req ? RES[req] : RES.goc;
+  var names = ['thanhToanOnline', 'thanhToanTaiQuay', 'thanhToanGiaoNhanh'];
+  $('tab').innerHTML = '<table class="t"><tr><th>Kênh</th><th>Kết quả</th></tr>' + names.map(function(n, i){
+    var bad = ap === 'quen' && r[i] !== want[i];
+    return '<tr><td class="m">' + n + '</td><td class="m' + (bad ? ' bad' : '') + '">' + r[i] + (bad ? ' (sai: vẫn theo ' + R[req].ten + ' cũ)' : '') + '</td></tr>'; }).join('') + '</table>' +
+    (ap === 'quen' ? '<p class="hint" style="margin:6px 0 0;color:var(--false)">Chương trình vẫn biên dịch và chạy, nhưng một kênh tính sai. Không ai báo lỗi cho bạn.</p>' : !ap ? '<p class="hint" style="margin:6px 0 0">Quy định hiện tại.</p>' : '<p class="hint" style="margin:6px 0 0">Đã áp dụng quy định mới ở mọi kênh.</p>');
+}
+document.querySelector('.controls').innerHTML = seg('m', [['truoc', 'Trước refactor'], ['sau', 'Sau refactor']], mode);
+onSeg('m', function(v){ mode = v; ap = null; render(); });
+document.querySelectorAll('[data-r]').forEach(function(b){ b.addEventListener('click', function(){ req = b.dataset.r; ap = null; render(); }); });
+if (R[qs('yc')]) req = qs('yc');
+if (qs('ap')) ap = qs('ap');
+render();
+</script>

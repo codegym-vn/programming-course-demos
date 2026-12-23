@@ -1,0 +1,38 @@
+<!--build {"out": "module-4-solid-lsp-isp-dip/lsp-thay-lop-con/index.html", "title": "LSP: truyền lớp con vào chỗ lớp cha", "height": 580,
+ "codes": {"cn": "lsp1.java", "hv": "lsp2.java"},
+ "css": ".lsp{display:grid;grid-template-columns:auto auto;justify-content:start;gap:8px 34px;align-items:center}.lsp .obj{min-width:150px}.ref{border:1.5px solid var(--node-line);border-radius:8px;padding:3px 8px;font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--code-bg)}.ref small{display:block;color:var(--muted);font:11px system-ui,sans-serif}.exp{margin-top:10px;display:grid;grid-template-columns:auto 1fr 1fr;gap:2px 10px;font:12px ui-monospace,Menlo,Consolas,monospace;align-items:center}.exp .h{font:600 11px system-ui,sans-serif;color:var(--muted)}"} -->
+function mem(o){
+  var f = function(n, v, k){ return '<div class="fld' + (k === 'hi' ? ' hi' : '') + '"><span>' + n + '</span><b' + (k === 'bad' ? ' style="color:var(--bad)"' : '') + '>' + v + '</b></div>'; };
+  var html = '<div class="lsp"><div class="ref" id="rh"><small>tham số h</small>HinhChuNhat h</div>' +
+    '<div class="obj ' + (o.cls || '') + '" id="ob"><span class="oh">' + o.lop + '</span><span class="hint" style="display:block;font:11px system-ui,sans-serif">đối tượng thật</span>' +
+    f('rong', o.r, o.kr) + f('cao', o.c, o.kc) + (o.s !== undefined ? f('dienTich()', o.s, o.ks) : '') + '</div></div>';
+  if (o.exp) html += '<div class="exp"><span class="h"></span><span class="h">veKhung mong</span><span class="h">thực tế</span>' +
+    o.exp.map(function(r){ return '<span class="h">' + r[0] + '</span><span>' + r[1] + '</span><span' + (r[1] !== r[2] ? ' style="color:var(--bad);font-weight:700"' : ' style="color:var(--ok);font-weight:700"') + '>' + r[2] + '</span>'; }).join('') + '</div>';
+  return html;
+}
+var AR = [{from: 'rh', to: 'ob', out: 'r', side: 'l', cls: 'acc'}];
+function tab(id, label, code, lop, vuong){
+  var r2 = vuong ? 5 : 0, rr = vuong ? 4 : 5, s = vuong ? 16 : 20;
+  var line = vuong ? 'Dien tich = 16 (mong 20)' : 'Dien tich = 20 (dung)';
+  return {id: id, label: label, code: code, steps: [
+    {t: 'Gọi veKhung(new ' + lop + '())', b: '<code>veKhung</code> được viết cho <code>HinhChuNhat</code>: đặt rộng 5, cao 4 và mong diện tích 20. Lần này đối số là một <code>' + lop + '</code>' + (vuong ? ', hợp lệ về kiểu vì <code>HinhVuong</code> kế thừa <code>HinhChuNhat</code>.' : '.'),
+      cur: 'veKhung(new', mem: mem({lop: lop, r: 0, c: 0}), arrows: AR},
+    {t: 'h.setChieuRong(5)', b: vuong ? 'Biến <code>h</code> có kiểu <code>HinhChuNhat</code>, nhưng đối tượng thật là <code>HinhVuong</code>, nên Java chạy bản ghi đè của lớp con: đặt <b>cả</b> rộng và cao bằng 5.' : 'Java chạy <code>setChieuRong</code> của <code>HinhChuNhat</code>: chỉ đổi chiều rộng.',
+      cur: vuong ? 'rong = r; cao = r;' : ['rong = r;', 1], tags: {27: '← lời gọi'},
+      mem: mem({lop: lop, r: 5, c: r2, kr: 'hi', kc: vuong ? 'hi' : ''}), arrows: AR},
+    {t: 'h.setChieuCao(4)', b: vuong ? 'Bản ghi đè của <code>HinhVuong</code> đặt cao bằng 4 và <b>kéo luôn chiều rộng về 4</b>. Chiều rộng 5 vừa đặt ở dòng trước đã mất: hậu điều kiện "đặt cao thì rộng giữ nguyên" của lớp cha bị phá.' : 'Java chạy <code>setChieuCao</code> của <code>HinhChuNhat</code>: chỉ đổi chiều cao, chiều rộng vẫn là 5.',
+      cur: vuong ? 'rong = c; cao = c;' : 'cao = c;', bad: vuong, tags: {28: '← lời gọi'},
+      mem: mem({lop: lop, r: rr, c: 4, kr: vuong ? 'bad' : '', kc: 'hi', cls: vuong ? 'bad' : ''}), arrows: AR},
+    {t: 'h.dienTich()', b: 'Diện tích = rong × cao = ' + rr + ' × 4 = <b>' + s + '</b>. ' + (vuong ? 'Code biên dịch bình thường, không có ngoại lệ nào, nhưng kết quả sai so với điều <code>veKhung</code> được hứa.' : 'Đúng điều <code>veKhung</code> mong đợi.'),
+      cur: 'return rong * cao;', tags: {29: '← lời gọi'}, bad: vuong,
+      mem: mem({lop: lop, r: rr, c: 4, s: s, ks: vuong ? 'bad' : 'hi', kr: vuong ? 'bad' : '', cls: vuong ? 'bad' : 'ok', exp: [['rong', '5', String(rr)], ['cao', '4', '4'], ['dienTich', '20', String(s)]]}), arrows: AR},
+    {t: 'In kết quả', b: vuong ? 'Lớp con <b>đúng kiểu</b> nhưng <b>sai hành vi</b>: không thay được lớp cha. Đây là vi phạm LSP. Đổi sang tab kia để so sánh với <code>HinhChuNhat</code>.' : '<code>HinhChuNhat</code> giữ đúng hợp đồng. Giờ đổi sang tab <b>Truyền HinhVuong</b> và chạy lại cùng hàm <code>veKhung</code>.',
+      cur: ['System.out.println("Dien tich = "', '? " (dung)" : " (mong 20)"));'], out: [line], cls: {0: vuong ? 'err' : 'new'}}
+  ]};
+}
+window.PAGE = {
+  lead: 'Hàm <code>veKhung</code> nhận một <code>HinhChuNhat</code>. Chọn đối tượng truyền vào rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để xem phương thức nào thật sự chạy và các trường đổi ra sao.',
+  memTitle: 'Bộ nhớ',
+  codeH: 340,
+  tabs: [tab('chunhat', 'Truyền HinhChuNhat', 'cn', 'HinhChuNhat', false), tab('vuong', 'Truyền HinhVuong', 'hv', 'HinhVuong', true)]
+};

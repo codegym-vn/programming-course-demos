@@ -1,0 +1,122 @@
+<!-- out: module-1-clean-code/1-2-dat-ten-co-y-nghia/doi-ten-cho-ro-y | title: Đổi tên cho rõ ý định | height: 660 -->
+<style>
+  .grid{grid-template-columns:1.45fr 1fr}
+  .code .idb{font:inherit;border:0;padding:0 2px;margin:0 -2px;border-radius:4px;cursor:pointer;color:inherit;background:var(--false-soft);text-decoration:underline wavy var(--false);text-underline-offset:3px}
+  .code .idb.sel{outline:2px solid var(--cur-bar);background:var(--cur)}
+  .code .idb.done{background:var(--true-soft);text-decoration:none;color:var(--true);font-weight:600}
+  .opts{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .opt{text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:5px 9px;cursor:pointer;font:600 12.5px ui-monospace,Menlo,Consolas,monospace}
+  .opt.ok{border-color:var(--true);background:var(--true-soft)}
+  .opt.no{border-color:var(--false);background:var(--false-soft)}
+  .fb{font-size:13px;margin-top:6px;min-height:38px}
+  .fb.ok{color:var(--true)}.fb.no{color:var(--false)}
+  .prog{display:flex;gap:4px;margin-top:4px}
+  .prog span{flex:1;height:6px;border-radius:3px;background:var(--line)}
+  .prog span.on{background:var(--true)}
+  .who{font:700 13px ui-monospace,Menlo,Consolas,monospace}
+</style>
+<p class="lead">Bấm vào một tên khó hiểu (gạch đỏ) trong code rồi chọn tên tốt hơn. Đổi tên không đổi kết quả chạy.</p>
+<div class="controls"><div class="btns"><button class="btn ghost" id="allc">Xem bản đã đổi hết</button><button class="btn ghost" id="rs">Làm lại</button></div><span class="hint" id="cnt"></span></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Đổi tên</p><div id="pick"></div><div class="prog" id="prog"></div></div>
+    <div class="card"><p class="panel-title">Output (chạy thật, trước và sau)</p><div class="console" id="con">770000.0</div></div>
+  </div>
+</div>
+<script>
+var T = [
+'public class Main {',
+'@C',
+'  static double {f}(',
+'      int[] {d}, int {s}) {',
+'    double {t} = 0;',
+'    for (int i = 0;',
+'        i < {d}.length; i++) {',
+'      if ({d}[i] > {N}) {',
+'        {t} += {d}[i]',
+'            * {R};',
+'      } else {',
+'        {t} += {d}[i];',
+'      }',
+'    }',
+'    return {t} + {s};',
+'  }',
+'',
+'  public static void main(',
+'      String[] args) {',
+'    System.out.println({f}(',
+'        new int[]{600000, 200000},',
+'        30000));',
+'  }',
+'}'];
+var ID = {
+  f: {old: 'tinh', hoi: 'Hàm tính gì?', opts: [
+    ['process', 'Quá chung chung: hàm nào cũng "xử lý" một thứ gì đó.'],
+    ['tinhTongThanhToan', ''],
+    ['calcAmt', 'Viết tắt tự chế: mỗi người đọc hiểu một kiểu.']]},
+  d: {old: 'd', hoi: 'Mảng này chứa gì?', opts: [
+    ['danhSachGiaList', 'Tên đánh lừa kiểu dữ liệu: đây là mảng int[], không phải List.'],
+    ['arr', 'Chỉ nói kiểu, không nói mảng chứa gì.'],
+    ['giaTungMon', '']]},
+  s: {old: 's', hoi: '30000 truyền vào là gì?', opts: [
+    ['phiShip', ''],
+    ['soLuong', 'Gây hiểu nhầm: giá trị này được cộng vào tổng tiền, không phải số lượng.'],
+    ['x', 'Tên một chữ cái: người đọc phải lần ngược lên chỗ gọi mới biết.']]},
+  t: {old: 't', hoi: 'Biến cộng dồn cái gì?', opts: [
+    ['temp', '"Tạm" thì biến nào cũng tạm: tên không nói nó chứa gì.'],
+    ['tong', ''],
+    ['tongList', 'Đánh lừa kiểu: biến là double, không phải danh sách.']]},
+  N: {old: '500000', hoi: 'Số 500000 nghĩa là gì?', con: '  static final int\n      {N} = 500000;', opts: [
+    ['NAM_TRAM_NGHIN', 'Tên chỉ đọc lại con số. Khi ngưỡng đổi thành 1 triệu, tên này thành sai.'],
+    ['NGUONG_GIAM_GIA_VND', ''],
+    ['nguong', 'Hằng số viết UPPER_SNAKE_CASE, và "ngưỡng" của việc gì?']]},
+  R: {old: '0.9', hoi: 'Nhân 0.9 để làm gì?', con: '  static final double\n      {R} = 0.9;', opts: [
+    ['GIAM_10', 'Dễ hiểu nhầm: người đọc tưởng đây là 10 hoặc 10% tiền giảm, trong khi 0.9 là tỉ lệ còn phải trả.'],
+    ['KHONG_PHAY_CHIN', 'Chỉ đọc lại con số, không nói ý nghĩa.'],
+    ['TI_LE_SAU_GIAM', '']]}
+};
+var KEYS = ['f', 'd', 's', 't', 'N', 'R'];
+var name = {}, sel = null, tried = {};
+function good(k){ return ID[k].opts.filter(function(o){ return !o[1]; })[0][0]; }
+function render(){
+  var L = [];
+  T.forEach(function(l){
+    if (l === '@C') { ['N', 'R'].forEach(function(k){ if (name[k]) ID[k].con.split('\n').forEach(function(x){ L.push(x); }); }); if (name.N || name.R) L.push(''); return; }
+    L.push(l);
+  });
+  $('code').innerHTML = L.map(function(l, i){
+    var parts = l.split(/\{([fdstNR])\}/), h = '';
+    parts.forEach(function(p, j){
+      if (j % 2 === 0) h += hl(p);
+      else h += '<button class="idb' + (name[p] ? ' done' : '') + (sel === p ? ' sel' : '') + '" data-k="' + p + '">' + esc(name[p] || ID[p].old) + '</button>';
+    });
+    return '<div class="ln"><span class="no">' + (i + 1) + '</span><span>' + h + '</span></div>';
+  }).join('');
+  var n = KEYS.filter(function(k){ return name[k]; }).length;
+  $('cnt').textContent = 'Đã đổi ' + n + '/6 tên';
+  $('prog').innerHTML = KEYS.map(function(k){ return '<span class="' + (name[k] ? 'on' : '') + '"></span>'; }).join('');
+  if (!sel) {
+    $('pick').innerHTML = n === 6 ? '<div class="fb ok">Xong! Giờ đọc dòng <code>if</code> là hiểu: giá món vượt ngưỡng giảm giá thì chỉ trả theo tỉ lệ sau giảm. Không cần một dòng comment nào, và kết quả vẫn là <code>770000.0</code>.</div>' : '<span class="hint">Chọn một tên gạch đỏ trong code.</span>';
+    return;
+  }
+  var it = ID[sel];
+  $('pick').innerHTML = '<div><span class="who">' + esc(it.old) + '</span> · ' + it.hoi + '</div><div class="opts">' + it.opts.map(function(o, i){
+    var c = tried[sel + i] ? (o[1] ? ' no' : ' ok') : '';
+    return '<button class="opt' + c + '" data-i="' + i + '">' + esc(o[0]) + '</button>'; }).join('') + '</div><div class="fb" id="fb"></div>';
+}
+$('code').addEventListener('click', function(e){ var b = e.target.closest('.idb'); if (!b) return; sel = b.dataset.k; render(); });
+$('pick').addEventListener('click', function(e){
+  var b = e.target.closest('.opt'); if (!b) return;
+  var i = +b.dataset.i, o = ID[sel].opts[i]; tried[sel + i] = true;
+  if (!o[1]) { name[sel] = o[0]; var k = sel; sel = null; render();
+    var nx = KEYS.filter(function(x){ return !name[x]; })[0];
+    if (nx) $('pick').innerHTML = '<div class="fb ok">Tốt: <code>' + esc(ID[k].old) + '</code> → <code>' + esc(o[0]) + '</code>. Chọn tên gạch đỏ tiếp theo.</div>';
+  } else { render(); $('fb').className = 'fb no'; $('fb').textContent = o[1]; }
+});
+$('rs').addEventListener('click', function(){ name = {}; sel = null; tried = {}; render(); });
+$('allc').addEventListener('click', function(){ KEYS.forEach(function(k){ name[k] = good(k); }); sel = null; render(); });
+if (qs('xong')) KEYS.forEach(function(k){ name[k] = good(k); });
+if (qs('chon')) sel = qs('chon');
+render();
+</script>

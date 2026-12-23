@@ -1,0 +1,105 @@
+<!-- out: module-2-refactoring-va-code-smell/2-1-refactoring-la-gi/refactor-tung-buoc-nho | title: Refactor từng bước nhỏ, chạy kiểm tra sau mỗi bước | height: 620 -->
+<style>
+  .grid{grid-template-columns:1.1fr 1fr}
+  .loop{display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:12.5px}
+  .ph{border:1.5px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted);font-weight:600}
+  .ph.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .ph.ok{border-color:var(--true);background:var(--true-soft);color:var(--true)}
+  .ph.bad{border-color:var(--false);background:var(--false-soft);color:var(--false)}
+  .arr{color:var(--muted)}
+  table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 5px;text-align:left}
+  table.t th{font-size:11.5px;color:var(--muted)}
+  table.t td.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .hist{display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+  .hist div{display:flex;gap:6px;align-items:baseline}
+  .hist .badge{flex:none}
+  .hist .undo{text-decoration:line-through;color:var(--muted)}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>): mỗi vòng đổi một chỗ nhỏ rồi chạy lại kiểm tra. Chọn kịch bản có một bước sai để xem vì sao phải đi bước nhỏ.</p>
+<div id="ctrl"></div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title" id="ver">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Vòng refactor</p><div class="loop" id="loop"></div></div>
+    <div class="card"><p class="panel-title">Kiểm tra (mong đợi = kết quả code gốc)</p><div id="tests"></div></div>
+    <div class="card"><p class="panel-title">Các bước đã làm</p><div class="hist" id="hist"></div></div>
+  </div>
+</div>
+<script>
+$('ctrl').outerHTML = CTRL;
+document.querySelector('.controls').insertAdjacentHTML('beforeend', '<span id="vdbox"></span>');
+var vd = qs('vd') === 'sai' ? 'sai' : 'dung';
+// v: {fn, par, hang, sai}
+function code(v){
+  var f = v.fn ? 'tinhTienSauGiam' : 't', a = v.par ? 'donGia' : 'a', b = v.par ? 'soLuong' : 'b';
+  var so = v.sai ? '0.9' : '0.92', L = [], ch = {};
+  function add(s, mark){ if (mark) ch[L.length] = mark; L.push(s); }
+  add('public class Main {');
+  if (v.hang) { add('  static final double TI_LE_SAU_GIAM =', v.hang); add('      ' + so + ';', v.hang); add(''); }
+  add('  static double ' + f + '(', v.mk.fn);
+  add('      double ' + a + ', int ' + b + ') {', v.mk.par);
+  if (v.hang) { add('    return ' + a + ' * ' + b, v.mk.par); add('        * TI_LE_SAU_GIAM;', v.hang); }
+  else add('    return ' + a + ' * ' + b + ' * 0.92;', v.mk.par);
+  add('  }');
+  add('');
+  add('  public static void main(');
+  add('      String[] args) {');
+  add('    System.out.println(');
+  add('        ' + f + '(50000, 3));', v.mk.fn);
+  add('    System.out.println(');
+  add('        ' + f + '(20000, 5));', v.mk.fn);
+  add('  }');
+  add('}');
+  return {L: L, ch: ch};
+}
+// ket qua chay that (javac --release 21): 0.92 -> 138000.0, 92000.0; 0.9 -> 135000.0, 90000.0
+var MONG = ['138000.0', '92000.0'];
+function run(v){ return v.sai ? ['135000.0', '90000.0'] : ['138000.0', '92000.0']; }
+function sim(){
+  var S = [], v = {fn: false, par: false, hang: false, sai: false, mk: {}}, hist = [], tests = null, phase = 0;
+  function snap(title, body){ var c = code(v); S.push({title: title, body: body, c: c, tests: tests, phase: phase, hist: JSON.parse(JSON.stringify(hist))}); }
+  function check(){ var r = run(v); tests = r; var ok = r.every(function(x, i){ return x === MONG[i]; }); phase = ok ? 3 : 4; return ok; }
+  phase = 0;
+  snap('Code gốc', 'Trước khi đổi gì, chạy code gốc và ghi lại kết quả: <code>138000.0</code> và <code>92000.0</code>. Đây là lưới an toàn tối thiểu.');
+  tests = run(v); phase = 3;
+  snap('Chạy code gốc', 'Hai ca đều khớp kết quả đã ghi. Bắt đầu refactor.');
+  function step(name, set, body){
+    tests = null; v.mk = {}; set(); phase = 1;
+    snap(name, body);
+    phase = 2; snap('Chạy lại kiểm tra', 'Biên dịch và chạy lại cả hai ca sau bước vừa làm.');
+    var ok = check(); hist.push({t: name, ok: ok});
+    snap(ok ? 'PASS 2/2' : 'FAIL: hành vi đã đổi', ok ? 'Hành vi giữ nguyên. Bước này an toàn, làm bước tiếp.' : 'Kết quả lệch so với code gốc. Vì chỉ vừa đổi một chỗ, lỗi chắc chắn nằm ở bước này.');
+    return ok;
+  }
+  step('Đổi tên hàm t', function(){ v.fn = true; v.mk.fn = 'new'; }, 'Đổi tên <code>t</code> thành <code>tinhTienSauGiam</code> ở chỗ khai báo và mọi chỗ gọi. Chỉ đổi tên, không đổi phép tính.');
+  step('Đổi tên tham số', function(){ v.par = true; v.mk.par = 'new'; }, '<code>a</code> thành <code>donGia</code>, <code>b</code> thành <code>soLuong</code>.');
+  if (vd === 'sai') {
+    var ok = step('Đặt tên số 0.92 (và "tiện tay" đổi)', function(){ v.hang = 'edit'; v.sai = true; }, 'Tách <code>0.92</code> thành hằng số, và tiện tay sửa thành <code>0.9</code> "cho tròn". Đây là đổi nghiệp vụ, không phải refactor.');
+    tests = null; v.hang = false; v.sai = false; v.mk = {}; phase = 0;
+    hist[hist.length - 1].undo = true; hist.push({t: 'Quay lại bản của bước trước', ok: true, back: true});
+    snap('Quay lại ngay', 'Hoàn tác bước vừa làm, trở về bản đã PASS. Không mất công dò lỗi: chỉ có một bước để nghi ngờ.');
+  }
+  step('Đặt tên số ma thuật 0.92', function(){ v.hang = 'new'; }, 'Thêm hằng <code>TI_LE_SAU_GIAM = 0.92</code> và dùng nó trong phép tính. Giá trị giữ nguyên.');
+  tests = run(v); phase = 3;
+  snap('Xong', 'Sau ba vòng nhỏ đều PASS, code dễ đọc hơn mà kết quả in ra không đổi một ký tự. ' + (vd === 'sai' ? 'Bước sai bị bắt ngay ở vòng của nó.' : 'Chọn kịch bản "có một bước sai" để so sánh.'));
+  return S;
+}
+$('vdbox').innerHTML = seg('vd', [['dung', 'Kịch bản chuẩn'], ['sai', 'Có một bước sai']], vd);
+var PH = ['Code đang chạy đúng', 'Đổi một chỗ nhỏ', 'Chạy kiểm tra', 'PASS: làm tiếp', 'FAIL: quay lại'];
+var stp = Stepper({
+  build: function(){ return sim(); },
+  render: function(sn){
+    var cls = {}; Object.keys(sn.c.ch).forEach(function(k){ cls[k] = sn.c.ch[k]; });
+    $('code').innerHTML = codeHtml(sn.c.L, {cls: cls});
+    $('loop').innerHTML = [1, 2, 3, 4].map(function(i){ var c = sn.phase === i ? (i === 3 ? ' ok' : i === 4 ? ' bad' : ' on') : ''; return '<span class="ph' + c + '">' + PH[i] + '</span>'; }).join('<span class="arr">→</span>');
+    if (!sn.tests) $('tests').innerHTML = '<span class="hint">Chưa chạy.</span>';
+    else $('tests').innerHTML = '<table class="t"><tr><th>Lời gọi</th><th>Mong đợi</th><th>Thực tế</th><th></th></tr>' + ['(50000, 3)', '(20000, 5)'].map(function(a, i){ var ok = sn.tests[i] === MONG[i];
+      return '<tr><td class="m">' + a + '</td><td class="m">' + MONG[i] + '</td><td class="m">' + sn.tests[i] + '</td><td><span class="badge ' + (ok ? 'ok">PASS' : 'bad">FAIL') + '</span></td></tr>'; }).join('') + '</table>';
+    $('hist').innerHTML = sn.hist.length ? sn.hist.map(function(h, i){ return '<div><span class="badge ' + (h.back ? 'n">↺' : h.ok ? 'ok">PASS' : 'bad">FAIL') + '</span><span class="' + (h.undo ? 'undo' : '') + '">' + esc(h.t) + '</span></div>'; }).join('') : '<span class="hint">Chưa có bước nào.</span>';
+  }
+});
+onSeg('vd', function(v){ vd = v; stp.reset(); });
+stp.reset();
+</script>

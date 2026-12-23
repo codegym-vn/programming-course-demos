@@ -1,0 +1,81 @@
+<!-- out: module-2-refactoring-va-code-smell/2-2-luoi-an-toan/luoi-an-toan-bat-loi | title: Lưới an toàn bắt bản refactor làm sai hành vi | height: 640 -->
+<style>
+  .grid{grid-template-columns:1.05fr 1fr}
+  .code{max-height:400px}
+  table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 5px;text-align:left}
+  table.t th{font-size:11.5px;color:var(--muted)}
+  table.t td.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+  table.t tr.cur td{background:var(--cur)}
+</style>
+<p class="lead">Chọn một phiên bản <code>PhiGuiXe</code> (bản 1–4 là các bản "đã refactor"), rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để chạy 4 ca kiểm tra.</p>
+<div id="ctrl"></div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">PhiGuiXe.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Lưới an toàn trong main</p><div id="tests"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+$('ctrl').outerHTML = CTRL;
+document.querySelector('.controls').insertAdjacentHTML('beforeend', '<span id="vdbox"></span>');
+var HEAD = ['class PhiGuiXe {', '  static final long PHI_2_GIO_DAU =', '      5000;', '  static final long PHI_MOI_GIO_THEM =', '      3000;', '  static final long PHI_TOI_DA =', '      30000;', ''];
+function body(guard, cap, nguong){
+  var L = ['  static long tinhPhi(int soGio) {', '    if (soGio ' + guard + ' 0) {', '      return 0;', '    }'];
+  if (cap) L = L.concat(['    long phi = PHI_2_GIO_DAU', '        + phiGioThem(soGio);', '    return Math.min(phi, PHI_TOI_DA);']);
+  else L = L.concat(['    return PHI_2_GIO_DAU', '        + phiGioThem(soGio);']);
+  return L.concat(['  }', '', '  private static long phiGioThem(', '      int soGio) {', '    if (soGio <= ' + nguong + ') {', '      return 0;', '    }', '    return (soGio - ' + nguong + ')', '        * PHI_MOI_GIO_THEM;', '  }', '}']);
+}
+var V = {
+  goc: {name: 'Code gốc', L: HEAD.concat(['  static long tinhPhi(int soGio) {', '    if (soGio <= 0) {', '      return 0;', '    }', '    long phi = PHI_2_GIO_DAU;', '    if (soGio > 2) {', '      phi += (soGio - 2)', '          * PHI_MOI_GIO_THEM;', '    }', '    return Math.min(phi, PHI_TOI_DA);', '  }', '}']),
+    f: function(h){ if (h <= 0) return 0; var p = 5000; if (h > 2) p += (h - 2) * 3000; return Math.min(p, 30000); }},
+  b1: {name: 'Bản 1', L: HEAD.concat(body('<=', true, 2)), f: function(h){ if (h <= 0) return 0; return Math.min(5000 + (h <= 2 ? 0 : (h - 2) * 3000), 30000); }},
+  b2: {name: 'Bản 2', L: HEAD.concat(body('<=', false, 2)), f: function(h){ if (h <= 0) return 0; return 5000 + (h <= 2 ? 0 : (h - 2) * 3000); }},
+  b3: {name: 'Bản 3', L: HEAD.concat(body('<', true, 2)), f: function(h){ if (h < 0) return 0; return Math.min(5000 + (h <= 2 ? 0 : (h - 2) * 3000), 30000); }},
+  b4: {name: 'Bản 4', L: HEAD.concat(body('<=', true, 3)), f: function(h){ if (h <= 0) return 0; return Math.min(5000 + (h <= 3 ? 0 : (h - 3) * 3000), 30000); }}
+};
+// Giai thich khi FAIL (doi chieu voi ket qua chay that javac --release 21)
+var WHY = {
+  b2: 'Bản 2 làm mất <code>Math.min(phi, PHI_TOI_DA)</code> khi tách hàm: phí không còn bị chặn ở mức trần, 20 giờ thành <code>59000</code>. Chỉ ca biên "20 gio" bắt được lỗi này.',
+  b3: 'Bản 3 đổi <code>&lt;=</code> thành <code>&lt;</code> ở guard clause: 0 giờ không còn trả về 0 mà bị tính <code>5000</code>. Ca đặc biệt "0 gio" bắt được.',
+  b4: 'Bản 4 đổi ngưỡng từ 2 thành 3 giờ trong <code>phiGioThem</code>: 4 giờ chỉ còn <code>8000</code>. Ca chuẩn "4 gio" bắt được.'
+};
+var CASES = [['2 gio', 2, 5000], ['4 gio', 4, 11000], ['20 gio', 20, 30000], ['0 gio', 0, 0]];
+var vd = V[qs('vd')] ? qs('vd') : 'goc';
+function retLine(L, h){
+  var g = L.findIndex(function(l){ return /if \(soGio <=? 0\)/.test(l); });
+  var thr = /<=/.test(L[g]) ? h <= 0 : h < 0;
+  if (thr) return g + 1;
+  var r = L.findIndex(function(l){ return /return (Math\.min|PHI_2_GIO_DAU)/.test(l); });
+  return /PHI_2_GIO_DAU$/.test(L[r]) ? [r, r + 1] : r;
+}
+function sim(){
+  var v = V[vd], S = [], out = [], res = [], nNew = 0, cur = -1, pass = 0;
+  function snap(ln, title, body){ S.push({ln: ln, title: title, body: body, res: res.slice(), cur: cur, out: out.slice(), nNew: nNew}); nNew = 0; }
+  snap(null, v.name, vd === 'goc' ? 'Trước khi refactor, mọi ca phải PASS trên code gốc.' : 'Bản này đã được "refactor". Liệu nó còn giữ nguyên hành vi? Chạy lưới để biết.');
+  CASES.forEach(function(c, i){
+    var got = v.f(c[1]), ok = got === c[2]; cur = i; res.push(got); if (ok) pass++;
+    out.push(ok ? 'PASS ' + c[0] : 'FAIL ' + c[0] + ': mong doi ' + c[2] + ', thuc te ' + got); nNew = 1;
+    snap(retLine(v.L, c[1]), (ok ? 'PASS ' : 'FAIL ') + c[0], 'tinhPhi(' + c[1] + ') trả về <code>' + got + '</code>, mong đợi <code>' + c[2] + '</code>' + (ok ? '.' : ': hành vi đã đổi!'));
+  });
+  cur = -1; out.push('Ket qua: ' + pass + '/4 PASS'); nNew = 1;
+  snap(null, pass + '/4 PASS', pass === 4 ? (vd === 'goc' ? 'Lưới đã sẵn sàng. Giờ chọn bản 1–4 để thử từng bản refactor.' : 'Bản này giữ nguyên hành vi trên cả 4 ca: refactor an toàn.') : WHY[vd] + ' Đừng sửa giá trị mong đợi: quay lại bước vừa làm.');
+  return S;
+}
+$('vdbox').innerHTML = seg('vd', Object.keys(V).map(function(k){ return [k, V[k].name]; }), vd);
+var stp = Stepper({
+  build: function(){ return sim(); },
+  render: function(sn){
+    var bad = sn.cur >= 0 && sn.res[sn.cur] !== CASES[sn.cur][2];
+    $('code').innerHTML = codeHtml(V[vd].L, {cur: sn.ln, bad: bad}); scrollToCur($('code'));
+    $('tests').innerHTML = '<table class="t"><tr><th>Ca</th><th>Mong đợi</th><th>Thực tế</th><th></th></tr>' + CASES.map(function(c, i){
+      var has = i < sn.res.length, ok = has && sn.res[i] === c[2];
+      return '<tr' + (i === sn.cur ? ' class="cur"' : '') + '><td class="m">tinhPhi(' + c[1] + ')</td><td class="m">' + c[2] + '</td><td class="m">' + (has ? sn.res[i] : '') + '</td><td>' + (has ? '<span class="badge ' + (ok ? 'ok">PASS' : 'bad">FAIL') + '</span>' : '') + '</td></tr>'; }).join('') + '</table>';
+    $('con').innerHTML = conNew(sn.out, sn.nNew);
+  }
+});
+onSeg('vd', function(v){ vd = v; stp.reset(); });
+stp.reset();
+</script>

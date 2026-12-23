@@ -1,0 +1,133 @@
+<!-- out: module-2-refactoring-va-code-smell/2-5-smell-ve-dieu-kien/da-hinh-loai-khach | title: Đa hình chọn đúng tinhGiam lúc chạy | height: 640 -->
+<style>
+  .grid{grid-template-columns:1.1fr 1fr}
+  .code{max-height:398px}
+  .arr{display:grid;gap:6px;align-items:start}
+  .colm{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+  .kp{font:700 12px ui-monospace,Menlo,Consolas,monospace;color:var(--accent);height:16px}
+  .cell{width:100%;text-align:center;border:1.5px solid var(--node-line);border-radius:5px;font:600 11px ui-monospace,Menlo,Consolas,monospace;padding:2px 0;color:var(--muted)}
+  .down{color:var(--muted);font-size:12px;line-height:1}
+  .ob{width:100%;border:1.5px solid var(--node-line);border-radius:7px;background:var(--node);padding:3px 2px;text-align:center;font:700 11px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+  .ob small{display:block;font:500 10.5px system-ui,sans-serif;color:var(--muted)}
+  .colm.on .ob{border-color:var(--cur-bar);background:var(--cur)}
+  .colm.on .cell{border-color:var(--accent);color:var(--accent)}
+  .colm.nw .ob{border-color:var(--true)}
+  .cost{font-size:12.5px;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+  .cost b{font-family:ui-monospace,Menlo,Consolas,monospace}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để xem lời gọi <code>khach.tinhGiam(tong)</code> chạy đúng phiên bản của từng lớp. Bật "Thêm KhachNhanVien" để thêm một loại khách mới.</p>
+<div id="ctrl"></div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ: mảng cacKhach</p><div class="arr" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+    <div class="card"><p class="panel-title">Thêm loại khách mới phải sửa gì?</p><div class="cost" id="cost"></div></div>
+  </div>
+</div>
+<script>
+$('ctrl').outerHTML = CTRL;
+document.querySelector('.controls').insertAdjacentHTML('beforeend', '<label class="switch"><input type="checkbox" id="nv"> Thêm KhachNhanVien</label>');
+var A = [
+'interface LoaiKhach {',
+'  long tinhGiam(long tong);',
+'}',
+'',
+'class KhachThuong',
+'    implements LoaiKhach {',
+'  public long tinhGiam(long tong) {',
+'    return 0;',
+'  }',
+'}',
+'',
+'class KhachVip implements LoaiKhach {',
+'  public long tinhGiam(long tong) {',
+'    return tong / 10;',
+'  }',
+'}',
+'',
+'class KhachSinhVien',
+'    implements LoaiKhach {',
+'  public long tinhGiam(long tong) {',
+'    return tong / 20;',
+'  }',
+'}',
+''];
+var NV = ['class KhachNhanVien', '    implements LoaiKhach {', '  public long tinhGiam(long tong) {', '    return tong * 15 / 100;', '  }', '}', ''];
+var B = [
+'public class Main {',
+'  static long thanhToan(',
+'      LoaiKhach khach, long tong) {',
+'    return tong',
+'        - khach.tinhGiam(tong);',
+'  }',
+'',
+'  public static void main(',
+'      String[] args) {',
+'    LoaiKhach[] cacKhach = {',
+'        new KhachThuong(),',
+'        new KhachVip(),',
+'@',
+'    for (LoaiKhach k : cacKhach) {',
+'      System.out.println(',
+'          thanhToan(k, 300000));',
+'    }',
+'  }',
+'}'];
+var nv = qs('vd') === 'nv';
+// ket qua chay that javac --release 21 voi tong = 300000
+var KH = [
+  {c: 'KhachThuong', g: 0, f: 'return 0'},
+  {c: 'KhachVip', g: 30000, f: 'tong / 10'},
+  {c: 'KhachSinhVien', g: 15000, f: 'tong / 20'},
+  {c: 'KhachNhanVien', g: 45000, f: 'tong * 15 / 100'}
+];
+var P;
+function prog(){
+  var L = A.slice(), cls = {}, tags = {};
+  if (nv) NV.forEach(function(l){ cls[L.length] = 'new'; L.push(l); });
+  var off = L.length;
+  B.forEach(function(l){
+    if (l !== '@') { L.push(l); return; }
+    if (nv) { L.push('        new KhachSinhVien(),'); cls[L.length] = 'new'; L.push('        new KhachNhanVien()};'); }
+    else L.push('        new KhachSinhVien()};');
+  });
+  function f(t, from){ for (var i = from || 0; i < L.length; i++) if (L[i].indexOf(t) >= 0) return i; return -1; }
+  var ret = {};
+  KH.forEach(function(k){ var s = f('class ' + k.c); if (s >= 0) ret[k.c] = f(k.f, s); });
+  return {L: L, cls: cls, tags: tags, ret: ret, mk: f('LoaiKhach[] cacKhach'), loop: f('for (LoaiKhach k'), pr: f('thanhToan(k, 300000)'), tt: f('static long thanhToan'), call: f('- khach.tinhGiam'), end: L.length - 2};
+}
+function sim(){
+  P = prog(); var S = [], out = [], nNew = 0, n = nv ? 4 : 3, k = -1, made = 0;
+  function snap(ln, title, body){ S.push({ln: ln, title: title, body: body, k: k, made: made, out: out.slice(), nNew: nNew}); nNew = 0; }
+  made = n;
+  snap([P.mk, P.mk + n], 'Tạo mảng ' + n + ' khách', 'Mảng kiểu <code>LoaiKhach[]</code> chứa ' + n + ' đối tượng thuộc ' + n + ' lớp khác nhau. Biến kiểu interface trỏ được tới đối tượng của mọi lớp cài đặt nó.');
+  for (k = 0; k < n; k++) {
+    var o = KH[k];
+    snap(P.loop, 'k = cacKhach[' + k + ']', '<code>k</code> trỏ tới một đối tượng <code>' + o.c + '</code>. Kiểu khai báo vẫn là <code>LoaiKhach</code>.');
+    snap([P.tt, P.call], 'thanhToan(k, 300000)', '<code>thanhToan</code> không biết, và không cần biết, đây là loại khách nào. Không có <code>switch</code> nào ở đây.');
+    snap(P.ret[o.c], o.c + '.tinhGiam', 'Lúc chạy, Java nhìn vào đối tượng thật (<code>' + o.c + '</code>) và gọi đúng phiên bản của lớp đó: giảm <code>' + o.g + '</code>.');
+    out.push(String(300000 - o.g)); nNew = 1;
+    snap([P.pr - 1, P.pr], 'In ' + (300000 - o.g), '<code>300000 - ' + o.g + '</code> = <code>' + (300000 - o.g) + '</code>.');
+  }
+  k = -1;
+  snap(P.end, 'Xong', nv ? 'Loại khách mới chỉ cần <b>một lớp mới</b> (và một dòng tạo đối tượng). <code>thanhToan</code> không sửa một chữ nào.' : 'Bật "Thêm KhachNhanVien" rồi chạy lại: hàm <code>thanhToan</code> có phải sửa không?');
+  return S;
+}
+var stp = Stepper({
+  build: function(){ return sim(); },
+  render: function(sn){
+    $('code').innerHTML = codeHtml(P.L, {cur: sn.ln, cls: P.cls}); scrollToCur($('code'));
+    var n = sn.made;
+    $('mem').style.gridTemplateColumns = 'repeat(' + n + ',minmax(0,1fr))';
+    $('mem').innerHTML = KH.slice(0, n).map(function(o, i){
+      return '<div class="colm' + (i === sn.k ? ' on' : '') + (i === 3 ? ' nw' : '') + '"><span class="kp">' + (i === sn.k ? 'k' : '') + '</span><span class="cell">[' + i + ']</span><span class="down">↓</span><div class="ob"><small>Khach</small>' + o.c.replace('Khach', '') + '<small>giảm ' + o.g + '</small></div></div>'; }).join('');
+    $('con').innerHTML = conNew(sn.out, sn.nNew);
+    $('cost').innerHTML = '<span>Với <code>switch</code> lặp ở 3 hàm</span><b style="color:var(--false)">sửa 3 hàm</b><span>Với đa hình</span><b style="color:var(--true)">thêm 1 lớp, sửa 0 hàm</b>';
+  }
+});
+$('nv').checked = nv;
+$('nv').addEventListener('change', function(){ nv = this.checked; stp.reset(); });
+stp.reset();
+</script>

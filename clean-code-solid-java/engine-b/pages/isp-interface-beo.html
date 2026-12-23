@@ -1,0 +1,45 @@
+<!--build {"out": "module-4-solid-lsp-isp-dip/isp-interface-beo/index.html", "title": "ISP: interface béo và interface theo vai trò", "height": 640,
+ "codes": {"b": "isp1.java", "t": "isp2.java", "t3": "isp3.java"},
+ "css": ".mx{border-collapse:collapse;width:100%;font:12px ui-monospace,Menlo,Consolas,monospace}.mx th,.mx td{border:1px solid var(--line);padding:3px 6px;text-align:center}.mx th{font:600 11px system-ui,sans-serif;color:var(--muted)}.mx td:first-child{text-align:left;font-weight:700}.mx .y{color:var(--ok);font-weight:700}.mx .n{color:var(--bad);font-weight:700;background:var(--bad-soft)}.mx .z{color:var(--muted)}.mx .hi{outline:2px solid var(--cur-bar);outline-offset:-2px}"} -->
+function mx(head, rows){
+  return '<table class="mx"><tr><th></th>' + head.map(function(h){ return '<th>' + h + '</th>'; }).join('') + '</tr>' +
+    rows.map(function(r){ return '<tr><td>' + r[0] + '</td>' + r.slice(1).map(function(c){
+      var k = c.split(':'); return '<td class="' + k[0] + '">' + k[1] + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+}
+var BEO_H = ['phaCaPhe', 'tinhTien', 'giaoHang'];
+function beo(hiMay){
+  return mx(BEO_H, [['BaristaLan', 'y:có', 'y:có', 'n:ném lỗi'], ['MayBanTuDong', 'n' + (hiMay ? ' hi' : '') + ':ném lỗi', 'y:có', 'n:ném lỗi']]) +
+    '<p class="hint" style="margin:6px 0 0">Ô đỏ: bị interface ép phải có, đành ném <code>UnsupportedOperationException</code>.</p>';
+}
+var TACH = mx(['PhaChe', 'ThuNgan'], [['BaristaLan', 'y:hiện thực', 'y:hiện thực'], ['MayBanTuDong', 'z:không cần', 'y:hiện thực']]) +
+  '<p class="hint" style="margin:6px 0 0">Mỗi lớp chỉ ký những hợp đồng nó làm được. Máy không còn phương thức nào phải viết cho có.</p>';
+function meter(n, ok){
+  return '<div class="mt ' + (ok ? 'ok' : 'bad') + '"><small>Phương thức phải viết cho có (ném lỗi)</small><strong>' + n + '</strong></div>';
+}
+var OUT_TT = ['Lan thu 45000', 'May thu 45000'];
+window.PAGE = {
+  lead: 'Máy bán hàng tự động chỉ biết thu tiền. Chọn một thiết kế rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để xem lớp <code>MayBanTuDong</code> bị ép làm gì và lỗi lộ ra lúc nào.',
+  memTitle: 'Lớp nào phải viết phương thức nào',
+  codeH: 290,
+  tabs: [
+    {id: 'beo', label: 'Interface béo NhanVienQuan', code: 'b', steps: [
+      {t: 'Một interface cho mọi vị trí', b: '<code>NhanVienQuan</code> có ba phương thức. Mọi lớp hiện thực đều phải viết đủ ba, kể cả máy bán hàng.',
+        cur: ['interface NhanVienQuan {', '}'], mem: beo(), meter: meter(3)},
+      {t: 'Vòng lặp tính tiền', b: 'Cả hai đều thu tiền được, nên vòng lặp đầu chạy êm.',
+        cur: ['for (NhanVienQuan n : ca) {', 1], out: OUT_TT},
+      {t: 'Vòng lặp pha cà phê', b: 'Kiểu <code>NhanVienQuan</code> hứa ai cũng <code>phaCaPhe()</code> được. Bạn Lan pha xong một ly; tới máy bán hàng thì phương thức "viết cho có" ném <code>UnsupportedOperationException</code>. Trình biên dịch không cảnh báo gì: lỗi chỉ lộ ra <b>lúc chạy</b>.',
+        cur: [['throw new', 2], '"May khong pha che");'], bad: true, tags: {51: '← lời gọi'}, mem: beo(true),
+        out: OUT_TT.concat(['Lan: 1 ly bac xiu', 'Exception in thread "main" java.lang.UnsupportedOperationException: May khong pha che', '\tat MayBanTuDong.phaCaPhe(Main.java:25)', '\tat Main.main(Main.java:51)']),
+        cls: {3: 'err', 4: 'err', 5: 'err'}}
+    ]},
+    {id: 'tach', label: 'Tách theo vai trò', code: 't', steps: [
+      {t: 'Hai interface nhỏ', b: 'Tách thành <code>PhaChe</code> và <code>ThuNgan</code>. Bạn Lan làm hai vai nên hiện thực cả hai; máy chỉ hiện thực <code>ThuNgan</code>.',
+        cur: ['interface PhaChe {', ['}', 2]], mem: TACH, meter: meter(0, true)},
+      {t: 'Chạy', b: 'Quầy thu tiền là mảng <code>ThuNgan[]</code>, gồm cả Lan lẫn máy. Việc pha chế chỉ giao cho một <code>PhaChe</code>.',
+        cur: ['ThuNgan[] quay = {', 'pha.phaCaPhe());'], out: OUT_TT.concat(['Lan: 1 ly bac xiu'])},
+      {t: 'Thử giao việc pha chế cho máy', b: 'Viết <code>PhaChe pha = new MayBanTuDong();</code> thì chương trình không biên dịch được, vì máy không phải là <code>PhaChe</code>. Lỗi bị chặn ngay lúc biên dịch, thay vì nổ lúc chạy như ở tab interface béo.',
+        code: 't3', edit: ['PhaChe pha = new MayBanTuDong();'], cur: 'PhaChe pha = new MayBanTuDong();', bad: true,
+        out: ['Main.java:39: error: incompatible types: MayBanTuDong cannot be converted to PhaChe', '    PhaChe pha = new MayBanTuDong();', '                 ^', '1 error'], cls: {0: 'err', 3: 'err'}}
+    ]}
+  ]
+};

@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>OCP: thêm đơn vị giao hàng mới, trước và sau</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc;
+  --ok:#15803d; --ok-soft:#e3f4e8; --bad:#b42318; --bad-soft:#fbe9e7;
+  --warn:#b45309; --warn-soft:#fef3c7;
+  --code-bg:#f3f5f8; --cur:#fff1b8; --cur-bar:#e0a800;
+  --con-bg:#111827; --con-text:#e5e7eb; --con-err:#fca5a5; --con-new:#86efac; --con-chg:#fcd34d;
+  --kw:#7c3aed; --str:#047857; --num:#c2410c; --cmt:#6b7280;
+  --node:#ffffff; --node-line:#c9ced8; --arrow:#5d6676;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44;
+    --ok:#4ade80; --ok-soft:#13301f; --bad:#f87171; --bad-soft:#3a1717;
+    --warn:#fbbf24; --warn-soft:#3a2d0f;
+    --code-bg:#11151c; --cur:#3d3412; --cur-bar:#e0b400;
+    --con-bg:#05070b; --con-text:#e5e7eb;
+    --kw:#c4a1ff; --str:#6ee7b7; --num:#fdba74; --cmt:#8b93a1;
+    --node:#1d222c; --node-line:#3a4250; --arrow:#9aa3b2;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);
+  font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;
+  border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:5px 12px;border-radius:8px;
+  cursor:pointer;font:inherit;font-weight:600;font-size:13.5px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;
+  padding:6px 12px;margin-bottom:8px;min-height:66px;font-size:13.5px}
+.status>b{display:block;font-size:12.5px;color:var(--accent)}
+.status code,.mem code{font-size:12.5px}
+.grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:10px}
+.grid>*{min-width:0}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+@media (max-width:600px){.grid{grid-template-columns:1fr}}
+.panel-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px;display:flex;justify-content:space-between;gap:6px}
+.panel-title .pt-r{text-transform:none;letter-spacing:0;font-weight:600}
+.code{background:var(--code-bg);border-radius:8px;padding:4px 0;overflow:auto;position:relative;max-height:var(--code-h,330px);
+  font:11.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ln{display:flex;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent;width:max-content;min-width:100%}
+.ln .no{width:26px;flex:none;text-align:right;padding-right:8px;color:var(--muted);opacity:.6;user-select:none}
+.ln.add{background:var(--ok-soft);border-left-color:var(--ok)}
+.ln.edit{background:var(--warn-soft);border-left-color:var(--warn)}
+.ln.dim{opacity:.45}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar);opacity:1}
+.ln.curf{background:var(--bad-soft);border-left-color:var(--bad);opacity:1}
+.ln .tagln{margin-left:10px;font:600 10.5px system-ui,sans-serif;align-self:center;padding:0 6px;border-radius:5px}
+.ln.add .tagln{color:var(--ok)} .ln.edit .tagln{color:var(--warn)} .ln.curf .tagln{color:var(--bad)}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cmt);font-style:italic}
+.console{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:6px 10px;min-height:48px;white-space:pre-wrap;word-break:break-word;
+  font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.console .ph{color:#9aa3b2;font-family:system-ui,sans-serif;font-size:12.5px}
+.console .err{color:var(--con-err)} .console .new{color:var(--con-new)} .console .chg{color:var(--con-chg);font-weight:700}
+.console .old{color:#9aa3b2;text-decoration:line-through}
+kbd{font:11px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* bo nho, lop, dem */
+.mem{position:relative;font-size:12.5px}
+.mrow{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.obj{border:1.5px solid var(--node-line);background:var(--node);border-radius:8px;padding:3px 8px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-width:0}
+.obj .oh{font:700 11.5px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);display:block}
+.obj.hi{border-color:var(--cur-bar);background:var(--cur)}
+.obj.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.obj.bad{border-color:var(--bad);background:var(--bad-soft)}
+.obj.ok{border-color:var(--ok);background:var(--ok-soft)}
+.obj.new{border-color:var(--ok);border-style:dashed}
+.obj.dim{opacity:.45}
+.fld{display:flex;justify-content:space-between;gap:10px}
+.fld.hi{background:var(--cur);border-radius:4px}
+.fld b{font-weight:700}
+.cells{display:flex;gap:3px;flex-wrap:wrap;margin-top:2px}
+.cell{min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--node-line);border-radius:5px;background:var(--node);font:600 12.5px ui-monospace,Menlo,Consolas,monospace;padding:0 4px}
+.cell.hi{border-color:var(--cur-bar);background:var(--cur)}
+.cell.bad{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
+.cell.gone{opacity:.4;text-decoration:line-through}
+.cix{display:block;text-align:center;font:10px ui-monospace,Menlo,monospace;color:var(--muted)}
+.meter{display:flex;gap:8px;flex-wrap:wrap}
+.mt{flex:1 1 120px;background:var(--code-bg);border-radius:8px;padding:4px 10px;border:2px solid transparent}
+.mt small{display:block;color:var(--muted);font-size:11.5px}
+.mt strong{font:700 18px ui-monospace,Menlo,Consolas,monospace}
+.mt.bad{border-color:var(--bad)} .mt.bad strong{color:var(--bad)}
+.mt.ok{border-color:var(--ok)} .mt.ok strong{color:var(--ok)}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:700}
+.pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.n{background:var(--code-bg);color:var(--muted)}
+.hint{color:var(--muted);font-size:12px}
+.arrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.ar path{fill:none;stroke:var(--arrow);stroke-width:1.7}
+.ar polygon{fill:var(--arrow)}
+.ar.acc path{stroke:var(--accent)} .ar.acc polygon{fill:var(--accent)}
+.ar.hi path{stroke:var(--cur-bar);stroke-width:2.6}
+.ar.hi polygon{fill:var(--cur-bar)}
+.ar.dash path{stroke-dasharray:5 4}
+.list{margin:0;padding-left:18px}
+.list li{margin:1px 0}
+
+.cls{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1.5px solid var(--node-line);border-radius:8px;padding:3px 8px;margin-bottom:5px;font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--node)}.cls.bad{border-color:var(--bad);background:var(--bad-soft)}.cls.new{border-color:var(--ok);border-style:dashed;background:var(--ok-soft)}.cls.warn{border-color:var(--warn);background:var(--warn-soft)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+window.CODES = {"t1": ["import java.util.List;", "", "class BangGiaGiao {", "  long tinhPhi(String donVi, int kg) {", "    if (donVi.equals(\"NHANH\")) {", "      return 30000 + 5000L * kg;", "    } else if (donVi.equals(\"TIET_KIEM\")) {", "      return 15000 + 3000L * kg;", "    }", "    throw new IllegalArgumentException(", "        \"Chua ho tro: \" + donVi);", "  }", "", "  void inBangGia(", "      List<String> ds, int kg) {", "    for (String d : ds) {", "      System.out.println(d", "          + \": \" + tinhPhi(d, kg));", "    }", "  }", "}", "", "public class Main {", "  public static void main(", "      String[] args) {", "    List<String> ds = List.of(", "        \"NHANH\", \"TIET_KIEM\");", "    new BangGiaGiao()", "        .inBangGia(ds, 2);", "  }", "}"], "t2": ["import java.util.List;", "", "class BangGiaGiao {", "  long tinhPhi(String donVi, int kg) {", "    if (donVi.equals(\"NHANH\")) {", "      return 30000 + 5000L * kg;", "    } else if (donVi.equals(\"TIET_KIEM\")) {", "      return 15000 + 3000L * kg;", "    }", "    throw new IllegalArgumentException(", "        \"Chua ho tro: \" + donVi);", "  }", "", "  void inBangGia(", "      List<String> ds, int kg) {", "    for (String d : ds) {", "      System.out.println(d", "          + \": \" + tinhPhi(d, kg));", "    }", "  }", "}", "", "public class Main {", "  public static void main(", "      String[] args) {", "    List<String> ds = List.of(", "        \"NHANH\", \"TIET_KIEM\",", "        \"HOA_TOC\");", "    new BangGiaGiao()", "        .inBangGia(ds, 2);", "  }", "}"], "t3": ["import java.util.List;", "", "class BangGiaGiao {", "  long tinhPhi(String donVi, int kg) {", "    if (donVi.equals(\"NHANH\")) {", "      return 30000 + 5000L * kg;", "    } else if (donVi.equals(\"TIET_KIEM\")) {", "      return 15000 + 3000L * kg;", "    } else if (donVi.equals(\"HOA_TOC\")) {", "      return 50000 + 10000L * kg;", "    }", "    throw new IllegalArgumentException(", "        \"Chua ho tro: \" + donVi);", "  }", "", "  void inBangGia(", "      List<String> ds, int kg) {", "    for (String d : ds) {", "      System.out.println(d", "          + \": \" + tinhPhi(d, kg));", "    }", "  }", "}", "", "public class Main {", "  public static void main(", "      String[] args) {", "    List<String> ds = List.of(", "        \"NHANH\", \"TIET_KIEM\",", "        \"HOA_TOC\");", "    new BangGiaGiao()", "        .inBangGia(ds, 2);", "  }", "}"], "s1": ["import java.util.List;", "", "interface DonViGiao {", "  String ten();", "  long tinhPhi(int soKg);", "}", "", "class GiaoNhanh implements DonViGiao {", "  public String ten() {", "    return \"Giao nhanh\";", "  }", "  public long tinhPhi(int soKg) {", "    return 30000 + 5000L * soKg;", "  }", "}", "", "class GiaoTietKiem", "    implements DonViGiao {", "  public String ten() {", "    return \"Tiet kiem\";", "  }", "  public long tinhPhi(int soKg) {", "    return 15000 + 3000L * soKg;", "  }", "}", "", "class BangGiaGiao {", "  void inBangGia(", "      List<DonViGiao> ds, int soKg) {", "    for (DonViGiao d : ds) {", "      System.out.println(d.ten()", "          + \": \" + d.tinhPhi(soKg));", "    }", "  }", "}", "", "public class Main {", "  public static void main(", "      String[] args) {", "    List<DonViGiao> ds = List.of(", "        new GiaoNhanh(),", "        new GiaoTietKiem());", "    new BangGiaGiao()", "        .inBangGia(ds, 2);", "  }", "}"], "s2": ["import java.util.List;", "", "interface DonViGiao {", "  String ten();", "  long tinhPhi(int soKg);", "}", "", "class GiaoNhanh implements DonViGiao {", "  public String ten() {", "    return \"Giao nhanh\";", "  }", "  public long tinhPhi(int soKg) {", "    return 30000 + 5000L * soKg;", "  }", "}", "", "class GiaoTietKiem", "    implements DonViGiao {", "  public String ten() {", "    return \"Tiet kiem\";", "  }", "  public long tinhPhi(int soKg) {", "    return 15000 + 3000L * soKg;", "  }", "}", "", "class GiaoHoaToc implements DonViGiao {", "  public String ten() {", "    return \"Hoa toc\";", "  }", "  public long tinhPhi(int soKg) {", "    return 50000 + 10000L * soKg;", "  }", "}", "", "class BangGiaGiao {", "  void inBangGia(", "      List<DonViGiao> ds, int soKg) {", "    for (DonViGiao d : ds) {", "      System.out.println(d.ten()", "          + \": \" + d.tinhPhi(soKg));", "    }", "  }", "}", "", "public class Main {", "  public static void main(", "      String[] args) {", "    List<DonViGiao> ds = List.of(", "        new GiaoNhanh(),", "        new GiaoTietKiem(),", "        new GiaoHoaToc());", "    new BangGiaGiao()", "        .inBangGia(ds, 2);", "  }", "}"]};
+function lop(rows){
+  return rows.map(function(r){ return '<div class="cls ' + (r[2] || '') + '"><span>' + r[0] + '</span><span class="pill ' + (r[2] || 'n') + '">' + r[1] + '</span></div>'; }).join('');
+}
+function meter(sua, moi, sb){
+  return '<div class="mt ' + (sb ? 'bad' : (sua === '0' ? 'ok' : '')) + '"><small>Lớp cũ (đã kiểm tra) phải mở sửa</small><strong>' + sua + '</strong></div>' +
+    '<div class="mt"><small>Lớp mới thêm vào</small><strong>' + moi + '</strong></div>';
+}
+var T_OUT = ['NHANH: 40000', 'TIET_KIEM: 21000'];
+var S_OUT = ['Giao nhanh: 40000', 'Tiet kiem: 21000'];
+window.PAGE = {
+  lead: 'CodeGym Mart ký thêm đơn vị <b>Hoả tốc</b> (50000 + 10000 đồng/kg). Chọn một thiết kế rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để đếm xem phải mở sửa bao nhiêu lớp cũ.',
+  memTitle: 'Các lớp sau thay đổi',
+  codeH: 300,
+  tabs: [
+    {id: 'truoc', label: 'Trước: chuỗi if-else', code: 't1', steps: [
+      {t: 'Chạy bản gốc', b: '<code>BangGiaGiao.tinhPhi</code> chọn công thức bằng chuỗi <code>if-else</code> theo tên đơn vị. Với 2 kg: giao nhanh 40000, tiết kiệm 21000.',
+        cur: ['if (donVi.equals("NHANH")) {', 'Chua ho tro'], out: T_OUT,
+        mem: lop([['BangGiaGiao', 'đã kiểm tra'], ['Main', 'nơi lắp ráp']]), meter: meter('0', '0')},
+      {t: 'Chỉ thêm tên vào danh sách', b: 'Thử thêm <code>"HOA_TOC"</code> vào danh sách trong <code>main</code>. Biên dịch vẫn qua, nhưng lúc chạy <code>tinhPhi</code> không có nhánh nào khớp và ném ngoại lệ.',
+        code: 't2', add: ['"HOA_TOC");'], cur: 'throw new IllegalArgumentException(', bad: true,
+        out: T_OUT.concat(['Exception in thread "main" java.lang.IllegalArgumentException: Chua ho tro: HOA_TOC', '\tat BangGiaGiao.tinhPhi(Main.java:10)', '\tat BangGiaGiao.inBangGia(Main.java:18)', '\tat Main.main(Main.java:30)']),
+        cls: {2: 'err', 3: 'err', 4: 'err', 5: 'err'},
+        mem: lop([['BangGiaGiao', 'lỗi lúc chạy', 'bad'], ['Main', 'đã sửa', 'warn']]), meter: meter('0, nhưng chạy lỗi', '0', true)},
+      {t: 'Mở BangGiaGiao ra sửa', b: 'Muốn chạy được, phải mở lớp cũ <code>BangGiaGiao</code> và chen thêm một nhánh. Sửa xong lại phải kiểm tra cả các nhánh cũ, vì chúng nằm chung một hàm vừa bị đụng vào.',
+        code: 't3', add: [['else if (donVi.equals("HOA_TOC"))', 'return 50000 + 10000L * kg;'], '"HOA_TOC");'], cur: null,
+        mem: lop([['BangGiaGiao', 'phải sửa', 'bad'], ['Main', 'đã sửa', 'warn']]), meter: meter('1', '0', true)},
+      {t: 'Chạy lại', b: 'Có dòng <code>HOA_TOC: 70000</code>. Mỗi lần ký thêm một đơn vị, câu chuyện lặp lại: hàm <code>tinhPhi</code> dài thêm, và lớp đã kiểm tra lại bị mở ra sửa.',
+        add: [['else if (donVi.equals("HOA_TOC"))', 'return 50000 + 10000L * kg;'], '"HOA_TOC");'], cur: ['for (String d : ds) {', '+ ": " + tinhPhi(d, kg));'],
+        out: T_OUT.concat(['HOA_TOC: 70000']), cls: {2: 'new'}}
+    ]},
+    {id: 'sau', label: 'Sau: interface DonViGiao', code: 's1', steps: [
+      {t: 'Chạy bản gốc', b: '<code>BangGiaGiao</code> chỉ biết interface <code>DonViGiao</code>. Mỗi đơn vị là một lớp tự biết tên và cách tính phí của mình.',
+        cur: ['class BangGiaGiao {', ['}', 3]], out: S_OUT,
+        mem: lop([['DonViGiao', 'interface'], ['GiaoNhanh', 'đã kiểm tra'], ['GiaoTietKiem', 'đã kiểm tra'], ['BangGiaGiao', 'đã kiểm tra'], ['Main', 'nơi lắp ráp']]), meter: meter('0', '0')},
+      {t: 'Thêm lớp GiaoHoaToc', b: 'Đơn vị mới là một lớp <b>mới</b> hiện thực <code>DonViGiao</code>. Nơi lắp ráp trong <code>main</code> thêm một dòng <code>new GiaoHoaToc()</code>. Không lớp cũ nào bị mở ra.',
+        code: 's2', add: [['class GiaoHoaToc', ['}', 3]], 'new GiaoHoaToc());'], cur: null,
+        mem: lop([['DonViGiao', 'không đổi', 'ok'], ['GiaoNhanh', 'không đổi', 'ok'], ['GiaoTietKiem', 'không đổi', 'ok'], ['GiaoHoaToc', 'mới', 'new'], ['BangGiaGiao', 'không đổi', 'ok'], ['Main', 'thêm 1 dòng', 'warn']]),
+        meter: meter('0', '1')},
+      {t: 'Chạy lại', b: 'Vòng lặp trong <code>BangGiaGiao</code> gọi <code>d.tinhPhi(soKg)</code> và tự chạy đúng phương thức của <code>GiaoHoaToc</code>: có dòng <code>Hoa toc: 70000</code>, mà <code>BangGiaGiao</code> không đổi một ký tự.',
+        add: [['class GiaoHoaToc', ['}', 3]], 'new GiaoHoaToc());'], cur: ['for (DonViGiao d : ds) {', '+ ": " + d.tinhPhi(soKg));'],
+        out: S_OUT.concat(['Hoa toc: 70000']), cls: {2: 'new'}}
+    ]}
+  ]
+};
+</script>
+<script>
+// Engine B (khoá Clean Code, Refactoring và SOLID trong Java): trình chiếu từng bước
+// PAGE = {lead, codeH, memTitle, tabs:[{id, label, file, code, steps:[...]}]}
+// step = {t, b, code?, file?, cur?, bad?, add?:[mk], edit?:[mk], dim?:[mk,mk] (khoảng), out?:[...], cls?:{i:'err'|'new'|'chg'|'old'},
+//         mem?: html | function(){}, meter?: html, arrows?: [...], tags?: {mk: 'nhãn'}}
+// mk (mốc dòng) = số dòng (1-based) | 'chuỗi có trong dòng' | ['chuỗi', thứ tự từ 1]
+// khoảng [mốc đầu, mốc cuối]: mốc cuối tìm từ dòng của mốc đầu trở xuống
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function hl(src){
+    var re = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\/\/.*$)|\b(import|interface|implements|public|private|protected|final|class|extends|static|void|int|long|double|char|boolean|String|if|else|return|for|while|new|true|false|null|this|super|throw)\b|(\b\d+L?(?:\.\d+)?\b)/g, out = '', last = 0, m;
+    while ((m = re.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      if (m[1]) out += '<span class="str">' + esc(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="cm">' + esc(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="kw">' + m[3] + '</span>';
+      else out += '<span class="num">' + m[4] + '</span>';
+      last = re.lastIndex;
+    }
+    return out + esc(src.slice(last));
+  }
+  function qs(name){ var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
+  // tim chi so dong (0-based) cua moc
+  function find(lines, mk, from){
+    if (mk === undefined || mk === null) return -1;
+    if (typeof mk === 'number') return mk - 1;
+    var s = mk, n = 1;
+    if (Array.isArray(mk)) { s = mk[0]; n = mk[1]; }
+    for (var i = from || 0; i < lines.length; i++) if (lines[i].indexOf(s) >= 0 && --n === 0) return i;
+    if (window.console) console.warn('Khong tim thay moc: ' + JSON.stringify(mk));
+    return -1;
+  }
+  function range(lines, mk){
+    if (Array.isArray(mk) && mk.length === 2 && (typeof mk[1] !== 'number' || typeof mk[0] === 'number')) {
+      var a = find(lines, mk[0]);
+      return [a, typeof mk[1] === 'number' ? mk[1] - 1 : find(lines, mk[1], Math.max(a, 0))];
+    }
+    var i = find(lines, mk); return [i, i];
+  }
+  function codeHtml(lines, st){
+    var cls = {}, tags = {};
+    (st.add || []).forEach(function(mk){ var r = range(lines, mk); for (var i = r[0]; i <= r[1] && i >= 0; i++) { cls[i] = 'add'; } tags[r[0]] = tags[r[0]] || 'mới thêm'; });
+    (st.edit || []).forEach(function(mk){ var r = range(lines, mk); for (var i = r[0]; i <= r[1] && i >= 0; i++) { cls[i] = 'edit'; } tags[r[0]] = tags[r[0]] || 'đã sửa'; });
+    if (st.dim) { var d = range(lines, st.dim); for (var k = d[0]; k <= d[1] && k >= 0; k++) cls[k] = (cls[k] ? cls[k] + ' ' : '') + 'dim'; }
+    var cur = st.cur !== undefined && st.cur !== null ? range(lines, st.cur) : [-1, -1];
+    Object.keys(st.tags || {}).forEach(function(mk){ var i = find(lines, isNaN(+mk) ? mk : +mk); if (i >= 0) tags[i] = st.tags[mk]; });
+    return lines.map(function(l, i){
+      var c = 'ln' + (cls[i] ? ' ' + cls[i] : '') + (i >= cur[0] && i <= cur[1] ? (st.bad ? ' curf' : ' cur') : '');
+      return '<div class="' + c + '"><span class="no">' + (i + 1) + '</span><span>' + hl(l) + '</span>' +
+        (tags[i] ? '<span class="tagln">' + esc(tags[i]) + '</span>' : '') + '</div>';
+    }).join('');
+  }
+  function scrollToCur(box){
+    var el = box.querySelector('.ln.cur,.ln.curf') || box.querySelector('.ln.add,.ln.edit'); if (!el) { box.scrollTop = 0; return; }
+    if (box.scrollHeight <= box.clientHeight + 2) return;
+    box.scrollTop = Math.max(0, el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2);
+  }
+  function conHtml(out, cls){
+    if (!out || !out.length) return '<span class="ph">Chưa có kết quả.</span>';
+    cls = cls || {};
+    return out.map(function(l, i){ return cls[i] ? '<span class="' + cls[i] + '">' + esc(l) + '</span>' : esc(l); }).join('\n');
+  }
+  function arrows(host, list){
+    var old = host.querySelector(':scope > svg.arrows'); if (old) old.remove();
+    if (!list || !list.length) return;
+    var H = host.getBoundingClientRect(), parts = '';
+    list.forEach(function(a){
+      var f = document.getElementById(a.from), t = document.getElementById(a.to); if (!f || !t) return;
+      var fr = f.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      var out = a.out || 'r', side = a.side || 'l';
+      var fx = (out === 'r' ? fr.right - 4 : out === 'l' ? fr.left + 4 : fr.left + fr.width / 2) - H.left;
+      var fy = (out === 'b' ? fr.bottom - 3 : out === 't' ? fr.top + 3 : fr.top + fr.height / 2) - H.top;
+      var L = tr.left - H.left, R = tr.right - H.left, T = tr.top - H.top, B = tr.bottom - H.top, x, y, ux = 0, uy = 0;
+      if (side === 'l') { x = L; y = (T + B) / 2; ux = 1; }
+      else if (side === 'r') { x = R; y = (T + B) / 2; ux = -1; }
+      else if (side === 't') { x = Math.min(Math.max(fx, L + 10), R - 10); y = T; uy = 1; }
+      else { x = Math.min(Math.max(fx, L + 10), R - 10); y = B; uy = -1; }
+      var d = Math.max(14, Math.min(40, (Math.abs(x - fx) + Math.abs(y - fy)) * .4));
+      var ox = out === 'r' ? d : out === 'l' ? -d : 0, oy = out === 'b' ? d : out === 't' ? -d : 0;
+      var ex = x - ux * 6, ey = y - uy * 6;
+      var path = 'M' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ' C' + (fx + ox).toFixed(1) + ' ' + (fy + oy).toFixed(1) + ' ' + (ex - ux * d).toFixed(1) + ' ' + (ey - uy * d).toFixed(1) + ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1);
+      var px = -uy * 4.5, py = ux * 4.5;
+      var head = x.toFixed(1) + ',' + y.toFixed(1) + ' ' + (ex + px).toFixed(1) + ',' + (ey + py).toFixed(1) + ' ' + (ex - px).toFixed(1) + ',' + (ey - py).toFixed(1);
+      parts += '<g class="ar ' + (a.cls || '') + '"><path d="' + path + '"/><polygon points="' + head + '"/></g>';
+    });
+    host.insertAdjacentHTML('beforeend', '<svg class="arrows" aria-hidden="true">' + parts + '</svg>');
+  }
+
+  var P = window.PAGE, C = window.CODES;
+  var hasMem = P.tabs.some(function(t){ return t.steps.some(function(s){ return s.mem; }); });
+  var hasMeter = P.tabs.some(function(t){ return t.steps.some(function(s){ return s.meter; }); });
+  var app = $('app');
+  app.innerHTML =
+    '<p class="lead">' + P.lead + '</p>' +
+    '<div class="controls">' + (P.tabs.length > 1 ? '<div class="tabs" role="tablist" id="tabs">' + P.tabs.map(function(t, i){
+      return '<button class="tab" role="tab" data-i="' + i + '">' + esc(t.label) + '</button>'; }).join('') + '</div>' : '') +
+    '<div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div></div>' +
+    '<div class="status" id="status" aria-live="polite"></div>' +
+    (hasMeter ? '<div class="meter" id="meter" style="margin-bottom:8px"></div>' : '') +
+    '<div class="grid"><div class="card"><p class="panel-title"><span id="file">Main.java</span><span class="pt-r" id="fileR"></span></p><div class="code" id="code"></div></div>' +
+    '<div class="col">' + (hasMem ? '<div class="card"><p class="panel-title" id="memT">' + esc(P.memTitle || 'Bộ nhớ') + '</p><div class="mem" id="mem"></div></div>' : '') +
+    '<div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div></div></div>';
+  if (P.codeH) document.documentElement.style.setProperty('--code-h', P.codeH + 'px');
+
+  var tab = 0, step = 0, timer = null;
+  var tq = qs('tab'); P.tabs.forEach(function(t, i){ if (t.id === tq) tab = i; });
+  function steps(){ return P.tabs[tab].steps; }
+  // ke thua thuoc tinh tu buoc truoc: code, file, out, cls, mem, meter
+  function resolved(i){
+    var T = P.tabs[tab], s = {code: T.code, file: T.file, out: [], cls: {}};
+    for (var k = 0; k <= i; k++) {
+      var x = T.steps[k];
+      ['code', 'file', 'out', 'cls', 'mem', 'meter', 'memT', 'arrows'].forEach(function(f){ if (x[f] !== undefined) s[f] = x[f]; });
+      if (k === i) ['t', 'b', 'cur', 'bad', 'add', 'edit', 'dim', 'tags', 'fileR'].forEach(function(f){ s[f] = x[f]; });
+    }
+    if (T.steps[i].cls === undefined && T.steps[i].out !== undefined) s.cls = {};
+    return s;
+  }
+  function draw(){
+    var n = steps().length, s = resolved(step), run = timer !== null;
+    $('status').innerHTML = '<b>Bước ' + (step + 1) + '/' + n + ' · ' + esc(s.t) + '</b><span>' + s.b + '</span>';
+    var lines = C[s.code];
+    $('file').textContent = s.file || 'Main.java';
+    $('fileR').innerHTML = s.fileR || '';
+    $('code').innerHTML = codeHtml(lines, s); scrollToCur($('code'));
+    $('con').innerHTML = conHtml(s.out, s.cls);
+    if (hasMem) {
+      if (s.memT) $('memT').textContent = s.memT; else $('memT').textContent = P.memTitle || 'Bộ nhớ';
+      var m = typeof s.mem === 'function' ? s.mem() : s.mem;
+      $('mem').innerHTML = m || '<span class="hint">Chưa có đối tượng nào.</span>';
+      arrows($('mem'), s.arrows);
+    }
+    if (hasMeter) $('meter').innerHTML = s.meter || '';
+    $('next').disabled = step >= n - 1 || run;
+    $('prev').disabled = step <= 0 || run;
+    $('all').disabled = run || step >= n - 1;
+    document.querySelectorAll('.tab').forEach(function(b, i){ b.setAttribute('aria-selected', i === tab ? 'true' : 'false'); });
+  }
+  function stop(){ if (timer) { clearInterval(timer); timer = null; } }
+  function next(){ if (step < steps().length - 1) { step++; draw(); } }
+  function prev(){ if (step > 0) { step--; draw(); } }
+  $('next').addEventListener('click', next);
+  $('prev').addEventListener('click', prev);
+  $('reset').addEventListener('click', function(){ stop(); step = 0; draw(); });
+  $('all').addEventListener('click', function(){
+    if (timer) return;
+    timer = setInterval(function(){ if (step < steps().length - 1) step++; if (step >= steps().length - 1) stop(); draw(); }, 700);
+    draw();
+  });
+  document.querySelectorAll('.tab').forEach(function(b){
+    b.addEventListener('click', function(){ stop(); tab = +b.dataset.i; step = 0; draw(); });
+  });
+  document.addEventListener('keydown', function(e){
+    var t = e.target && e.target.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || timer) return;
+    if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+  });
+  window.addEventListener('resize', function(){ if (hasMem) arrows($('mem'), resolved(step).arrows); });
+  var jump = parseInt(qs('buoc'), 10);
+  if (jump > 0) step = Math.min(jump, steps().length) - 1;
+  draw();
+})();
+
+</script>
+</body>
+</html>
