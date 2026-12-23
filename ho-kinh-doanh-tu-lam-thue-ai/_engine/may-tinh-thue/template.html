@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Engine may-tinh-thue (Agent B, khoá ho-kinh-doanh-tu-lam-thue-ai): mode "calc" tính thử GTGT, TNCN theo tỷ lệ; mode "compare" so tỷ lệ với thu nhập -->
+<style>/*CSS*/
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{background:var(--soft);text-align:left;padding:5px 6px;font-weight:700;font-size:12.5px}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td input{width:100%;text-align:right;font-variant-numeric:tabular-nums}
+.sum td{font-weight:700;border-top:2px solid var(--ink)}
+.big{font-size:20px;font-weight:800;color:var(--g)}
+.ex{font-size:12.5px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.kpi .k{font-size:12px;color:var(--muted);font-weight:700}
+.bars{margin-top:10px}.bar{display:flex;align-items:center;gap:8px;margin:6px 0}
+.bar .l{width:150px;font-size:13px}.bar .t{flex:1;background:var(--soft);border-radius:6px;height:26px;position:relative}
+.bar .f{height:100%;border-radius:6px;background:var(--g)}.bar .f.y{background:var(--y)}
+.bar .v{position:absolute;right:6px;top:4px;font-size:13px;font-weight:700}
+input[type=range]{width:100%;padding:0}
+@media (max-width:560px){.grid{grid-template-columns:1fr}.bar .l{width:96px}.hide-s{display:none}.ct tr{display:grid;grid-template-columns:1.3fr 1fr 1fr;border-bottom:1px solid var(--line)}.ct tr:first-child{display:none}.ct td{border:0;padding:3px 4px}.ct td:first-child{grid-column:1/-1;font-weight:600;padding-top:6px}.ct td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);text-align:right}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<div id="app"></div>
+<p class="warn" id="ft"></p>
+<script>
+var D=/*DATA*/,cur=0;
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+document.getElementById('ft').innerHTML=D.foot;
+function f(x){x=Math.round(x);var s=Math.abs(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (x<0?'−':'')+s}
+function p(x){return (x*100).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%'}
+function num(v){return +String(v).replace(/[^\d]/g,'')||0}
+var NG=D.nguong,N=D.nhom;
+function tabs(){var t=document.getElementById('tabs');t.innerHTML='';D.cases.forEach(function(c,k){var b=document.createElement('button');b.textContent=c.tab;b.className=k==cur?'on':'';b.onclick=function(){cur=k;render()};t.appendChild(b)})}
+function calc(c){var tong=0;N.forEach(function(n){tong+=c.dt[n.m]||0});var rows=[],con=NG;
+ var order=N.slice().sort(function(a,b){return b.t-a.t});var tru={};order.forEach(function(n){var d=c.dt[n.m]||0,t=Math.min(con,d);con-=t;tru[n.m]=t});
+ var g=0,t=0;N.forEach(function(n){var d=c.dt[n.m]||0;var gg=tong>NG?Math.round(d*n.g):0,tt=tong>NG?Math.round((d-tru[n.m])*n.t):0;g+=gg;t+=tt;rows.push({n:n,d:d,tru:tru[n.m],g:gg,t:tt})});
+ return {tong:tong,rows:rows,g:g,t:t,chiu:tong>NG}}
+function renderCalc(){var c=D.cases[cur],r=calc(c),h='';
+ h+='<div class="card"><table class="ct"><tr><th>Nhóm ngành</th><th class="n">Doanh thu năm</th><th class="n hide-s">Tỷ lệ GTGT / TNCN</th><th class="n">GTGT</th><th class="n">TNCN</th></tr>';
+ r.rows.forEach(function(x){h+='<tr><td>'+x.n.ten+'</td><td class="n" data-l="Doanh thu"><input data-m="'+x.n.m+'" value="'+f(x.d)+'" inputmode="numeric" aria-label="Doanh thu '+x.n.ten+'"></td><td class="n hide-s">'+p(x.n.g)+' / '+p(x.n.t)+'</td><td class="n" data-l="GTGT">'+f(x.g)+'</td><td class="n" data-l="TNCN">'+f(x.t)+'</td></tr>'});
+ h+='<tr class="sum"><td>Cộng</td><td class="n" data-l="Doanh thu">'+f(r.tong)+'</td><td class="hide-s"></td><td class="n" data-l="GTGT">'+f(r.g)+'</td><td class="n" data-l="TNCN">'+f(r.t)+'</td></tr></table>';
+ h+='<div style="margin-top:6px;font-size:13.5px">Sàn đã khấu trừ (theo báo cáo sàn): GTGT <input id="sg" style="width:120px;text-align:right" value="'+f(c.sg||0)+'" inputmode="numeric"> TNCN <input id="st2" style="width:120px;text-align:right" value="'+f(c.st||0)+'" inputmode="numeric"></div></div>';
+ var sg=c.sg||0,st=c.st||0,con=r.g+r.t-sg-st;
+ h+='<div class="grid"><div class="kpi"><div class="k">Tổng thuế cả năm</div><div class="big">'+f(r.g+r.t)+' đ</div></div><div class="kpi"><div class="k">Còn phải tự nộp</div><div class="big">'+f(con)+' đ</div></div></div>';
+ var ex=[];
+ if(!r.chiu){ex.push('Doanh thu '+f(r.tong)+' đ, từ 1 tỷ trở xuống: không nộp thuế GTGT, TNCN. Vẫn thông báo doanh thu năm.');if(sg+st>0)ex.push('Sàn, ứng dụng đã khấu trừ '+f(sg+st)+' đ: khai trên thông báo doanh thu để được bù trừ hoặc hoàn.')}
+ else{r.rows.forEach(function(x){if(x.d>0){ex.push('<b>'+x.n.ten+'</b>: GTGT = '+f(x.d)+' × '+p(x.n.g)+' = '+f(x.g)+' đ.');ex.push('TNCN = ('+f(x.d)+' − '+f(x.tru)+' được trừ) × '+p(x.n.t)+' = '+f(x.t)+' đ.')}});
+  if(sg+st>0)ex.push('Trừ phần sàn đã khấu trừ: '+f(r.g+r.t)+' − '+f(sg)+' − '+f(st)+' = '+f(con)+' đ.')}
+ h+='<div class="note" style="margin-top:8px"><b>Dòng giải thích</b><br>'+ex.join('<br>')+'</div>';
+ document.getElementById('app').innerHTML=h;
+ [].forEach.call(document.querySelectorAll('input[data-m]'),function(i){i.onchange=function(){c.dt[i.dataset.m]=num(i.value);render()}});
+ document.getElementById('sg').onchange=function(){c.sg=num(this.value);render()};document.getElementById('st2').onchange=function(){c.st=num(this.value);render()}}
+function renderCmp(){var c=D.cases[cur],h='';
+ h+='<div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:14px">Doanh thu năm <input id="dt" style="width:150px;text-align:right" value="'+f(c.dt)+'" inputmode="numeric"> Nhóm <select id="rt">'+D.rates.map(function(x){return '<option value="'+x.v+'"'+(x.v==c.rate?' selected':'')+'>'+x.ten+'</option>'}).join('')+'</select></div>';
+ h+='<div style="margin-top:10px;font-size:14px" id="laiT"></div><input id="lai" type="range" min="0" max="0.2" step="0.005" value="'+c.lai+'" aria-label="Lãi trên doanh thu"><div id="out"></div></div><div id="kl"></div>';
+ document.getElementById('app').innerHTML=h;
+ document.getElementById('lai').oninput=function(){c.lai=+this.value;upd()};
+ document.getElementById('dt').onchange=function(){c.dt=num(this.value);this.value=f(c.dt);upd()};document.getElementById('rt').onchange=function(){c.rate=+this.value;upd()};upd()}
+function upd(){var c=D.cases[cur];var ts=c.dt<=3e9?0.15:(c.dt<=5e10?0.17:0.20);
+ var tl=Math.round(Math.max(0,c.dt-NG)*c.rate),tn=Math.round(c.dt*c.lai*ts),hoa=c.dt>0?Math.max(0,c.dt-NG)*c.rate/(ts*c.dt):0;
+ document.getElementById('laiT').innerHTML='Lãi (thu nhập) trên doanh thu: <b>'+p(c.lai)+'</b> = '+f(c.dt*c.lai)+' đ';
+ var mx=Math.max(tl,tn,1),h='';
+ h+='<div class="bars"><div class="bar"><span class="l">Cách 1: theo tỷ lệ</span><span class="t"><span class="f" style="width:'+(tl/mx*100)+'%;display:block"></span><span class="v">'+f(tl)+' đ</span></span></div>';
+ h+='<div class="bar"><span class="l">Cách 2: theo thu nhập ('+Math.round(ts*100)+'%)</span><span class="t"><span class="f y" style="width:'+(tn/mx*100)+'%;display:block"></span><span class="v">'+f(tn)+' đ</span></span></div></div>';
+ document.getElementById('out').innerHTML=h;
+ var kl=c.dt<=NG?'Doanh thu từ 1 tỷ trở xuống: không nộp TNCN, không cần chọn.':(c.dt>3e9?'Doanh thu trên 3 tỷ: năm 2026 bắt buộc theo thu nhập (từ kỳ tính thuế 2027 mốc này lên 10 tỷ: kiểm lại quy định năm 2027).':(tl<tn?'Ở mức lãi này, cách 1 nộp ít hơn '+f(tn-tl)+' đ.':(tl>tn?'Ở mức lãi này, cách 2 nộp ít hơn '+f(tl-tn)+' đ, nhưng phải có đủ chứng từ chi phí, sổ S2b đến S2e-HKD và quyết toán năm.':'Hai cách bằng nhau.')));
+ document.getElementById('kl').innerHTML='<div class="note" style="margin-top:8px">'+(c.dt>NG&&c.dt<=3e9?'<b>Điểm hoà:</b> lãi dưới <b>'+p(hoa)+'</b> doanh thu thì cách 2 nộp ít hơn.<br>':'')+kl+'<br><span class="ex">Cách 1 = ('+f(c.dt)+' − 1 tỷ) × '+p(c.rate)+'. Cách 2 = '+f(c.dt*c.lai)+' × '+Math.round(ts*100)+'%. Thuế GTGT không đổi theo cách chọn.</span></div>'}
+function render(){tabs();if(D.mode=='compare')renderCmp();else renderCalc()}
+var q=/[?&]vd=(\d)/.exec(location.search);if(q)cur=Math.max(0,Math.min(D.cases.length-1,+q[1]-1));
+render();
+</script></body></html>
