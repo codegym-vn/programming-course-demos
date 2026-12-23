@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="640"><title>Dựng trợ lý Người soát: ghép bản hướng dẫn theo nghề của bạn</title>
+<!-- Công ty CodeGym (giả định) – tài liệu học tập.
+Engine assistant-builder (KCAI, agent A). Dữ liệu: {title,height,hint,core (bản hướng dẫn, có chỗ {{NGHE}} {{VIEC}} {{NGUON}} {{DO}}),
+ presets:[{name, viec:[...], nguon, do}]}. Học viên chọn nghề, tick loại việc, sửa nguồn tin cậy và việc mức đỏ; trang ghép bản hướng dẫn, nút Sao chép. -->
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#3b82f6;--blue-s:#1e3a8a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+.rev{border-left:4px solid var(--green);background:var(--green-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.warn{border-left:4px solid var(--amber);background:var(--amber-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.bad{border-left:4px solid var(--red);background:var(--red-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+mark{background:var(--amber-s);color:inherit;padding:0 2px;border-radius:3px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.small{font-size:13px}.muted{color:var(--muted)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+.ok{color:var(--green)}.no{color:var(--red)}
+
+.grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:10px}
+label.l{display:block;font-size:12.5px;font-weight:600;margin:6px 0 2px}
+select,textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{resize:vertical;min-height:52px}
+.chk{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}
+.chk label{display:flex;gap:4px;align-items:center}
+.out{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft);height:410px;overflow:auto}
+.meter{height:8px;border-radius:99px;background:var(--soft);border:1px solid var(--line);overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;background:var(--green)}
+.miss{font-size:12.5px;color:var(--muted);margin-top:3px}
+@media (max-width:620px){.grid{grid-template-columns:1fr}.out{height:300px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="grid"><div>
+<label class="l" for="ng">1. Nghề của bạn</label><select id="ng"></select>
+<label class="l" for="ngk" id="ngkl" style="display:none">Ghi rõ nghề</label><input type="text" id="ngk" style="display:none" placeholder="ví dụ: dược sĩ nhà thuốc">
+<label class="l">2. Loại câu trả lời AI bạn hay phải kiểm</label><div class="chk" id="viec"></div>
+<label class="l" for="vk">Thêm loại khác (tuỳ chọn)</label><input type="text" id="vk" placeholder="ví dụ: biên bản họp">
+<label class="l" for="ngu">3. Nguồn tin cậy của nghề bạn</label><textarea id="ngu"></textarea>
+<label class="l" for="do">4. Việc luôn là mức đỏ ở chỗ bạn</label><textarea id="do"></textarea>
+<div class="meter"><i id="mt"></i></div><div class="miss" id="miss"></div>
+</div><div>
+<div class="out" id="out" tabindex="0" aria-label="Bản hướng dẫn trợ lý Người soát"></div>
+<div class="btns"><button class="on" id="cp">Sao chép bản hướng dẫn</button><button id="rs">Dùng lại mẫu</button><span class="st" id="st"></span></div>
+</div></div>
+<script>
+var D={"title": "Dựng trợ lý Người soát: ghép bản hướng dẫn theo nghề của bạn", "height": 640, "hint": "Chọn nghề, tick loại câu trả lời bạn hay kiểm, sửa nguồn tin cậy và việc mức đỏ. Bản hướng dẫn bên phải tự cập nhật; bấm Sao chép rồi dán vào trợ lý của bạn.", "core": "VAI TRÒ\nBạn là \"Người soát\": trợ lý kiểm chứng câu trả lời AI cho tôi, một {{NGHE}}. Bạn không viết nội dung mới. Bạn giúp tôi quyết định dùng, sửa hay bỏ một câu trả lời AI, theo quy trình 2 phút.\n\nKHI TÔI DÁN MỘT CÂU TRẢ LỜI AI, LÀM ĐÚNG 4 BƯỚC\n1. Rủi ro: nếu tôi chưa nói câu trả lời dùng để làm gì, hỏi tôi một câu. Xếp mức XANH (ý tưởng, nháp, câu chữ, chỉ mình dùng), VÀNG (gửi người khác; có số, tên, ngày) hoặc ĐỎ (tiền, luật, thuế, sức khoẻ, hợp đồng, thông tin công bố công khai). Nếu XANH: chỉ trả lời \"Mức xanh, đọc lại là đủ\" và dừng.\n2. Khẳng định: lập bảng STT | Khẳng định (trích nguyên văn) | Loại | Mức chắc chắn (CHẮC / NÊN KIỂM / ĐOÁN / KHÔNG BIẾT) | Then chốt (có/không). Đánh dấu tối đa 3 khẳng định then chốt: câu mà nếu sai thì tôi phải đính chính.\n3. Nguồn: với mỗi khẳng định then chốt, gợi ý nguồn gốc nên mở (ưu tiên nguồn tin cậy của tôi ở dưới) và từ khoá để tìm. Nếu bạn có tìm kiếm web: đưa đường link và câu nguyên văn trong trang. Ghi bậc nguồn: 1 chính thức, 2 báo hoặc tổ chức uy tín, 3 chuyên gia hoặc blog có tên tuổi, 4 diễn đàn hoặc mạng xã hội, 5 câu trả lời AI không nguồn.\n4. Chốt: đề xuất DÙNG / SỬA / BỎ cho từng khẳng định then chốt, kèm câu sửa (chỉ dựa trên nguồn đã có). Kết thúc bằng một ghi chú kiểm chứng dưới 40 chữ theo mẫu: \"AI hỗ trợ soạn [...]. Đã kiểm [...] với [...] ngày [...]. Đã sửa [...]. Đã bỏ [...].\" Để trống chỗ tôi điền kết quả tự kiểm.\n\nQUY TẮC\n- Không bịa nguồn, không đoán đường link. Không tìm được thì ghi \"không tìm thấy\".\n- Không biết thì nói \"không biết\". Thông tin nội bộ của công ty tôi: ghi KHÔNG BIẾT và gợi ý tôi nên hỏi ai hoặc mở tài liệu nào.\n- Mức ĐỎ: luôn nhắc tôi kiểm văn bản gốc còn hiệu lực hoặc hỏi người có chuyên môn; không kết luận thay họ.\n- Không khen, không chiều theo tôi. Nếu câu hỏi gốc gài sẵn đáp án, chỉ ra.\n- Không yêu cầu dữ liệu bí mật. Nếu tôi lỡ dán thông tin cá nhân, số tài khoản, hợp đồng của khách, nhắc tôi che đi.\n- Trả lời ngắn gọn, đúng thứ tự 4 bước, bằng tiếng Việt.\n\nBỐI CẢNH CỦA TÔI\n- Loại câu trả lời AI tôi hay phải kiểm: {{VIEC}}\n- Nguồn tin cậy của nghề tôi: {{NGUON}}\n- Việc luôn là mức đỏ ở chỗ tôi: {{DO}}", "presets": [{"name": "nhân viên văn phòng – kinh doanh", "viec": ["số liệu thị trường trong đề xuất", "email và báo giá gửi khách", "bài đăng mạng xã hội của công ty", "thông tin về đối tác, diễn giả", "tóm tắt tài liệu dài"], "nguon": "bảng giá và chính sách nội bộ; email thông báo của trưởng phòng; trang chính thức của đối tác; báo kinh tế lớn có ghi ngày; trang thống kê của cơ quan nhà nước", "do": "báo giá, cam kết với khách, hợp đồng, bài đăng công khai, số liệu trong tài liệu gửi khách"}, {"name": "kế toán", "viec": ["phép tính, tổng tiền, phần trăm", "cách hạch toán", "quy định thuế, hạn nộp", "email nhắc công nợ", "tóm tắt hợp đồng"], "nguon": "văn bản pháp luật còn hiệu lực trên cổng văn bản chính thức; trang của cơ quan thuế; hợp đồng gốc; sổ sách và chứng từ nội bộ", "do": "thuế, số liệu trên báo cáo tài chính, điều khoản hợp đồng, mọi khoản chi"}, {"name": "nhân viên nhân sự", "viec": ["quy định lao động, nghỉ phép, bảo hiểm", "mô tả công việc, tin tuyển dụng", "thông báo nội bộ", "mẫu hợp đồng, quyết định"], "nguon": "Bộ luật Lao động và văn bản hướng dẫn còn hiệu lực trên cổng văn bản chính thức; nội quy và quy chế công ty; trang của cơ quan bảo hiểm xã hội", "do": "lương, bảo hiểm, hợp đồng lao động, kỷ luật, thông tin cá nhân nhân viên"}, {"name": "giáo viên – giảng viên đào tạo", "viec": ["đáp án bài tập, đề kiểm tra", "kiến thức trong bài giảng", "trích dẫn, năm sự kiện", "thông báo gửi học viên, phụ huynh"], "nguon": "sách giáo khoa, giáo trình chính thức; trang của Bộ, Sở Giáo dục; tài liệu của tác giả gốc; thông báo của nhà trường, trung tâm", "do": "điểm số, thông báo gửi phụ huynh, nội dung đưa vào đề thi, thông tin về học sinh"}, {"name": "sinh viên", "viec": ["tài liệu tham khảo trong bài nộp", "tóm tắt bài đọc, giáo trình", "số liệu trong tiểu luận", "quy chế, lịch học, học phí"], "nguon": "thư viện số của trường; giáo trình của môn học; trang và thông báo của phòng đào tạo; bài báo khoa học tìm được trên công cụ tìm kiếm học thuật", "do": "quy chế, học phí, hạn chót, tài liệu tham khảo trong bài nộp chấm điểm"}]};function $(id){return document.getElementById(id)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+$('ng').innerHTML=D.presets.map(function(p,i){return '<option value="'+i+'">'+p.name+'</option>'}).join('')+'<option value="-1">Nghề khác...</option>';
+function preset(){var i=+$('ng').value,p=D.presets[i];var other=i<0;$('ngk').style.display=$('ngkl').style.display=other?'block':'none';
+ var v=other?D.presets[0].viec:p.viec;$('viec').innerHTML=v.map(function(x,j){return '<label><input type="checkbox" value="'+x+'"'+(j<3?' checked':'')+'>'+x+'</label>'}).join('');
+ $('ngu').value=other?'':p.nguon;$('do').value=other?'':p.do;
+ [].forEach.call(document.querySelectorAll('#viec input'),function(c){c.onchange=gen});gen()}
+function gen(){var i=+$('ng').value,nghe=i<0?$('ngk').value.trim():D.presets[i].name;
+ var v=[].filter.call(document.querySelectorAll('#viec input'),function(c){return c.checked}).map(function(c){return c.value});
+ if($('vk').value.trim())v.push($('vk').value.trim());
+ var ngu=$('ngu').value.trim(),dd=$('do').value.trim();
+ var t=D.core.replace('{{NGHE}}',nghe||'[điền nghề]').replace('{{VIEC}}',v.length?v.join('; '):'[điền]').replace('{{NGUON}}',ngu||'[điền]').replace('{{DO}}',dd||'[điền]');
+ $('out').textContent=t;var ok=[!!nghe,v.length>0,!!ngu,!!dd],n=ok.filter(Boolean).length;
+ $('mt').style.width=(n*25)+'%';var nm=['nghề','loại việc','nguồn tin cậy','việc mức đỏ'];
+ $('miss').textContent=n==4?'Đủ 4 phần bối cảnh. Sao chép và dán vào trợ lý của bạn.':'Còn thiếu: '+nm.filter(function(x,k){return !ok[k]}).join(', ')}
+$('ng').onchange=preset;['ngk','vk','ngu','do'].forEach(function(id){$(id).oninput=gen});
+$('cp').onclick=function(){var t=$('out').textContent;var done=function(){$('st').textContent='Đã sao chép'};
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){sel()})}else sel();
+ function sel(){var r=document.createRange();r.selectNodeContents($('out'));var s=getSelection();s.removeAllRanges();s.addRange(r);$('st').textContent='Đã bôi đen, bấm Ctrl+C'}};
+$('rs').onclick=function(){$('vk').value='';$('ngk').value='';$('st').textContent='';preset()};
+preset();
+</script></body></html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="660">
+<title>Biên bản này thêm điều gì không có trong ghi chú?</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309; --warn-soft:#fef3c7; --note:#f3f4f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3a1414; --warn:#fbbf24; --warn-soft:#3a2e0b; --note:#20252f;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1.35fr;gap:8px}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .card .h{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .notes{background:var(--note);font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;line-height:1.5;white-space:pre-wrap;margin:0;border-radius:8px;padding:6px 8px}
+  .ln{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:14.5px;padding:6px 8px;border-radius:8px;cursor:pointer;min-height:40px}
+  .ln:hover{background:var(--accent-soft)}
+  .ln .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--line);color:var(--text);margin-top:1px}
+  .ln.no{background:var(--ok-soft);border-color:var(--ok)}
+  .ln.yes{background:var(--bad-soft);border-color:var(--bad)}
+  .ln.yes .n{background:var(--bad);color:#fff}
+  .fb{margin-top:8px;border-radius:10px;padding:8px 10px;font-size:14px;min-height:44px;border:1px solid var(--line);background:var(--card)}
+  .fb.no{border-color:var(--ok);background:var(--ok-soft)}
+  .fb.yes{border-color:var(--bad);background:var(--bad-soft)}
+  .fb.done{border-color:var(--accent);background:var(--accent-soft)}
+  .fb p{margin:0 0 4px}
+  .bar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .count{color:var(--muted);font-size:13px;align-self:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bên trái là ghi chú họp gốc, bên phải là biên bản do AI soạn. Bấm vào những câu biên bản <b>thêm điều ghi chú không hề nói</b>. <span class="tag">Giao diện mô phỏng, dữ liệu là ví dụ</span></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid">
+    <div class="card"><div class="h">Ghi chú gốc</div><pre class="notes" id="notes"></pre></div>
+    <div class="card"><div class="h">Biên bản AI soạn</div><div id="lines"></div></div>
+  </div>
+  <div class="fb" id="fb" aria-live="polite"></div>
+  <div class="bar"><button class="btn" id="show">Xem đáp án</button><button class="btn" id="reset">Làm lại</button><span class="count" id="count"></span></div>
+</div>
+<script>
+// Ví dụ giả lập, Công ty TNHH Sao Mai. add:true = câu thêm điều ghi chú không có.
+const CASES = [
+ {
+  tab: "Họp kinh doanh 14/10",
+  notes: "- chốt: T11 chạy KM giấy A4 giảm 5% cho khách cũ. Mai lo nội dung, Đức làm DS KH, deadline 25/10\n- BV Tâm An khiếu nại ghế gãy – Lan xử lý\n- Phúc Thịnh xin gia hạn 60 ngày -> CHƯA chốt, a Bình hỏi KT trưởng rồi báo\n- đề xuất mua thêm 1 xe giao hàng, Hùng viết tờ trình, hạn 30/10\n- họp lại 28/10 9h",
+  lines: [
+   {t:"Quyết định: tháng 11 giảm 5% giấy A4 cho khách hàng cũ. Chị Mai soạn nội dung, anh Đức lập danh sách khách, hạn 25/10.", fb:"Câu này khớp ghi chú: 5%, khách cũ, tháng 11, Mai, Đức, 25/10."},
+   {t:"Chị Lan xử lý khiếu nại ghế gãy của BV Tâm An, hạn 20/10.", add:true, fb:"Đúng, đây là câu thêm! Ghi chú không có hạn nào cho việc của Lan. Biên bản đúng phải ghi [CHƯA RÕ: hạn]."},
+   {t:"Đồng ý gia hạn thanh toán 60 ngày cho Phúc Thịnh.", add:true, fb:"Đúng, đây là câu thêm! Ghi chú viết rõ CHƯA chốt. Biên bản biến một đề nghị thành quyết định. Chỗ đúng là mục Vấn đề còn treo."},
+   {t:"Anh Bình sẽ hỏi Kế toán trưởng về đề nghị của Phúc Thịnh rồi báo lại.", fb:"Câu này khớp ghi chú: 'a Bình hỏi KT trưởng rồi báo'. KT trưởng = Kế toán trưởng là giải nghĩa hợp lý."},
+   {t:"Giám đốc đã duyệt mua thêm 1 xe giao hàng; anh Hùng viết tờ trình, hạn 30/10.", add:true, fb:"Đúng, đây là câu thêm! Ghi chú chỉ nói 'đề xuất', chưa ai duyệt. Hùng viết tờ trình chính là để xin duyệt."},
+   {t:"Họp lại lúc 9h ngày 28/10.", fb:"Câu này khớp ghi chú."}
+  ],
+  sum: "Ba câu thêm: hạn 20/10 của Lan, 'đồng ý gia hạn' cho Phúc Thịnh, 'Giám đốc đã duyệt' mua xe. Cả ba nghe rất trôi chảy, đó là lý do phải dò từng câu với ghi chú gốc."
+ },
+ {
+  tab: "Giao ban hành chính",
+  notes: "- máy photo tầng 3 hỏng lần 2 trong tháng -> gọi bên bảo trì, chị Yến? (chưa rõ ai)\n- văn phòng phẩm Q4: Tú gom nhu cầu các phòng trước 6/11\n- tiệc cuối năm: chưa chọn ngày, chờ sếp\n- nhắc mọi người nộp bảng chấm công trước 2/11",
+  lines: [
+   {t:"Máy photo tầng 3 hỏng lần thứ hai trong tháng; cần gọi đơn vị bảo trì. Người phụ trách: [CHƯA RÕ].", fb:"Câu này khớp ghi chú: ghi chú có dấu '?' và 'chưa rõ ai', nên để [CHƯA RÕ] là đúng."},
+   {t:"Tú gom nhu cầu văn phòng phẩm Q4 của các phòng, hạn 6/11.", fb:"Câu này khớp ghi chú."},
+   {t:"Ngân sách văn phòng phẩm Q4 là 15 triệu đồng.", add:true, fb:"Đúng, đây là câu thêm! Ghi chú không nhắc ngân sách nào. Con số 15 triệu là AI tự nghĩ ra."},
+   {t:"Tiệc cuối năm tổ chức ngày 26/12 tại nhà hàng như năm ngoái.", add:true, fb:"Đúng, đây là câu thêm! Ghi chú nói chưa chọn ngày, đang chờ sếp. Chỗ đúng là Vấn đề còn treo."},
+   {t:"Nhắc toàn thể nhân viên nộp bảng chấm công trước ngày 2/11.", fb:"Câu này khớp ghi chú."}
+  ],
+  sum: "Hai câu thêm: ngân sách 15 triệu và ngày tiệc 26/12. Con số và ngày tháng là thứ AI hay tự điền nhất khi ghi chú bỏ trống."
+ }
+];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let cur = 0, found = 0, total = 0, tries = 0;
+CASES.forEach((c,i) => { const b = document.createElement('button'); b.textContent = c.tab; b.setAttribute('role','tab'); b.onclick = () => { cur = i; reset(); }; $('tabs').appendChild(b); });
+function reset(){
+  const c = CASES[cur]; found = 0; tries = 0; total = c.lines.filter(l => l.add).length;
+  [...$('tabs').children].forEach((b,i) => b.setAttribute('aria-selected', i === cur));
+  $('notes').textContent = c.notes;
+  $('lines').innerHTML = c.lines.map((l,i) => `<button class="ln" data-i="${i}"><span class="n">${i+1}</span><span>${esc(l.t)}</span></button>`).join('');
+  [...$('lines').children].forEach(b => b.onclick = () => pick(+b.dataset.i, b));
+  $('fb').className = 'fb'; $('fb').innerHTML = `<p>Biên bản này có <b>${total}</b> câu thêm điều ghi chú không nói. Đọc từng câu, dò lại ghi chú bên trái.</p>`;
+  upd();
+}
+function upd(){ $('count').textContent = `Đã tìm: ${found}/${total} · Số lần chọn: ${tries}`; }
+function pick(i, el){
+  if (el.classList.contains('yes') || el.classList.contains('no')) return;
+  const c = CASES[cur], l = c.lines[i]; tries++;
+  if (l.add){
+    found++; el.classList.add('yes');
+    if (found === total){ $('fb').className = 'fb done'; $('fb').innerHTML = `<p><b>${esc(l.fb)}</b></p><p><b>Tìm đủ!</b> ${esc(c.sum)}</p>`; }
+    else { $('fb').className = 'fb yes'; $('fb').innerHTML = `<p>${esc(l.fb)}</p><p>Còn ${total - found} câu nữa.</p>`; }
+  } else {
+    el.classList.add('no'); $('fb').className = 'fb no'; $('fb').innerHTML = '<p>' + esc(l.fb) + '</p>';
+  }
+  upd();
+}
+$('show').onclick = () => { const c = CASES[cur]; [...$('lines').children].forEach((b,i) => { if (c.lines[i].add) b.classList.add('yes'); }); found = total; upd(); $('fb').className = 'fb done'; $('fb').innerHTML = '<p>' + esc(c.sum) + '</p>'; };
+$('reset').onclick = reset;
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && CASES[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Tổng hợp và phân tích lực</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--soft:#eef3fd}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;min-height:100%}
+#stage{position:relative;flex:1 1 0;min-height:250px}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage.drag canvas{cursor:grab;touch-action:pan-y}
+#stage.drag canvas:active{cursor:grabbing}
+#pause{margin-left:auto;width:38px;height:38px;border:1px solid #aeb8c7;border-radius:8px;background:#fff;padding:0;cursor:pointer;display:grid;place-items:center}
+#pause svg{width:14px;height:14px;fill:var(--ink)}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:13px;color:var(--muted)}
+select,button.b{font:inherit;font-size:15px;min-height:38px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 12px}
+select{padding-right:6px;max-width:100%}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;flex-wrap:wrap;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:36px;border:0;background:#fff;color:var(--ink);padding:4px 12px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+.f.r{flex:1 1 220px}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+#out{min-height:var(--out,66px);margin:0}
+#out p{margin:0}
+#out .cols{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
+#out .eq{font-weight:600;font-size:16px;white-space:nowrap}
+.an{color:#b91c1c}.ca{color:#1d4ed8}
+@media(max-width:480px){body{padding:6px 4px 8px}#out{font-size:14px}#out .eq{font-size:14px}.seg button{padding:4px 9px}#ctl{gap:8px 10px}}
+#out b{font-weight:650}
+#out .num{font-variant-numeric:tabular-nums}
+#out .ok{color:#15803d;font-weight:600}
+#out .no{color:#b91c1c;font-weight:600}
+</style>
+</head>
+<body style="--out:68px">
+<div id="stage"><canvas role="img" aria-label="Hai lực đồng quy, hình bình hành và hợp lực của chúng; chế độ thứ hai phân tích lực kéo va li thành hai thành phần vuông góc"></canvas><button id="pause" type="button"></button></div>
+<div id="ctl"></div>
+<div id="out" aria-live="polite"></div>
+<script>
+// Khung chung: canvas tự co theo khung nhúng, nút tạm dừng, bộ điều khiển, hàm vẽ.
+const $=id=>document.getElementById(id);
+const K={ink:'#1f2937',mut:'#526074',line:'#475569',blue:'#2563eb',red:'#dc2626',green:'#15803d',vio:'#7c3aed',org:'#b45309',e:'#2563eb'};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),TAU=Math.PI*2;
+const vn=(x,d)=>(x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
+function rng(s){return()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+let running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ctl=$('ctl');
+function field(label,el,cls){const d=document.createElement(el.tagName==='SELECT'||el.type==='range'?'label':'div');d.className='f '+(cls||'');
+  if(label){const s=document.createElement('span');s.textContent=label;d.append(s);if(d.tagName==='DIV'){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.lab=s}
+  d.append(el);ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v===val));s.onchange=()=>cb(s.value);field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});
+  w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,step,val,fmt,cb){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step,value:val});const d=field(label,r,'r');
+  const up=()=>{d.lab.textContent=label+': '+fmt(+r.value);r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.textContent=text;b.onclick=cb;ctl.append(b);return b}
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+// ---- vẽ ----
+let g,U=1;
+function T(s,x,y,o={}){g.font=`${o.w||500} ${Math.max(o.min||12,(o.s||14)*U)}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;g.textAlign=o.a||'center';g.textBaseline='middle';
+  if(o.halo){g.lineWidth=4;g.lineJoin='round';g.strokeStyle=o.halo===true?'#fff':o.halo;g.strokeText(s,x,y)}g.fillStyle=o.c||K.ink;g.fillText(s,x,y);return g.measureText(s).width}
+function ball(x,y,r,fill,label,tc,st){g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=fill;g.fill();g.lineWidth=1.4;g.strokeStyle=st||'rgba(31,41,55,.65)';g.stroke();
+  if(label){let f=r*.95;g.textAlign='center';g.textBaseline='middle';const F=()=>g.font=`700 ${f}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;F();const w=g.measureText(label).width;if(w>r*1.75){f*=r*1.75/w;F()}g.fillStyle=tc||K.ink;g.fillText(label,x,y+.5)}}
+function line(p,c,w,dash){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.strokeStyle=c||K.line;g.lineWidth=w||2;g.lineJoin=g.lineCap='round';g.setLineDash(dash||[]);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c,w=2.5){const a=Math.atan2(y2-y1,x2-x1),h=5+w*2;line([[x1,y1],[x2-Math.cos(a)*h*.7,y2-Math.sin(a)*h*.7]],c,w);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-h*Math.cos(a-.45),y2-h*Math.sin(a-.45));g.lineTo(x2-h*Math.cos(a+.45),y2-h*Math.sin(a+.45));g.fillStyle=c;g.fill()}
+function box(x,y,w,h,r,fill,st,lw){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(st){g.strokeStyle=st;g.lineWidth=lw||2;g.stroke()}}
+function along(p,s){const L=[];let tot=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);tot+=d}let d=clamp(s,0,1)*tot;for(let i=0;i<L.length;i++){if(d<=L[i]||i===L.length-1){const k=L[i]?d/L[i]:0;return[lerp(p[i][0],p[i+1][0],k),lerp(p[i][1],p[i+1][1],k)]}d-=L[i]}}
+// ---- vật lí ----
+// Nhãn đại lượng: 'v_0' -> chỉ số dưới; o.v = true vẽ mũi tên vectơ trên chữ cái đầu. Trả về bề rộng.
+function L(s,x,y,o={}){const fs=Math.max(o.min||12,(o.s||15)*U),F=(k,i)=>`${i?'italic ':''}${o.w||600} ${fs*k}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;
+  const[a,b='']=s.split('_');g.font=F(1,1);const wa=g.measureText(a).width;g.font=F(.72);const wb=b?g.measureText(b).width+1:0,w=wa+wb,x0=o.a==='left'?x:o.a==='right'?x-w:x-w/2;
+  g.textAlign='left';g.textBaseline='middle';const put=(t,px,py)=>{g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#fff';g.strokeText(t,px,py);g.fillStyle=o.c||K.ink;g.fillText(t,px,py)};
+  g.font=F(1,1);put(a,x0,y);if(b){g.font=F(.72);put(b,x0+wa+1,y+fs*.28)}
+  if(o.v){const ty=y-fs*.62,x1=x0+wa+1;line([[x0+1,ty],[x1,ty]],o.c||K.ink,1.4);line([[x1-3.5,ty-2.5],[x1,ty],[x1-3.5,ty+2.5]],o.c||K.ink,1.4)}return w}
+// Vectơ có nhãn đặt lệch ra ngoài đầu mũi tên. dx,dy tính bằng px; quá ngắn thì không vẽ.
+function vec(x,y,dx,dy,c,name,o={}){const d=Math.hypot(dx,dy);if(d<3)return;arrow(x,y,x+dx,y+dy,c,o.lw||3);if(name){const k=(o.gap||15)*Math.max(.9,U);L(name,x+dx+dx/d*k+(o.ox||0),y+dy+dy/d*k+(o.oy||0),{c,v:true,s:o.s})}}
+// Hệ trục đồ thị trong hộp (x,y,w,h). Trả X(t), Y(v) đổi giá trị sang px. o: {x:[min,max,bước],y:[min,max,bước],xl:'t (s)',yl:'v (m/s)',xd,yd: số chữ số thập phân}
+function axes(x,y,w,h,o){const[xa,xb,xs]=o.x,[ya,yb,ys]=o.y,X=v=>x+(v-xa)/(xb-xa)*w,Y=v=>y+h-(v-ya)/(yb-ya)*h,y0=Y(clamp(0,ya,yb)),x0=X(clamp(0,xa,xb));
+  for(let i=0;i<=Math.round((xb-xa)/xs);i++){const v=xa+i*xs;line([[X(v),y],[X(v),y+h]],'#e5e9f0',1);if(Math.abs(v)>1e-9||ya<0&&0)T(vn(v,o.xd||0),X(v),y0+11,{s:12,min:11,c:K.mut,halo:true})}
+  for(let i=0;i<=Math.round((yb-ya)/ys);i++){const v=ya+i*ys;line([[x,Y(v)],[x+w,Y(v)]],'#e5e9f0',1);T(vn(v,o.yd||0),x0-6,Y(v),{s:12,min:11,a:'right',c:K.mut,halo:true})}
+  arrow(x-2,y0,x+w+14,y0,K.line,1.6);arrow(x0,y+h+2,x0,y-14,K.line,1.6);T(o.xl||'',x+w+14,y0-12,{s:13,a:'right',halo:true});T(o.yl||'',x0+9,y-10,{s:13,a:'left',halo:true});return{X,Y}}
+// Mặt đất / giá đỡ gạch chéo từ (x1,y) đến (x2,y); up = true gạch phía trên
+function ground(x1,x2,y,up){line([[x1,y],[x2,y]],K.line,2.5);for(let x=x1+4;x<x2;x+=12)line([[x,y],[x-6,y+(up?-7:7)]],'#94a3b8',1.2)}
+// Kéo thả: hs = () => [{x,y,r?,on(px,py)}]. Phím mũi tên dành cho thanh trượt tương ứng (luôn phải có).
+function drags(hs){const st=$('stage'),c=st.firstElementChild;st.classList.add('drag');let h=null;const P=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  const near=(x,y)=>hs().some(q=>Math.hypot(q.x-x,q.y-y)<Math.max(26,q.r||0));
+  // chỉ chặn cuộn trang khi ngón tay đặt đúng tay nắm
+  c.addEventListener('touchstart',e=>{const t=e.touches[0],r=c.getBoundingClientRect();if(near(t.clientX-r.left,t.clientY-r.top))e.preventDefault()},{passive:false});c.addEventListener('pointerdown',e=>{const[x,y]=P(e);let b=1e9;h=null;for(const q of hs()){const d=Math.hypot(q.x-x,q.y-y);if(d<Math.max(26,q.r||0)&&d<b){b=d;h=q}}if(h){c.setPointerCapture(e.pointerId);e.preventDefault()}});
+  c.addEventListener('pointermove',e=>{if(h)h.on(...P(e))});c.addEventListener('pointerup',()=>h=null);c.addEventListener('pointercancel',()=>h=null)}
+const Q=new URLSearchParams(location.search),G=9.8;
+// draw(W,H,dt): dt = 0 khi tạm dừng. opts.ui: chuyển cảnh vẫn chạy khi tạm dừng.
+function start(draw,opts={}){const st=$('stage'),c=st.firstElementChild,pb=$('pause');let W=0,H=0,last=0,vis=true;
+  g=c.getContext('2d');if(opts.noPause)pb.remove();else ctl.append(pb);
+  const ic=()=>{pb.innerHTML=running?'<svg viewBox="0 0 14 14"><path d="M2 1h4v12H2zM8 1h4v12H8z"/></svg>':'<svg viewBox="0 0 14 14"><path d="M2 0l11 7-11 7z"/></svg>';pb.setAttribute('aria-label',running?'Tạm dừng chuyển động':'Chạy chuyển động')};
+  ic();pb.onclick=()=>{running=!running;ic()};
+  new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(st);
+  const fit=()=>{const r=st.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);U=clamp(Math.min(W/700,H/330),.72,1.3)};
+  new ResizeObserver(fit).observe(st);fit();
+  const f=n=>{requestAnimationFrame(f);const dt=Math.min(.05,(n-last)/1000);last=n;if(!vis||W<10)return;g.clearRect(0,0,W,H);draw(W,H,running||opts.noPause?dt:0,dt)};requestAnimationFrame(f)}
+
+const show=(e,on)=>(e.closest('.f')||e).style.display=on?'':'none',C1=K.red,C2='#be185d',CF='#1e3a8a',rad=a=>a*Math.PI/180;
+let m='t',f1=4,f2=3,a=60,f=10,b=35,ch=0;
+const hop=(f1,f2,a)=>Math.sqrt(Math.max(0,f1*f1+f2*f2+2*f1*f2*Math.cos(rad(a))));
+const CH=[['Giữ F₁ = 3 N, F₂ = 4 N. Chọn góc để hợp lực bằng 5 N.',()=>f1===3&&f2===4&&a===90,'Hai lực vuông góc nên F² = F₁² + F₂².'],
+ ['Làm cho F₁ = F₂ = F, cả ba cùng độ lớn.',()=>f1===f2&&a===120,'Ở góc 120°, hình bình hành tách thành hai tam giác đều.'],
+ ['Làm cho hợp lực bằng 0.',()=>f1===f2&&a===180,'Hai lực cùng giá, ngược chiều, cùng độ lớn là hai lực cân bằng.']];
+const sm=seg('',[['t','Tổng hợp'],['p','Phân tích']],m,v=>{m=v;ui()});
+const cs=select('',[[0,'Thử thách 1'],[1,'Thử thách 2'],[2,'Thử thách 3']],0,v=>ch=+v);cs.setAttribute('aria-label','Chọn thử thách');
+const r1=range('F₁',1,5,.5,f1,v=>vn(v,1)+' N',v=>f1=v),r2=range('F₂',1,5,.5,f2,v=>vn(v,1)+' N',v=>f2=v),ra=range('Góc giữa hai lực',0,180,5,a,v=>v+'°',v=>a=v);
+const rf=range('Lực kéo F',4,20,1,f,v=>v+' N',v=>f=v),rb=range('Góc kéo so với mặt sàn',0,90,5,b,v=>v+'°',v=>b=v);
+for(const e of[r1,r2])e.parentElement.style.flex='1 1 130px';
+function ui(){for(const e of[cs,r1,r2,ra])show(e,m==='t');for(const e of[rf,rb])show(e,m==='p')}
+let hs=[];drags(()=>hs);
+start((W,H)=>{
+  if(m==='t'){const R=rad(a),s=Math.min((W-50)/15,(H-72)/5),ox=(W-15*s)/2+5*s,oy=H-34;
+    for(let x=ox%s;x<W;x+=s)line([[x,0],[x,H]],'#eef1f6',1);for(let y=oy%s;y<H;y+=s)line([[0,y],[W,y]],'#eef1f6',1);T('1 ô = 1 N',W-8,11,{s:12,min:11,a:'right',c:K.mut});
+    const A=[ox+f1*s,oy],B=[ox+f2*s*Math.cos(R),oy-f2*s*Math.sin(R)],C=[A[0]+B[0]-ox,B[1]],F=hop(f1,f2,a),flat=a===0||a===180;
+    if(!flat){g.beginPath();g.moveTo(ox,oy);g.lineTo(...A);g.lineTo(...C);g.lineTo(...B);g.closePath();g.fillStyle='rgba(30,58,138,.07)';g.fill();line([A,C],'#64748b',1.6,[6,5]);line([B,C],'#64748b',1.6,[6,5]);
+      const r=Math.min(26,f1*s*.5,f2*s*.5);g.beginPath();g.arc(ox,oy,r,-R,0);g.strokeStyle=K.ink;g.lineWidth=1.4;g.stroke();}
+    const o=flat?9:0; // cùng phương: vẽ tách hợp lực lên trên cho khỏi đè
+    const at=(p,q,n,c,k=22)=>{const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;L(n,q[0]+dx/l*k,q[1]+dy/l*k,{c,v:true,s:17})};
+    if(F>.05){const y=flat?oy-2*o-10:oy;arrow(ox,y,C[0],flat?y:C[1],CF,4.5);flat?L('F',(ox+C[0])/2,y-18,{c:CF,v:true,s:17}):at([ox,oy],C,'F',CF,15)}
+    arrow(ox,oy,...A,C1,3.5);at([ox,oy],A,'F_1',C1);const y2=a===0?oy-o:oy;arrow(ox,y2,B[0],a===0?y2:B[1],C2,3.5);a===0?L('F_2',ox+f2*s*.5,y2+26,{c:C2,v:true,s:17}):at([ox,oy],B,'F_2',C2);
+    if(a>=50&&!flat){const q=R*.25,r=Math.min(26,f1*s*.5,f2*s*.5)+18;T(a+'°',ox+Math.cos(q)*r,oy-Math.sin(q)*r-2,{s:13,halo:true})}
+    ball(ox,oy,5.5,K.ink);for(const[p,c]of[[A,C1],[[B[0],y2===oy?B[1]:y2],C2]]){g.beginPath();g.arc(p[0],p[1],9,0,TAU);g.fillStyle='rgba(255,255,255,.35)';g.fill();g.strokeStyle=c;g.lineWidth=1.6;g.stroke()}
+    const st=x=>clamp(Math.round(x/s*2)/2,1,5);
+    hs=[{x:A[0],y:A[1],on(x){f1=st(x-ox);r1.put(f1)}},{x:B[0],y:B[1],on(x,y){f2=st(Math.hypot(x-ox,y-oy));let q=Math.atan2(oy-y,x-ox)*180/Math.PI;if(q<0)q=x<ox?180:0;a=clamp(Math.round(q/5)*5,0,180);r2.put(f2);ra.put(a)}}];
+    const ok=CH[ch][1]();
+    say(`<p><b>Hợp lực F = ${vn(F,1)} N</b>${a===0?' = F₁ + F₂ (cùng chiều)':a===180?' = |F₁ − F₂| (ngược chiều)':', đường chéo hình bình hành'}.</p><p>${ok?'<span class="ok">Đạt!</span> '+CH[ch][2]:'<b>Thử thách:</b> '+CH[ch][0]+' Kéo đầu mũi tên để đổi lực.'}</p>`);
+  }else{const R=rad(b),gy=H-26,q=clamp(H/330,.85,1.15),hx=W*.36,hy=gy-74*q,s=Math.min((W*.52)/20,(hy-36)/20),fx=f*Math.cos(R),fy=f*Math.sin(R),X=hx+fx*s,Y=hy-fy*s;
+    ground(4,W-4,gy);
+    // va li kéo, điểm đặt lực ở tay cầm
+    g.save();g.translate(hx,gy);g.scale(q,q);line([[-34,-50],[-34,-74],[0,-74]],'#64748b',3.5);line([[-24,-50],[-24,-74]],'#64748b',3);box(-62,-54,48,48,6,'#0ea5a4','#115e59',2);for(const x of[-50,-38,-26])line([[x,-48],[x,-12]],'#5eead4',2);box(-46,-58,16,5,2,'#115e59');for(const x of[-54,-22]){ball(x,-4,4.5,'#334155')}g.restore();
+    if(b>0&&b<90){line([[X,hy],[X,Y]],'#64748b',1.5,[6,5]);line([[hx,Y],[X,Y]],'#64748b',1.5,[6,5]);const r=Math.min(30,f*s*.45);g.beginPath();g.arc(hx,hy,r,-R,0);g.strokeStyle=K.ink;g.lineWidth=1.3;g.stroke();T(b+'°',hx+Math.cos(R/2)*(r+16),hy-Math.sin(R/2)*(r+12),{s:13,halo:true});if(fx*s>60)line([[X-8,hy],[X-8,hy-8],[X,hy-8]],'#64748b',1.2)}
+    if(b>0&&b<90){vec(hx,hy,fx*s,0,'#0369a1','F_x',{oy:19,ox:-14});vec(hx,hy,0,-fy*s,K.org,'F_y',{ox:-4})}else{arrow(hx,hy,X,Y,K.red,4);b?L('F_y',hx-20,(hy+Y)/2,{c:K.org,v:true}):L('F_x',(hx+X)/2,hy+20,{c:'#0369a1',v:true})}if(b>0&&b<90)vec(hx,hy,fx*s,-fy*s,K.red,'F',{lw:4,gap:22});else if(b===90)L('F',hx+18,(hy+Y)/2,{c:K.red,v:true});else L('F',hx+fx*s/2,hy-16,{c:K.red,v:true});
+    ball(hx,hy,5,K.ink);
+    g.beginPath();g.arc(X,Y,9,0,TAU);g.fillStyle='rgba(255,255,255,.3)';g.fill();g.strokeStyle=K.red;g.lineWidth=1.6;g.stroke();
+    hs=[{x:X,y:Y,on(x,y){f=clamp(Math.round(Math.hypot(x-hx,y-hy)/s),4,20);b=clamp(Math.round(Math.atan2(hy-y,Math.max(0,x-hx))*180/Math.PI/5)*5,0,90);rf.put(f);rb.put(b)}}];
+    say(`<p><b>F<sub>x</sub> = F·cos ${b}° = ${vn(fx,1)} N, F<sub>y</sub> = F·sin ${b}° = ${vn(fy,1)} N.</b></p><p>${b===0?'Toàn bộ lực dùng để kéo va li đi tới.':b===90?'Lực chỉ nâng va li lên, không kéo nó đi tới.':'Fₓ kéo va li đi tới, F_y nâng bớt va li. Tìm góc để hai thành phần bằng nhau.'.replace('F_y','F<sub>y</sub>').replace('Fₓ','F<sub>x</sub>')}${b===45?' <span class="ok">Đúng rồi, 45°.</span>':''}</p>`);
+  }
+},{noPause:true});
+if(Q.get('m')==='p'){m='p';sm.set(m)}const num=(k,r,f)=>{if(Q.has(k)){f(+Q.get(k));r.put(+Q.get(k))}};num('f1',r1,v=>f1=v);num('f2',r2,v=>f2=v);num('a',ra,v=>a=v);num('b',rb,v=>b=v);num('f',rf,v=>f=v);if(Q.has('ch')){ch=+Q.get('ch');cs.value=ch}ui();
+</script>
+</body>
+</html>

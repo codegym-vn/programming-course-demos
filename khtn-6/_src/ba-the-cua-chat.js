@@ -1,0 +1,27 @@
+/*{"title":"Ba thể của chất","height":490,"label":"Khối gỗ, nước màu và khí đặt trong ba bình giống nhau; chế độ thứ hai là ba xi-lanh bị nén"}*/
+// ?che-do=nen ; ?binh=0..2 ; ?luc=N
+kaCho(46,64);const q=(k,m)=>+(Q.get(k)??m);let cd=Q.get('che-do')==='nen'?1:0,bi=q('binh',0),luc=q('luc',0),tg=0,ta=9,doi=0,F=luc;
+// Bình tròn xoay: r(h) theo độ cao, đơn vị tương đối; V0 = 0,045 ứng với 50 mL
+const BI=[{n:'Cốc',H:.75,r:()=>.3},{n:'Phễu',H:.62,r:h=>.02+.43*h/.62},{n:'Khay',H:.38,r:()=>.46}],V0=.045,mL=50/V0,CA=Math.cbrt(V0);
+const tich=(b,h)=>{let s=0,n=200;for(let i=0;i<n;i++)s+=Math.PI*b.r((i+.5)/n*h)**2*h/n;return s},muc=(b,V)=>{let a=0,c=b.H;for(let i=0;i<40;i++){const m=(a+c)/2;tich(b,m)<V?a=m:c=m}return a};
+for(const b of BI){b.V=Math.round(tich(b,b.H)*mL/10)*10;b.m=muc(b,V0)}
+// Khí nén đẳng nhiệt: tiết diện pít-tông 5,3 cm², áp suất khí quyển 101 kPa, lúc đầu 60 mL
+const Vk=f=>60*101/(101+f/.53);
+const sg=seg('',[[0,'Đổi bình chứa'],[1,'Nén thử']],cd,v=>{cd=v;hien()}),sb=seg('Bình chứa',BI.map((b,i)=>[i,b.n]),bi,v=>{if(v!==bi){ta=0;doi++}bi=v}),rl=range('Lực đẩy pít-tông',0,60,5,luc,v=>v+' N',v=>luc=v);function hien(){nhHien(!cd,sb);nhHien(cd,rl)}hien();
+const TC=['Khối gỗ','Nước màu','Khí màu tím'],MC=['#92400e','#1d4ed8','#6d28d9'],TH=['thể rắn','thể lỏng','thể khí'];
+function go(x,y,w,h){box(x,y,w,h,3,'#d9a066','#7c4a1e',1.8);g.save();g.beginPath();g.rect(x+1,y+1,w-2,h-2);g.clip();for(let i=1;i<6;i++){g.beginPath();g.moveTo(x,y+h*i/6);g.bezierCurveTo(x+w*.3,y+h*i/6-h*.07,x+w*.6,y+h*i/6+h*.07,x+w,y+h*i/6);g.strokeStyle='#b07a3f';g.lineWidth=1.4;g.stroke()}g.beginPath();g.ellipse(x+w*.6,y+h*.42,w*.12,h*.07,0,0,TAU);g.fillStyle='#b07a3f';g.fill();g.restore()}
+function binh(x,yb,s,b,i,k){const P=(h,q)=>[x+q*b.r(h)*s,yb-h*s],vien=(h1,h2)=>{g.beginPath();for(let j=0;j<=8;j++){const p=P(lerp(h1,h2,j/8),-1);j?g.lineTo(...p):g.moveTo(...p)}for(let j=8;j>=0;j--)g.lineTo(...P(lerp(h1,h2,j/8),1));g.closePath()};
+  if(i===0){const a=CA*s,d=Math.SQRT1_2*CA;let h0=0;if(b.r(0)<CA*.5){while(h0<b.H&&b.r(h0)<CA*.5)h0+=.005}const roi=(1-Math.min(1,k*1.6))**2*s*.5;go(x-a/2,yb-h0*s-a-roi,a,a)}
+  if(i===1){const h=b.m*ease(Math.min(1,k));vien(0,Math.max(.004,h));g.fillStyle='rgba(59,130,246,.72)';g.fill();const p=P(h,1);g.beginPath();g.ellipse(x,p[1],Math.max(1,(p[0]-x)),Math.min(5,(p[0]-x)*.12),0,0,TAU);g.fillStyle='#93c5fd';g.fill();if(k<1)line([[x,yb-b.H*s-16],[x,p[1]]],'#60a5fa',5)}
+  if(i===2){vien(0,b.H);g.fillStyle=`rgba(139,92,246,${.34*ease(Math.min(1,k))+.04})`;g.fill();g.save();vien(0,b.H);g.clip();for(let j=0;j<7;j++){const h=(nhNg(j)+tg*.03*(j%2?1:-1)+9)%1*b.H,X=x+(nhNg(j+9)-.5)*1.6*b.r(h)*s+Math.sin(tg*.6+j)*7,R=s*.13*Math.min(1,k);const m=g.createRadialGradient(X,yb-h*s,0,X,yb-h*s,R+1);m.addColorStop(0,'rgba(124,58,237,.3)');m.addColorStop(1,'rgba(124,58,237,0)');g.fillStyle=m;g.fillRect(X-R,yb-h*s-R,2*R,2*R)}g.restore();const p=P(b.H,1);box(x-(p[0]-x)-5,p[1]-9,2*(p[0]-x)+10,9,3,'#475569','#1f2937',1.2)}
+  const L=[],R=[];for(let j=0;j<=8;j++){L.push(P(b.H*(1-j/8),-1));R.push(P(b.H*j/8,1))}const t=i===2?[]:[[L[0][0]-5,L[0][1]-3]],u=i===2?[]:[[R[8][0]+5,R[8][1]-3]];line([...t,...L,...R,...u],'#64748b',2.6);if(b===BI[1]){line([[x,yb],[x,yb+s*.12]],'#64748b',5);line([[x-s*.2,yb+s*.12],[x+s*.2,yb+s*.12]],'#64748b',4)}}
+function xilanh(x,y0,w,h,i,V){const u=h/72,yb=y0+h,py=yb-V*u;if(i===0)go(x-w/2+2,py,w-4,yb-py);else{g.fillStyle=i===1?'rgba(59,130,246,.72)':`rgba(139,92,246,${clamp(.2*60/V,.2,.75)})`;g.fillRect(x-w/2+1,py,w-2,yb-py)}
+  for(let v=10;v<=60;v+=10){const Y=yb-v*u;line([[x+w/2-11,Y],[x+w/2-2,Y]],'#1f2937',1.4);T(v,x+w/2+5,Y,{s:12,min:11,a:'left',c:K.mut})}
+  box(x-5,py-12-h*.42,10,h*.42,2,'#cbd5e1','#64748b',1.3);box(x-w*.5,py-19-h*.42,w,8,4,'#475569');box(x-w/2+2,py-12,w-4,12,3,'#334155','#1f2937',1.2);line([[x-w/2-8,y0],[x-w/2,y0],[x-w/2,yb],[x-7,yb],[x-7,yb+12]],'#64748b',2.6);line([[x+w/2+8,y0],[x+w/2,y0],[x+w/2,yb],[x+7,yb],[x+7,yb+12]],'#64748b',2.6);box(x-11,yb+11,22,9,3,'#dc2626','#7f1d1d',1.2);
+  const yt=py-22-h*.42;if(F>1){const l=8+F*.25;arrow(x,yt-l,x,yt-1,K.red,4)}return py}
+start((W,H,dt,ui)=>{if(running)tg+=ui;ta+=ui;F+=(luc-F)*Math.min(1,ui*6);const w=W>560,cw=W/3,b=BI[bi];
+  for(let i=0;i<3;i++){const x=cw*(i+.5);if(i)line([[cw*i,6],[cw*i,H-6]],'#e2e8f0',1.5);T(TC[i],x,13,{s:16,min:12.5,w:700,c:MC[i]});T(TH[i],x,w?34:29,{s:14,min:12,c:K.mut});
+    if(!cd){const s=Math.min(cw*.98,(H-(w?150:140))/.8),yb=H-(w?84:80)-(bi===1?s*.1:0);binh(x,yb,s,b,i,ta/(i===2?1.3:.9));const y=H-(w?46:44);kaChu(['giữ nguyên hình dạng','theo hình phần bình chứa nó','chiếm đầy cả bình'][i],x,y-(w?6:5),cw-8,w?18:15,{s:14.5,min:12,w:600});T(i===2?b.V+' mL':'50 mL',x,H-11,{s:17,min:14,w:750,c:MC[i]})}
+    else{const V=i===2?Vk(F):60,h=Math.min(H*(w?.42:.4),200),yb=H-(w?58:56);xilanh(x-(w?8:7),yb-h,w?78:50,h,i,V);T(vn(V,0)+' mL',x,H-14,{s:18,min:14,w:750,c:MC[i]})}}
+  if(cd&&F>1)T(vn(luc,0)+' N',cw*.5+(w?34:22),w?62:52,{s:15,min:12,w:700,c:K.red});
+  say('<p>'+(cd?luc<5?'Đầu xi-lanh đã bịt kín, mỗi ống có 60 mL. Kéo <b>Lực đẩy</b> và đoán xem chất nào bị nén.':`Khí bị nén từ 60 xuống còn <b>${vn(Vk(luc),0)} mL</b>. Gỗ và nước rất khó nén nên pít-tông gần như đứng yên.`:doi===0?'Mỗi thể được cho vào một bình giống hệt nhau. Đổi <b>Bình chứa</b> rồi xem hình dạng và thể tích có đổi không.':doi<2?'Khối gỗ không đổi hình dạng. Nước đổi hình dạng nhưng vẫn 50 mL. Khí luôn lan ra đầy bình. Thử bình còn lại.':'<b>Rắn:</b> giữ hình dạng và thể tích. <b>Lỏng:</b> chỉ giữ thể tích. <b>Khí:</b> không giữ cả hai. Giờ bấm <b>Nén thử</b>.')+'</p>')},{noPause:true});

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/">
+<title>/*TITLE*/</title>
+<style>/*BASE*/
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.f{margin-bottom:7px}
+.f label{display:block;font-size:13px;font-weight:600;margin-bottom:2px}
+.f label small{font-weight:400;color:var(--muted)}
+.f input,.f select,.f textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--bg);color:var(--ink)}
+.f textarea{min-height:52px;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus{outline:2px solid var(--blue);border-color:var(--blue)}
+.f.miss input,.f.miss select,.f.miss textarea{border-color:var(--amber)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:4px 0 2px}
+.bar i{display:block;height:100%;background:var(--green);width:0;transition:width .2s}
+.doc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:13.5px;max-height:none}
+.doc h3{font-size:15px;margin:0 0 6px}
+.doc h4{font-size:13.5px;margin:8px 0 3px;color:var(--blue)}
+.doc ol,.doc ul{margin:0;padding-left:20px}
+.doc li{margin:2px 0}
+.doc .empty{color:var(--amber);font-style:italic}
+.side{position:sticky;top:6px;align-self:start}
+#checks div{margin-top:6px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.side{position:static}}
+@media print{.grid{display:block}#form,.btns,.hint,.lbl,#checks,.barw,.foot{display:none!important}.doc{border:0;padding:0;font-size:12pt}body{padding:0}}
+</style>
+</head>
+<body>
+<p class="hint"><span id="lead"></span><span class="tag">Giao diện mô phỏng, tình huống giả định</span></p>
+<div class="grid">
+ <div id="form"></div>
+ <div class="side">
+  <div class="barw small"><span id="cnt"></span><div class="bar"><i id="bar"></i></div></div>
+  <div class="doc" id="doc" aria-live="polite"></div>
+  <div class="btns">
+   <button id="b-ex">Điền ví dụ</button><button id="b-copy" class="on">Sao chép</button><button id="b-print">In / lưu PDF</button><button id="b-clear">Xoá hết</button><span class="st" id="st"></span>
+  </div>
+  <div id="checks"></div>
+ </div>
+</div>
+<p class="foot" id="foot"></p>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var v={};
+$('lead').textContent=D.lead;if(D.foot)$('foot').textContent=D.foot;
+$('form').innerHTML=D.fields.map(function(f){
+ var inp;
+ if(f.type==='select')inp='<select id="f-'+f.id+'"><option value="">(chọn)</option>'+f.options.map(function(o){return '<option>'+esc(o)+'</option>'}).join('')+'</select>';
+ else if(f.type==='textarea')inp='<textarea id="f-'+f.id+'" placeholder="'+esc(f.ph||'')+'"></textarea>';
+ else inp='<input id="f-'+f.id+'" type="text" placeholder="'+esc(f.ph||'')+'">';
+ return '<div class="f" id="w-'+f.id+'"><label for="f-'+f.id+'">'+esc(f.label)+(f.help?' <small>'+esc(f.help)+'</small>':'')+'</label>'+inp+'</div>'}).join('');
+function val(id){return (v[id]||'').trim()}
+function fill(s){return esc(s).replace(/\{(\w+)\}/g,function(_,k){var x=val(k);return x?'<b>'+esc(x)+'</b>':'<span class="empty">['+esc(lab(k))+']</span>'})}
+function lab(k){for(var i=0;i<D.fields.length;i++)if(D.fields[i].id===k)return D.fields[i].short||D.fields[i].label;return k}
+function plain(s){return s.replace(/\{(\w+)\}/g,function(_,k){return val(k)||'['+lab(k)+']'})}
+function render(){
+ var n=0;D.fields.forEach(function(f){var ok=!!val(f.id);if(ok)n++;$('w-'+f.id).className='f'+(ok?'':' miss')});
+ $('cnt').textContent='Đã điền '+n+'/'+D.fields.length+' ô';$('bar').style.width=(100*n/D.fields.length)+'%';
+ var h='<h3>'+fill(D.doc.title)+'</h3>';
+ D.doc.sections.forEach(function(s){h+='<h4>'+esc(s.h)+'</h4>'+(s.ol?'<ol>':'<ul>')+s.items.map(function(it){return '<li>'+fill(it)+'</li>'}).join('')+(s.ol?'</ol>':'</ul>')});
+ if(D.doc.note)h+='<p class="small muted" style="margin:8px 0 0">'+fill(D.doc.note)+'</p>';
+ $('doc').innerHTML=h;
+ var c='';(D.checks||[]).forEach(function(k){var x=val(k.field),bad=false;
+  if(k.type==='empty')bad=!x;
+  else if(k.type==='number_over'){var num=parseFloat(x.replace(/[^0-9,\.]/g,'').replace(',','.'));bad=!isNaN(num)&&num>k.value}
+  else if(k.type==='contains'){bad=x&&k.words.some(function(w){return x.toLowerCase().indexOf(w)>=0})}
+  else if(k.type==='same'){bad=x&&x===val(k.other)}
+  if(bad)c+='<div class="warn"><b>Lỗ hổng:</b> '+esc(k.msg)+'</div>'});
+ if(!c&&n===D.fields.length)c='<div class="rev">'+esc(D.done||'Đủ các ô. Đọc lại, in ra, nhờ người duyệt ký.')+'</div>';
+ $('checks').innerHTML=c;
+}
+D.fields.forEach(function(f){var el=$('f-'+f.id);el.oninput=el.onchange=function(){v[f.id]=el.value;render()}});
+function setAll(src){D.fields.forEach(function(f){v[f.id]=src?(f.ex||''):'';$('f-'+f.id).value=v[f.id]});render()}
+$('b-ex').onclick=function(){setAll(true);$('st').textContent='Đã điền ví dụ giả định'};
+$('b-clear').onclick=function(){setAll(false);$('st').textContent=''};
+$('b-print').onclick=function(){window.print()};
+$('b-copy').onclick=function(){var t=plain(D.doc.title)+'\n';D.doc.sections.forEach(function(s){t+='\n'+s.h+'\n';s.items.forEach(function(it,i){t+=(s.ol?(i+1)+'. ':'- ')+plain(it)+'\n'})});if(D.doc.note)t+='\n'+plain(D.doc.note)+'\n';
+ var ok=function(){$('st').textContent='Đã sao chép'};
+ try{navigator.clipboard.writeText(t).then(ok,function(){fb(t)})}catch(e){fb(t)}
+ function fb(x){var ta=document.createElement('textarea');ta.value=x;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){$('st').textContent='Không sao chép được, hãy bôi đen để chép'}document.body.removeChild(ta)}};
+if(new URLSearchParams(location.search).get('vd')==='1')setAll(true);else render();
+})();
+</script>
+</body>
+</html>

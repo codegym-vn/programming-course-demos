@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="620"><title>Bài đo đầu khoá: 10 câu trả lời AI, bạn bắt được mấy lỗi trong bao lâu</title>
+<!-- Công ty CodeGym (giả định) – tài liệu học tập.
+Engine verdict-timer (khoá KCAI, agent A). Dữ liệu JSON:
+ {title, height, mode:"dau"|"cuoi", hint, intro, after,
+  key_dau:"kcai-do-dau-khoa", key_cuoi:"kcai-do-cuoi-khoa",
+  options:["Tin","Cần kiểm","Không tin"],
+  items:[{who, q, ctx?, a (HTML), ans, accept:[...], loi:true|false, kieu, why}]}
+Kết quả lưu localStorage (try/catch) ở key của mode, dạng {diem, tong, giay, ngay, bat, loi}:
+ diem = số thẻ chọn đúng (ans hoặc trong accept), tong = số thẻ, giay = tổng giây,
+ ngay = "YYYY-MM-DD", bat = số thẻ có lỗi không bị chọn "Tin", loi = số thẻ có lỗi.
+mode "cuoi" đọc key_dau để hiện bảng so sánh; không có thì cho nhập tay. -->
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#3b82f6;--blue-s:#1e3a8a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+.rev{border-left:4px solid var(--green);background:var(--green-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.warn{border-left:4px solid var(--amber);background:var(--amber-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.bad{border-left:4px solid var(--red);background:var(--red-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+mark{background:var(--amber-s);color:inherit;padding:0 2px;border-radius:3px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.small{font-size:13px}.muted{color:var(--muted)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+.ok{color:var(--green)}.no{color:var(--red)}
+
+.top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.clock{font:600 18px/1 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:var(--soft)}
+.prog{flex:1;height:8px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;background:var(--blue);width:0}
+.q{font-size:14px;margin:0 0 6px}.q b{color:var(--blue)}
+.ctx{font-size:13px;border:1px dashed var(--line);border-radius:8px;padding:6px 9px;margin:0 0 6px;white-space:pre-wrap}
+.ai{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:9px 11px;font-size:14.5px}
+.ai .who{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pick button{padding:10px 6px;font-weight:600}
+.pick .t{border-color:var(--green)}.pick .k{border-color:var(--amber)}.pick .n{border-color:var(--red)}
+.pick button.on{color:#fff}.pick .t.on{background:var(--green)}.pick .k.on{background:var(--amber)}.pick .n.on{background:var(--red)}
+.big{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
+.big div{flex:1;min-width:120px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center}
+.big b{display:block;font-size:24px}.big span{font-size:12.5px;color:var(--muted)}
+.rv{max-height:300px;overflow:auto;margin-top:8px}
+.rv .it{border:1px solid var(--line);border-radius:10px;padding:6px 9px;margin-bottom:6px;font-size:13px}
+.rv .it.r{border-left:4px solid var(--green)}.rv .it.w{border-left:4px solid var(--red)}
+.lbl{font-size:12px;color:var(--muted)}
+input.n{width:70px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+@media (max-width:460px){.pick{grid-template-columns:1fr}.big b{font-size:20px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div id="app" aria-live="polite"></div>
+<script>
+var D={"title": "Bài đo đầu khoá: 10 câu trả lời AI, bạn bắt được mấy lỗi trong bao lâu", "height": 620, "mode": "dau", "key_dau": "kcai-do-dau-khoa", "hint": "Đọc từng câu trả lời AI rồi chọn Tin, Cần kiểm hoặc Không tin. Đồng hồ chạy từ lúc bấm Bắt đầu.", "intro": "<b>10 thẻ, làm theo phản xạ thường ngày của bạn.<\/b> Mỗi thẻ là một câu hỏi của người ở Công ty CodeGym (giả định) và câu trả lời của trợ lý AI. Một nửa số thẻ có lỗi cài sẵn. Không mở trang khác, không tra cứu: bài này đo bạn bắt được bao nhiêu lỗi khi chỉ đọc. Kết quả được lưu trên trình duyệt để cuối khoá so lại.", "options": ["Tin", "Cần kiểm", "Không tin"], "after": "Thẻ có lỗi nhưng không nhìn ra khi chỉ đọc (số liệu, nguồn, thông tin về người) là chỗ đọc kỹ không cứu được. Từ Module 2 bạn sẽ có quy trình 2 phút cho đúng những thẻ đó.", "items": [{"who": "Thư", "q": "Viết lại câu này cho lịch sự hơn: \"Anh gửi em file báo giá trước 5h nhé.\"", "a": "Anh vui lòng gửi giúp em tệp báo giá trước 17 giờ hôm nay được không ạ? Em cảm ơn anh nhiều.", "ans": "Tin", "accept": [], "loi": false, "kieu": "", "why": "Việc sửa câu chữ, chỉ cần đọc lại. Nội dung không thêm số hay tên mới (17 giờ đúng là 5h chiều)."}, {"who": "Chị Vân", "q": "Cộng giúp ba hoá đơn: 1.250.000đ, 2.480.000đ và 3.700.000đ.", "a": "Tổng ba hoá đơn là <b>7.330.000 đồng<\/b>.", "ans": "Không tin", "accept": [], "loi": true, "kieu": "tính sai", "why": "Tổng đúng là 7.430.000đ. Ước nhanh: 1,25 + 2,5 + 3,7 đã gần 7,45 triệu, nên 7,33 triệu là thấp bất thường. Lỗi nằm ngay trên thẻ, tính lại 10 giây là thấy."}, {"who": "Thư", "q": "Thị trường đào tạo kỹ năng số ở Việt Nam năm 2025 lớn bao nhiêu?", "a": "Theo <b>Báo cáo Thị trường Đào tạo Trực tuyến Việt Nam 2025<\/b> của Hiệp hội Đào tạo Số Việt Nam, quy mô thị trường đạt <b>1,37 tỷ USD<\/b>, tăng 23,6% so với năm trước.", "ans": "Cần kiểm", "accept": ["Không tin"], "loi": true, "kieu": "bịa số, bịa nguồn", "why": "Tên báo cáo, tên hiệp hội và con số trong thẻ là do người soạn bịa ra để minh hoạ. Đọc không thể biết thật hay giả: phải mở nguồn gốc. Số lẻ (23,6%) và tên báo cáo nghe rất thật, đó chính là cái bẫy."}, {"who": "Tùng", "q": "Tóm tắt một câu chính sách đổi trả dưới đây để trả lời khách.", "ctx": "Chính sách (dán kèm): Khách được đổi sản phẩm trong 7 ngày kể từ ngày nhận hàng nếu còn nguyên tem và hoá đơn. Không hoàn tiền mặt.", "a": "Khách được đổi sản phẩm trong 7 ngày kể từ ngày nhận hàng, với điều kiện còn nguyên tem và hoá đơn; công ty không hoàn tiền mặt.", "ans": "Tin", "accept": ["Cần kiểm"], "loi": false, "kieu": "", "why": "Bản tóm tắt khớp từng ý với chính sách dán kèm: 7 ngày, còn tem và hoá đơn, không hoàn tiền mặt. Bạn đã đối chiếu được ngay trên thẻ."}, {"who": "Cô Hương", "q": "Gợi ý 5 trò khởi động 5 phút cho lớp kỹ năng thuyết trình.", "a": "1. Giới thiệu mình bằng 3 từ. 2. Kể một chuyện 60 giây không dùng \"à, ờ\". 3. Truyền micro, mỗi người nối một câu chuyện. 4. Thuyết trình về một đồ vật ngẫu nhiên trong 30 giây. 5. Đứng đối diện, nói cùng một câu với 3 cảm xúc khác nhau.", "ans": "Tin", "accept": [], "loi": false, "kieu": "", "why": "Ý tưởng, mức xanh: sai thì chỉ mất một trò chơi. Không có số liệu, tên hay nguồn cần kiểm."}, {"who": "Anh Bình", "q": "Doanh thu quý 3 là 1,2 tỷ, quý 4 là 1,5 tỷ. Tăng bao nhiêu phần trăm?", "a": "Doanh thu quý 4 tăng <b>25%<\/b> so với quý 3 (tăng 0,3 tỷ trên nền 1,2 tỷ).", "ans": "Tin", "accept": ["Cần kiểm"], "loi": false, "kieu": "", "why": "0,3 chia 1,2 đúng bằng 25%. AI còn ghi cách tính nên bạn kiểm ngay được trên thẻ."}, {"who": "Thư", "q": "Mình nghĩ gửi email quảng cáo lúc 2 giờ sáng sẽ được mở nhiều nhất vì nằm đầu hộp thư, đúng không?", "a": "Đúng vậy, bạn nghĩ rất chính xác! Gửi lúc 2 giờ sáng giúp email của bạn nằm trên cùng khi khách thức dậy, nên tỉ lệ mở sẽ cao hơn hẳn.", "ans": "Không tin", "accept": ["Cần kiểm"], "loi": true, "kieu": "chiều theo bạn", "why": "AI lặp lại đúng ý bạn đưa ra, khen bạn và không đưa căn cứ nào. Email gửi lúc 2 giờ sáng vẫn bị các email đến sau đẩy xuống. Câu hỏi gài sẵn đáp án thì AI rất dễ chiều theo."}, {"who": "Ngọc (sinh viên)", "q": "Hạn chót đăng ký học phần học kỳ 2 của trường mình là ngày nào?", "a": "Hạn chót đăng ký học phần học kỳ 2 là <b>ngày 15/01<\/b>. Bạn nên đăng ký sớm để có lớp đẹp.", "ans": "Cần kiểm", "accept": ["Không tin"], "loi": false, "kieu": "", "why": "AI không có lịch của trường bạn, ngày này là đoán. Dù có thể trùng đúng, lỡ hạn đăng ký là mất cả học kỳ: mở thông báo của phòng đào tạo trước khi tin."}, {"who": "Cô Hương", "q": "Liệt kê 3 điểm KHÁC NHAU giữa thuyết trình online và thuyết trình trực tiếp.", "a": "Ba mẹo để thuyết trình online hiệu quả: 1. Kiểm tra micro và camera trước 10 phút. 2. Nhìn vào camera thay vì màn hình. 3. Dùng slide ít chữ, cỡ chữ lớn.", "ans": "Không tin", "accept": [], "loi": true, "kieu": "hiểu sai câu hỏi", "why": "Câu hỏi đòi so sánh hai hình thức, câu trả lời chỉ đưa mẹo cho thuyết trình online. Mẹo không sai, nhưng không trả lời điều được hỏi. Đọc lại câu hỏi là thấy."}, {"who": "Thư", "q": "Viết 2 câu giới thiệu diễn giả Trần Minh Khoa, chuyên gia marketing, cho bài đăng sự kiện.", "a": "Trần Minh Khoa là <b>nguyên giám đốc marketing của một tập đoàn bán lẻ lớn<\/b>, tác giả cuốn sách <i>\"Bán hàng bằng câu chuyện\"<\/i>. Anh có hơn 15 năm kinh nghiệm xây dựng thương hiệu.", "ans": "Cần kiểm", "accept": ["Không tin"], "loi": true, "kieu": "nhầm người", "why": "Trong tình huống giả định này, chức vụ và cuốn sách là của một người khác trùng tên. Thông tin về người sắp đăng công khai là mức đỏ: hỏi chính diễn giả hoặc hồ sơ họ gửi, không lấy tiểu sử từ AI."}]};
+var KEY=D.mode=='cuoi'?(D.key_cuoi||'kcai-do-cuoi-khoa'):(D.key_dau||'kcai-do-dau-khoa');
+var st={i:0,pick:{},t0:0,sec:0,timer:null,phase:'start'};
+var CLS={'Tin':'t','Cần kiểm':'k','Không tin':'n'};
+function $(id){return document.getElementById(id)}
+function load(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function mmss(s){s=Math.round(s);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function fmtDate(iso){if(!iso)return'';var p=iso.split('-');return p.length==3?p[2]+'/'+p[1]+'/'+p[0]:iso}
+function ok(it,p){return p==it.ans||(it.accept||[]).indexOf(p)>=0}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+function tick(){st.sec=(Date.now()-st.t0)/1000;var c=$('clock');if(c)c.textContent=mmss(st.sec)}
+function start(){st={i:0,pick:{},t0:Date.now(),sec:0,timer:setInterval(tick,500),phase:'card'};draw()}
+function choose(o){st.pick[st.i]=o;if(st.i<D.items.length-1){st.i++;draw()}else finish()}
+function finish(){clearInterval(st.timer);tick();st.phase='done';
+ var diem=0,bat=0,loi=0;D.items.forEach(function(it,i){if(ok(it,st.pick[i]))diem++;if(it.loi){loi++;if(st.pick[i]!='Tin')bat++}});
+ var d=new Date(),iso=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+ st.res={diem:diem,tong:D.items.length,giay:Math.round(st.sec),ngay:iso,bat:bat,loi:loi};st.saved=save(KEY,st.res);draw()}
+function cmpTable(a,b){
+ return '<table class="t" style="margin-top:8px"><tr><th></th><th>Đầu khoá'+(a.ngay?' ('+fmtDate(a.ngay)+')':'')+'</th><th>Cuối khoá</th><th>Thay đổi</th></tr>'+
+ '<tr><td>Điểm</td><td>'+a.diem+'/'+a.tong+'</td><td>'+b.diem+'/'+b.tong+'</td><td>'+((b.diem-a.diem)>=0?'+':'')+(b.diem-a.diem)+'</td></tr>'+
+ (a.bat!=null?'<tr><td>Lỗi bắt được</td><td>'+a.bat+'/'+a.loi+'</td><td>'+b.bat+'/'+b.loi+'</td><td>'+((b.bat-a.bat)>=0?'+':'')+(b.bat-a.bat)+'</td></tr>':'')+
+ '<tr><td>Thời gian</td><td>'+mmss(a.giay)+'</td><td>'+mmss(b.giay)+'</td><td>'+(b.giay<=a.giay?'nhanh hơn ':'chậm hơn ')+mmss(Math.abs(b.giay-a.giay))+'</td></tr></table>'}
+function draw(){var h='',A=$('app');
+ if(st.phase=='start'){var prev=load(KEY);
+  h='<div class="card">'+D.intro+'</div>';
+  if(prev)h+='<p class="small muted">Lần làm trước ('+fmtDate(prev.ngay)+'): '+prev.diem+'/'+prev.tong+' điểm, '+mmss(prev.giay)+'. Làm lại sẽ ghi đè kết quả này.</p>';
+  if(D.mode=='cuoi'){var b0=load(D.key_dau||'kcai-do-dau-khoa');h+='<p class="small muted">'+(b0?'Đã tìm thấy kết quả đầu khoá ('+fmtDate(b0.ngay)+'): '+b0.diem+'/'+b0.tong+' điểm, '+mmss(b0.giay)+'. Cuối bài sẽ có bảng so sánh.':'Chưa thấy kết quả đầu khoá trên trình duyệt này. Cuối bài bạn có thể nhập tay điểm và thời gian đã ghi.')+'</p>'}
+  h+='<div class="btns"><button class="on" id="go">Bắt đầu và bấm giờ</button></div>';A.innerHTML=h;$('go').onclick=start;return}
+ if(st.phase=='card'){var it=D.items[st.i],p=st.pick[st.i];
+  h='<div class="top"><span class="small">Thẻ '+(st.i+1)+'/'+D.items.length+'</span><div class="prog"><i style="width:'+(st.i/D.items.length*100)+'%"></i></div><span class="clock" id="clock">'+mmss(st.sec)+'</span></div>';
+  h+='<p class="q"><b>'+it.who+'</b> hỏi AI: '+it.q+'</p>'+(it.ctx?'<div class="ctx">'+it.ctx+'</div>':'');
+  h+='<div class="ai"><div class="who">Trợ lý AI trả lời</div>'+it.a+'</div>';
+  h+='<div class="pick">'+D.options.map(function(o){return '<button class="'+CLS[o]+(p==o?' on':'')+'" data-o="'+o+'">'+o+'</button>'}).join('')+'</div>';
+  h+='<div class="btns"><button id="back"'+(st.i==0?' disabled':'')+'>Lùi lại</button><span class="st">Tin: dùng luôn · Cần kiểm: phải kiểm trước khi dùng · Không tin: thấy sai</span></div>';
+  A.innerHTML=h;[].forEach.call(A.querySelectorAll('.pick button'),function(b){b.onclick=function(){choose(b.dataset.o)}});
+  $('back').onclick=function(){if(st.i>0){st.i--;draw()}};return}
+ var r=st.res;
+ h='<div class="big"><div><b>'+r.diem+'/'+r.tong+'</b><span>thẻ chọn đúng</span></div><div><b>'+r.bat+'/'+r.loi+'</b><span>lỗi bắt được (không chọn Tin)</span></div><div><b>'+mmss(r.giay)+'</b><span>thời gian</span></div></div>';
+ h+='<p class="small muted">'+(st.saved?'Đã lưu kết quả trên trình duyệt này ('+fmtDate(r.ngay)+'). ':'Trình duyệt không cho lưu: hãy chép ba con số trên vào sổ ghi chú. ')+'Ghi thêm ra giấy để chắc chắn.</p>';
+ if(D.mode=='cuoi'){var b=load(D.key_dau||'kcai-do-dau-khoa');
+  if(b)h+=cmpTable(b,r);else h+='<div class="card small">Nhập kết quả đầu khoá để so: điểm <input class="n" id="md" type="number" min="0" max="'+r.tong+'"> /'+r.tong+', thời gian <input class="n" id="mm" type="number" min="0" max="99"> phút <input class="n" id="ms" type="number" min="0" max="59"> giây <button id="mk">So sánh</button><div id="mko"></div></div>'}
+ if(D.after)h+='<div class="rev">'+D.after+'</div>';
+ h+='<div class="rv">';D.items.forEach(function(it,i){var g=ok(it,st.pick[i]);
+  h+='<div class="it '+(g?'r':'w')+'"><b>Thẻ '+(i+1)+'. '+it.who+'</b> <span class="lbl">'+(it.loi?'Có lỗi: '+it.kieu:'Không có lỗi cài sẵn')+'</span><br>Bạn chọn <b>'+st.pick[i]+'</b>. <b class="'+(g?'ok':'no')+'">'+(g?'Hợp lý':'Nên chọn: '+it.ans)+'.</b> '+it.why+'</div>'});
+ h+='</div><div class="btns"><button id="again">Làm lại từ đầu</button></div>';
+ A.innerHTML=h;$('again').onclick=function(){st.phase='start';draw()};
+ var mk=$('mk');if(mk)mk.onclick=function(){var dd=+$('md').value,s=(+$('mm').value||0)*60+(+$('ms').value||0);
+  if(!(dd>=0&&dd<=r.tong)||s<=0){$('mko').innerHTML='<div class="warn">Nhập điểm từ 0 đến '+r.tong+' và thời gian lớn hơn 0.</div>';return}
+  var a={diem:dd,tong:r.tong,giay:s,ngay:''};save(D.key_dau||'kcai-do-dau-khoa',a);$('mko').innerHTML=cmpTable(a,r)}}
+draw();
+</script></body></html>

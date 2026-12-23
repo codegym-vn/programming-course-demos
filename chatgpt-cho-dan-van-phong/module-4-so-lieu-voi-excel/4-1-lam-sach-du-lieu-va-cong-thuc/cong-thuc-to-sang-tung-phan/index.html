@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Đọc công thức Excel từng phần</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--p1:#2563eb;--p1s:#dbeafe;--p2:#15803d;--p2s:#dcfce7;--p3:#7c3aed;--p3s:#ede9fe;--p4:#c2410c;--p4s:#ffedd5}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--p1:#6ea0ff;--p1s:#1e2a44;--p2:#4ade80;--p2s:#12301d;--p3:#c4b5fd;--p3s:#2e1f4d;--p4:#fdba74;--p4s:#3b2410}}
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .f{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;font:600 17px/1.9 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+  .f .pt{border-radius:6px;padding:1px 3px;cursor:pointer;border:1px solid transparent}
+  .f .pt.on{outline:2px solid currentColor}
+  .f .sep{color:var(--muted)}
+  .ex{margin-top:8px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;min-height:70px;font-size:14px}
+  .run{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+  .run select{font:inherit;padding:4px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  .res{font-weight:700;font-size:16px}
+  .warn{background:var(--warn-soft);border:1px solid var(--warn);border-radius:8px;padding:6px 8px;margin-top:6px}
+  .bar{display:flex;gap:6px;margin-top:8px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .hint{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm lần lượt từng phần tô màu để xem nó làm gì, hoặc bấm <b>Đi từng bước</b>. Dữ liệu: tệp bán hàng quý 3 đã làm sạch, 96 đơn ở dòng 2–97 (cột A ngay, D vung, E san_pham, H thanh_tien).</p>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="f" id="f"></div>
+  <div class="ex" id="ex" aria-live="polite"></div>
+  <div class="bar"><button class="btn" id="step">Đi từng bước</button><span class="hint" id="pos" style="align-self:center"></span></div>
+  <div class="run" id="run"></div>
+</div>
+<script>
+const C=['p1','p2','p3','p4'];
+const F=[
+ {tab:"SUMIFS theo vùng",parts:[
+   ["=SUMIFS(",null,"<b>SUMIFS</b> cộng các số, nhưng chỉ lấy những dòng thoả <b>mọi</b> điều kiện phía sau."],
+   ["H2:H97",0,"Vùng chứa số cần cộng: cột <b>H thanh_tien</b>, từ dòng 2 đến dòng cuối 97. Thiếu dòng cuối là lỗi im lặng hay gặp."],
+   [";",null,""],["D2:D97",1,"Vùng để so điều kiện: cột <b>D vung</b>. Phải cùng số dòng với vùng cộng."],
+   [";",null,""],["K2",2,"Điều kiện: lấy chữ trong ô <b>K2</b>. Gõ Bắc, Trung hay Nam vào K2 là đổi kết quả, không phải sửa công thức."],
+   [")",null,"Đóng ngoặc. Máy kiểu Mỹ dùng dấu <b>,</b> thay cho <b>;</b>."]],
+  run:"vung"},
+ {tab:"SUMIFS theo vùng và tháng",parts:[
+   ["=SUMIFS(",null,"Cộng thanh_tien với <b>ba</b> điều kiện cùng lúc: đúng vùng, ngày từ đầu tháng, ngày trước đầu tháng sau."],
+   ["H2:H97",0,"Cột cần cộng: <b>thanh_tien</b>."],[";",null,""],
+   ["D2:D97;A3",1,"Điều kiện 1: cột <b>vung</b> bằng tên vùng ở ô A3 (ví dụ Bắc)."],[";",null,""],
+   ["A2:A97;\">=\"&DATE(2026;7;1)",2,"Điều kiện 2: cột <b>ngay</b> từ 01/07/2026 trở đi. Chỉ đúng khi ngày là <b>ngày thật</b> của Excel, không phải chữ."],[";",null,""],
+   ["A2:A97;\"<\"&DATE(2026;8;1)",3,"Điều kiện 3: <b>trước</b> 01/08/2026, nên lấy trọn tháng 7 mà không cần biết tháng có 30 hay 31 ngày."],
+   [")",null,"Kết quả: doanh số vùng ở A3 trong tháng 7. Với Bắc là 223.150.000."]],
+  run:null},
+ {tab:"IFERROR + XLOOKUP",parts:[
+   ["=IFERROR(",3,"<b>IFERROR</b> chạy <b>sau cùng</b>: nếu phần bên trong báo lỗi thì hiện chữ ở cuối, không thì giữ kết quả."],
+   ["XLOOKUP(",null,"<b>XLOOKUP</b> chạy trước: tìm một giá trị trong cột này, trả về ô cùng hàng ở cột kia."],
+   ["E2",0,"Giá trị cần tìm: tên sản phẩm ở ô <b>E2</b>."],[";",null,""],
+   ["BangGia!A:A",1,"Tìm ở đâu: cột A của sheet <b>BangGia</b> (tên sản phẩm)."],[";",null,""],
+   ["BangGia!B:B",2,"Trả về gì: ô cùng hàng ở cột B của BangGia (<b>đơn giá</b>)."],
+   [")",null,""],[";",null,""],
+   ["\"Chưa có giá\"",3,"Hiện chữ này khi XLOOKUP không tìm thấy, ví dụ sản phẩm mới chưa có trong bảng giá, hoặc tên lệch một dấu cách."],
+   [")",null,"Lưu ý: IFERROR che <b>mọi</b> lỗi. Dùng khi bạn biết rõ lý do lỗi, đừng dùng để giấu lỗi."]],
+  run:null}
+];
+const SUM={"Bắc":632470000,"Trung":742960000,"Nam":691700000,"Nam ":0,"Miền Bắc":0};
+let cur=0,idx=-1;
+const fmt=x=>x.toLocaleString('vi-VN');
+function tabs(){document.getElementById('tabs').innerHTML=F.map((x,i)=>'<button role="tab" aria-selected="'+(i===cur)+'" data-i="'+i+'">'+x.tab+'</button>').join('');document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;idx=-1;draw()})}
+function steps(){return F[cur].parts.map((p,i)=>i).filter(i=>F[cur].parts[i][2])}
+function draw(){
+ tabs();
+ const f=document.getElementById('f');
+ f.innerHTML=F[cur].parts.map((p,i)=>{const c=p[1]===null?'':C[p[1]];
+  if(!p[2])return '<span class="sep">'+p[0]+'</span>';
+  const st=c?'color:var(--'+c+');background:var(--'+c+'s)':'';
+  return '<span class="pt'+(i===idx?' on':'')+'" style="'+st+'" data-i="'+i+'">'+p[0]+'</span>'}).join('');
+ f.querySelectorAll('.pt').forEach(s=>s.onclick=()=>{idx=+s.dataset.i;draw()});
+ document.getElementById('ex').innerHTML=idx<0?'Bấm vào một phần của công thức.':F[cur].parts[idx][2];
+ const S=steps();document.getElementById('pos').textContent=idx<0?'':('Phần '+(S.indexOf(idx)+1)+'/'+S.length);
+ const run=document.getElementById('run');
+ if(F[cur].run){run.style.display='';run.innerHTML='Chạy thử: ô K2 = <select id="k">'+Object.keys(SUM).map(k=>'<option value="'+k+'">"'+k+'"</option>').join('')+'</select> → <span class="res" id="r"></span><div id="w"></div>';
+  const k=document.getElementById('k');const up=()=>{const v=k.value;document.getElementById('r').textContent=fmt(SUM[v]);document.getElementById('w').innerHTML=SUM[v]===0?'<div class="warn">Ra 0 mà không báo lỗi: "'+v+'" không khớp chữ nào trong cột vung. Đây là lỗi im lặng. Kiểm dấu cách thừa và cách viết.</div>':''};k.onchange=up;up()}
+ else run.style.display='none';
+}
+document.getElementById('step').onclick=()=>{const S=steps();const p=S.indexOf(idx);idx=S[(p+1)%S.length];draw()};
+draw();
+</script>
+</body>
+</html>

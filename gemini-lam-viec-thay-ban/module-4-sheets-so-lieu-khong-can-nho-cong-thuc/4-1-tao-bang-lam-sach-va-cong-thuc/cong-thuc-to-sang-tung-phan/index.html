@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="480">
+<title>Đọc công thức Sheets từng phần: SUMIFS, COUNTIFS, XLOOKUP, QUERY, ROUND</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--p1:#2563eb;--p1s:#dbeafe;--p2:#15803d;--p2s:#dcfce7;--p3:#7c3aed;--p3s:#ede9fe;--p4:#c2410c;--p4s:#ffedd5}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--p1:#6ea0ff;--p1s:#1e2a44;--p2:#4ade80;--p2s:#12301d;--p3:#c4b5fd;--p3s:#2e1f4d;--p4:#fdba74;--p4s:#3b2410}}
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px}
+  .tabs button{white-space:nowrap;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .f{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;font:600 17px/1.9 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+  .f .pt{border-radius:6px;padding:1px 3px;cursor:pointer;border:1px solid transparent}
+  .f .pt.on{outline:2px solid currentColor}
+  .f .sep{color:var(--muted)}
+  .ex{margin-top:8px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;min-height:70px;font-size:14px}
+  .run{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+  .run select{font:inherit;padding:4px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  .res{font-weight:700;font-size:16px}
+  .warn{background:var(--warn-soft);border:1px solid var(--warn);border-radius:8px;padding:6px 8px;margin-top:6px}
+  .bar{display:flex;gap:6px;margin-top:8px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .hint{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm từng phần tô màu để xem nó làm gì, hoặc bấm <b>Đi từng bước</b>. Dữ liệu: trang tính "Sach" (108 đơn quý 3 đã làm sạch; A Mã đơn, C Chi nhánh, D Mảng, I Thành tiền) và tệp dự toán hội thảo. <span class="tag">Giao diện mô phỏng, dữ liệu giả định</span></p>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="f" id="f"></div>
+  <div class="ex" id="ex" aria-live="polite"></div>
+  <div class="bar"><button class="btn" id="step">Đi từng bước</button><span class="hint" id="pos" style="align-self:center"></span></div>
+  <div class="run" id="run"></div>
+</div>
+<script>
+const C=['p1','p2','p3','p4'];
+const F=[
+ {tab:"SUMIFS",parts:[
+   ["=SUMIFS(",null,"<b>SUMIFS</b> cộng các số, nhưng chỉ lấy những dòng thoả <b>mọi</b> điều kiện phía sau."],
+   ["I:I",0,"Cột chứa số cần cộng: <b>I Thành tiền</b>. Dùng cả cột để đơn mới thêm vào vẫn được tính."],
+   [", ",null,""],["C:C, \"TP.HCM\"",1,"Điều kiện 1: cột <b>C Chi nhánh</b> phải đúng chữ \"TP.HCM\". Chữ lệch một dấu cách là không khớp."],
+   [", ",null,""],["D:D, \"Đào tạo\"",2,"Điều kiện 2: cột <b>D Mảng</b> là \"Đào tạo\". Muốn thêm điều kiện thì nối thêm cặp cột, giá trị."],
+   [")",null,"Đóng ngoặc. Bảng tính để vùng dùng dấu chấm phẩy thì thay các dấu phẩy ngăn cách bằng <b>;</b>."]],
+  run:"sumifs"},
+ {tab:"COUNTIFS",parts:[
+   ["=COUNTIFS(",null,"<b>COUNTIFS</b> đếm số <b>dòng</b> thoả mọi điều kiện. Nó không cộng tiền."],
+   ["C:C, \"Đà Nẵng\"",1,"Điều kiện 1: Chi nhánh là Đà Nẵng."],[", ",null,""],
+   ["D:D, \"Sự kiện\"",2,"Điều kiện 2: Mảng là Sự kiện."],
+   [")",null,"Kết quả: <b>6</b> đơn. Kiểm tay: lọc hai điều kiện này, đếm được 6 dòng (28, 38, 38, 28, 28, 38 triệu, cộng 198.000.000)."]],
+  run:null},
+ {tab:"XLOOKUP",parts:[
+   ["=XLOOKUP(",null,"<b>XLOOKUP</b> tìm một giá trị trong cột này, trả về ô cùng hàng ở cột kia."],
+   ["\"Q3-030\"",0,"Giá trị cần tìm: mã đơn Q3-030. Thường bạn trỏ tới một ô, ví dụ M2, để đổi mã không phải sửa công thức."],[", ",null,""],
+   ["A:A",1,"Tìm ở đâu: cột <b>A Mã đơn</b>. Nếu có mã trùng, XLOOKUP chỉ trả dòng đầu tiên, nên phải xoá trùng trước."],[", ",null,""],
+   ["I:I",2,"Trả về gì: ô cùng hàng ở cột <b>I Thành tiền</b>. Kết quả: 126.000.000."],[", ",null,""],
+   ["\"Không thấy\"",3,"Hiện chữ này khi không tìm thấy mã, thay cho lỗi <b>#N/A</b>. Gặp \"Không thấy\" thì kiểm mã gõ đúng chưa, có dấu cách thừa không."],
+   [")",null,""]],
+  run:null},
+ {tab:"QUERY",parts:[
+   ["=QUERY(",null,"<b>QUERY</b> tổng hợp cả bảng bằng một câu lệnh giống câu hỏi."],
+   ["A1:K109",0,"Vùng dữ liệu, gồm cả dòng tiêu đề 1 và 108 đơn ở dòng 2–109."],[", ",null,""],
+   ["\"select C, sum(I)",1,"Lấy cột C (Chi nhánh) và tổng cột I (Thành tiền)."],
+   [" group by C",2,"Gộp theo từng chi nhánh: mỗi chi nhánh một dòng kết quả."],
+   [" order by sum(I) desc\"",3,"Xếp từ lớn đến nhỏ. Kết quả: TP.HCM 1.596.500.000; Hà Nội 1.457.400.000; Đà Nẵng 983.200.000."],[", ",null,""],
+   ["1",null,"Số dòng tiêu đề trong vùng dữ liệu: 1."],
+   [")",null,"Trên tệp chưa làm sạch, QUERY sẽ ra 8 dòng (HN, Ha Noi, HCM... thành chi nhánh riêng): dấu hiệu phải làm sạch trước."]],
+  run:null},
+ {tab:"ROUND (dự toán)",parts:[
+   ["=ROUND(",3,"<b>ROUND</b> làm tròn, chạy <b>sau cùng</b>: tính xong phần bên trong rồi mới làm tròn."],
+   ["F21",0,"Ô F21 trong tệp dự toán hội thảo: cộng 14 hạng mục, hiện là 341.000.000."],
+   ["*5%",1,"Nhân 5%: mức dự phòng phí. 341.000.000 × 5% = 17.050.000."],[",",null,""],
+   ["0",2,"Làm tròn tới 0 chữ số thập phân, tức tới đồng."],
+   [")",null,"Ô F22 = 17.050.000; tổng F23 = F21 + F22 = 358.050.000. Công thức đúng, nhưng đầu vào sai (ví dụ đơn giá ăn trưa) thì tổng vẫn sai."]],
+  run:null}
+];
+const SUM={"TP.HCM":835800000,"Hà Nội":665500000,"Đà Nẵng":564000000,"HCM":0,"Đà Nẵng ":0};
+let cur=0,idx=-1;
+const fmt=x=>x.toLocaleString('vi-VN');
+function tabs(){document.getElementById('tabs').innerHTML=F.map((x,i)=>'<button role="tab" aria-selected="'+(i===cur)+'" data-i="'+i+'">'+x.tab+'</button>').join('');document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;idx=-1;draw()})}
+function steps(){return F[cur].parts.map((p,i)=>i).filter(i=>F[cur].parts[i][2])}
+function draw(){
+ tabs();
+ const f=document.getElementById('f');
+ f.innerHTML=F[cur].parts.map((p,i)=>{const c=p[1]===null?'':C[p[1]];
+  if(!p[2])return '<span class="sep">'+p[0]+'</span>';
+  const st=c?'color:var(--'+c+');background:var(--'+c+'s)':'';
+  return '<span class="pt'+(i===idx?' on':'')+'" style="'+st+'" data-i="'+i+'">'+p[0]+'</span>'}).join('');
+ f.querySelectorAll('.pt').forEach(s=>s.onclick=()=>{idx=+s.dataset.i;draw()});
+ document.getElementById('ex').innerHTML=idx<0?'Bấm vào một phần của công thức.':F[cur].parts[idx][2];
+ const S=steps();document.getElementById('pos').textContent=idx<0?'':('Phần '+(S.indexOf(idx)+1)+'/'+S.length);
+ const run=document.getElementById('run');
+ if(F[cur].run){run.style.display='';run.innerHTML='Chạy thử với mảng Đào tạo, đổi chữ chi nhánh: <select id="k">'+Object.keys(SUM).map(k=>'<option value="'+k+'">"'+k.replace(/ $/,'·')+'"</option>').join('')+'</select> → <span class="res" id="r"></span><div id="w"></div>';
+  const k=document.getElementById('k');const up=()=>{const v=k.value;document.getElementById('r').textContent=fmt(SUM[v]);document.getElementById('w').innerHTML=SUM[v]===0?'<div class="warn">Ra 0 mà không báo lỗi: "'+v.replace(/ $/,'·')+'" không khớp chữ nào trong cột Chi nhánh đã làm sạch. Đây là lỗi im lặng: kiểm dấu cách thừa và cách viết.</div>':''};k.onchange=up;up()}
+ else run.style.display='none';
+}
+document.getElementById('step').onclick=()=>{const S=steps();const p=S.indexOf(idx);idx=S[(p+1)%S.length];draw()};
+draw();
+</script>
+</body>
+</html>

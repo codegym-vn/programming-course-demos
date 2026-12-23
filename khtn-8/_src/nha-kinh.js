@@ -1,0 +1,39 @@
+/*{"title":"Hiệu ứng nhà kính","height":580,"out":62,"label":"Ánh sáng mặt trời chiếu xuống mặt đất, mặt đất toả bức xạ nhiệt, một phần bị giữ lại"}*/
+// ?che-do=khi-quyen | nha-kinh ; muc=0..3 ; mo=1 (nhà kính mở cửa) ; nang=1..3 ; chay=số giây chạy trước
+// Nhiệt độ trung bình bề mặt: không có khí nhà kính -18 °C; 1850 khoảng 14; hiện nay khoảng 15; gấp đôi CO₂ so với 1850 thì ổn định ở khoảng 17 °C.
+const MUC=[['Không có',-18,0,0],['Năm 1850',14,.72,16],['Hiện nay',15,.8,24],['Gấp đôi 1850',17,.92,38]];
+let cd=Q.get('che-do')||'khi-quyen',muc=+(Q.get('muc')||2),mo=Q.has('mo'),nang=+(Q.get('nang')||2),t=0,nd=MUC[muc][1],ti=25,P=[],ra=0,giu=0,ph=0,tap=0,doi=0;const rd=rng(91);
+seg('Nơi quan sát',[['khi-quyen','Trái Đất'],['nha-kinh','Nhà trồng cây']],cd,v=>{cd=v;P=[];ti=25;ui()});
+const sm=seg('Lượng khí nhà kính',[[0,'Không có'],[1,'1850'],[2,'Hiện nay'],[3,'Gấp đôi 1850']],muc,v=>{muc=v;doi=1}),sn=seg('Nắng',[[1,'Yếu'],[2,'Vừa'],[3,'Gắt']],nang,v=>nang=v),bm=button('',()=>{mo=!mo;ui()},true);
+function ui(){nhHien(cd==='khi-quyen',sm);nhHien(cd!=='khi-quyen',sn,bm);bm.textContent=mo?'Đóng cửa kính':'Mở cửa kính'}ui();
+// một tia: chấm đầu cùng đuôi gợn sóng; nắng vàng, sóng ngắn; bức xạ nhiệt đỏ, sóng dài
+const tia=(p,k)=>{const v=Math.hypot(p.u,p.v),ux=p.u/v,uy=p.v/v,L0=k?34:30,n=18,a=[];for(let i=0;i<=n;i++){const s=i/n*L0,z=Math.sin(s*(p.n?.95:.42))*(p.n?2.4:4)*Math.min(1,i/3,(n-i)/3);a.push([p.x-ux*s-uy*z,p.y-uy*s+ux*z])}const c=p.n?'#f59e0b':'#dc2626';line(a,'rgba(255,255,255,.75)',4.5);line(a,c,2.2);V3.poly([[p.x+ux*9,p.y+uy*9],[p.x-uy*4.5,p.y+ux*4.5],[p.x+uy*4.5,p.y-ux*4.5]],c)};
+const mt=(x,y,r)=>{DN.sang(x,y,r*2.1,.7);for(let i=0;i<12;i++){const a=i/12*TAU+t*.1;line([[x+Math.cos(a)*r*1.15,y+Math.sin(a)*r*1.15],[x+Math.cos(a)*r*1.4,y+Math.sin(a)*r*1.4]],'#f59e0b',3)}ball(x,y,r,'#fde047','','','#f59e0b')};
+const cay=(x,y,s)=>{line([[x,y],[x,y-s]],'#15803d',3);for(const[h,d]of[[.35,-1],[.5,1],[.72,-1],[.85,1]]){g.beginPath();g.ellipse(x+d*s*.2,y-s*h,s*.24,s*.1,d*-.5,0,TAU);g.fillStyle='#4ade80';g.fill();g.strokeStyle='#15803d';g.lineWidth=1;g.stroke()}ball(x,y-s*1.02,s*.11,'#ef4444','','','#991b1b')};
+function canh(W,H,dt){const w=W>560;
+  if(cd==='khi-quyen'){const dat=H-(w?58:46),k1=H*.36,k2=H*.5,tr=W*.07;tap-=dt;if(tap<=0){tap=w?.42:.6;P.push({n:1,x:tr+rd()*W*.12,y:w?44:36,u:W*(.05+rd()*.3),v:H*.42,q:rd()<.22})}
+    for(const p of P){p.x+=p.u*dt;p.y+=p.v*dt;if(p.n){if(p.q&&p.y>k1&&p.v>0){p.v*=-1;p.q=0}else if(p.y>dat){p.x0=p.x;p.n=0;p.het=0;p.y=dat;p.v=-H*.3;p.u=(rd()-.35)*W*.1;p.qua=0}}
+      else{if(!p.qua&&p.v<0&&p.y<k2-H*.07*rd()){if(rd()<MUC[muc][2]){if(rd()<.62){p.v=H*.3;p.u=(rd()-.5)*W*.12;giu++}else p.qua=1}else p.qua=1}if(p.v>0&&p.y>dat){p.v=-H*.3;p.qua=0;p.lan=(p.lan||0)+1;if(p.lan>2)p.qua=1}}}
+    P=P.filter(p=>p.y>-40&&p.x<W+50&&p.x>-50);nd+=(MUC[muc][1]-nd)*Math.min(1,dt*.7)}
+  else{const L=nha(W,H);tap-=dt;if(tap<=0){tap=(w?.75:1.5)/nang;for(const j of[0,1]){const x=j?lerp(L.x1,L.x2,.15+rd()*.65):lerp(L.o1,L.o2,.1+rd()*.8);P.push({n:1,j,x:x-H*.1,y:20,u:H*.5*.16,v:H*.5})}}
+    for(const p of P){p.x+=p.u*dt;p.y+=p.v*dt;if(p.n&&p.y>L.dat){p.n=0;p.y=L.dat;p.v=-H*.28;p.u=(rd()-.5)*H*.16;p.l=0}else if(!p.n&&p.j){const tran=L.mai(p.x);if(p.v<0&&p.y<tran+16&&p.l<2&&!(mo&&p.x>lerp(L.x1,L.x2,.5))){p.v=H*.28;p.l++}if(p.v>0&&p.y>L.dat){p.v=-H*.28}if(p.l<2||p.v>0){if(p.x<L.x1+12)p.u=Math.abs(p.u);if(p.x>L.x2-12)p.u=-Math.abs(p.u)}}}
+    P=P.filter(p=>p.y>-30&&p.x>-40&&p.x<W+40);ti+=(25+nang*(mo?1.3:6)-ti)*Math.min(1,dt*.45)}}
+// nhà kính: khung bên phải, luống đất ngoài bên trái
+function nha(W,H){const w=W>560,dat=H-(w?46:36),x1=W*(w?.46:.43),x2=W-(w?24:8),g0=dat-H*.4,g1=dat-H*.6;return{dat,x1,x2,g0,g1,o1:w?30:8,o2:x1-(w?40:16),mai:x=>g0-(g0-g1)*(1-Math.abs(x-(x1+x2)/2)/((x2-x1)/2))}}
+let truoc=+(Q.get('chay')||4);
+start((W,H,dt,dr)=>{t+=dt;if(!dt){nd+=(MUC[muc][1]-nd)*Math.min(1,dr*.7);ti+=(25+nang*(mo?1.3:6)-ti)*Math.min(1,dr*.45)}if(truoc){for(let i=0;i<truoc*30;i++)canh(W,H,1/30);truoc=0}canh(W,H,dt);const w=W>560;
+  if(cd==='khi-quyen'){const dat=H-(w?58:46),q=g.createLinearGradient(0,0,0,dat);q.addColorStop(0,'#1e2a52');q.addColorStop(.3,'#5b83c4');q.addColorStop(.62,'#bcdcf5');q.addColorStop(1,'#e8f5fd');g.fillStyle=q;g.beginPath();g.roundRect(0,0,W,H,8);g.fill();
+    const k=MUC[muc][3];g.globalAlpha=muc*.09;box(0,H*.36,W,H*.17,0,'#7f1d1d');g.globalAlpha=1;for(let i=0;i<k*(w?1.5:.8);i++){const x=(nhNg(i)*W+Math.sin(t*.5+i)*6+W)%W,y=H*(.375+.135*nhNg(i+70)),r=w?3.6:2.8;ball(x-r*1.5,y,r*.8,'#ef4444','','','#7f1d1d');ball(x+r*1.5,y,r*.8,'#ef4444','','','#7f1d1d');ball(x,y,r,'#475569','','','#1f2937')}
+    const nen=nhMau(clamp((nd+18)/40,0,1),1);g.beginPath();g.moveTo(0,H-8);g.lineTo(0,dat+8);g.quadraticCurveTo(W/2,dat-12,W,dat+8);g.lineTo(W,H-8);g.quadraticCurveTo(W,H,W-8,H);g.lineTo(8,H);g.quadraticCurveTo(0,H,0,H-8);g.fillStyle=nd<0?'#e2ecf5':'#86b96a';g.fill();g.strokeStyle=nd<0?'#94a3b8':'#4d7c39';g.lineWidth=2;g.stroke();
+    for(const p of P)tia(p,w);mt(w?58:34,w?46:32,w?26:17);const xt=W-(w?44:30),ht=H*.4;T('không gian',W*.62,w?16:12,{s:13,min:11.5,c:'#e2e8f0'});T(muc?'khí nhà kính (CO₂...)':'không có khí nhà kính',w?12:6,H*.36-(w?12:10),{s:14,min:11.5,w:650,a:'left',c:'#fff',halo:'#3b5f9d'});
+    box(xt-(w?32:26),H*.5-4,w?68:54,ht+12-(w?0:4),7,'rgba(255,255,255,.92)','#64748b',1.2);nhNhietKe(xt,H*.5+22,ht-30,clamp((nd+25)/50,0,1),w?6:5);T(vn(nd,0)+' °C',xt,H*.5+10,{s:17,min:13.5,w:750,c:nd<0?K.blue:K.red});
+    T('mặt đất (nhiệt độ trung bình)',w?12:6,H-(w?18:15),{s:14,min:11.5,w:650,a:'left'});
+    say(`<p>${muc===0?'Bức xạ nhiệt của mặt đất (tia đỏ) thoát hết ra không gian. Trái Đất sẽ lạnh cóng, khoảng −18 °C.':muc===1?'Khí nhà kính giữ lại một phần bức xạ nhiệt nên mặt đất đủ ấm cho sự sống. Con người đốt than, dầu làm lượng khí này tăng.':muc===3?'Khí nhà kính nhiều hơn thì giữ lại nhiều bức xạ nhiệt hơn, Trái Đất nóng thêm khoảng 3 °C so với năm 1850.':doi?'Mặt đất đã nóng hơn năm 1850 hơn 1 °C. Nếu khí nhà kính còn tăng thì sao?':'Tia vàng là nắng, tia đỏ là bức xạ nhiệt của mặt đất. Nếu <b>không có</b> khí nhà kính thì nhiệt độ đổi thế nào?'}</p>`)}
+  else{const L=nha(W,H),q=g.createLinearGradient(0,0,0,H);q.addColorStop(0,'#9fd0f2');q.addColorStop(1,'#eef8fe');g.fillStyle=q;g.beginPath();g.roundRect(0,0,W,H,8);g.fill();box(0,L.dat,W,H-L.dat,0,'#a67c52','#6b4a2b',1.5);
+    const xm=(L.x1+L.x2)/2;V3.poly([[L.x1,L.dat],[L.x1,L.g0],[xm,L.g1],[L.x2,L.g0],[L.x2,L.dat]],nhMau(clamp((ti-20)/28,0,1),.1+clamp((ti-25)/60,0,.25)));
+    const n=w?4:2;for(let i=0;i<n;i++)cay(lerp(L.o1,L.o2,(i+.5)/n),L.dat,w?44:32);for(let i=0;i<n+1;i++)cay(lerp(L.x1,L.x2,(i+.6)/(n+1.2)),L.dat,w?44:32);
+    for(const p of P)tia(p,0);const C='#64748b';line([[L.x1,L.dat],[L.x1,L.g0],[xm,L.g1]],C,4);line([[L.x2,L.g0],[L.x2,L.dat]],C,4);line([[L.x1,L.g0],[L.x2,L.g0]],'rgba(100,116,139,.55)',2);line([[lerp(L.x1,L.x2,.25),L.mai(lerp(L.x1,L.x2,.25))],[lerp(L.x1,L.x2,.25),L.dat]],'rgba(100,116,139,.45)',2);line([[lerp(L.x1,L.x2,.75),L.g0],[lerp(L.x1,L.x2,.75),L.dat]],'rgba(100,116,139,.45)',2);
+    if(mo){line([[xm,L.g1],[lerp(xm,L.x2,.8),L.g1-(L.g0-L.g1)*.35]],C,4);for(let i=0;i<3;i++){const u=(t*.5+i/3)%1,x=lerp(xm,L.x2,.35+i*.2);g.globalAlpha=1-u;arrow(x,L.g0+10-u*30,x,L.g0-18-u*30,'#ea580c',2.4);g.globalAlpha=1}}else line([[xm,L.g1],[L.x2,L.g0]],C,4);
+    mt(w?52:32,w?42:30,w?24:16);const d=(x,y,v,tt)=>{const bw=w?92:72;box(x-bw/2,y-20,bw,40,6,'rgba(255,255,255,.93)','#64748b',1.2);T(tt,x,y-9,{s:13,min:11.5,c:K.mut});T(vn(v,0)+' °C',x,y+9,{s:18,min:14,w:750,c:K.red})};d((L.o1+L.o2)/2,H*(w?.4:.37),25,'ngoài trời');d(xm,w?30:26,ti,'trong nhà');
+    say(`<p>${mo?'Không khí nóng thoát ra qua cửa nên trong nhà chỉ ấm hơn ngoài trời một chút.':ti<32?'Nắng (tia vàng) đi qua kính dễ dàng. Theo dõi các tia đỏ do mặt đất nóng phát ra.':'Kính cản bức xạ nhiệt (tia đỏ) và giữ không khí nóng ở lại, nên trong nhà nóng hơn. Thử <b>Mở cửa kính</b>.'}</p>`)}
+});

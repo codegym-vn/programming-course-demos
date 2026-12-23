@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/">
+<title>/*TITLE*/</title>
+<style>/*BASE*/
+.nav{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.nav button{padding:4px 10px;font-size:13px}
+.nav button.ok{border-color:var(--green);color:var(--green)}.nav button.no{border-color:var(--red);color:var(--red)}
+.nav button.cur{outline:2px solid var(--blue)}
+.it h3{margin:0 0 4px;font-size:15px}
+.it .meta{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.it .body{font-size:14px;white-space:pre-line}
+.pic{border:1px dashed var(--line);border-radius:8px;padding:10px;text-align:center;font-size:13px;color:var(--muted);background:var(--soft);margin:6px 0}
+.pic b{display:block;font-size:15px;color:var(--ink)}
+.q{font-size:14px;font-weight:600;margin:8px 0 2px}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.opts button{text-align:left}
+.opts button.pick-ok{background:var(--green-s);border-color:var(--green)}.opts button.pick-no{background:var(--red-s);border-color:var(--red)}
+.res{border:1px solid var(--line);border-radius:8px;margin-top:8px;overflow:hidden}
+.res h4{margin:0;font-size:13px;background:var(--soft);padding:5px 9px}
+.res ul{margin:0;padding:6px 9px 6px 26px;font-size:13px}
+.res li{margin:2px 0}
+</style>
+</head>
+<body>
+<p class="hint"><span id="lead"></span><span class="tag">Giao diện mô phỏng, tình huống giả định</span></p>
+<div class="nav" id="nav"></div>
+<div class="card it" id="it"></div>
+<div class="btns"><button id="b-prev">◀ Trước</button><button id="b-next" class="on">Tiếp ▶</button><button id="b-reset">Làm lại</button><span class="st" id="st"></span></div>
+<div id="sum" aria-live="polite"></div>
+<p class="foot" id="foot"></p>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var cur=0,ans={};
+$('lead').textContent=D.lead;$('foot').textContent=D.foot||'';
+function opts(it){return it.options||D.options}
+function nav(){$('nav').innerHTML=D.items.map(function(it,i){var a=ans[i],c=(a===undefined?'':(a===it.answer?'ok':'no'))+(i===cur?' cur':'');return '<button class="'+c+'" data-i="'+i+'">'+(i+1)+'</button>'}).join('');
+ Array.prototype.forEach.call($('nav').children,function(b){b.onclick=function(){cur=+b.getAttribute('data-i');show()}})}
+function show(){
+ var it=D.items[cur],a=ans[cur],h='<h3>'+esc(it.title)+'</h3>';
+ if(it.meta)h+='<div class="meta">'+esc(it.meta)+'</div>';
+ if(it.pic)h+='<div class="pic"><b>'+esc(it.pic.title)+'</b>'+esc(it.pic.text||'')+'</div>';
+ if(it.body)h+='<div class="body">'+esc(it.body)+'</div>';
+ h+='<div class="q">'+esc(it.question||D.question)+'</div><div class="opts">'+opts(it).map(function(o,j){var c='';if(a!==undefined){if(j===it.answer)c='pick-ok';else if(j===a)c='pick-no'}return '<button class="'+c+'" data-j="'+j+'"'+(a!==undefined?' disabled':'')+'>'+esc(o)+'</button>'}).join('')+'</div>';
+ if(a!==undefined){h+='<div class="'+(a===it.answer?'rev':'bad')+'">'+(a===it.answer?'<b>Đúng.</b> ':'<b>Chưa đúng.</b> Đáp án: '+esc(opts(it)[it.answer])+'. ')+esc(it.why)+'</div>';
+  if(it.result)h+='<div class="res"><h4>'+esc(it.result.title)+'</h4><ul>'+it.result.lines.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul></div>'}
+ $('it').innerHTML=h;
+ Array.prototype.forEach.call($('it').querySelectorAll('.opts button'),function(b){b.onclick=function(){ans[cur]=+b.getAttribute('data-j');show()}});
+ nav();var n=Object.keys(ans).length,ok=0;for(var k in ans)if(ans[k]===D.items[k].answer)ok++;
+ $('st').textContent='Câu '+(cur+1)+'/'+D.items.length+' · đúng '+ok+'/'+n;
+ $('sum').innerHTML=n===D.items.length?'<div class="'+(ok>=D.items.length-1?'rev':'warn')+'">Bạn đúng <b>'+ok+'/'+D.items.length+'</b>. '+esc(D.summary||'')+'</div>':'';
+ $('b-prev').disabled=cur===0;$('b-next').disabled=cur===D.items.length-1;
+}
+$('b-prev').onclick=function(){if(cur>0){cur--;show()}};
+$('b-next').onclick=function(){if(cur<D.items.length-1){cur++;show()}};
+$('b-reset').onclick=function(){ans={};cur=0;show()};
+document.addEventListener('keydown',function(e){if(e.key==='ArrowRight')$('b-next').click();if(e.key==='ArrowLeft')$('b-prev').click()});
+var m=/[?&]dap-an=1/.test(location.search);if(m)D.items.forEach(function(it,i){ans[i]=it.answer});
+show();
+})();
+</script>
+</body>
+</html>

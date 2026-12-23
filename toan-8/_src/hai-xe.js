@@ -1,0 +1,15 @@
+/*{"title":"Hai xe gặp nhau khi nào?","height":460,"out":72}*/
+// m=duoi: ô tô đuổi theo xe máy; m=nguoc: hai xe đi ngược chiều. x tính bằng giờ như trong bài.
+const ng=Q.get('m')==='nguoc',MAX=ng?2:4,ANS=ng?1.4:2;let x=clamp(+Q.get('x')||0,0,MAX);
+const r=range('<i>x</i>',0,MAX,x,v=>{x=v;upd()},v=>vn(v)+' giờ',.1);button('Thêm 6 phút',()=>{x=Math.min(MAX,+(x+.1).toFixed(1));r.put(x);upd()});button('Về đầu',()=>{x=0;r.put(0);upd()});
+r.closest('.f').style.flexBasis='120px';
+const hm=h=>{const m=Math.round(h*60);return Math.floor(m/60)+' giờ'+(m%60?` ${m%60} phút`:'')},s1=()=>ng?40*x:40*(x+1),s2=()=>ng?60*Math.max(0,x-1/3):60*x,km=v=>vn(v,1),Xi='<i>x</i>';
+function upd(){const hit=Math.abs(x-ANS)<1e-6,a=s1(),b=s2();say(ng?(hit?`<p><span class="ok">Hai xe gặp nhau sau ${hm(x)}.</span> Lúc này tổng hai quãng đường bằng đúng 120 km: <b class="q">40${Xi} + 60(${Xi} ${M} ${frac(1,3)}) = 120</b></p>`:`<p>Xe máy đã đi ${hm(x)}. Tổng hai quãng đường: <b class="q">${km(a)} + ${km(b)} = ${km(a+b)} km</b>.</p><p>${x<ANS?(x?'Chưa đủ 120 km nên hai xe chưa gặp nhau.':'<b>Em đoán sau bao lâu thì hai xe gặp nhau?</b>'):'Đã vượt 120 km: hai xe gặp nhau trước đó rồi.'}</p>`)
+ :(hit?`<p><span class="ok">Đuổi kịp lúc ${hm(7+x)}.</span> Hai quãng đường bằng nhau: <b class="q">60${Xi} = 40(${Xi} + 1)</b></p>`:`<p>Lúc ${hm(7+x)}, ô tô đã đi ${x?hm(x):'0 giờ'}, xe máy đã đi ${hm(x+1)}.</p><p>${x<ANS?(x?`Ô tô còn cách xe máy ${km(a-b)} km.`:'<b>Em đoán lúc mấy giờ ô tô đuổi kịp xe máy?</b>'):`Ô tô đã vượt xe máy ${km(b-a)} km. Lùi lại để tìm lúc hai xe ngang nhau.`}</p>`));redraw()}
+function car(px,y,c,dir,moto){const q=(a,b)=>[px+dir*a,y+b];if(moto){circ(px-dir*11,y-6,6,{c,w:3,f:'#fff'});circ(px+dir*11,y-6,6,{c,w:3,f:'#fff'});poly([q(-11,-6),q(-6,-17),q(5,-15),q(11,-6)],{open:1,c,w:4});poly([q(5,-15),q(7,-23),q(3,-23)],{open:1,c,w:3})}
+  else{poly([q(-19,-7),q(-19,-16),q(-11,-18),q(-6,-26),q(6,-26),q(12,-17),q(19,-15),q(19,-7)],{f:c,c,w:2});circ(px-10,y-6,5.5,{f:'#fff',c:C.ink,w:3});circ(px+10,y-6,5.5,{f:'#fff',c:C.ink,w:3})}}
+start((W,H)=>{const sm=W<480,x0=24,x1=W-26,S=ng?120:240,k=(x1-x0)/S,X=v=>x0+v*k,a=s1(),b=s2(),y1=H*.42,y2=H*.84,hit=Math.abs(x-ANS)<1e-6;if(hit)ln(X(a),y1+8,X(a),y2-30,C.green,2.5,'5 5');
+  [[y1,C.blue,'Xe máy',ng?`40 · ${vn(x)}`:`40 · (${vn(x)} + 1)`,a,0],[y2,C.org,'Ô tô',ng?(x<1/3?'chưa xuất phát':`60 · (${vn(x)} ${M} 1/3)`):`60 · ${vn(x)}`,b,1]].forEach(([y,c,n,e,s,i])=>{ln(x0,y+3,x1,y+3,'#cbd5e1',7);const st=ng&&i?120:0,en=ng&&i?120-s:s;const ex=clamp(X(en),x0,x1);if(s)ln(X(st),y+3,ex,y+3,c,7);
+    txt(ng&&i?W-4:4,y-52,`${n}: ${e}${ng&&i&&x<1/3?'':` ${Math.abs(s*10-Math.round(s*10))<1e-6?'=':'≈'} ${km(s)} km`}`,{a:ng&&i?'end':'start',c,s:sm?14:16});car(ex,y,c,ng&&i?-1:1,!i)});
+  const st=ng?20:40;for(let v=0;v<=S;v+=sm&&ng?40:st){txt(X(v),y2+19,v,{s:12,c:C.mut,w:500});ln(X(v),y2+3,X(v),y2+9,C.mut,1)}
+  if(ng){txt(x0-20,y1+18,'Hà Nội',{a:'start',s:13,c:C.mut});txt(W-4,y1+18,'Hải Phòng',{a:'end',s:13,c:C.mut})}else txt(x0,y1+19,'A',{s:14,c:C.mut});if(!ng)txt(x1,y1+19,'km',{s:12,c:C.mut,w:500})});upd();

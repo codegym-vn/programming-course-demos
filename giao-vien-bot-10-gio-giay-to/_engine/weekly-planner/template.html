@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<style>
+:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--vio:#6d28d9;--vio-s:#ede9fe;--rose:#be123c;--rose-s:#ffe4e6;--teal:#0f766e;--teal-s:#ccfbf1}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#3b82f6;--blue-s:#1e3a8a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--vio:#a78bfa;--vio-s:#4c1d95;--rose:#fb7185;--rose-s:#881337;--teal:#2dd4bf;--teal-s:#134e4a}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+h3{font-size:13px;margin:0 0 5px;color:var(--muted);font-weight:600}
+.pool{border:1px dashed var(--line);border-radius:10px;padding:7px;min-height:52px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.pool.tgt,.day.tgt{outline:2px solid var(--blue);outline-offset:-2px}
+.card{font-size:12.5px;line-height:1.3;border-radius:8px;padding:5px 7px;border:1px solid transparent;cursor:pointer;user-select:none;max-width:100%}
+.pool .card{flex:0 1 auto}
+.card b{display:block;font-weight:600}.card small{color:var(--muted);font-size:11.5px}
+.card .mn{float:right;margin-left:6px;font-weight:700;font-size:12px}
+.card.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--amber)}
+.g0{background:var(--blue-s)}.g1{background:var(--vio-s)}.g2{background:var(--green-s)}.g3{background:var(--amber-s)}.g4{background:var(--teal-s)}.g5{background:var(--rose-s)}
+.week{display:grid;grid-template-columns:repeat(var(--nd,5),minmax(0,1fr));gap:6px;margin-top:8px}
+.day{border:1px solid var(--line);border-radius:10px;padding:6px;min-height:var(--dh,190px);display:flex;flex-direction:column;gap:5px;cursor:pointer;background:var(--bg)}
+.day .hd{font-size:13px;font-weight:700;display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.day .hd span{font-weight:600;color:var(--muted);font-size:12px}.day .hd span.over{color:var(--rose)}
+.day .empty{color:var(--muted);font-size:12px;text-align:center;margin:auto 0}
+.bar{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;flex-wrap:wrap}
+.track{flex:1 1 220px;height:12px;border-radius:999px;background:var(--soft);border:1px solid var(--line);position:relative;overflow:hidden}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--green);transition:width .3s}
+.base{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--rose)}
+.legend{font-size:12px;color:var(--muted)}
+.note{font-size:14px;border-left:4px solid var(--amber);background:var(--amber-s);border-radius:6px;padding:6px 10px;margin-top:8px;min-height:40px}
+.note.ok{border-color:var(--green);background:var(--green-s)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;min-height:34px;margin-top:6px}
+.tools button{padding:3px 10px;font-size:13px}
+.per{margin-top:8px;font-size:12.5px;border:1px solid var(--line);border-radius:10px;padding:6px 9px}
+.per b{font-weight:600}
+@media (max-width:640px){.week{grid-template-columns:1fr}.day{min-height:0}.day .empty{margin:2px 0}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<h3 id="poolT"></h3>
+<div class="pool" id="pool"></div>
+<div class="tools" id="tools"></div>
+<div class="week" id="week"></div>
+<div class="bar"><span id="tot"></span><div class="track"><div class="fill" id="fill"></div><div class="base" id="base"></div></div><span class="legend" id="leg"></span></div>
+<div class="note" id="note"></div>
+<div class="btns"><button id="ex" class="on"></button><button id="rs">Xoá lịch</button></div>
+<div class="per" id="per"></div>
+<script>
+var D=/*DATA*/,T=D.tasks,DAYS=D.days,G=D.groups,KEY=D.storageKey||'gv10-lich-tuan',pos={},mins={},sel=null;
+document.documentElement.style.setProperty('--nd',DAYS.length);if(D.dayHeight)document.documentElement.style.setProperty('--dh',D.dayHeight+'px');
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+document.getElementById('poolT').textContent=D.poolTitle;document.getElementById('ex').textContent=D.exampleLabel;
+document.getElementById('per').innerHTML=D.periodic;
+function esc(s){return String(s).replace(/[&<]/g,function(c){return c=='&'?'&amp;':'&lt;'})}
+function fmt(m){var h=Math.floor(m/60),r=m%60;return h?(h+' giờ'+(r?' '+r+' phút':'')):(r+' phút')}
+function reset(){pos={};mins={};T.forEach(function(t){pos[t.id]=-1;mins[t.id]=t.min})}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({pos:pos,mins:mins}))}catch(e){}}
+function load(){reset();try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s){T.forEach(function(t){if(t.id in s.pos)pos[t.id]=s.pos[t.id];if(t.id in s.mins)mins[t.id]=s.mins[t.id]})}}catch(e){}}
+function card(t){return '<div class="card g'+t.g+(sel==t.id?' sel':'')+'" draggable="true" data-id="'+t.id+'"><span class="mn">'+mins[t.id]+'′</span><b>'+esc(t.name)+'</b><small>'+esc(t.tool)+'</small></div>'}
+function baseline(){var b=null;try{var v=JSON.parse(localStorage.getItem('gv10-moc-truoc')||'null');if(v&&v.t>0)b=Math.round(v.t*10)/10}catch(e){}return b==null?{h:D.baseline,mine:false}:{h:b,mine:true}}
+function render(){var p='';T.forEach(function(t){if(pos[t.id]<0)p+=card(t)});
+ document.getElementById('pool').innerHTML=p||'<span class="legend">'+D.poolEmpty+'</span>';
+ var w='',tot=0,sumD=[];DAYS.forEach(function(d,k){var c='',s=0;T.forEach(function(t){if(pos[t.id]==k){c+=card(t);s+=mins[t.id]}});sumD.push(s);tot+=s;
+  w+='<div class="day" data-day="'+k+'"><div class="hd">'+d+'<span class="'+(s>D.dayMax?'over':'')+'">'+(s?fmt(s):'')+'</span></div>'+(c||'<div class="empty">'+D.dayEmpty+'</div>')+'</div>'});
+ document.getElementById('week').innerHTML=w;
+ var b=baseline(),bm=b.h*60,mx=Math.max(bm,tot,60);
+ document.getElementById('tot').innerHTML='Cả tuần: <b>'+fmt(tot)+'</b>';
+ document.getElementById('fill').style.width=(tot/mx*100)+'%';document.getElementById('base').style.left='calc('+(bm/mx*100)+'% - 1px)';
+ document.getElementById('leg').innerHTML='vạch đỏ: mốc trước '+String(b.h).replace('.',',')+' giờ'+(b.mine?' (của bạn, đã lưu ở Module 1)':' (ví dụ)');
+ var t=document.getElementById('tools');
+ if(sel){var x=T.filter(function(q){return q.id==sel})[0];t.innerHTML='Đang chọn: <b>'+esc(x.name)+'</b> · chạm một ngày để xếp vào <button data-a="-5">−5 phút</button><button data-a="5">+5 phút</button>'+(pos[sel]>=0?'<button data-a="back">Trả về kho</button>':'')+'<button data-a="x">Bỏ chọn</button>'}
+ else t.innerHTML='<span class="legend">'+D.toolsHint+'</span>';
+ var miss=G.filter(function(g,gi){return g.big&&!T.some(function(q){return q.g==gi&&pos[q.id]>=0})}).map(function(g){return g.name});
+ var over=DAYS.filter(function(d,k){return sumD[k]>D.dayMax}),n=document.getElementById('note');
+ if(!tot){n.className='note';n.innerHTML=D.noteStart}
+ else if(miss.length){n.className='note';n.innerHTML='Lịch còn thiếu việc lớn: <b>'+miss.join(', ')+'</b>.'+(over.length?' '+over.join(', ')+' quá '+D.dayMax+' phút giấy tờ.':'')}
+ else if(over.length){n.className='note';n.innerHTML='Đủ 4 việc lớn. '+over.join(', ')+' quá '+D.dayMax+' phút giấy tờ: thử dời bớt sang ngày nhẹ hơn.'}
+ else{n.className='note ok';n.innerHTML='Đủ 4 việc lớn, không ngày nào quá '+D.dayMax+' phút. Cả tuần '+fmt(tot)+(bm>tot?', ít hơn mốc trước '+fmt(Math.round(bm-tot))+'.':'.')+' Ghi lịch này vào lịch điện thoại của bạn.'}
+ bind();save()}
+function moveTo(id,k){pos[id]=k;sel=null;render()}
+function bind(){Array.prototype.forEach.call(document.querySelectorAll('.card'),function(c){
+  c.onclick=function(e){e.stopPropagation();sel=sel==c.dataset.id?null:c.dataset.id;render()};
+  c.ondragstart=function(e){e.dataTransfer.setData('text/plain',c.dataset.id);sel=c.dataset.id}});
+ Array.prototype.forEach.call(document.querySelectorAll('.day'),function(d){var k=+d.dataset.day;
+  d.onclick=function(){if(sel)moveTo(sel,k)};
+  d.ondragover=function(e){e.preventDefault();d.classList.add('tgt')};d.ondragleave=function(){d.classList.remove('tgt')};
+  d.ondrop=function(e){e.preventDefault();var id=e.dataTransfer.getData('text/plain');if(id)moveTo(id,k)}});
+ var p=document.getElementById('pool');p.onclick=function(){if(sel&&pos[sel]>=0)moveTo(sel,-1)};
+ p.ondragover=function(e){e.preventDefault();p.classList.add('tgt')};p.ondragleave=function(){p.classList.remove('tgt')};
+ p.ondrop=function(e){e.preventDefault();var id=e.dataTransfer.getData('text/plain');if(id)moveTo(id,-1)};
+ Array.prototype.forEach.call(document.querySelectorAll('#tools button'),function(b){b.onclick=function(){var a=b.dataset.a;
+  if(a=='x')sel=null;else if(a=='back'){pos[sel]=-1;sel=null}else mins[sel]=Math.max(5,Math.min(120,mins[sel]+(+a)));render()}})}
+document.getElementById('ex').onclick=function(){reset();T.forEach(function(t){pos[t.id]=t.day});sel=null;render()};
+document.getElementById('rs').onclick=function(){reset();sel=null;render()};
+load();if(/[?&]mau=1/.test(location.search)){reset();T.forEach(function(t){pos[t.id]=t.day})}
+render();
+</script></body></html>

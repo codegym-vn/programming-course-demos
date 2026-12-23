@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="700">
+<title>Dựng bảng Theo dõi việc: sao chép tiêu đề và năm dòng dữ liệu thử</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#d5d9e0;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --head:#f1f3f6; --rem:#dbeafe; --skip:#f3f4f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2f3542;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --head:#222834; --rem:#1e2a44; --skip:#1f232b;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .form{display:grid;grid-template-columns:1fr 1fr 170px;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+  .form>*{min-width:0}
+  label{display:block;font-weight:600;font-size:13px;margin-bottom:2px}
+  input{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+  input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  input.bad{border-color:var(--warn)}
+  .msg{font-size:13px;min-height:20px;margin:5px 0}
+  .msg.warn{color:var(--warn);font-weight:600} .msg.ok{color:var(--ok);font-weight:600}
+  .sheet{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;font-size:13px;min-width:680px;width:100%;table-layout:fixed}
+  th.c,td.r{background:var(--head);color:var(--muted);font-weight:600;font-size:12px;text-align:center;width:30px}
+  td{border:1px solid var(--line);padding:4px 6px;overflow-wrap:break-word}
+  td.em{overflow-wrap:anywhere}
+  td.dt{white-space:nowrap}
+  tr.rem td:not(.r):not(.ex){background:var(--rem)}
+  tr.hd td:not(.r){font-weight:700;background:var(--accent-soft)}
+  td.dt{text-align:right}
+  td.ex{font-size:12px;color:var(--muted)}
+  tr.rem td.ex{color:var(--accent);font-weight:600}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+  .copied{font-size:13px;color:var(--ok);font-weight:600}
+  .tip{margin-top:8px;font-size:13px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:8px;padding:6px 9px}
+  textarea{position:absolute;left:-9999px;top:0}
+  @media (max-width:640px){ .form{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Nhập tên và email <b>của chính bạn</b>. Trang tạo dòng tiêu đề và năm dòng thử, hạn tính từ ngày bạn chọn. Sao chép rồi dán vào ô <b>A1</b> của trang tính "Theo dõi việc". <span class="tag">Mọi thứ chạy trong trình duyệt, không gửi đi đâu</span></p>
+  <div class="form">
+    <div><label for="ten">Tên của bạn</label><input id="ten" placeholder="Ví dụ: Nguyễn Minh Quân" maxlength="60"></div>
+    <div><label for="email">Email của bạn</label><input id="email" type="email" placeholder="ten.ban@gmail.com" maxlength="120"></div>
+    <div><label for="ngay">Hôm nay là</label><input id="ngay" type="date"></div>
+  </div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="sheet"><table id="tb" aria-label="Xem trước bảng Theo dõi việc"></table></div>
+  <div class="btns">
+    <button class="btn primary" id="cpAll">Sao chép cả bảng</button>
+    <button class="btn" id="cpHead">Sao chép tiêu đề</button>
+    <button class="btn" id="reset">Làm lại</button>
+    <span class="copied" id="copied" aria-live="polite"></span>
+  </div>
+  <p class="tip">Cột Giải thích bên phải chỉ để bạn hiểu dòng thử, <b>không</b> được sao chép. Với kịch bản nhắc trước hạn 3 ngày ở Module 2, ba dòng tô xanh dương nên được nhắc, hai dòng còn lại nên bị bỏ qua.</p>
+  <textarea id="buf" aria-hidden="true" tabindex="-1"></textarea>
+</div>
+<script>
+// Bảng "Theo dõi việc" khoá B04, bài 1.2: đúng 7 cột, 5 dòng thử (giống bài 2.1 "Gửi thử cho chính mình").
+const HEAD = ['Việc','Người phụ trách','Email','Hạn','Trạng thái','Đã nhắc','Ghi chú'];
+const TEST = [
+  {v:'Thử: hạn ngày mai', d:1, s:'Đang làm', rem:true, ex:'Còn 1 ngày: nên được nhắc'},
+  {v:'Thử: đã quá hạn', d:-2, s:'Chưa làm', rem:true, ex:'Quá hạn 2 ngày: nên được nhắc'},
+  {v:'Thử: còn đúng 3 ngày', d:3, s:'Chưa làm', rem:true, ex:'Còn đúng 3 ngày: nên được nhắc'},
+  {v:'Thử: hạn còn xa', d:10, s:'Chưa làm', rem:false, ex:'Còn 10 ngày: bỏ qua'},
+  {v:'Thử: đã xong', d:0, s:'Xong', rem:false, ex:'Trạng thái Xong: bỏ qua'},
+];
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function today(){ const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; }
+function addDays(iso, n){ const [y,m,d] = iso.split('-').map(Number); const t = new Date(y, m-1, d + n); return `${pad(t.getDate())}/${pad(t.getMonth()+1)}/${t.getFullYear()}`; }
+const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/;
+function data(){
+  const ten = $('ten').value.trim() || 'Tên của bạn';
+  const em = $('email').value.trim() || 'email.cua.ban@gmail.com';
+  const iso = $('ngay').value || today();
+  return TEST.map(t => [t.v, ten, em, addDays(iso, t.d), t.s, '', '']);
+}
+function check(){
+  const em = $('email').value.trim(), m = $('msg');
+  $('email').classList.remove('bad');
+  if (!em){ m.className = 'msg warn'; m.textContent = 'Chưa có email. Hãy nhập email của chính bạn để thư chạy thử về đúng hộp thư của bạn.'; return; }
+  if (!EMAIL_RE.test(em)){ $('email').classList.add('bad'); m.className = 'msg warn'; m.textContent = 'Email có vẻ chưa đúng: mỗi ô chỉ một địa chỉ, không dấu cách, không dấu phẩy.'; return; }
+  if (/saomai\.example$/i.test(em)){ $('email').classList.add('bad'); m.className = 'msg warn'; m.textContent = 'Đây là email giả lập của công ty Sao Mai. Hãy dùng email thật của chính bạn.'; return; }
+  m.className = 'msg ok'; m.textContent = 'Tốt. Cả năm dòng đều dùng email của bạn, không ai khác nhận thư thử.';
+}
+function render(){
+  const rows = data();
+  let h = '<colgroup><col style="width:4%"><col style="width:17%"><col style="width:11%"><col style="width:21%"><col style="width:11%"><col style="width:9%"><col style="width:8%"><col style="width:7%"><col style="width:12%"></colgroup><tr><th class="c"></th>' + 'ABCDEFG'.split('').map(c => `<th class="c">${c}</th>`).join('') + '<th class="c">Giải thích</th></tr>';
+  h += '<tr class="hd"><td class="r">1</td>' + HEAD.map(x => `<td>${x}</td>`).join('') + '<td class="ex"></td></tr>';
+  rows.forEach((r,i) => {
+    const t = TEST[i];
+    h += `<tr class="${t.rem?'rem':''}"><td class="r">${i+2}</td>` + r.map((x,j) => `<td class="${j===3?'dt':''}${j===2?'em':''}">${esc(x)}</td>`).join('') + `<td class="ex">${t.ex}</td></tr>`;
+  });
+  $('tb').innerHTML = h;
+  check();
+}
+function tsv(withRows){
+  const lines = [HEAD.join('\t')];
+  if (withRows) data().forEach(r => lines.push(r.join('\t')));
+  return lines.join('\n');
+}
+async function copy(text, label){
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok){
+    const b = $('buf'); b.value = text; b.select();
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  }
+  $('copied').style.color = ok ? '' : 'var(--warn)';
+  $('copied').textContent = ok ? `Đã sao chép ${label}. Bấm ô A1 rồi dán (Ctrl+V).` : 'Trình duyệt chặn sao chép. Hãy gõ tay bảy tên cột theo bảng trong bài.';
+  setTimeout(() => { $('copied').textContent = ''; }, 6000);
+}
+$('cpAll').onclick = () => copy(tsv(true), 'dòng tiêu đề và 5 dòng thử');
+$('cpHead').onclick = () => copy(tsv(false), 'dòng tiêu đề');
+$('reset').onclick = () => { $('ten').value = ''; $('email').value = ''; $('ngay').value = today(); render(); };
+['ten','email','ngay'].forEach(id => $(id).addEventListener('input', render));
+const q = new URLSearchParams(location.search);
+$('ngay').value = q.get('ngay') || today();
+if (q.get('email')) $('email').value = q.get('email');
+if (q.get('ten')) $('ten').value = q.get('ten');
+render();
+</script>
+</body>
+</html>

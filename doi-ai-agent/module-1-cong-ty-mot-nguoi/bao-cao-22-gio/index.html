@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="890">
+<title>Agent báo cáo chạy lúc 22:00: đọc Đơn, gọi AI, gửi email, ghi Nhật ký</title>
+<link rel="stylesheet" href="../../engine/base.css">
+<style>.clock{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--accent)}tr.pick td{background:var(--mark)}.phone .scr{min-height:260px}</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><p class="lead">Thứ Ba 15/12/2026. Bấm "Bước tiếp" để xem agent báo cáo làm từng việc khi đến giờ.</p><span class="sim">Giao diện mô phỏng</span></div>
+<div class="grid2">
+ <div>
+  <div class="card"><span class="clock" id="clock">21:59</span> <span class="note" id="st">Chờ đến giờ chạy</span></div>
+  <div class="card" style="margin-top:8px"><b class="small">Trang Đơn (ngày 15/12/2026)</b><div class="scroll"><table class="t" id="don"></table></div><div class="small" id="sum"></div></div>
+  <div class="card" style="margin-top:8px"><b class="small">Trang Nhật ký</b><div class="scroll"><table class="t" id="nk"></table></div></div>
+ </div>
+ <div>
+  <div class="phone"><div class="scr" id="ph"></div></div>
+ </div>
+</div>
+<div class="bar" id="bar"></div>
+<div class="card expl" id="info"></div>
+<p class="note">Số liệu giả định của CodeGym Coffee. Năm dòng nhận xét là ví dụ soạn sẵn; AI của bạn sẽ viết khác.</p>
+</div>
+<script src="../../engine/agt.js"></script>
+<script>
+const D=[["D0121","CN1","Ca sáng","Tại quán",4754000],["D0122","CN1","Ca sáng","Giao đi",1391000],["D0123","CN1","Ca chiều","Tại quán",3657000],["D0124","CN1","Ca chiều","Giao đi",1113000],["D0125","CN2","Ca sáng","Tại quán",2193000],["D0126","CN2","Ca sáng","Giao đi",667000],["D0127","CN2","Ca chiều","Tại quán",1127000],["D0128","CN2","Ca chiều","Giao đi",358000]];
+const cn=c=>D.filter(r=>r[1]==c).reduce((s,r)=>s+r[4],0);const C1=cn('CN1'),C2=cn('CN2');
+const NX=['1. Tổng hai chi nhánh hôm nay '+AGT.tien(C1+C2)+'.','2. CN1 mang về '+AGT.tien(C1)+', phần lớn doanh thu trong ngày.','3. CN2 đạt '+AGT.tien(C2)+', thấp hơn nhiều so với CN1.','4. Hôm nay không có doanh thu tiệc ở cả hai chi nhánh (tiệc 0 đ).','5. Nên hỏi chị Lan về ca bán CN2 hôm nay; báo cáo chưa có số tuần trước để so.'];
+const NOTE=['Agent chưa làm gì. Lịch đặt "22 giờ" nghĩa là chạy trong khoảng 22:00–23:00.',
+ 'Đến giờ, Apps Script tự gọi hàm báo cáo. Việc đầu tiên: đọc ô TẠM DỪNG trong Hồ sơ agent. Ô trống thì làm tiếp.',
+ 'Đoạn mã lọc trang Đơn theo ngày 15/12 và <b>tự cộng</b> theo chi nhánh. Con số do bảng tính ra, không do AI.',
+ 'Đoạn mã gửi các con số đã cộng cho Gemini (khoá API lấy từ Thuộc tính tập lệnh, không nằm trong bảng) và xin 5 dòng nhận xét.',
+ 'Email về điện thoại anh Quân. Mỗi dòng nhận xét dẫn một con số đã có trong bảng.',
+ 'Cuối cùng ghi một dòng vào Nhật ký. Sáng mai mở Nhật ký là biết đêm qua agent đã chạy chưa. Bản đầy đủ ở Module 3 thêm so sánh tuần trước, két lệch, sự cố.'];
+const nk0=[['14/12 22:04','Agent báo cáo','Báo cáo ngày 14/12','Đã gửi email cho chủ']];
+function show(i){
+ document.getElementById('clock').textContent=['21:59','22:07','22:07','22:07','22:08','22:08'][i];
+ document.getElementById('st').textContent=['Chờ đến giờ chạy','Đến giờ: kiểm ô TẠM DỪNG','Đọc trang Đơn','Gọi AI viết nhận xét','Gửi email','Ghi Nhật ký'][i];
+ document.getElementById('don').innerHTML='<tr><th>Mã</th><th>CN</th><th>Ca</th><th>Kênh</th><th>Doanh thu</th></tr>'+D.map(r=>'<tr class="'+(i>=2?'pick':'')+'"><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td class="n">'+r[4].toLocaleString('vi-VN')+'</td></tr>').join('');
+ document.getElementById('sum').innerHTML=i>=2?'Cộng: CN1 <b>'+AGT.tien(C1)+'</b> · CN2 <b>'+AGT.tien(C2)+'</b>':'';
+ const rows=nk0.concat(i>=5?[['15/12 22:08','Agent báo cáo','Báo cáo ngày 15/12','Đã gửi email cho chủ']]:[]);
+ document.getElementById('nk').innerHTML='<tr><th>Thời gian</th><th>Agent</th><th>Việc</th><th>Kết quả</th></tr>'+rows.map((r,k)=>'<tr class="'+(k==1?'row-new':'')+'"><td>'+r.join('</td><td>')+'</td></tr>').join('');
+ let ph='<div class="mail"><div class="f">Hộp thư · hôm qua 22:04</div><div class="s">Báo cáo ngày 14/12/2026</div><div class="f">Agent báo cáo</div></div>';
+ if(i==3) ph='<div class="mail"><div class="f">Đang gọi AI…</div><div class="small" style="white-space:pre-wrap">Số liệu gửi đi: Ngày 15/12/2026: CN1 '+C1+' đ (trong đó tiệc 0 đ); CN2 '+C2+' đ (trong đó tiệc 0 đ); cộng '+(C1+C2)+' đ.</div></div>'+ph;
+ if(i>=4) ph='<div class="mail" style="background:#eefaf4"><div class="f">Hộp thư · 22:08 · mới</div><div class="s">Báo cáo ngày 15/12/2026</div><div class="small">CN1 '+AGT.tien(C1)+' · CN2 '+AGT.tien(C2)+'<br>'+NX.join('<br>')+'</div></div>'+ph;
+ document.getElementById('ph').innerHTML=ph;}
+AGT.stepper({n:5,bar:document.getElementById('bar'),info:document.getElementById('info'),notes:NOTE,show});
+</script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Lực và phản lực</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--soft:#eef3fd}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;min-height:100%}
+#stage{position:relative;flex:1 1 0;min-height:250px}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage.drag canvas{cursor:grab;touch-action:pan-y}
+#stage.drag canvas:active{cursor:grabbing}
+#pause{margin-left:auto;width:38px;height:38px;border:1px solid #aeb8c7;border-radius:8px;background:#fff;padding:0;cursor:pointer;display:grid;place-items:center}
+#pause svg{width:14px;height:14px;fill:var(--ink)}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:13px;color:var(--muted)}
+select,button.b{font:inherit;font-size:15px;min-height:38px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 12px}
+select{padding-right:6px;max-width:100%}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;flex-wrap:wrap;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:36px;border:0;background:#fff;color:var(--ink);padding:4px 12px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+.f.r{flex:1 1 220px}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+#out{min-height:var(--out,66px);margin:0}
+#out p{margin:0}
+#out .cols{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
+#out .eq{font-weight:600;font-size:16px;white-space:nowrap}
+.an{color:#b91c1c}.ca{color:#1d4ed8}
+@media(max-width:480px){body{padding:6px 4px 8px}#out{font-size:14px}#out .eq{font-size:14px}.seg button{padding:4px 9px}#ctl{gap:8px 10px}}
+#out b{font-weight:650}
+#out .num{font-variant-numeric:tabular-nums}
+#out .ok{color:#15803d;font-weight:600}
+#out .no{color:#b91c1c;font-weight:600}
+</style>
+</head>
+<body style="--out:70px">
+<div id="stage"><canvas role="img" aria-label="Hai người trượt băng đẩy nhau, hai lực bằng nhau nhưng gia tốc khác nhau; chế độ thứ hai là hai lực kế móc vào nhau"></canvas><button id="pause" type="button"></button></div>
+<div id="ctl"></div>
+<div id="out" aria-live="polite"></div>
+<script>
+// Khung chung: canvas tự co theo khung nhúng, nút tạm dừng, bộ điều khiển, hàm vẽ.
+const $=id=>document.getElementById(id);
+const K={ink:'#1f2937',mut:'#526074',line:'#475569',blue:'#2563eb',red:'#dc2626',green:'#15803d',vio:'#7c3aed',org:'#b45309',e:'#2563eb'};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),TAU=Math.PI*2;
+const vn=(x,d)=>(x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
+function rng(s){return()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+let running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ctl=$('ctl');
+function field(label,el,cls){const d=document.createElement(el.tagName==='SELECT'||el.type==='range'?'label':'div');d.className='f '+(cls||'');
+  if(label){const s=document.createElement('span');s.textContent=label;d.append(s);if(d.tagName==='DIV'){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.lab=s}
+  d.append(el);ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v===val));s.onchange=()=>cb(s.value);field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});
+  w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,step,val,fmt,cb){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step,value:val});const d=field(label,r,'r');
+  const up=()=>{d.lab.textContent=label+': '+fmt(+r.value);r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.textContent=text;b.onclick=cb;ctl.append(b);return b}
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+// ---- vẽ ----
+let g,U=1;
+function T(s,x,y,o={}){g.font=`${o.w||500} ${Math.max(o.min||12,(o.s||14)*U)}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;g.textAlign=o.a||'center';g.textBaseline='middle';
+  if(o.halo){g.lineWidth=4;g.lineJoin='round';g.strokeStyle=o.halo===true?'#fff':o.halo;g.strokeText(s,x,y)}g.fillStyle=o.c||K.ink;g.fillText(s,x,y);return g.measureText(s).width}
+function ball(x,y,r,fill,label,tc,st){g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=fill;g.fill();g.lineWidth=1.4;g.strokeStyle=st||'rgba(31,41,55,.65)';g.stroke();
+  if(label){let f=r*.95;g.textAlign='center';g.textBaseline='middle';const F=()=>g.font=`700 ${f}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;F();const w=g.measureText(label).width;if(w>r*1.75){f*=r*1.75/w;F()}g.fillStyle=tc||K.ink;g.fillText(label,x,y+.5)}}
+function line(p,c,w,dash){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.strokeStyle=c||K.line;g.lineWidth=w||2;g.lineJoin=g.lineCap='round';g.setLineDash(dash||[]);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c,w=2.5){const a=Math.atan2(y2-y1,x2-x1),h=5+w*2;line([[x1,y1],[x2-Math.cos(a)*h*.7,y2-Math.sin(a)*h*.7]],c,w);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-h*Math.cos(a-.45),y2-h*Math.sin(a-.45));g.lineTo(x2-h*Math.cos(a+.45),y2-h*Math.sin(a+.45));g.fillStyle=c;g.fill()}
+function box(x,y,w,h,r,fill,st,lw){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(st){g.strokeStyle=st;g.lineWidth=lw||2;g.stroke()}}
+function along(p,s){const L=[];let tot=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);tot+=d}let d=clamp(s,0,1)*tot;for(let i=0;i<L.length;i++){if(d<=L[i]||i===L.length-1){const k=L[i]?d/L[i]:0;return[lerp(p[i][0],p[i+1][0],k),lerp(p[i][1],p[i+1][1],k)]}d-=L[i]}}
+// ---- vật lí ----
+// Nhãn đại lượng: 'v_0' -> chỉ số dưới; o.v = true vẽ mũi tên vectơ trên chữ cái đầu. Trả về bề rộng.
+function L(s,x,y,o={}){const fs=Math.max(o.min||12,(o.s||15)*U),F=(k,i)=>`${i?'italic ':''}${o.w||600} ${fs*k}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;
+  const[a,b='']=s.split('_');g.font=F(1,1);const wa=g.measureText(a).width;g.font=F(.72);const wb=b?g.measureText(b).width+1:0,w=wa+wb,x0=o.a==='left'?x:o.a==='right'?x-w:x-w/2;
+  g.textAlign='left';g.textBaseline='middle';const put=(t,px,py)=>{g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#fff';g.strokeText(t,px,py);g.fillStyle=o.c||K.ink;g.fillText(t,px,py)};
+  g.font=F(1,1);put(a,x0,y);if(b){g.font=F(.72);put(b,x0+wa+1,y+fs*.28)}
+  if(o.v){const ty=y-fs*.62,x1=x0+wa+1;line([[x0+1,ty],[x1,ty]],o.c||K.ink,1.4);line([[x1-3.5,ty-2.5],[x1,ty],[x1-3.5,ty+2.5]],o.c||K.ink,1.4)}return w}
+// Vectơ có nhãn đặt lệch ra ngoài đầu mũi tên. dx,dy tính bằng px; quá ngắn thì không vẽ.
+function vec(x,y,dx,dy,c,name,o={}){const d=Math.hypot(dx,dy);if(d<3)return;arrow(x,y,x+dx,y+dy,c,o.lw||3);if(name){const k=(o.gap||15)*Math.max(.9,U);L(name,x+dx+dx/d*k+(o.ox||0),y+dy+dy/d*k+(o.oy||0),{c,v:true,s:o.s})}}
+// Hệ trục đồ thị trong hộp (x,y,w,h). Trả X(t), Y(v) đổi giá trị sang px. o: {x:[min,max,bước],y:[min,max,bước],xl:'t (s)',yl:'v (m/s)',xd,yd: số chữ số thập phân}
+function axes(x,y,w,h,o){const[xa,xb,xs]=o.x,[ya,yb,ys]=o.y,X=v=>x+(v-xa)/(xb-xa)*w,Y=v=>y+h-(v-ya)/(yb-ya)*h,y0=Y(clamp(0,ya,yb)),x0=X(clamp(0,xa,xb));
+  for(let i=0;i<=Math.round((xb-xa)/xs);i++){const v=xa+i*xs;line([[X(v),y],[X(v),y+h]],'#e5e9f0',1);if(Math.abs(v)>1e-9||ya<0&&0)T(vn(v,o.xd||0),X(v),y0+11,{s:12,min:11,c:K.mut,halo:true})}
+  for(let i=0;i<=Math.round((yb-ya)/ys);i++){const v=ya+i*ys;line([[x,Y(v)],[x+w,Y(v)]],'#e5e9f0',1);T(vn(v,o.yd||0),x0-6,Y(v),{s:12,min:11,a:'right',c:K.mut,halo:true})}
+  arrow(x-2,y0,x+w+14,y0,K.line,1.6);arrow(x0,y+h+2,x0,y-14,K.line,1.6);T(o.xl||'',x+w+14,y0-12,{s:13,a:'right',halo:true});T(o.yl||'',x0+9,y-10,{s:13,a:'left',halo:true});return{X,Y}}
+// Mặt đất / giá đỡ gạch chéo từ (x1,y) đến (x2,y); up = true gạch phía trên
+function ground(x1,x2,y,up){line([[x1,y],[x2,y]],K.line,2.5);for(let x=x1+4;x<x2;x+=12)line([[x,y],[x-6,y+(up?-7:7)]],'#94a3b8',1.2)}
+// Kéo thả: hs = () => [{x,y,r?,on(px,py)}]. Phím mũi tên dành cho thanh trượt tương ứng (luôn phải có).
+function drags(hs){const st=$('stage'),c=st.firstElementChild;st.classList.add('drag');let h=null;const P=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  const near=(x,y)=>hs().some(q=>Math.hypot(q.x-x,q.y-y)<Math.max(26,q.r||0));
+  // chỉ chặn cuộn trang khi ngón tay đặt đúng tay nắm
+  c.addEventListener('touchstart',e=>{const t=e.touches[0],r=c.getBoundingClientRect();if(near(t.clientX-r.left,t.clientY-r.top))e.preventDefault()},{passive:false});c.addEventListener('pointerdown',e=>{const[x,y]=P(e);let b=1e9;h=null;for(const q of hs()){const d=Math.hypot(q.x-x,q.y-y);if(d<Math.max(26,q.r||0)&&d<b){b=d;h=q}}if(h){c.setPointerCapture(e.pointerId);e.preventDefault()}});
+  c.addEventListener('pointermove',e=>{if(h)h.on(...P(e))});c.addEventListener('pointerup',()=>h=null);c.addEventListener('pointercancel',()=>h=null)}
+const Q=new URLSearchParams(location.search),G=9.8;
+// draw(W,H,dt): dt = 0 khi tạm dừng. opts.ui: chuyển cảnh vẫn chạy khi tạm dừng.
+function start(draw,opts={}){const st=$('stage'),c=st.firstElementChild,pb=$('pause');let W=0,H=0,last=0,vis=true;
+  g=c.getContext('2d');if(opts.noPause)pb.remove();else ctl.append(pb);
+  const ic=()=>{pb.innerHTML=running?'<svg viewBox="0 0 14 14"><path d="M2 1h4v12H2zM8 1h4v12H8z"/></svg>':'<svg viewBox="0 0 14 14"><path d="M2 0l11 7-11 7z"/></svg>';pb.setAttribute('aria-label',running?'Tạm dừng chuyển động':'Chạy chuyển động')};
+  ic();pb.onclick=()=>{running=!running;ic()};
+  new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(st);
+  const fit=()=>{const r=st.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);U=clamp(Math.min(W/700,H/330),.72,1.3)};
+  new ResizeObserver(fit).observe(st);fit();
+  const f=n=>{requestAnimationFrame(f);const dt=Math.min(.05,(n-last)/1000);last=n;if(!vis||W<10)return;g.clearRect(0,0,W,H);draw(W,H,running||opts.noPause?dt:0,dt)};requestAnimationFrame(f)}
+
+const show=(e,on)=>(e.closest('.f')||e).style.display=on?'':'none',F=120,TP=.5; // lực đẩy không đổi 120 N trong 0,5 s, băng không ma sát
+let m='b',A=40,B=60,t=0,st=0,f=3,mv=0,ph=0,fs=3;
+const reset=()=>{t=0;st=0};
+const sm=seg('',[['b','Hai người trượt băng'],['k','Hai lực kế']],m,v=>{m=v;reset();ui()});
+const ra=range('Khối lượng bạn A',30,90,5,A,v=>v+' kg',v=>{A=v;reset()}),rb=range('Khối lượng bạn B',30,90,5,B,v=>v+' kg',v=>{B=v;reset()});
+const go=button('Đẩy nhau',()=>{t=0;st=1;running=true},true);
+const rf=range('Hai bạn kéo mạnh',0,5,.5,f,v=>vn(v,1)+' N',v=>f=v),sv=seg('Hai lực kế',[[0,'đứng yên'],[1,'cùng đi đều sang phải']],mv,v=>{mv=v;ph=0});
+function ui(){for(const e of[ra,rb,go])show(e,m==='b');for(const e of[rf,sv])show(e,m==='k')}
+// quãng đường đã trượt sau t giây
+const sx=(M,t)=>t<TP?F/M*t*t/2:F/M*TP*TP/2+F/M*TP*(t-TP);
+function skater(x,gy,s,dir,c,reach,name,M){const b=Math.sqrt(M/60);g.save();g.translate(x,gy);g.scale(s*dir,s);const ln=(p,w,c)=>line(p,c,w);
+  ln([[-3,-46],[-10,-24],[-7,-5]],11*b,'#334155');ln([[3,-46],[9,-25],[6,-5]],11*b,'#475569');for(const q of[-6,7]){box(q-8,-9,17,7,3,'#111827');line([[q-10,0],[q+11,0]],'#94a3b8',2.5);line([[q-4,-2],[q-4,0]],'#94a3b8',2);line([[q+5,-2],[q+5,0]],'#94a3b8',2)}
+  g.beginPath();g.ellipse(0,-64,12*b,23,0,0,TAU);g.fillStyle=c;g.fill();ln([[2,-76],[2+reach*.5,-69+(36-reach)*.35],[2+reach,-73]],7*Math.sqrt(b),c);ball(4+reach,-73,4.5,'#f3c9a5',0,0,'#b98560');
+  ball(2,-98,12,'#f3c9a5',0,0,'#b98560');g.beginPath();g.arc(1,-101,12.5,Math.PI*.95,TAU*.98);g.fillStyle='#4b3527';g.fill();ball(8,-97,1.5,'#1f2937');g.restore();T(name,x-dir*2*s,gy-64*s,{c:'#fff',w:700,s:16})}
+function gauge(x,y,dir,f,s,c){g.save();g.translate(x,y);g.scale(dir*s,s);const ex=f*13; // x là móc trước, thân nằm phía sau
+  const bx=-132-ex;box(bx,-13,118,26,6,'rgba(226,240,250,.75)','#475569',1.8);
+  const z0=bx+10,z1=bx+36+ex,p=[];for(let i=0;i<=18;i++)p.push([lerp(z0,z1,i/18),i===0||i===18?0:i%2?-6:6]);line(p,'#475569',1.7);line([[z1,0],[0,0]],'#64748b',3);line([[z1,-12],[z1,12]],K.red,3);
+  for(let i=0;i<=5;i++)line([[bx+36+i*13,-13],[bx+36+i*13,-6]],'#1f2937',1.2);line([[bx,0],[bx-12,0]],'#475569',4);
+  g.beginPath();g.arc(dir>0?3:3,0,5.5,Math.PI*.6,TAU*1.02);g.strokeStyle='#475569';g.lineWidth=2.8;g.stroke();g.restore();
+  for(let i=0;i<=5;i+=s<.9?5:1)T(i,x+dir*s*(bx+36+i*13),y-21*s,{s:11,min:10,c:K.mut});return x+dir*s*(bx-12)}
+function hand(x,y,dir,s){g.save();g.translate(x,y);g.scale(dir*s,s);box(-48,-13,20,26,3,dir>0?'#0ea5a4':'#f59e0b');box(-34,-10,20,20,4,'#f3c9a5');box(-18,-14,22,28,8,'#f3c9a5','#b98560',1.5);for(const q of[-6,1,8])line([[-10,q],[2,q]],'#b98560',1.2);g.restore()}
+start((W,H,dt)=>{
+  if(m==='b'){if(st===1){t+=dt*(t<TP?.25:.7);}
+    const gy=H-34,s=clamp(Math.min(W/330,(gy-70)/118),.75,1.9),k=s*28,push=st===1&&t<TP,a=sx(A,t),b=sx(B,t),c=W/2,h0=st?clamp((a+b)*k/s/2+22,22,36):22,xa=c-(26*s)-a*k,xb=c+(26*s)+b*k;
+    if(st===1&&(xa<46||xb>W-46))st=2;
+    g.fillStyle='#e3f2fb';g.fillRect(0,gy,W,H-gy);line([[0,gy],[W,gy]],'#7fb3d3',2.5);for(let i=0;i<12;i++)line([[i*W/12+8,gy+9+i%3*7],[i*W/12+34,gy+9+i%3*7]],'#b9dcf0',1.6);line([[c,gy],[c,gy+10]],K.red,2);
+    skater(xa,gy,s,1,'#0f766e',h0,'A',A);skater(xb,gy,s,-1,'#b45309',h0,'B',B);
+    const q=.36*s*F/60*30,yh=gy-73*s,yt=gy-118*s;
+    if(st===0||push){const l=F*.42*s;vec(xa-10*s,yh+2,-l,0,K.red,'F_BA');vec(xb+10*s,yh+2,l,0,K.red,'F_AB');
+      vec(xa,yt-8,-F/A*17*s,0,K.vio,'a_A');vec(xb,yt-8,F/B*17*s,0,K.vio,'a_B')}
+    else{const u=30*s;if(xa>-20)vec(xa,yt-8,-F/A*TP*u,0,K.blue,'v_A');if(xb<W+20)vec(xb,yt-8,F/B*TP*u,0,K.blue,'v_B')}
+    const w=A===B?'Hai bạn nặng bằng nhau nên gia tốc cũng bằng nhau.':`Bạn ${A<B?'A':'B'} nhẹ hơn nên gia tốc lớn hơn.`;
+    say(st&&!push?`<p><b>Rời tay: v<sub>A</sub> = ${vn(F/A*TP,2)} m/s, v<sub>B</sub> = ${vn(F/B*TP,2)} m/s.</b> Không còn lực đẩy nên mỗi bạn trượt đều. ${A===B?'':`Bạn ${A<B?'A':'B'} nhẹ hơn nên đi nhanh hơn.`}</p>`
+     :`<p><b>F<sub>AB</sub> = F<sub>BA</sub> = ${F} N</b>, còn a<sub>A</sub> = ${vn(F/A,1)} m/s², a<sub>B</sub> = ${vn(F/B,1)} m/s². ${w}</p>${st?'':'<p>Đổi khối lượng: hai mũi tên đỏ có khác nhau không?</p>'}`);
+  }else{fs+=(f-fs)*Math.min(1,dt*9);if(mv)ph+=dt;const s=Math.min((W-12)/500,1.4),y=H*.52,o=mv?((ph*28+40)%80-40)*Math.min(1,W/700)*.6:0,cx=W/2;
+    box(0,y+60*s+22,W,12,0,'#ecd9b6','#a9854d',1.4);if(mv){const z=(ph*45)%60;for(let x=-z;x<W;x+=60)line([[x,y+60*s+22],[x-7,y+60*s+34]],'#a9854d',1.6)}else for(let x=0;x<W;x+=60)line([[x,y+60*s+22],[x-7,y+60*s+34]],'#a9854d',1.6);
+    const l=gauge(cx-2*s,y,1,fs,s),r=gauge(cx+2*s,y,-1,fs,s);hand(l+2,y,1,s);hand(r-2,y,-1,s);
+    const F1=fs*17*Math.max(.75,s);if(fs>.2){vec(cx-10,y-42*s-14,F1,0,K.red,'F_BA',{});vec(cx+10,y+36*s+4,-F1,0,'#9f1239','F_AB')}
+    T('lực kế A: '+vn(f,1)+' N',W*.25,y-76*s-18,{s:16,w:650});T('lực kế B: '+vn(f,1)+' N',W*.75,y-76*s-18,{s:16,w:650});
+    if(mv){arrow(W/2-28,24,W/2+28,24,K.blue,3);L('v',W/2+42,24,{c:K.blue,v:true})}
+    say(`<p><b>Hai số chỉ luôn bằng nhau: ${vn(f,1)} N.</b> ${!f?'Không bên nào kéo thì cả hai lực cùng mất.':mv?'Khi cả hai cùng đi sang phải, hai lực vẫn bằng nhau.':'A kéo B bao nhiêu thì B kéo A bấy nhiêu. Thử cho cả hai cùng đi sang phải.'}</p>`)}
+});
+if(innerWidth<480)sm.box.after($('pause'));
+if(Q.get('m')==='k'){m='k';sm.set(m)}if(Q.has('f')){fs=f=+Q.get('f');rf.put(f)}if(Q.has('mv')){mv=1;sv.set(1)}ui();if(Q.has('t')){t=+Q.get('t');st=1;running=false}
+</script>
+</body>
+</html>

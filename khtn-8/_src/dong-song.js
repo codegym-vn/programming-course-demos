@@ -1,0 +1,31 @@
+/*{"title":"Cứu dòng sông","height":590,"out":64,"label":"Dòng sông chảy qua nhà máy, khu dân cư, đồng ruộng; cá trong sông và đồ thị oxygen hoà tan dọc sông"}*/
+// Mô hình Streeter – Phelps: chất hữu cơ L bị vi sinh vật phân huỷ, tiêu thụ oxygen; oxygen được bù từ không khí. Bão hoà 8 mg/L, sông chảy 26 km mỗi ngày
+// ?bat=101 (nhà máy, khu dân cư, đồng ruộng) ; ?km=0..60
+const NG=[['Nhà máy',5,8,18,.15],['Khu dân cư',3,24,9,.15],['Đồng ruộng',2,40,5,.35]],QUY=8;let b=[0,1,2].map(i=>(Q.get('bat')||'')[i]==='1'),km=+(Q.get('km')||20),tg=0,bao=0;
+function song(b){let L=2,D=.6;const r=[];for(let i=0;i<=240;i++){const x=i/4;NG.forEach(([,,q,l,k],j)=>{if(x===q)L+=l*(b[j]?k:1)});const h=.25/26,dL=-.6*L,dD=.6*L-1.5*D;r.push([8-D,L]);L+=dL*h;D=Math.min(8,D+dD*h)}return r}
+let S=song(b),R=S.map(q=>q.slice());const gia=()=>b.reduce((a,v,i)=>a+(v?NG[i][1]:0),0);
+const B=NG.map(([n,c],i)=>{const e=button(`${n}: ${c} tỉ`,()=>{if(!b[i]&&gia()+c>QUY){bao=4;return}b[i]=!b[i];bao=0;S=song(b);nut()});e.title=i<2?'Xử lí nước thải':'Giảm phân bón, trồng cây ven sông';return e});
+function nut(){B.forEach((e,i)=>{e.classList.toggle('p',b[i]);e.setAttribute('aria-pressed',b[i])})}nut();const rk=range('Đo tại',0,60,1,km,v=>'km '+v,v=>km=v);nhNua(110,rk);
+const mauN=(o,L)=>{const k=clamp((L-2.5)/15,0,1),a=[96,178,222],c=[126,106,70];return`rgb(${a.map((v,i)=>Math.round(lerp(v,c[i],k))).join(',')})`};let hs=[];drags(()=>hs);
+function khoi(x,y,s){for(let i=0;i<5;i++){const q=(tg*.25+i/5)%1;g.beginPath();g.arc(x+q*s*.5+Math.sin(i+tg)*2,y-q*s*.65,s*(.06+q*.12),0,TAU);g.fillStyle=`rgba(148,163,184,${.6*(1-q)})`;g.fill()}}
+function nhaMay(x,y,s){for(const[a,h]of[[-.3,.95],[-.08,.8]]){box(x+a*s-s*.055,y-h*s,s*.11,h*s,1,'#b45a45','#7c2d12',1.2);box(x+a*s-s*.055,y-h*s+s*.08,s*.11,s*.07,0,'#fff')}khoi(x-.3*s,y-.97*s,s);g.beginPath();g.moveTo(x-.45*s,y);g.lineTo(x-.45*s,y-.42*s);for(let i=0;i<3;i++){g.lineTo(x+(-.45+.32*(i+1))*s,y-.6*s);g.lineTo(x+(-.45+.32*(i+1))*s,y-.4*s)}g.lineTo(x+.51*s,y);g.closePath();g.fillStyle='#94a3b8';g.fill();g.strokeStyle='#475569';g.lineWidth=1.4;g.stroke();for(let i=0;i<4;i++)box(x+(-.35+i*.21)*s,y-.27*s,.12*s,.12*s,1,'#fde68a','#475569',1)}
+function nha(x,y,s,c){box(x-.35*s,y-.42*s,.7*s,.42*s,1,'#fef3e2','#78716c',1.2);g.beginPath();g.moveTo(x-.45*s,y-.4*s);g.lineTo(x,y-.78*s);g.lineTo(x+.45*s,y-.4*s);g.closePath();g.fillStyle=c;g.fill();g.strokeStyle='#7c2d12';g.lineWidth=1.2;g.stroke();box(x-.08*s,y-.25*s,.16*s,.25*s,0,'#8a5a2f');box(x+.15*s,y-.28*s,.13*s,.12*s,0,'#93c5fd','#475569',.8)}
+start((W,H,dt,d2)=>{tg+=dt;bao=Math.max(0,bao-d2);for(let i=0;i<R.length;i++)for(const j of[0,1])R[i][j]+=(S[i][j]-R[i][j])*Math.min(1,d2*3);if(Q.has('tinh'))R=S.map(q=>q.slice());
+  const w=W>560,gx=w?48:30,gw=W-gx-(w?22:20),X=k=>gx+k/60*gw,at=k=>R[clamp(Math.round(k*4),0,240)],sh=H*.6,y1=sh*.42,y2=sh-4,bo=x=>y1+Math.sin(x*.018)*5;
+  g.fillStyle='#e3f2fb';g.fillRect(0,0,W,y1);g.fillStyle='#b5d491';g.fillRect(0,y1-sh*.1,W,sh*.2);
+  for(let x=0;x<W;x+=3){const q=at((x-gx)/gw*60);g.fillStyle=mauN(...q);g.fillRect(x,bo(x),3.6,y2-bo(x))}
+  // rong tảo nở hoa sau ruộng khi phân bón nhiều
+  if(!b[2])for(let i=0;i<34;i++){const x=X(41+nhNg(i)*19),y=bo(x)+5+nhNg(i+50)*9;g.beginPath();g.ellipse(x+Math.sin(tg+i)*2,y,7,2.6,0,0,TAU);g.fillStyle='rgba(74,140,40,.75)';g.fill()}
+  line(Array.from({length:40},(_,i)=>[i*W/39,bo(i*W/39)]),'#5d7f45',3);for(let i=0;i<14;i++){const x=((i*.618+tg*.035)%1)*W,y=lerp(y1+14,y2-8,nhNg(i+7));line([[x,y],[x+16,y]],'rgba(255,255,255,.45)',1.6)}
+  const s=w?84:50,yb=y1-4;nhaMay(X(8)-(w?8:2),yb,s);nha(X(21),yb-4,s*.5,'#c2573f');nha(X(28),yb-5,s*.46,'#a8483a');nha(X(24.5),yb+1,s*.56,'#d06a45');for(let j=0;j<3;j++)for(let i=0;i<(w?9:6);i++)svVe('co',X(38)+i*(w?21:16)+j*5,yb-s*.3+j*s*.13,w?20:14,{c:'#8fb52f'});
+  // cống xả: nâu khi chưa xử lí, xanh khi đã xử lí
+  NG.forEach(([n,c,q],i)=>{const x=X(q),y=bo(x);if(i<2){box(x-6,y-5,12,9,2,'#64748b','#334155',1);g.beginPath();g.moveTo(x-4,y+4);g.quadraticCurveTo(x+3,y+14,x+(w?20:12),y+26);g.lineTo(x+4,y+26);g.quadraticCurveTo(x-2,y+14,x-4,y+4);g.fillStyle=b[i]?'rgba(186,230,253,.9)':'#6b4f2a';g.fill()}T(b[i]?(i<2?'đã xử lí':'ít phân bón'):(i<2?'xả thẳng':'nhiều phân'),x+(i===2?(w?86:34):i===0?s*(w?.78:.15):w?14:10),w?yb-s*(i===0?.62:.68):yb-s*(i===0?1.22:.82),{s:13,min:11,w:700,c:b[i]?K.green:K.red,halo:true})});
+  const nc=w?13:8;for(let i=0;i<nc;i++){const k=3+i*(55/(nc-1)),o=at(k)[0],z=w?44:33,lo=o<2?2:o<5?1:0;const x=X(k)+(lo===2?0:Math.sin(tg*(lo?.5:1.2)+i*2)*8),y=lo?bo(x)+(lo===2?14:20):lerp(y1+34,y2-16,((i*.618)%1));svVe('ca',x,y,z,{up:lo===2,mo:lo===2?.9:1,c:lo===2?'#c9cdd2':'#e08a3c',xoay:lo===1?-.45:Math.sin(tg*5+i)*.05,lat:0})}
+  // đồ thị cùng trục với dòng sông
+  const gy=sh+(w?28:26),gh=H-gy-(w?26:20),Y=v=>gy+gh-v/8*gh;g.fillStyle='rgba(22,163,74,.12)';g.fillRect(gx,Y(8),gw,Y(5)-Y(8));g.fillStyle='rgba(220,38,38,.1)';g.fillRect(gx,Y(2),gw,Y(0)-Y(2));axes(gx,gy,gw,gh,{x:[0,60,w?10:20],y:[0,8,w?2:4],xl:'km',yl:w?'oxygen hoà tan (mg/L)':'oxygen (mg/L)'});
+  T(w?'cá sống khoẻ: từ 5 mg/L':'cá khoẻ: từ 5',gx+gw-6,Y(5)-8,{a:'right',s:12.5,min:11,w:650,c:K.green,halo:true});T('cá chết: dưới 2',gx+gw-30,Y(0)-9,{a:'right',s:12.5,min:11,w:650,c:K.red,halo:true});
+  line(R.filter((_,i)=>i%3===0).map((q,i)=>[X(i*.75),Y(q[0])]),'#1d4ed8',3.2);const v=at(km)[0],xx=X(km);line([[xx,bo(xx)],[xx,gy+gh]],'#1f2937',1.3,[4,4]);ball(xx,Y(v),6,'#1d4ed8');T(vn(v,1),xx+(km>54?-10:10),Y(v)+(v>6.5?14:-12),{a:km>54?'right':'left',s:15,min:13,w:700,c:K.blue,halo:true});hs=[{x:xx,y:Y(v),r:32,on:x=>{km=clamp(Math.round((x-gx)/gw*60),0,60);rk.put(km)}}];
+  T(`Còn ${QUY-gia()} tỉ`,W-8,14,{a:'right',s:16,min:14,w:700,c:K.ink,halo:true});
+  const m=Math.min(...S.map(q=>q[0])),im=S.findIndex(q=>q[0]===m)/4;
+  say('<p>'+(bao?'<span class="no">Không đủ tiền.</span> Ngân sách chỉ có 8 tỉ đồng. Tắt bớt một việc rồi chọn lại.':m>=5?`<span class="ok">Cá sống được trên cả dòng sông.</span> Em đã chọn xử lí hai nguồn thải nhiều chất hữu cơ nhất, vi sinh vật không còn dùng cạn oxygen.`:!gia()?'Chất thải hữu cơ làm vi sinh vật sinh sôi và dùng cạn oxygen, cá chết. Có 8 tỉ đồng: chọn việc nào để <b>cả dòng sông</b> có từ 5 mg/L?':`Chỗ thiếu oxygen nhất là km ${Math.round(im)}, còn ${vn(m,1)} mg/L. Thử đổi cách dùng 8 tỉ đồng.`)+'</p>')
+});

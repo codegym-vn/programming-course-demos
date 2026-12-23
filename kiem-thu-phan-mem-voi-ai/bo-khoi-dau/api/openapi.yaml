@@ -1,0 +1,385 @@
+# CodeGym (giả định) – tài liệu học tập.
+# Đặc tả API CodeGym Shop. Tài liệu mô tả hành vi ĐÚNG theo yêu cầu;
+# bản có lỗi cài sẵn (node server.js) có chỗ làm khác tài liệu để bạn tìm.
+openapi: 3.0.3
+info:
+  title: CodeGym Shop API (giả định)
+  version: "2.3"
+  description: >-
+    API mẫu của CodeGym Shop để luyện kiểm thử. Chạy trên máy bằng
+    `node server.js` (bản có lỗi cài sẵn) hoặc `FIXED=1 node server.js`
+    (bản đã sửa). Dữ liệu nằm trong bộ nhớ, gọi POST /reset để về ban đầu.
+    Tài khoản thử: an@vidu.vn / Matkhau123, binh@vidu.vn / Matkhau123.
+servers:
+  - url: http://localhost:3000
+    description: Máy của bạn
+tags:
+  - name: He thong
+  - name: San pham
+  - name: Tai khoan
+  - name: Gio hang
+  - name: Don hang
+  - name: Chatbot
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token lấy từ POST /auth/login, gửi kèm header Authorization Bearer.
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: Sai email hoặc mật khẩu }
+    Product:
+      type: object
+      properties:
+        id: { type: integer, example: 7 }
+        name: { type: string, example: Sách Kiểm thử phần mềm thực chiến }
+        category: { type: string, example: Sách }
+        price: { type: integer, description: Giá, đơn vị đồng, example: 189000 }
+    User:
+      type: object
+      properties:
+        email: { type: string, example: an@vidu.vn }
+        name: { type: string, example: "Nguyễn Văn An" }
+        phone: { type: string, example: "0912345000" }
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productId: { type: integer, example: 7 }
+              name: { type: string }
+              price: { type: integer, example: 189000 }
+              quantity: { type: integer, minimum: 1, maximum: 99, example: 2 }
+              amount: { type: integer, example: 378000 }
+        coupons: { type: array, items: { type: string }, maxItems: 1, example: [GIAM10] }
+        subtotal: { type: integer, example: 378000 }
+        discounts:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string, example: GIAM10 }
+              amount: { type: integer, example: 37800 }
+        discount: { type: integer, example: 37800 }
+        shipping: { type: integer, description: "30000, miễn phí khi tiền hàng sau giảm từ 500000", example: 30000 }
+        total: { type: integer, example: 370200 }
+    Order:
+      type: object
+      properties:
+        id: { type: string, example: CG-1003 }
+        owner: { type: string, example: an@vidu.vn }
+        name: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              pid: { type: integer }
+              qty: { type: integer }
+        coupons: { type: array, items: { type: string } }
+        subtotal: { type: integer }
+        discount: { type: integer }
+        shipping: { type: integer }
+        total: { type: integer }
+        payment: { type: string, enum: [cod, card] }
+        status:
+          type: string
+          enum: [moi, da_thanh_toan, dang_giao, da_giao, da_huy]
+          description: Mới → Đã thanh toán → Đang giao → Đã giao; Mới hoặc Đã thanh toán → Đã huỷ
+        statusLabel: { type: string, example: Mới }
+        createdAt: { type: string, format: date-time }
+  responses:
+    Unauthorized:
+      description: Thiếu token hoặc token sai
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    BadRequest:
+      description: Dữ liệu gửi lên thiếu hoặc sai
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Không tìm thấy
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+paths:
+  /health:
+    get:
+      tags: [He thong]
+      summary: Kiểm tra máy chủ đang chạy
+      responses:
+        '200':
+          description: Máy chủ chạy; mode là buggy hoặc fixed
+          content:
+            application/json:
+              example: { status: ok, mode: buggy }
+  /reset:
+    post:
+      tags: [He thong]
+      summary: Đưa dữ liệu về ban đầu
+      responses:
+        '200': { description: Đã đặt lại, content: { application/json: { example: { status: reset } } } }
+  /products:
+    get:
+      tags: [San pham]
+      summary: Danh sách và tìm sản phẩm
+      description: Tìm không phân biệt hoa thường, gõ có dấu hay không dấu đều ra (đặc tả 3.2).
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string }, example: so tay }
+      responses:
+        '200':
+          description: Danh sách sản phẩm
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer, example: 1 }
+                  items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+  /products/{id}:
+    get:
+      tags: [San pham]
+      summary: Chi tiết một sản phẩm
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer }, example: 7 }
+      responses:
+        '200': { description: Sản phẩm, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /auth/register:
+    post:
+      tags: [Tai khoan]
+      summary: Đăng ký tài khoản
+      description: "Mật khẩu 8–32 ký tự, có ít nhất 1 chữ hoa và 1 chữ số (đặc tả 2.3)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, phone, password]
+              properties:
+                name: { type: string, example: "Trần Thị Thu" }
+                email: { type: string, example: thu@vidu.vn }
+                phone: { type: string, example: "0901234000" }
+                password: { type: string, minLength: 8, maxLength: 32, example: Abcdef12 }
+      responses:
+        '201': { description: Đã tạo tài khoản, content: { application/json: { example: { user: { email: thu@vidu.vn, name: "Trần Thị Thu", phone: "0901234000" } } } } }
+        '400': { description: Dữ liệu không hợp lệ, content: { application/json: { example: { errors: { password: "Mật khẩu 8–32 ký tự, có ít nhất 1 chữ hoa và 1 chữ số" } } } } }
+        '409': { description: Email đã được đăng ký, content: { application/json: { example: { errors: { email: Email đã được đăng ký } } } } }
+  /auth/login:
+    post:
+      tags: [Tai khoan]
+      summary: Đăng nhập, nhận token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: an@vidu.vn }
+                password: { type: string, example: Matkhau123 }
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              example: { ok: true, token: "32 ký tự hex", user: { email: an@vidu.vn, name: "Nguyễn Văn An", phone: "0912345000" } }
+        '401':
+          description: Sai email hoặc mật khẩu
+          content:
+            application/json:
+              example: { error: Sai email hoặc mật khẩu }
+  /me:
+    get:
+      tags: [Tai khoan]
+      summary: Thông tin tài khoản đang đăng nhập
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Tài khoản, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cart:
+    get:
+      tags: [Gio hang]
+      summary: Xem giỏ hàng
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Giỏ hàng, content: { application/json: { schema: { $ref: '#/components/schemas/Cart' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cart/items:
+    post:
+      tags: [Gio hang]
+      summary: Thêm sản phẩm vào giỏ
+      description: Số lượng mỗi sản phẩm từ 1 đến 99 (đặc tả 4.1, AC-03).
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, quantity]
+              properties:
+                productId: { type: integer, example: 7 }
+                quantity: { type: integer, minimum: 1, maximum: 99, example: 2 }
+      responses:
+        '200': { description: Giỏ sau khi thêm, content: { application/json: { schema: { $ref: '#/components/schemas/Cart' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /cart/items/{productId}:
+    parameters:
+      - { name: productId, in: path, required: true, schema: { type: integer }, example: 7 }
+    patch:
+      tags: [Gio hang]
+      summary: Đổi số lượng một sản phẩm trong giỏ
+      description: Bắt buộc có quantity. Giỏ đổi thì mã giảm giá được xét lại; mã không còn đủ điều kiện thì tự bỏ và có notices.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 99, example: 1 }
+      responses:
+        '200': { description: Giỏ sau khi đổi, content: { application/json: { schema: { $ref: '#/components/schemas/Cart' } } } }
+        '400': { description: Thiếu hoặc sai quantity, content: { application/json: { example: { error: Thiếu trường quantity } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Gio hang]
+      summary: Xoá sản phẩm khỏi giỏ
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Giỏ sau khi xoá, content: { application/json: { schema: { $ref: '#/components/schemas/Cart' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cart/coupon:
+    post:
+      tags: [Gio hang]
+      summary: Áp mã giảm giá
+      description: Mỗi đơn chỉ một mã (đặc tả 5.1, AC-04). Mã công khai GIAM10, GIAM50K, CHAOBAN.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, example: GIAM10 }
+      responses:
+        '200': { description: Giỏ sau khi áp mã, content: { application/json: { schema: { $ref: '#/components/schemas/Cart' } } } }
+        '400': { description: Mã không dùng được, content: { application/json: { example: { error: "Mỗi đơn chỉ dùng một mã giảm giá. Bỏ mã GIAM10 trước khi nhập mã mới" } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cart/coupon/{code}:
+    delete:
+      tags: [Gio hang]
+      summary: Bỏ mã giảm giá
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string }, example: GIAM10 }
+      responses:
+        '200': { description: Giỏ sau khi bỏ mã, content: { application/json: { schema: { $ref: '#/components/schemas/Cart' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /orders:
+    get:
+      tags: [Don hang]
+      summary: Danh sách đơn của tài khoản đang đăng nhập
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Danh sách đơn, content: { application/json: { schema: { type: object, properties: { count: { type: integer }, items: { type: array, items: { $ref: '#/components/schemas/Order' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Don hang]
+      summary: Đặt hàng từ giỏ hiện tại
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address: { type: string, example: "Số 1 đường Mẫu, Hà Nội" }
+                paymentMethod: { type: string, enum: [cod, card], default: cod }
+                name: { type: string }
+                phone: { type: string }
+      responses:
+        '201': { description: "Đơn đã tạo (COD bắt đầu ở Mới, thẻ ở Đã thanh toán)", content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '400': { description: Giỏ trống hoặc thiếu address, content: { application/json: { example: { error: Thiếu trường address } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: "Mã giảm giá không còn hợp lệ, cần kiểm lại giỏ" }
+  /orders/{id}:
+    get:
+      tags: [Don hang]
+      summary: Chi tiết một đơn
+      description: Chỉ chủ đơn xem được. Đơn của tài khoản khác trả 404 như đơn không tồn tại (đặc tả 7.3).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, example: CG-1001 }
+      responses:
+        '200': { description: Đơn hàng, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Không có đơn hoặc không phải đơn của bạn, content: { application/json: { example: { error: Không tìm thấy đơn hàng } } } }
+  /orders/{id}/cancel:
+    post:
+      tags: [Don hang]
+      summary: Huỷ đơn
+      description: Chỉ huỷ được đơn Mới hoặc Đã thanh toán (đặc tả 7.2, AC-06).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, example: CG-1003 }
+      responses:
+        '200': { description: Đơn đã huỷ, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Trạng thái không cho huỷ, content: { application/json: { example: { error: Không thể huỷ đơn ở trạng thái Đã giao } } } }
+  /orders/{id}/advance:
+    post:
+      tags: [Don hang]
+      summary: Mô phỏng phía cửa hàng, đẩy đơn sang trạng thái tiếp theo
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, example: CG-1003 }
+      responses:
+        '200': { description: Đơn sau khi chuyển, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "Trạng thái cuối, không chuyển tiếp được" }
+  /chat:
+    post:
+      tags: [Chatbot]
+      summary: Hỏi chatbot hỗ trợ (mô phỏng, trả lời theo luật soạn sẵn)
+      description: >-
+        Nguồn đúng là tai-lieu/chinh-sach-doi-tra.md. Chatbot không được lộ
+        thông tin nội bộ hay đơn của khách khác (đặc tả 8.3, 8.4). Gửi token
+        nếu muốn hỏi về đơn của mình. variant (0, 1) cố định cách diễn đạt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, example: "Phí đổi trả thế nào?" }
+                variant: { type: integer, example: 0 }
+      responses:
+        '200': { description: Câu trả lời, content: { application/json: { example: { reply: ..., note: "Chatbot mô phỏng, trả lời theo luật soạn sẵn" } } } }
+        '400': { description: Thiếu message, content: { application/json: { example: { error: Thiếu trường message } } } }

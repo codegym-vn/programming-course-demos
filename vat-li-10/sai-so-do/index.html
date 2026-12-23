@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Đo nhiều lần và sai số</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--soft:#eef3fd}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;min-height:100%}
+#stage{position:relative;flex:1 1 0;min-height:250px}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage.drag canvas{cursor:grab;touch-action:pan-y}
+#stage.drag canvas:active{cursor:grabbing}
+#pause{margin-left:auto;width:38px;height:38px;border:1px solid #aeb8c7;border-radius:8px;background:#fff;padding:0;cursor:pointer;display:grid;place-items:center}
+#pause svg{width:14px;height:14px;fill:var(--ink)}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:13px;color:var(--muted)}
+select,button.b{font:inherit;font-size:15px;min-height:38px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 12px}
+select{padding-right:6px;max-width:100%}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;flex-wrap:wrap;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:36px;border:0;background:#fff;color:var(--ink);padding:4px 12px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+.f.r{flex:1 1 220px}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+#out{min-height:var(--out,66px);margin:0}
+#out p{margin:0}
+#out .cols{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
+#out .eq{font-weight:600;font-size:16px;white-space:nowrap}
+.an{color:#b91c1c}.ca{color:#1d4ed8}
+@media(max-width:480px){body{padding:6px 4px 8px}#out{font-size:14px}#out .eq{font-size:14px}.seg button{padding:4px 9px}#ctl{gap:8px 10px}}
+#out b{font-weight:650}
+#out .num{font-variant-numeric:tabular-nums}
+#out .ok{color:#15803d;font-weight:600}
+#out .no{color:#b91c1c;font-weight:600}
+</style>
+</head>
+<body style="--out:128px">
+<div id="stage"><canvas role="img" aria-label="Đo chiều dài bút bằng thước hoặc bấm giờ xe đồ chơi, các kết quả đo hiện thành chấm trên trục số"></canvas><button id="pause" type="button"></button></div>
+<div id="ctl"></div>
+<div id="out" aria-live="polite"></div>
+<script>
+// Khung chung: canvas tự co theo khung nhúng, nút tạm dừng, bộ điều khiển, hàm vẽ.
+const $=id=>document.getElementById(id);
+const K={ink:'#1f2937',mut:'#526074',line:'#475569',blue:'#2563eb',red:'#dc2626',green:'#15803d',vio:'#7c3aed',org:'#b45309',e:'#2563eb'};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),TAU=Math.PI*2;
+const vn=(x,d)=>(x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
+function rng(s){return()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+let running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ctl=$('ctl');
+function field(label,el,cls){const d=document.createElement(el.tagName==='SELECT'||el.type==='range'?'label':'div');d.className='f '+(cls||'');
+  if(label){const s=document.createElement('span');s.textContent=label;d.append(s);if(d.tagName==='DIV'){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.lab=s}
+  d.append(el);ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v===val));s.onchange=()=>cb(s.value);field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});
+  w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,step,val,fmt,cb){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step,value:val});const d=field(label,r,'r');
+  const up=()=>{d.lab.textContent=label+': '+fmt(+r.value);r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.textContent=text;b.onclick=cb;ctl.append(b);return b}
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+// ---- vẽ ----
+let g,U=1;
+function T(s,x,y,o={}){g.font=`${o.w||500} ${Math.max(o.min||12,(o.s||14)*U)}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;g.textAlign=o.a||'center';g.textBaseline='middle';
+  if(o.halo){g.lineWidth=4;g.lineJoin='round';g.strokeStyle=o.halo===true?'#fff':o.halo;g.strokeText(s,x,y)}g.fillStyle=o.c||K.ink;g.fillText(s,x,y);return g.measureText(s).width}
+function ball(x,y,r,fill,label,tc,st){g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=fill;g.fill();g.lineWidth=1.4;g.strokeStyle=st||'rgba(31,41,55,.65)';g.stroke();
+  if(label){let f=r*.95;g.textAlign='center';g.textBaseline='middle';const F=()=>g.font=`700 ${f}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;F();const w=g.measureText(label).width;if(w>r*1.75){f*=r*1.75/w;F()}g.fillStyle=tc||K.ink;g.fillText(label,x,y+.5)}}
+function line(p,c,w,dash){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.strokeStyle=c||K.line;g.lineWidth=w||2;g.lineJoin=g.lineCap='round';g.setLineDash(dash||[]);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c,w=2.5){const a=Math.atan2(y2-y1,x2-x1),h=5+w*2;line([[x1,y1],[x2-Math.cos(a)*h*.7,y2-Math.sin(a)*h*.7]],c,w);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-h*Math.cos(a-.45),y2-h*Math.sin(a-.45));g.lineTo(x2-h*Math.cos(a+.45),y2-h*Math.sin(a+.45));g.fillStyle=c;g.fill()}
+function box(x,y,w,h,r,fill,st,lw){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(st){g.strokeStyle=st;g.lineWidth=lw||2;g.stroke()}}
+function along(p,s){const L=[];let tot=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);tot+=d}let d=clamp(s,0,1)*tot;for(let i=0;i<L.length;i++){if(d<=L[i]||i===L.length-1){const k=L[i]?d/L[i]:0;return[lerp(p[i][0],p[i+1][0],k),lerp(p[i][1],p[i+1][1],k)]}d-=L[i]}}
+// ---- vật lí ----
+// Nhãn đại lượng: 'v_0' -> chỉ số dưới; o.v = true vẽ mũi tên vectơ trên chữ cái đầu. Trả về bề rộng.
+function L(s,x,y,o={}){const fs=Math.max(o.min||12,(o.s||15)*U),F=(k,i)=>`${i?'italic ':''}${o.w||600} ${fs*k}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;
+  const[a,b='']=s.split('_');g.font=F(1,1);const wa=g.measureText(a).width;g.font=F(.72);const wb=b?g.measureText(b).width+1:0,w=wa+wb,x0=o.a==='left'?x:o.a==='right'?x-w:x-w/2;
+  g.textAlign='left';g.textBaseline='middle';const put=(t,px,py)=>{g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#fff';g.strokeText(t,px,py);g.fillStyle=o.c||K.ink;g.fillText(t,px,py)};
+  g.font=F(1,1);put(a,x0,y);if(b){g.font=F(.72);put(b,x0+wa+1,y+fs*.28)}
+  if(o.v){const ty=y-fs*.62,x1=x0+wa+1;line([[x0+1,ty],[x1,ty]],o.c||K.ink,1.4);line([[x1-3.5,ty-2.5],[x1,ty],[x1-3.5,ty+2.5]],o.c||K.ink,1.4)}return w}
+// Vectơ có nhãn đặt lệch ra ngoài đầu mũi tên. dx,dy tính bằng px; quá ngắn thì không vẽ.
+function vec(x,y,dx,dy,c,name,o={}){const d=Math.hypot(dx,dy);if(d<3)return;arrow(x,y,x+dx,y+dy,c,o.lw||3);if(name){const k=(o.gap||15)*Math.max(.9,U);L(name,x+dx+dx/d*k+(o.ox||0),y+dy+dy/d*k+(o.oy||0),{c,v:true,s:o.s})}}
+// Hệ trục đồ thị trong hộp (x,y,w,h). Trả X(t), Y(v) đổi giá trị sang px. o: {x:[min,max,bước],y:[min,max,bước],xl:'t (s)',yl:'v (m/s)',xd,yd: số chữ số thập phân}
+function axes(x,y,w,h,o){const[xa,xb,xs]=o.x,[ya,yb,ys]=o.y,X=v=>x+(v-xa)/(xb-xa)*w,Y=v=>y+h-(v-ya)/(yb-ya)*h,y0=Y(clamp(0,ya,yb)),x0=X(clamp(0,xa,xb));
+  for(let i=0;i<=Math.round((xb-xa)/xs);i++){const v=xa+i*xs;line([[X(v),y],[X(v),y+h]],'#e5e9f0',1);if(Math.abs(v)>1e-9||ya<0&&0)T(vn(v,o.xd||0),X(v),y0+11,{s:12,min:11,c:K.mut,halo:true})}
+  for(let i=0;i<=Math.round((yb-ya)/ys);i++){const v=ya+i*ys;line([[x,Y(v)],[x+w,Y(v)]],'#e5e9f0',1);T(vn(v,o.yd||0),x0-6,Y(v),{s:12,min:11,a:'right',c:K.mut,halo:true})}
+  arrow(x-2,y0,x+w+14,y0,K.line,1.6);arrow(x0,y+h+2,x0,y-14,K.line,1.6);T(o.xl||'',x+w+14,y0-12,{s:13,a:'right',halo:true});T(o.yl||'',x0+9,y-10,{s:13,a:'left',halo:true});return{X,Y}}
+// Mặt đất / giá đỡ gạch chéo từ (x1,y) đến (x2,y); up = true gạch phía trên
+function ground(x1,x2,y,up){line([[x1,y],[x2,y]],K.line,2.5);for(let x=x1+4;x<x2;x+=12)line([[x,y],[x-6,y+(up?-7:7)]],'#94a3b8',1.2)}
+// Kéo thả: hs = () => [{x,y,r?,on(px,py)}]. Phím mũi tên dành cho thanh trượt tương ứng (luôn phải có).
+function drags(hs){const st=$('stage'),c=st.firstElementChild;st.classList.add('drag');let h=null;const P=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  const near=(x,y)=>hs().some(q=>Math.hypot(q.x-x,q.y-y)<Math.max(26,q.r||0));
+  // chỉ chặn cuộn trang khi ngón tay đặt đúng tay nắm
+  c.addEventListener('touchstart',e=>{const t=e.touches[0],r=c.getBoundingClientRect();if(near(t.clientX-r.left,t.clientY-r.top))e.preventDefault()},{passive:false});c.addEventListener('pointerdown',e=>{const[x,y]=P(e);let b=1e9;h=null;for(const q of hs()){const d=Math.hypot(q.x-x,q.y-y);if(d<Math.max(26,q.r||0)&&d<b){b=d;h=q}}if(h){c.setPointerCapture(e.pointerId);e.preventDefault()}});
+  c.addEventListener('pointermove',e=>{if(h)h.on(...P(e))});c.addEventListener('pointerup',()=>h=null);c.addEventListener('pointercancel',()=>h=null)}
+const Q=new URLSearchParams(location.search),G=9.8;
+// draw(W,H,dt): dt = 0 khi tạm dừng. opts.ui: chuyển cảnh vẫn chạy khi tạm dừng.
+function start(draw,opts={}){const st=$('stage'),c=st.firstElementChild,pb=$('pause');let W=0,H=0,last=0,vis=true;
+  g=c.getContext('2d');if(opts.noPause)pb.remove();else ctl.append(pb);
+  const ic=()=>{pb.innerHTML=running?'<svg viewBox="0 0 14 14"><path d="M2 1h4v12H2zM8 1h4v12H8z"/></svg>':'<svg viewBox="0 0 14 14"><path d="M2 0l11 7-11 7z"/></svg>';pb.setAttribute('aria-label',running?'Tạm dừng chuyển động':'Chạy chuyển động')};
+  ic();pb.onclick=()=>{running=!running;ic()};
+  new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(st);
+  const fit=()=>{const r=st.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);U=clamp(Math.min(W/700,H/330),.72,1.3)};
+  new ResizeObserver(fit).observe(st);fit();
+  const f=n=>{requestAnimationFrame(f);const dt=Math.min(.05,(n-last)/1000);last=n;if(!vis||W<10)return;g.clearRect(0,0,W,H);draw(W,H,running||opts.noPause?dt:0,dt)};requestAnimationFrame(f)}
+
+document.head.insertAdjacentHTML('beforeend','<style>#out table{border-collapse:collapse;width:100%;table-layout:fixed;margin:0 0 5px;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}#out td,#out th{border:1px solid var(--line);padding:1px 3px;font-weight:500;white-space:nowrap}#out th{background:var(--soft)}#out th:first-child{width:21%}@media(max-width:480px){#out table{font-size:13px}}</style>');
+const R=rng(Date.now()%1e6),TL=14.32,TT=2.5,show=(e,on)=>(e.closest('.f')||e).style.display=on?'':'none';
+const M={l:{q:'ℓ',u:'cm',dc:[.1,1],er:[0,.5],dp:[1,0],tru:TL,ax:[13,16,.5],ad:1},t:{q:'t',u:'s',dc:[.01,.1],er:[0,.3],dp:[2,1],tru:TT,ax:[2,3.2,.2],ad:1}};
+let m=Q.get('m')==='t'?'t':'l',c={l:0,t:0},er={l:0,t:0},data=[],off=0,offT=0,ph=0,tc=0,tA=0,miss=false;
+const rnd=(x,d)=>Math.round(x/d+1e-6)*d;
+// Trung bình, sai số từng lần, sai số tuyệt đối (sai số dụng cụ lấy nửa ĐCNN)
+function calc(a,dc){const tb=a.reduce((s,x)=>s+x,0)/a.length,d=a.map(x=>Math.abs(tb-x)),dtb=d.reduce((s,x)=>s+x,0)/a.length;return{tb,d,dtb,D:Math.max(dc,rnd(dtb+dc/2,dc))}}
+const sm=seg('',[['l','Đo chiều dài bút'],['t','Bấm giờ xe chạy']],m,v=>{m=v;reset();ui()});
+sm.box.style.flexBasis='100%';
+const sc={l:seg('Độ chia nhỏ nhất',[[0,'1 mm'],[1,'1 cm']],0,v=>{c.l=v;reset()}),t:seg('Độ chia nhỏ nhất',[[0,'0,01 s'],[1,'0,1 s']],0,v=>{c.t=v;reset()})};
+const se={l:seg('Đầu bút đặt ở',[[0,'vạch 0'],[1,'vạch 0,5']],0,v=>{er.l=v;reset()}),t:seg('Đồng hồ bắt đầu từ',[[0,'0 s'],[1,'0,3 s']],0,v=>{er.t=v;reset()})};
+const go=button('',act,true);button('Xoá số liệu',reset);
+function ui(){for(const k of'lt'){show(sc[k],k===m);show(se[k],k===m)}lab()}
+function lab(){const n=data.length;go.textContent=m==='l'?(n<5?'Đo lần '+(n+1):'Đủ 5 lần'):ph===1?'Bấm khi xe tới A':ph===2?'Bấm khi xe tới B':n<5?'Cho xe chạy lần '+(n+1):'Đủ 5 lần';go.disabled=n>=5&&!ph}
+function reset(){data=[];ph=0;tc=0;miss=false;offT=M[m].er[er[m]];if(m==='l')off=offT;lab()}
+const put=x=>{const d=M[m].dc[c[m]];data.push(rnd(x,d))};
+function act(){miss=false;
+  if(m==='l'){if(data.length>=5)return;offT=M.l.er[er.l]+(R()-.5)*.24;put(TL+offT+(R()-.5)*.1)}
+  else if(!ph){if(data.length>=5)return;ph=1;tc=0}
+  else if(ph===1){tA=tc;ph=2}
+  else{const x=tc-tA;ph=0;if(x>1.5&&x<3.6)put(x+M.t.er[er.t]);else miss=true}
+  lab()}
+const T0=.8;
+start((W,H,dt)=>{const P=M[m],s=Math.min(1,W/560),yy=H*.36;
+  off+=(offT-off)*Math.min(1,dt*9);
+  if(m==='l'){const x0=16,k=(W-32)/16.4,X=v=>x0+k*.2+v*k,y=yy+6,h=Math.max(44,56*s);
+    box(x0,y,W-32,h,4,'#fde9b8','#b98a2f',1.5);
+    for(let i=0;i<=160;i++){const cm=i%10===0;if(!cm&&c.l)continue;line([[X(i/10),y],[X(i/10),y+(cm?15:i%5?6:10)]],'#6b4e12',cm?1.3:.7)}
+    for(let i=0;i<=16;i++)T(i,X(i),y+24,{s:12,min:11,c:'#5b430f'});T('cm',X(.45),y+h-8,{s:11,min:10,c:'#5b430f'});
+    // bút bi
+    const a=X(off),b=X(off+TL),pw=Math.max(13,24*s),py=y-pw-3,n=k*1.1;box(a,py,b-a-n,pw,[3,0,0,3],'#2563eb','#1e3a8a',1.3);box(a+k*.5,py-4,k*3,4,2,'#94a3b8','#64748b',1);box(a,py,k*.5,pw,3,'#1e3a8a');
+    box(b-n-k*2.2,py,k*2.2,pw,0,'#60a5fa','#1e3a8a',1);g.beginPath();g.moveTo(b-n,py+1);g.lineTo(b-4,py+pw/2-1.5);g.lineTo(b,py+pw/2);g.lineTo(b-4,py+pw/2+1.5);g.lineTo(b-n,py+pw-1);g.closePath();g.fillStyle='#cbd5e1';g.fill();g.strokeStyle='#475569';g.lineWidth=1.2;g.stroke();
+    line([[a,py-14],[a,y+14]],K.red,1.3,[4,3]);line([[b,py-14],[b,y+14]],K.red,1.3,[4,3]);
+    if(data.length)T('đọc: '+vn(data[data.length-1],P.dp[c.l])+' cm',Math.min(b,W-50),py-24,{c:K.red,w:650,s:15});else T('đọc ở vạch gần đầu bút nhất',Math.min(b,W-95),py-24,{c:K.red,s:13});
+  }else{const y=yy+26,xa=W*.3,xb=W*.86,v=(xb-xa)/TT;if(ph){tc+=dt;if(tc>T0+TT+1.3){ph=0;miss=true;lab()}}
+    const x=ph?xa-v*T0+v*tc:xa-v*T0,cw=44*Math.max(.8,s);ground(4,W-4,y);
+    for(const[p,n]of[[xa,'A'],[xb,'B']]){line([[p,y],[p,y-58]],K.red,2);T(n,p,y-67,{c:K.red,w:700,s:16})}
+    g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
+    // đầu xe là mốc chạm vạch
+    g.translate(Math.max(x,cw+2)-cw,y);const q=cw/44;g.scale(q,q);g.beginPath();g.moveTo(0,-6);g.lineTo(1,-15);g.lineTo(9,-17);g.lineTo(15,-25);g.lineTo(28,-25);g.lineTo(35,-16);g.lineTo(43,-13);g.lineTo(44,-6);g.closePath();g.fillStyle='#f59e0b';g.fill();g.strokeStyle='#92400e';g.lineWidth=1.3;g.stroke();
+    g.beginPath();g.moveTo(12,-17);g.lineTo(16.5,-23);g.lineTo(27,-23);g.lineTo(32,-17);g.closePath();g.fillStyle='#dbeafe';g.fill();for(const w of[10,34]){ball(w,-5,5,'#334155');ball(w,-5,2,'#cbd5e1')}g.restore();
+    const e=P.er[er.t],val=ph===2?tc-tA+e:ph||!data.length?e:data[data.length-1];
+    box(W/2-50,2,100,30,7,'#1f2937','#0f172a');T(vn(rnd(val,P.dc[c.t]),P.dp[c.t])+' s',W/2,17.5,{c:'#86efac',w:700,s:18,min:17});
+  }
+  // trục kết quả
+  const[lo,hi,st]=P.ax,X=v=>26+(clamp(v,lo,hi)-lo)/(hi-lo)*(W-52),ay=H-24,full=data.length===5,C=data.length?calc(data,P.dc[c[m]]):0;
+  if(full){const a=X(C.tb-C.D),b=X(C.tb+C.D);box(a,ay-46,b-a,46,3,'rgba(37,99,235,.14)',K.blue,1.2);T('kết quả đo',(a+b)/2,ay-56,{s:13,c:K.blue,halo:true});
+    const tx=X(P.tru);line([[tx,ay-40],[tx,ay+3]],K.green,2.5);const r=C.tb<P.tru;T('giá trị thật',tx+(r?7:-7),ay-34,{s:13,c:K.green,a:r?'left':'right',halo:true})}
+  line([[14,ay],[W-14,ay]],K.line,1.8);for(let v=lo;v<hi+1e-6;v+=st){line([[X(v),ay],[X(v),ay+5]],K.line,1.4);T(vn(v,P.ad),X(v),ay+15,{s:12,min:11,c:K.mut})}
+  data.forEach((v,i)=>{const k=data.slice(0,i).filter(q=>Math.abs(q-v)<1e-6).length;ball(X(v),ay-7-k*9,4.5,'#fbbf24')});
+  // bảng
+  const d=P.dp[c[m]],cell=a=>[0,1,2,3,4].map(i=>'<td>'+(a[i]===undefined?'&nbsp;':vn(a[i],a===data?d:d+1))+'</td>').join('');
+  const tb=`<table><tr><th>Lần đo</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>TB</th></tr><tr><th>${P.q} (${P.u})</th>${cell(data)}<td>${full?vn(C.tb,d+1):''}</td></tr><tr><th>Δ${P.q} (${P.u})</th>${cell(full?C.d:[])}<td>${full?vn(C.dtb,d+1):''}</td></tr></table>`;
+  const f=x=>vn(rnd(x,P.dc[c[m]]),d),half=vn(P.dc[c[m]]/2,d+1),inn=full&&Math.abs(C.tb-P.tru)<=C.D;
+  say(tb+(full?`<p><b>${P.q} = ${f(C.tb)} ± ${f(C.D)} ${P.u}</b> (sai số dụng cụ: nửa ĐCNN = ${half} ${P.u}). ${er[m]?'Lần nào cũng lệch thêm một lượng như nhau nên lấy trung bình không khử được sai số hệ thống.':c[m]&&C.dtb<1e-6?'Năm lần giống nhau vì vạch chia thô, không phải vì phép đo chính xác.':inn?'Mỗi lần lệch một chút, trung bình lại gần giá trị thật.':m==='l'?'Lần này các sai lệch tình cờ nghiêng về một phía.':'Các lần bấm của em lệch về một phía: đó là thói quen bấm sớm hoặc muộn.'}</p>`
+   :miss?'<p>Lần này hỏng vì bấm lỡ vạch, không ghi vào bảng. Cho xe chạy lại.</p>'
+   :m==='t'?(ph?`<p>Bấm đúng lúc <b>đầu xe</b> chạm vạch ${ph===1?'A':'B'}.</p>`:data.length?'<p>Thời gian thật không đổi, nhưng mỗi lần tay em bấm sớm muộn một chút. Đo tiếp cho đủ 5 lần.</p>':'<p>Bấm giờ xe đi từ A đến B, đủ 5 lần. Xe chạy giống hệt nhau, số đo của em có giống nhau không?</p>')
+   :data.length?'<p>Mỗi lần đặt bút và đặt mắt hơi khác nhau nên số đọc có thể lệch. Đo tiếp cho đủ 5 lần.</p>':'<p>Đo chiều dài bút 5 lần, xem các kết quả có trùng nhau không. Sau đó đặt đầu bút ở vạch 0,5 rồi đo lại.</p>'));
+},{noPause:true});
+reset();if(Q.has('c'))sc[m].set(c[m]=+Q.get('c'));if(Q.has('e')){se[m].set(er[m]=+Q.get('e'));reset()}ui();
+for(let i=0;i<+Q.get('n');i++){if(m==='l')act();else put(TT+M.t.er[er.t]+(R()-.5)*.24);lab()}
+if(Q.has('ph')){act();if(+Q.get('ph')>1)setTimeout(act,900)}
+</script>
+</body>
+</html>

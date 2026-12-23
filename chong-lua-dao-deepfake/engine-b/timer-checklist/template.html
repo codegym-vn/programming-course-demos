@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/">
+<title>/*TITLE*/</title>
+<style>/*BASE*/
+.clock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px}
+.clock .t{font:700 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px}
+.clock .t.late{color:var(--red)}
+.clock .s{font-size:13px;color:var(--muted);flex:1;min-width:160px}
+.step{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:7px}
+.step.lock{opacity:.5}
+.step.now{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-s)}
+.step.done{background:var(--green-s);border-color:var(--green)}
+.step h4{margin:0;font-size:14.5px;display:flex;gap:8px;align-items:baseline}
+.step h4 .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;text-align:center;line-height:24px;font-size:13px}
+.step.done h4 .n{background:var(--green)}
+.step h4 .m{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap}
+.det{margin:6px 0 0 32px;font-size:13.5px}
+.det .k{font-weight:600}
+.say{background:var(--soft);border-radius:7px;padding:6px 8px;margin:4px 0;font-style:italic}
+.det button{font-size:13px;padding:4px 10px}
+@media (max-width:420px){.det{margin-left:0}.clock .t{font-size:26px}}
+</style>
+</head>
+<body>
+<p class="hint"><span id="lead"></span><span class="tag">Giao diện mô phỏng, tình huống giả định</span></p>
+<div class="clock"><span class="t" id="t">00:00</span><span class="s" id="s"></span><button id="b-go" class="on">Bắt đầu đếm giờ</button><button id="b-fast">Xem nhanh</button></div>
+<div id="steps"></div>
+<div id="msg" aria-live="polite"></div>
+<div class="btns"><button id="b-reset">Làm lại</button><span class="st" id="st"></span></div>
+<p class="foot" id="foot"></p>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var done=[],t0=null,tick=null,el=0,fast=false,LIM=(D.minutes||30)*60;
+$('lead').textContent=D.lead;if(D.foot)$('foot').textContent=D.foot;
+function fmt(x){x=Math.max(0,Math.floor(x));var m=Math.floor(x/60),s=x%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s}
+function nowIdx(){for(var i=0;i<D.steps.length;i++)if(!done[i])return i;return -1}
+function render(){
+ var k=nowIdx();
+ $('t').textContent=fast?'—':fmt(el);$('t').className='t'+(el>LIM?' late':'');
+ $('s').textContent=fast?'Chế độ xem nhanh: mở hết các bước, không đếm giờ.':(t0?(el>LIM?'Đã quá '+(D.minutes||30)+' phút. Vẫn làm tiếp, càng sớm càng tốt.':'Đang đếm từ lúc bạn phát hiện. Mục tiêu: xong bước 1–4 trong '+(D.minutes||30)+' phút.'):'Bấm "Bắt đầu đếm giờ" như thể bạn vừa phát hiện mình bị lừa.');
+ $('steps').innerHTML=D.steps.map(function(s,i){
+  var open=fast||i<=k||k<0||done[i];var cls='step'+(done[i]?' done':(i===k?' now':(open?'':' lock')));
+  var h='<div class="'+cls+'"><h4><span class="n">'+(i+1)+'</span><span>'+esc(s.t)+'</span><span class="m">'+esc(s.when||'')+'</span></h4>';
+  if(open){h+='<div class="det">'+(s.do?'<div>'+esc(s.do)+'</div>':'')+(s.call?'<div><span class="k">Gọi / mở: </span>'+esc(s.call)+'</div>':'')+(s.say?'<div class="say">"'+esc(s.say)+'"</div>':'')+(s.warn?'<div class="warn">'+esc(s.warn)+'</div>':'');
+   if(!fast)h+='<div class="btns">'+(done[i]?'<span class="ok small">Đã xong'+(s.at!=null?' lúc '+fmt(s.at):'')+'</span>':(i===k?'<button class="on" data-i="'+i+'">Đã làm xong bước này</button>':''))+'</div>';
+   h+='</div>'}
+  return h+'</div>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#steps button[data-i]'),function(b){b.onclick=function(){var i=+b.getAttribute('data-i');if(!t0)start();done[i]=true;D.steps[i].at=el;render()}});
+ var m='';if(!fast&&k<0)m='<div class="rev">'+esc(D.done)+' Thời gian: '+fmt(el)+'.</div>';
+ $('msg').innerHTML=m;
+}
+function start(){if(t0)return;t0=Date.now();tick=setInterval(function(){el=(Date.now()-t0)/1000;if(nowIdx()<0){clearInterval(tick)}render()},1000);$('b-go').disabled=true}
+$('b-go').onclick=function(){fast=false;start();render()};
+$('b-fast').onclick=function(){fast=!fast;$('b-fast').className=fast?'on':'';render()};
+$('b-reset').onclick=function(){clearInterval(tick);t0=null;el=0;done=[];fast=false;$('b-fast').className='';$('b-go').disabled=false;D.steps.forEach(function(s){s.at=null});render()};
+if(new URLSearchParams(location.search).get('nhanh')==='1'){fast=true;$('b-fast').className='on'}
+render();
+})();
+</script>
+</body>
+</html>

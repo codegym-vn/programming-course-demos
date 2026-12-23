@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Định luật Coulomb</title>
+<style>
+:root{color-scheme:light;--ink:#1f2937;--muted:#526074;--line:#d5dbe5;--blue:#1d4ed8;--soft:#eef3fd}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px;min-height:100%}
+#stage{position:relative;flex:1 1 0;min-height:250px}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage.drag canvas{cursor:grab;touch-action:pan-y}
+#stage.drag canvas:active{cursor:grabbing}
+#pause{margin-left:auto;width:38px;height:38px;border:1px solid #aeb8c7;border-radius:8px;background:#fff;padding:0;cursor:pointer;display:grid;place-items:center}
+#pause svg{width:14px;height:14px;fill:var(--ink)}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>span{font-size:13px;color:var(--muted)}
+select,button.b{font:inherit;font-size:15px;min-height:38px;border-radius:8px;border:1px solid #aeb8c7;background:#fff;color:var(--ink);padding:5px 12px}
+select{padding-right:6px;max-width:100%}
+button.b{cursor:pointer}
+button.b:hover{border-color:var(--blue)}
+button.b.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.b:disabled{opacity:.45;cursor:default}
+.seg{display:flex;flex-wrap:wrap;border:1px solid #aeb8c7;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:36px;border:0;background:#fff;color:var(--ink);padding:4px 12px;cursor:pointer;flex:1 0 auto}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+.f.r{flex:1 1 220px}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--blue)}
+:is(button,select,input):focus-visible{outline:3px solid #93b4f8;outline-offset:1px}
+#out{min-height:var(--out,66px);margin:0}
+#out p{margin:0}
+#out .cols{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
+#out .eq{font-weight:600;font-size:16px;white-space:nowrap}
+.an{color:#b91c1c}.ca{color:#1d4ed8}
+@media(max-width:480px){body{padding:6px 4px 8px}#out{font-size:14px}#out .eq{font-size:14px}.seg button{padding:4px 9px}#ctl{gap:8px 10px}}
+#out b{font-weight:650}
+#out .num{font-variant-numeric:tabular-nums}
+#out .ok{color:#15803d;font-weight:600}
+#out .no{color:#b91c1c;font-weight:600}
+</style>
+</head>
+<body style="--out:70px">
+<div id="stage"><canvas role="img" aria-label="Hai điện tích điểm với hai vectơ lực bằng nhau ngược chiều và đồ thị lực theo khoảng cách; chế độ thứ hai có ba điện tích trên một đường thẳng"></canvas><button id="pause" type="button"></button></div>
+<div id="ctl"></div>
+<div id="out" aria-live="polite"></div>
+<script>
+// Khung chung: canvas tự co theo khung nhúng, nút tạm dừng, bộ điều khiển, hàm vẽ.
+const $=id=>document.getElementById(id);
+const K={ink:'#1f2937',mut:'#526074',line:'#475569',blue:'#2563eb',red:'#dc2626',green:'#15803d',vio:'#7c3aed',org:'#b45309',e:'#2563eb'};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),TAU=Math.PI*2;
+const vn=(x,d)=>(x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
+function rng(s){return()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+let running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ctl=$('ctl');
+function field(label,el,cls){const d=document.createElement(el.tagName==='SELECT'||el.type==='range'?'label':'div');d.className='f '+(cls||'');
+  if(label){const s=document.createElement('span');s.textContent=label;d.append(s);if(d.tagName==='DIV'){el.setAttribute('role','group');el.setAttribute('aria-label',label)}d.lab=s}
+  d.append(el);ctl.append(d);return d}
+function select(label,opts,val,cb){const s=document.createElement('select');for(const[v,t]of opts)s.add(new Option(t,v,false,v===val));s.onchange=()=>cb(s.value);field(label,s);return s}
+function seg(label,opts,val,cb){const w=document.createElement('div');w.className='seg';const bs=opts.map(([v,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{w.set(v);cb(v)};b.v=v;w.append(b);return b});
+  w.set=v=>bs.forEach(b=>b.setAttribute('aria-pressed',b.v===v));w.set(val);w.box=field(label,w);return w}
+function range(label,min,max,step,val,fmt,cb){const r=document.createElement('input');Object.assign(r,{type:'range',min,max,step,value:val});const d=field(label,r,'r');
+  const up=()=>{d.lab.textContent=label+': '+fmt(+r.value);r.setAttribute('aria-valuetext',fmt(+r.value))};r.oninput=()=>{up();cb(+r.value)};r.put=v=>{r.value=v;up()};up();return r}
+function button(text,cb,prim){const b=document.createElement('button');b.type='button';b.className='b'+(prim?' p':'');b.textContent=text;b.onclick=cb;ctl.append(b);return b}
+let said='';function say(h){if(h!==said)$('out').innerHTML=said=h}
+// ---- vẽ ----
+let g,U=1;
+function T(s,x,y,o={}){g.font=`${o.w||500} ${Math.max(o.min||12,(o.s||14)*U)}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;g.textAlign=o.a||'center';g.textBaseline='middle';
+  if(o.halo){g.lineWidth=4;g.lineJoin='round';g.strokeStyle=o.halo===true?'#fff':o.halo;g.strokeText(s,x,y)}g.fillStyle=o.c||K.ink;g.fillText(s,x,y);return g.measureText(s).width}
+function ball(x,y,r,fill,label,tc,st){g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=fill;g.fill();g.lineWidth=1.4;g.strokeStyle=st||'rgba(31,41,55,.65)';g.stroke();
+  if(label){let f=r*.95;g.textAlign='center';g.textBaseline='middle';const F=()=>g.font=`700 ${f}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;F();const w=g.measureText(label).width;if(w>r*1.75){f*=r*1.75/w;F()}g.fillStyle=tc||K.ink;g.fillText(label,x,y+.5)}}
+function line(p,c,w,dash){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.strokeStyle=c||K.line;g.lineWidth=w||2;g.lineJoin=g.lineCap='round';g.setLineDash(dash||[]);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c,w=2.5){const a=Math.atan2(y2-y1,x2-x1),h=5+w*2;line([[x1,y1],[x2-Math.cos(a)*h*.7,y2-Math.sin(a)*h*.7]],c,w);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-h*Math.cos(a-.45),y2-h*Math.sin(a-.45));g.lineTo(x2-h*Math.cos(a+.45),y2-h*Math.sin(a+.45));g.fillStyle=c;g.fill()}
+function box(x,y,w,h,r,fill,st,lw){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(st){g.strokeStyle=st;g.lineWidth=lw||2;g.stroke()}}
+function along(p,s){const L=[];let tot=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);tot+=d}let d=clamp(s,0,1)*tot;for(let i=0;i<L.length;i++){if(d<=L[i]||i===L.length-1){const k=L[i]?d/L[i]:0;return[lerp(p[i][0],p[i+1][0],k),lerp(p[i][1],p[i+1][1],k)]}d-=L[i]}}
+// ---- vật lí ----
+// Nhãn đại lượng: 'v_0' -> chỉ số dưới; o.v = true vẽ mũi tên vectơ trên chữ cái đầu. Trả về bề rộng.
+function L(s,x,y,o={}){const fs=Math.max(o.min||12,(o.s||15)*U),F=(k,i)=>`${i?'italic ':''}${o.w||600} ${fs*k}px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif`;
+  const[a,b='']=s.split('_');g.font=F(1,1);const wa=g.measureText(a).width;g.font=F(.72);const wb=b?g.measureText(b).width+1:0,w=wa+wb,x0=o.a==='left'?x:o.a==='right'?x-w:x-w/2;
+  g.textAlign='left';g.textBaseline='middle';const put=(t,px,py)=>{g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#fff';g.strokeText(t,px,py);g.fillStyle=o.c||K.ink;g.fillText(t,px,py)};
+  g.font=F(1,1);put(a,x0,y);if(b){g.font=F(.72);put(b,x0+wa+1,y+fs*.28)}
+  if(o.v){const ty=y-fs*.62,x1=x0+wa+1;line([[x0+1,ty],[x1,ty]],o.c||K.ink,1.4);line([[x1-3.5,ty-2.5],[x1,ty],[x1-3.5,ty+2.5]],o.c||K.ink,1.4)}return w}
+// Vectơ có nhãn đặt lệch ra ngoài đầu mũi tên. dx,dy tính bằng px; quá ngắn thì không vẽ.
+function vec(x,y,dx,dy,c,name,o={}){const d=Math.hypot(dx,dy);if(d<3)return;arrow(x,y,x+dx,y+dy,c,o.lw||3);if(name){const k=(o.gap||15)*Math.max(.9,U);L(name,x+dx+dx/d*k+(o.ox||0),y+dy+dy/d*k+(o.oy||0),{c,v:true,s:o.s})}}
+// Hệ trục đồ thị trong hộp (x,y,w,h). Trả X(t), Y(v) đổi giá trị sang px. o: {x:[min,max,bước],y:[min,max,bước],xl:'t (s)',yl:'v (m/s)',xd,yd: số chữ số thập phân}
+function axes(x,y,w,h,o){const[xa,xb,xs]=o.x,[ya,yb,ys]=o.y,X=v=>x+(v-xa)/(xb-xa)*w,Y=v=>y+h-(v-ya)/(yb-ya)*h,y0=Y(clamp(0,ya,yb)),x0=X(clamp(0,xa,xb));
+  for(let i=0;i<=Math.round((xb-xa)/xs);i++){const v=xa+i*xs;line([[X(v),y],[X(v),y+h]],'#e5e9f0',1);if(Math.abs(v)>1e-9||ya<0&&0)T(vn(v,o.xd||0),X(v),y0+11,{s:12,min:11,c:K.mut,halo:true})}
+  for(let i=0;i<=Math.round((yb-ya)/ys);i++){const v=ya+i*ys;line([[x,Y(v)],[x+w,Y(v)]],'#e5e9f0',1);T(vn(v,o.yd||0),x0-6,Y(v),{s:12,min:11,a:'right',c:K.mut,halo:true})}
+  arrow(x-2,y0,x+w+14,y0,K.line,1.6);arrow(x0,y+h+2,x0,y-14,K.line,1.6);T(o.xl||'',x+w+14,y0-12,{s:13,a:'right',halo:true});T(o.yl||'',x0+9,y-10,{s:13,a:'left',halo:true});return{X,Y}}
+// Mặt đất / giá đỡ gạch chéo từ (x1,y) đến (x2,y); up = true gạch phía trên
+function ground(x1,x2,y,up){line([[x1,y],[x2,y]],K.line,2.5);for(let x=x1+4;x<x2;x+=12)line([[x,y],[x-6,y+(up?-7:7)]],'#94a3b8',1.2)}
+// Kéo thả: hs = () => [{x,y,r?,on(px,py)}]. Phím mũi tên dành cho thanh trượt tương ứng (luôn phải có).
+function drags(hs){const st=$('stage'),c=st.firstElementChild;st.classList.add('drag');let h=null;const P=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  const near=(x,y)=>hs().some(q=>Math.hypot(q.x-x,q.y-y)<Math.max(26,q.r||0));
+  // chỉ chặn cuộn trang khi ngón tay đặt đúng tay nắm
+  c.addEventListener('touchstart',e=>{const t=e.touches[0],r=c.getBoundingClientRect();if(near(t.clientX-r.left,t.clientY-r.top))e.preventDefault()},{passive:false});c.addEventListener('pointerdown',e=>{const[x,y]=P(e);let b=1e9;h=null;for(const q of hs()){const d=Math.hypot(q.x-x,q.y-y);if(d<Math.max(26,q.r||0)&&d<b){b=d;h=q}}if(h){c.setPointerCapture(e.pointerId);e.preventDefault()}});
+  c.addEventListener('pointermove',e=>{if(h)h.on(...P(e))});c.addEventListener('pointerup',()=>h=null);c.addEventListener('pointercancel',()=>h=null)}
+const Q=new URLSearchParams(location.search),G=9.8;
+// draw(W,H,dt): dt = 0 khi tạm dừng. opts.ui: chuyển cảnh vẫn chạy khi tạm dừng.
+function start(draw,opts={}){const st=$('stage'),c=st.firstElementChild,pb=$('pause');let W=0,H=0,last=0,vis=true;
+  g=c.getContext('2d');if(opts.noPause)pb.remove();else ctl.append(pb);
+  const ic=()=>{pb.innerHTML=running?'<svg viewBox="0 0 14 14"><path d="M2 1h4v12H2zM8 1h4v12H8z"/></svg>':'<svg viewBox="0 0 14 14"><path d="M2 0l11 7-11 7z"/></svg>';pb.setAttribute('aria-label',running?'Tạm dừng chuyển động':'Chạy chuyển động')};
+  ic();pb.onclick=()=>{running=!running;ic()};
+  new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(st);
+  const fit=()=>{const r=st.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);U=clamp(Math.min(W/700,H/330),.72,1.3)};
+  new ResizeObserver(fit).observe(st);fit();
+  const f=n=>{requestAnimationFrame(f);const dt=Math.min(.05,(n-last)/1000);last=n;if(!vis||W<10)return;g.clearRect(0,0,W,H);draw(W,H,running||opts.noPause?dt:0,dt)};requestAnimationFrame(f)}
+// Lò xo xoắn từ (x1,y1) đến (x2,y2): r bán kính vòng, n số vòng.
+function spring(x1,y1,x2,y2,r=9,n=12,c='#64748b',w=2.2){const d=Math.hypot(x2-x1,y2-y1)||1,ux=(x2-x1)/d,uy=(y2-y1)/d,e=Math.min(9,d*.12),m=n*14,p=[[x1,y1]],k=Math.max(r*.38,(d-2*e)/n*.27);
+  for(let i=0;i<=m;i++){const a=i/m*n*TAU,s=e+(d-2*e)*i/m+Math.sin(a)*k*Math.min(1,i/8,(m-i)/8),q=-Math.cos(a)*r*Math.min(1,i/5,(m-i)/5);p.push([x1+ux*s-uy*q,y1+uy*s+ux*q])}p.push([x2,y2]);line(p,c,w)}
+// Đồ thị hàm f trên [a,b] với hai hàm đổi trục X, Y trả về từ axes.
+function plot(A,f,a,b,c,w,dash,n=140){const p=[];for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;p.push([A.X(t),A.Y(f(t))])}line(p,c,w||2.4,dash)}
+// Màu gần đúng của ánh sáng đơn sắc bước sóng nm (380-760), k: độ sáng 0..1. Trả về [r,g,b].
+function mauSang(n,k=1){const m=n<440?[(440-n)/60,0,1]:n<490?[0,(n-440)/50,1]:n<510?[0,1,(510-n)/20]:n<580?[(n-510)/70,1,0]:n<645?[1,(645-n)/65,0]:[1,0,0],e=n<420?.35+.65*(n-380)/40:n>690?.35+.65*(760-n)/70:1;return m.map(c=>Math.round(255*Math.pow(clamp(c*clamp(e,.3,1)*k,0,1),.8)))}
+
+// ?che=hai|ba ; q1,q2 (nC), r (cm) ; bo=cung|trai|bang, x (cm), q3=1|-1
+const KE=9e9,show=(e,on)=>(e.closest('.f')||e).style.display=on?'':'none',half=(...r)=>r.forEach(e=>e.closest('.f').style.flex='1 1 130px');
+let che=Q.get('che')||'hai',q1=+(Q.get('q1')||30),q2=+(Q.get('q2')||20),r=+(Q.get('r')||8),bo=Q.get('bo')||'cung',x3=+(Q.get('x')||6),s3=+(Q.get('q3')||1);
+const F2=(a,b,d)=>KE*a*b*1e-18/(d*d*1e-4)*1e3; // mN, a b theo nC, d theo cm; dương là đẩy
+const BO={cung:[10,40],trai:[-10,40],bang:[20,20]},D=9,q$=q=>(q>0?'+':q<0?'−':'')+Math.abs(q)+' nC';
+seg('',[['hai','Hai điện tích'],['ba','Ba điện tích']],che,k=>{che=k;ui()});
+let moc=null,doi='';const grab=(n,f)=>{if(doi!==n){doi=n;moc={q1,q2,r}}f()};
+const a1=range('q₁',-30,30,10,q1,q$,v=>grab('q₁',()=>q1=v)),a2=range('q₂',-30,30,10,q2,q$,v=>grab('q₂',()=>q2=v)),a3=range('Khoảng cách r',6,12,.5,r,v=>vn(v,1)+' cm',v=>grab('r',()=>r=v));half(a1,a2);
+const b1=select('Hai điện tích cố định',[['cung','+10 nC và +40 nC'],['bang','+20 nC và +20 nC'],['trai','−10 nC và +40 nC']],bo,k=>{bo=k}),b2=seg('Điện tích thử q₃',[[1,'+10 nC'],[-1,'−10 nC']],s3,k=>s3=k),b3=range('Vị trí của q₃',-11,14,.1,x3,v=>vn(v,1)+' cm',v=>datx(v));
+// không cho q3 chồng lên hai điện tích cố định
+function datx(v){for(const c of[0,D])if(Math.abs(v-c)<1.5)v=v<c?c-1.5:c+1.5;x3=clamp(v,-11,14);b3.put(x3)}
+function ui(){for(const e of[a1,a2,a3])show(e,che==='hai');for(const e of[b1,b2,b3])show(e,che==='ba')}ui();
+function dt(x,y,R,q,n,ly){ball(x,y,R,q>0?'#dc2626':q<0?'#2563eb':'#94a3b8');const k=R*.5;if(q)line([[x-k,y],[x+k,y]],'#fff',2.4);if(q>0)line([[x,y-k],[x,y+k]],'#fff',2.4);if(n)L(n,x,y+(ly||-R-13),{s:15})}
+let hs=[];drags(()=>hs);
+start((W,H)=>{const w=W>560,M=W/2;
+  if(che==='hai'){const px=(W-70)/13.6,hh=px*r/2,R=clamp(px*.3,10,15),f=F2(q1,q2,r),k=(px*3-R-6)/2.25,y=Math.max(54,H*.2),A=M-hh,B=M+hh,len=f*k;
+    // thước đo khoảng cách
+    line([[A,y+R+5],[A,y+R+26]],'#94a3b8',1.2);line([[B,y+R+5],[B,y+R+26]],'#94a3b8',1.2);arrow(M,y+R+20,A+1,y+R+20,K.mut,1.4);arrow(M,y+R+20,B-1,y+R+20,K.mut,1.4);T('r = '+vn(r,1)+' cm',M,y+R+20,{s:14,halo:true});
+    dt(A,y,R,q1,'q_1');dt(B,y,R,q2,'q_2');
+    const ve=(x,d,n)=>{if(Math.abs(d)>=3){const s=Math.sign(d),g0=15*Math.max(.9,U);vec(x+s*R,y,d,0,K.red,n,{oy:-17,ox:f<0?s*(Math.min(Math.max(Math.abs(d)/2,14),hh-R-15)-Math.abs(d)-g0):-s*8})}};ve(A,-len,'F_21');ve(B,len,'F_12');
+    hs=[{x:A,y,on:p=>{const v=clamp(Math.round((M-p)*2/px*2)/2,6,12);grab('r',()=>r=v);a3.put(r)}},{x:B,y,on:p=>{const v=clamp(Math.round((p-M)*2/px*2)/2,6,12);grab('r',()=>r=v);a3.put(r)}}];
+    // đồ thị F theo r với tích |q1q2| hiện tại
+    const gy=y+R+64,gx=44,gw=Math.min(W-gx-24,560),x0=w?(W-gw)/2+10:gx,ax=axes(x0,gy,gw,H-gy-24,{x:[5,13,1],y:[0,2.5,.5],yd:1,xl:'r (cm)',yl:'F (mN)'}),p=[];
+    for(let d=6;d<=12.01;d+=.1){const v=Math.abs(F2(q1,q2,d));if(v<=2.5)p.push([ax.X(d),ax.Y(v)])}line(p,K.blue,2.5);
+    if(moc&&doi!=='r'){const o=[];for(let d=6;d<=12.01;d+=.1){const v=Math.abs(F2(moc.q1,moc.q2,d));if(v<=2.5)o.push([ax.X(d),ax.Y(v)])}line(o,'#a9b6c8',1.6,[5,4])}
+    const Y=ax.Y(Math.abs(f)),X=ax.X(r);line([[ax.X(5),Y],[X,Y],[X,ax.Y(0)]],K.red,1.3,[4,4]);ball(X,Y,5.5,K.red);T('F = '+vn(Math.abs(f),2)+' mN',X+10,Y-13,{a:r>10?'right':'left',s:14,w:700,c:K.red,halo:true});
+    const f0=moc&&F2(moc.q1,moc.q2,moc.r),ti=f0&&f?Math.abs(f/f0):1,lan=f&&f0&&Math.abs(ti-1)>.01?(ti>1?`lực tăng ${vn(ti,ti%1>.01?2:0)} lần`:`lực giảm ${vn(1/ti,(1/ti)%1>.01?2:0)} lần`):'';
+    const tt=f<0&&Math.abs(Math.abs(f)-1)<.005;
+    say(`<p>${lan?'':!f?'Một vật không mang điện nên lực Coulomb bằng 0.':`Hai điện tích ${f>0?'cùng dấu nên đẩy nhau':'trái dấu nên hút nhau'}; hai lực luôn bằng nhau và ngược chiều.`}${lan?`${doi==='r'?`r ${r>moc.r?'tăng':'giảm'} từ ${vn(moc.r,1)} đến ${vn(r,1)} cm`:`|${doi}| đổi từ ${Math.abs(moc[doi==='q₁'?'q1':'q2'])} thành ${Math.abs(doi==='q₁'?q1:q2)} nC`} nên ${lan}. Hai lực vẫn bằng nhau, ${f>0?'đẩy':'hút'} nhau.`:''}</p><p>${tt?'<span class="ok">Đúng rồi, lực hút 1,00 mN.</span>':'<b>Thử thách:</b> tạo một lực hút bằng 1,00 mN.'}</p>`);
+  }else{const px=(W-30)/25.6,X=v=>15+(v+11.3)*px,[a,b]=BO[bo],q=10*s3,R=clamp(px*.55,9,16),y=H*.24,fa=F2(a,q,x3)*Math.sign(x3),fb=F2(b,q,x3-D)*Math.sign(x3-D),f=fa+fb,can=Math.abs(f)<.06*Math.max(Math.abs(fa),Math.abs(fb));
+    line([[8,y],[W-8,y]],'#cbd5e1',1.5);for(let c=-10;c<=14;c+=1)line([[X(c),y-3],[X(c),y+3]],'#94a3b8',1);for(let c=-10;c<=10;c+=5)T(c===0||c===10||c%5===0?vn(c,0):'',X(c),y+R+12,{s:12,min:11,c:K.mut,halo:true});T('cm',X(13),y+R+12,{s:12,min:11,c:K.mut});
+    dt(X(0),y,R,a,'q_1');dt(X(D),y,R,b,'q_2');if(can)ball(X(x3),y,R+6,'#dcfce7','','',K.green);dt(X(x3),y,R*.82,q,'q_3',-R-15);
+    hs=[{x:X(x3),y,on:p=>datx(Math.round(((p-15)/px-11.3)*10)/10)}];
+    // các lực lên q3, vẽ tách hàng từ cùng một gốc để không chồng lên nhau
+    const y0=y+R+34,rh=Math.min(56,(H-y0-32)/3),hp=rh*3+30,m=M,k=(w?80:44)*(bo==='trai'?4:1),mx=M-(w?110:74),rw=[['F_13',fa,'do q₁'],['F_23',fb,'do q₂'],['F',f,'hợp lực']];box(4,y0,W-8,hp,8,'#f8fafc','#e2e8f0',1.4);T('Các lực tác dụng lên q₃',M,y0+14,{s:13,w:650});line([[m,y0+28],[m,y0+hp-6]],'#94a3b8',1.4,[4,4]);
+    rw.forEach(([n,v,t],i)=>{const yy=y0+28+rh*(i+.5),l=clamp(v*k,-mx,mx),c=i===2?'#7f1d1d':K.red,cut=Math.abs(v*k)>mx;if(Math.abs(l)>=3){arrow(m,yy,m+l,yy,c,i===2?4.5:3);if(cut){const u=m+l*.6;box(u-4,yy-7,8,14,0,'#f8fafc');line([[u-6,yy+7],[u-2,yy-7]],c,1.6);line([[u+2,yy+7],[u+6,yy-7]],c,1.6)}}else ball(m,yy,3,c);
+      const sd=l>0?-1:1;L(n,m+sd*(w?20:16),yy,{v:true,c,s:15});T(`${t}: ${vn(Math.abs(v),2)} mN`,m+sd*(w?38:30),yy,{a:sd<0?'right':'left',s:13,c:K.ink})});
+    
+    say(`<p>${can?`<span class="ok">Cân bằng!</span> Hai lực ngược chiều và cùng độ lớn ${vn(Math.abs(fa),2)} mN. Đổi dấu q₃ xem chỗ này có thay đổi không.`:fa*fb>0?'Hai lực cùng chiều nên không thể triệt tiêu. Kéo q₃ sang khoảng khác.':Math.abs(fa)>Math.abs(fb)?'Hai lực ngược chiều nhưng lực do q₁ lớn hơn. Đưa q₃ ra xa q₁ hơn.':x3>D?'Ở phía này lực do q₂ luôn lớn hơn. Kéo q₃ sang phía bên kia q₁.':'Hai lực ngược chiều nhưng lực do q₂ lớn hơn. Đưa q₃ lại gần q₁ hơn.'}</p><p>${can?'':'<b>Nhiệm vụ:</b> kéo q₃ tới chỗ hợp lực bằng 0.'}</p>`)}
+},{noPause:true});
+</script>
+</body>
+</html>

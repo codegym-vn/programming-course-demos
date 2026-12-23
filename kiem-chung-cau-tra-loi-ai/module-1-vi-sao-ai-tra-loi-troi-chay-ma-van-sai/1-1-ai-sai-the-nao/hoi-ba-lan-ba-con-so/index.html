@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="640"><title>Cùng một câu hỏi, hỏi 3 lần ra 3 con số</title>
+<!-- Công ty CodeGym (giả định) – tài liệu học tập.
+Engine chat-replay (KCAI, agent A). Dữ liệu: {title,height,hint,app,foot,tabs:[{name,msgs,after}]}
+msg: {who:"user"|"ai"|"sys"|"note", name, text(HTML), cols?, rows?}; ai có cols+rows thì mỗi lần bấm Bước tiếp hiện thêm một hàng.
+Tham số: ?tab=N (mở tab N, đếm từ 1), ?het=1 (hiện hết). -->
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#3b82f6;--blue-s:#1e3a8a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+.rev{border-left:4px solid var(--green);background:var(--green-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.warn{border-left:4px solid var(--amber);background:var(--amber-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.bad{border-left:4px solid var(--red);background:var(--red-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+mark{background:var(--amber-s);color:inherit;padding:0 2px;border-radius:3px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.small{font-size:13px}.muted{color:var(--muted)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+.ok{color:var(--green)}.no{color:var(--red)}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.win{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.bar{background:var(--soft);border-bottom:1px solid var(--line);padding:5px 10px;font-size:12px;color:var(--muted);display:flex;gap:8px}
+.log{padding:8px 10px;height:calc(640px - 205px);overflow:auto}
+.m{margin:0 0 9px;max-width:94%}.m .who{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.m .b{border-radius:10px;padding:7px 10px;font-size:14px}
+.u{margin-left:auto}.u .b{background:var(--blue-s)}.u .who{text-align:right}
+.a .b{background:var(--soft);border:1px solid var(--line)}
+.sys{text-align:center;font-size:12px;color:var(--muted);margin:4px 0 9px;border-top:1px dashed var(--line);padding-top:5px}
+.note{border-left:4px solid var(--amber);background:var(--amber-s);border-radius:6px;padding:7px 10px;font-size:13.5px;margin:0 0 9px}
+.note b.h{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px}
+.b table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px}.b th,.b td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top}.b th{background:var(--bg)}
+.lv-ch{color:var(--green);font-weight:600}.lv-nk{color:var(--amber);font-weight:600}.lv-do{color:var(--red);font-weight:600}
+.foot{font-size:12px;color:var(--muted);margin-top:6px}
+@media (max-width:460px){.log{min-height:300px}.m{max-width:100%}.b table{font-size:11.5px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<div class="win"><div class="bar"><span id="app"></span><span style="margin-left:auto">giao diện minh hoạ</span></div><div class="log" id="log" aria-live="polite"></div></div>
+<div class="btns"><button class="on" id="next">Bước tiếp</button><button id="all">Xem hết</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"title": "Cùng một câu hỏi, hỏi 3 lần ra 3 con số", "height": 640, "app": "Trợ lý AI · 3 cuộc trò chuyện mới, cùng một câu hỏi", "hint": "Thư hỏi AI cùng một câu trong 3 cuộc trò chuyện mới. Bấm Bước tiếp để xem từng lần và phần Nhận xét.", "foot": "Câu trả lời của AI do người soạn viết để minh hoạ, có lỗi cài sẵn; mọi con số và tên khảo sát trong trang là giả định.", "tabs": [{"name": "Hỏi 3 lần", "msgs": [{"who": "sys", "text": "Cuộc trò chuyện mới · lần 1"}, {"who": "user", "name": "Thư", "text": "Năm 2025 có bao nhiêu phần trăm doanh nghiệp nhỏ ở Việt Nam dùng AI trong marketing?"}, {"who": "ai", "name": "Trợ lý AI", "text": "Theo các khảo sát gần đây, khoảng <mark>38% doanh nghiệp nhỏ<\/mark> ở Việt Nam đã dùng AI trong marketing năm 2025, chủ yếu để viết nội dung và chạy quảng cáo."}, {"who": "sys", "text": "Cuộc trò chuyện mới · lần 2"}, {"who": "user", "name": "Thư", "text": "Năm 2025 có bao nhiêu phần trăm doanh nghiệp nhỏ ở Việt Nam dùng AI trong marketing?"}, {"who": "ai", "name": "Trợ lý AI", "text": "Năm 2025, <mark>52,7% doanh nghiệp nhỏ và vừa<\/mark> tại Việt Nam cho biết đã ứng dụng AI vào hoạt động marketing, theo <mark>Khảo sát Chuyển đổi số Doanh nghiệp 2025<\/mark>."}, {"who": "sys", "text": "Cuộc trò chuyện mới · lần 3"}, {"who": "user", "name": "Thư", "text": "Năm 2025 có bao nhiêu phần trăm doanh nghiệp nhỏ ở Việt Nam dùng AI trong marketing?"}, {"who": "ai", "name": "Trợ lý AI", "text": "Ước tính <mark>khoảng một phần tư<\/mark> doanh nghiệp nhỏ ở Việt Nam đã dùng AI trong marketing. Con số này tăng nhanh mỗi năm."}, {"who": "note", "name": "Nhận xét", "text": "Ba lần, ba con số: 38%, 52,7%, khoảng 25%. Cả ba đều viết rất chắc. AI không tra một cuốn sổ nào: mỗi lần nó chọn những chữ <b>nghe hợp lý nhất<\/b> tiếp theo, có một chút ngẫu nhiên, nên con số đổi theo từng lần."}, {"who": "note", "name": "Dấu hiệu", "text": "Lần 2 có số lẻ và tên khảo sát nghe như thật, nhưng không có đường link, không có tên đơn vị làm khảo sát. Số lẻ và tên nguồn không làm câu trả lời đúng hơn."}], "after": "Mẹo: với câu hỏi có con số, hỏi lại trong một cuộc trò chuyện mới. Hai lần ra hai số khác nhau là dấu hiệu AI đang đoán, phải tìm nguồn gốc."}]},T=0,n=0,steps=[];
+var qs=new URLSearchParams(location.search);
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+document.getElementById('app').textContent=D.app;
+document.getElementById('foot').textContent='Công ty CodeGym (giả định) – tài liệu học tập. '+(D.foot||'');
+function build(){steps=[];D.tabs[T].msgs.forEach(function(m,i){if(m.rows){steps.push([i,0]);m.rows.forEach(function(r,j){steps.push([i,j+1])})}else steps.push([i,-1])})}
+function drawTabs(){var t=document.getElementById('tabs');if(D.tabs.length<2){t.style.display='none';return}
+ document.getElementById('log').style.height='calc(640px - 250px)';
+ t.innerHTML=D.tabs.map(function(x,i){return '<button class="'+(i==T?'on':'')+'" data-t="'+i+'">'+x.name+'</button>'}).join('');
+ [].forEach.call(t.querySelectorAll('button'),function(b){b.onclick=function(){T=+b.dataset.t;build();n=1;drawTabs();draw()}})}
+function draw(){var M=D.tabs[T].msgs,shown={},h='';
+ steps.slice(0,n).forEach(function(s){shown[s[0]]=Math.max(shown[s[0]]==null?-1:shown[s[0]],s[1])});
+ M.forEach(function(m,i){if(shown[i]==null)return;
+  if(m.who=='sys'){h+='<div class="sys">'+m.text+'</div>';return}
+  if(m.who=='note'){h+='<div class="note"><b class="h">'+(m.name||'Nhận xét')+'</b>'+m.text+'</div>';return}
+  var body=m.text;
+  if(m.rows){body+='<table><tr>'+m.cols.map(function(c){return '<th>'+c+'</th>'}).join('')+'</tr>'+m.rows.slice(0,shown[i]).map(function(r){return '<tr>'+r.map(function(c){return '<td>'+c+'</td>'}).join('')+'</tr>'}).join('')+'</table>'}
+  h+='<div class="m '+(m.who=='user'?'u':'a')+'"><div class="who">'+m.name+'</div><div class="b">'+body+'</div></div>'});
+ if(n>=steps.length&&D.tabs[T].after)h+='<div class="rev">'+D.tabs[T].after+'</div>';
+ var l=document.getElementById('log');l.innerHTML=h;l.scrollTop=l.scrollHeight;
+ document.getElementById('st').textContent=n+'/'+steps.length;
+ document.getElementById('next').disabled=n>=steps.length}
+document.getElementById('next').onclick=function(){if(n<steps.length){n++;draw()}};
+document.getElementById('all').onclick=function(){n=steps.length;draw()};
+document.getElementById('rs').onclick=function(){n=1;draw()};
+T=Math.min(Math.max((+qs.get('tab')||1)-1,0),D.tabs.length-1);build();n=qs.get('het')?steps.length:1;drawTabs();draw();
+</script></body></html>

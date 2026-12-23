@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Mô phỏng chạy thử kịch bản nhắc việc và đọc nhật ký thực thi</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7;
+    --bad:#b91c1c; --bad-soft:#fee2e2; --con:#111827; --con-text:#e5e7eb; --con-muted:#9ca3af;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b;
+      --bad:#f87171; --bad-soft:#3b1515; --con:#05070b; --con-text:#e5e7eb; --con-muted:#9ca3af;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
+  select{font:inherit;font-size:14px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);min-height:38px}
+  .sw{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:4px 10px;min-height:38px;cursor:pointer;font:inherit;font-size:14px;color:var(--text)}
+  .sw .k{width:36px;height:20px;border-radius:999px;background:var(--ok);position:relative;flex:none}
+  .sw .k::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+  .sw[aria-checked="false"] .k{background:var(--bad)}
+  .sw[aria-checked="false"] .k::after{right:auto;left:2px}
+  .sw code{font-weight:700}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .h{font-weight:700;font-size:13.5px;margin:0 0 6px;display:flex;gap:6px;align-items:center}
+  .tbl{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:2px 5px;text-align:left;white-space:nowrap}
+  td.w{white-space:normal;min-width:130px}
+  th{background:var(--bg);font-weight:600}
+  td.r{white-space:nowrap}
+  .b{display:inline-block;border-radius:6px;padding:0 6px;font-weight:600;font-size:12px}
+  .b.send{background:var(--ok-soft);color:var(--ok)}
+  .b.skip{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+  td.new{background:var(--warn-soft);font-weight:600}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:8px;margin-top:8px}
+  .grid>*{min-width:0}
+  .con{background:var(--con);color:var(--con-text);border-radius:8px;padding:8px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;height:175px;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+  .con .t{color:var(--con-muted)}
+  .con .lv-n{color:#93c5fd} .con .lv-i{color:#86efac} .con .lv-e{color:#fca5a5}
+  .inbox{height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+  .mail{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;cursor:pointer;background:var(--card);text-align:left;font:inherit;font-size:13px;color:var(--text)}
+  .mail .to{color:var(--muted);font-size:12px}
+  .mail .sub{font-weight:600}
+  .mail .body{display:none;white-space:pre-wrap;margin-top:6px;border-top:1px dashed var(--line);padding-top:6px}
+  .mail.open .body{display:block}
+  .empty{color:var(--muted);font-size:13px}
+  .note{font-size:13.5px;margin-top:8px;min-height:22px}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .con,.inbox{height:180px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn ngày "hôm nay", bật hoặc tắt công tắc chạy thử, rồi bấm <b>Chạy</b>. Xem nhật ký thực thi và hộp thư; bấm vào một thư để đọc. <span class="tag">Mô phỏng, chạy đúng đoạn mã mẫu, dữ liệu giả lập</span></p>
+  <div class="ctl">
+    <label for="day">Hôm nay:</label>
+    <select id="day">
+      <option value="2026-12-14T08:00">Thứ Hai 14/12/2026</option>
+      <option value="2026-12-16T08:00">Thứ Tư 16/12/2026</option>
+      <option value="2026-12-20T08:00">Chủ nhật 20/12/2026</option>
+    </select>
+    <button class="sw" id="sw" role="switch" aria-checked="true"><span class="k"></span><code id="swt">CHAY_THU = true</code></button>
+    <button class="btn" id="run">▶ Chạy</button>
+    <button class="btn sec" id="reset">Làm lại bảng</button>
+  </div>
+  <div class="card tbl"><p class="h">Bảng "Theo dõi việc" của anh Minh Quân</p><table id="tbl"></table></div>
+  <div class="grid">
+    <div><p class="h">Nhật ký thực thi</p><div class="con" id="log" aria-live="polite"><span class="t">Bấm Chạy để bắt đầu.</span></div></div>
+    <div><p class="h">Hộp thư nhận <span id="cnt" style="font-weight:400;color:var(--muted)"></span></p><div class="inbox" id="inbox"><span class="empty">Chưa có thư.</span></div></div>
+  </div>
+  <p class="note" id="note"></p>
+</div>
+<script>
+// Đoạn mã chạy trong trang là nguyên văn nhac-viec-co-ban.gs của khoá học (bài 2.1), với SpreadsheetApp, MailApp... giả lập.
+const MA = "// Kịch bản nhắc việc cơ bản (khoá B04, Module 2)\n// Đọc trang \"Theo dõi việc\", gửi thư nhắc những việc\n// chưa xong, sắp tới hạn hoặc đã quá hạn.\n\n// ===== CẤU HÌNH: chỉ cần sửa ở đây =====\nconst TEN_TRANG = 'Theo dõi việc';\nconst CHAY_THU = true; // true: mọi thư gửi về bạn\nconst NHAC_TRUOC = 3;  // nhắc khi còn <= 3 ngày\n\nfunction nhacViec() {\n  // ----- KHỐI 1: LẤY DỮ LIỆU -----\n  const trang = SpreadsheetApp.getActiveSpreadsheet()\n    .getSheetByName(TEN_TRANG);\n  const duLieu = trang.getDataRange().getValues();\n  const tieuDe = duLieu[0];\n  const timCot = (ten) => {\n    const so = tieuDe.indexOf(ten);\n    if (so === -1) {\n      throw new Error('Không thấy cột \"' + ten + '\"');\n    }\n    return so;\n  };\n  const cot = {\n    viec: timCot('Việc'),\n    nguoi: timCot('Người phụ trách'),\n    email: timCot('Email'),\n    han: timCot('Hạn'),\n    trangThai: timCot('Trạng thái'),\n    daNhac: timCot('Đã nhắc')\n  };\n  const homNay = new Date();\n  homNay.setHours(0, 0, 0, 0);\n  const emailCuaBan = Session.getActiveUser().getEmail();\n  let soThu = 0;\n\n  for (let i = 1; i < duLieu.length; i++) {\n    const dong = duLieu[i];\n\n    // ----- KHỐI 2: LỌC DÒNG CẦN NHẮC -----\n    if (dong[cot.trangThai] === 'Xong') continue;\n    if (dong[cot.daNhac] !== '') continue;\n    const han = dong[cot.han];\n    if (!dong[cot.email] || !(han instanceof Date)) {\n      continue;\n    }\n    const conLai = Math.round(\n      (han - homNay) / (24 * 60 * 60 * 1000));\n    if (conLai > NHAC_TRUOC) continue;\n\n    // ----- KHỐI 3: SOẠN NỘI DUNG THƯ -----\n    const ngayHan = Utilities.formatDate(\n      han, 'GMT+7', 'dd/MM/yyyy');\n    const tinhTrang = conLai >= 0\n      ? 'còn ' + conLai + ' ngày'\n      : 'đã quá hạn ' + (-conLai) + ' ngày';\n    let tieuDeThu = 'Nhắc việc: ' + dong[cot.viec];\n    const noiDung =\n      'Chào ' + dong[cot.nguoi] + ',\\n\\n' +\n      'Việc \"' + dong[cot.viec] + '\" có hạn ' +\n      ngayHan + ' (' + tinhTrang + ').\\n' +\n      'Xong việc, bạn ghi \"Xong\" vào cột Trạng thái ' +\n      'trong bảng \"Theo dõi việc\" giúp mình nhé.\\n\\n' +\n      'Thư tự động từ bảng \"Theo dõi việc\".';\n\n    // ----- KHỐI 4: GỬI THƯ VÀ ĐÁNH DẤU -----\n    let nguoiNhan = dong[cot.email];\n    if (CHAY_THU) {\n      nguoiNhan = emailCuaBan;\n      tieuDeThu = '[CHẠY THỬ] ' + tieuDeThu;\n    }\n    MailApp.sendEmail(nguoiNhan, tieuDeThu, noiDung);\n    if (!CHAY_THU) {\n      trang.getRange(i + 1, cot.daNhac + 1)\n        .setValue(new Date());\n    }\n    soThu++;\n    Logger.log('Đã gửi dòng ' + (i + 1) + ' tới ' +\n      nguoiNhan + ': ' + tieuDeThu);\n  }\n  Logger.log('Xong. Số thư đã gửi: ' + soThu +\n    (CHAY_THU ? ' (chạy thử, chưa đánh dấu)' : ''));\n}\n";
+const ME = 'quan.nguyen@saomai.example';
+const HEAD = ['Việc','Người phụ trách','Email','Hạn','Trạng thái','Đã nhắc','Ghi chú'];
+const GOC = [
+  ['Nộp bảng chấm công tháng 12','Lê Thu Trang','trang.le@saomai.example','2026-12-15','Đang làm','',''],
+  ['Gửi danh sách khám sức khoẻ','Phạm Văn Hùng','hung.pham@saomai.example','2026-12-12','Chưa làm','',''],
+  ['Cập nhật hồ sơ nhân viên mới','Đỗ Thị Hạnh','hanh.do@saomai.example','2026-12-17','Đang làm','',''],
+  ['Đặt phòng tiệc cuối năm','Trần Quốc Bảo','bao.tran@saomai.example','2026-12-22','Chưa làm','',''],
+  ['Mua quà Tết cho đối tác','Vũ Mai Anh','maianh.vu@saomai.example','2026-12-14','Xong','',''],
+  ['In hợp đồng thử việc','Lê Thu Trang','trang.le@saomai.example','2026-12-16','Đang làm','2026-12-13T08:00',''],
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const fmt = (d, withTime) => pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear() + (withTime ? ' '+pad(d.getHours())+':'+pad(d.getMinutes()) : '');
+const ngan = (d, withTime) => pad(d.getDate())+'/'+pad(d.getMonth()+1) + (withTime ? ' '+pad(d.getHours())+':'+pad(d.getMinutes()) : '');
+let rows, chayThu = true, newMarks = new Set(), timer = null, busy = false;
+function toDate(s){ const [a,b] = s.split('T'); const [y,m,d] = a.split('-').map(Number); const [h,mi] = (b||'00:00').split(':').map(Number); return new Date(y,m-1,d,h,mi); }
+function resetRows(){ rows = GOC.map(r => r.map((v,j) => (j===3||j===5) && v ? toDate(v) : v)); newMarks = new Set(); }
+function reason(r, today){
+  if (r[4] === 'Xong') return 'bỏ: đã Xong';
+  if (r[5] !== '') return 'bỏ: đã nhắc';
+  if (!r[2] || !(r[3] instanceof Date)) return 'bỏ: thiếu email/hạn';
+  const t = new Date(today); t.setHours(0,0,0,0);
+  const n = Math.round((r[3] - t) / 864e5);
+  return n > 3 ? 'bỏ: còn ' + n + ' ngày' : '';
+}
+function drawTable(sent){
+  const today = toDate($('day').value);
+  let h = '<tr><th>Dòng</th><th>Việc</th><th>Người</th><th>Hạn</th><th>Trạng thái</th><th>Đã nhắc</th><th>Kết quả</th></tr>';
+  rows.forEach((r,i) => {
+    let kq = '';
+    if (sent) kq = sent.has(i+2) ? '<span class="b send">✓ gửi</span>' : '<span class="b skip">' + esc(reason(r, today) || 'bỏ qua') + '</span>';
+    h += `<tr><td>${i+2}</td><td class="w">${esc(r[0])}</td><td>${esc(r[1])}</td><td>${ngan(r[3])}</td><td>${esc(r[4])}</td><td class="${newMarks.has(i)?'new':''}">${r[5] ? ngan(r[5], true) : ''}</td><td class="r">${kq}</td></tr>`;
+  });
+  $('tbl').innerHTML = h;
+}
+function run(){
+  if (busy) return;
+  const now = toDate($('day').value);
+  const RealDate = Date;
+  class FakeDate extends RealDate { constructor(...a){ if (a.length === 0) super(now.getTime()); else super(...a); } static now(){ return now.getTime(); } }
+  const data = [HEAD.slice(), ...rows.map(r => r.slice())];
+  const sent = [], logs = [];
+  const sheet = {
+    getDataRange: () => ({ getValues: () => data.map(r => r.map(v => v instanceof RealDate ? new FakeDate(v.getTime()) : v)) }),
+    getRange: (r, c) => ({ setValue: v => { rows[r-2][c-1] = new RealDate(v.getTime()); newMarks.add(r-2); return this; } }),
+  };
+  const env = {
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: n => n === 'Theo dõi việc' ? sheet : null }) },
+    MailApp: { sendEmail: (to, subject, body) => sent.push({to, subject, body}) },
+    Session: { getActiveUser: () => ({ getEmail: () => ME }) },
+    Utilities: { formatDate: (d, tz, f) => fmt(d) },
+    Logger: { log: s => logs.push(['Thông tin', String(s)]) },
+    Date: FakeDate,
+  };
+  const ma = MA.replace('const CHAY_THU = true', 'const CHAY_THU = ' + chayThu);
+  let err = null;
+  try { new Function(...Object.keys(env), ma + '\nnhacViec();')(...Object.values(env)); }
+  catch(e){ err = e.message; }
+  const lines = [['Thông báo','Đã bắt đầu thực thi'], ...logs, err ? ['Lỗi', err] : ['Thông báo','Đã hoàn tất thực thi']];
+  const sentRows = new Set(logs.map(l => +((l[1].match(/^Đã gửi dòng (\d+)/)||[])[1])).filter(Boolean));
+  $('log').innerHTML = ''; $('inbox').innerHTML = '<span class="empty">Đang chờ thư…</span>'; $('cnt').textContent = '';
+  drawTable(null); $('note').textContent = '';
+  busy = true; $('run').disabled = true;
+  let k = 0, sec = 1;
+  const step = () => {
+    if (k < lines.length){
+      const [lv, msg] = lines[k++];
+      const cls = lv === 'Thông báo' ? 'lv-n' : lv === 'Lỗi' ? 'lv-e' : 'lv-i';
+      const t = '8:00:' + pad(Math.min(59, sec)) + ' SA'; if (k % 2 === 0) sec++;
+      $('log').insertAdjacentHTML('beforeend', `<div><span class="t">${t}</span>  <span class="${cls}">${lv}</span>  ${esc(msg)}</div>`);
+      $('log').scrollTop = 1e6;
+      timer = setTimeout(step, reduce ? 0 : 380);
+    } else finish();
+  };
+  const finish = () => {
+    busy = false; $('run').disabled = false;
+    drawTable(sentRows);
+    const box = $('inbox'); box.innerHTML = '';
+    if (!sent.length) box.innerHTML = '<span class="empty">Không có thư nào.</span>';
+    sent.forEach(m => {
+      const b = document.createElement('button'); b.className = 'mail';
+      b.innerHTML = `<div class="to">Tới: ${esc(m.to)}</div><div class="sub">${esc(m.subject)}</div><div class="body">${esc(m.body)}</div>`;
+      b.onclick = () => b.classList.toggle('open');
+      box.appendChild(b);
+    });
+    $('cnt').textContent = sent.length ? `(${sent.length} thư)` : '';
+    $('note').innerHTML = chayThu
+      ? 'Chạy thử: mọi thư về anh Quân, cột "Đã nhắc" không đổi. Bấm Chạy lần nữa sẽ ra đúng kết quả này.'
+      : (sent.length ? 'Chạy thật: thư đến từng người, ô tô vàng là ngày giờ vừa ghi vào cột "Đã nhắc". Bấm Chạy lần nữa xem sao.' : 'Không còn dòng nào cần nhắc: các dòng đã được đánh dấu ở lần chạy trước.');
+  };
+  step();
+}
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).has('nhanh');
+$('sw').onclick = () => { chayThu = !chayThu; $('sw').setAttribute('aria-checked', chayThu); $('swt').textContent = 'CHAY_THU = ' + chayThu; };
+$('run').onclick = run;
+$('reset').onclick = () => { clearTimeout(timer); busy = false; $('run').disabled = false; resetRows(); drawTable(null); $('log').innerHTML = '<span class="t">Bấm Chạy để bắt đầu.</span>'; $('inbox').innerHTML = '<span class="empty">Chưa có thư.</span>'; $('cnt').textContent=''; $('note').textContent=''; };
+$('day').onchange = () => drawTable(null);
+resetRows(); drawTable(null);
+const sp = new URLSearchParams(location.search);
+if (sp.get('that') === '1') $('sw').click();
+if (sp.has('chay')) run();
+</script>
+</body>
+</html>

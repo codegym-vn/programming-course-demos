@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Bảng Excel lộn xộn và bảng sẵn sàng làm app: sửa theo năm quy tắc</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1515;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .rules{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .rule{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 10px;border-radius:9px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600;min-height:38px;text-align:left}
+  .rule[aria-pressed="true"]{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+  .rule .n{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:var(--accent-soft);color:var(--accent);margin-right:6px;font-size:12px}
+  .rule[aria-pressed="true"] .n{background:var(--ok);color:var(--card)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .tw{overflow-x:auto}
+  table{border-collapse:collapse;font-size:13px;width:100%;min-width:620px}
+  th,td{border:1px solid var(--line);padding:3px 6px;text-align:left;white-space:nowrap}
+  th{background:var(--bg);font-weight:700}
+  td.t{white-space:normal}
+  .title td{font-weight:700;font-size:14px;text-align:center}
+  .note td{color:var(--muted);font-size:12px}
+  .block td{background:var(--line);font-weight:700}
+  .total td{font-style:italic;font-weight:700;background:var(--bg)}
+  .red td{background:var(--bad-soft)} .yel td{background:var(--warn-soft)}
+  td.bad{outline:2px solid var(--bad);outline-offset:-2px}
+  td.chk{background:var(--warn-soft)}
+  td.fix{background:var(--ok-soft)}
+  .legend{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+  .msg{margin-top:8px;background:var(--accent-soft);border-radius:8px;padding:6px 10px;font-size:14px;min-height:62px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0f1218} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Đây là 7 dòng trích từ file "Thiết bị 2026 final (2).xlsx" của phòng hành chính CodeGym (dữ liệu giả định). Bấm từng quy tắc để xem Hà sửa gì, hoặc bấm <b>Sửa hết</b>. Ô viền đỏ là chỗ app sẽ hiểu sai. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="rules" id="rules"></div>
+  <div class="card"><div class="tw"><table id="tb"></table></div>
+    <div class="legend" id="lg"></div></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="btns"><button class="btn primary" id="all">Sửa hết</button><button class="btn" id="reset">Làm lại</button></div>
+</div>
+<script>
+const RULES = [
+  ['Một bảng một loại đối tượng', 'Trước: file chia khối LAPTOP, MÀN HÌNH, mỗi khối một dòng tiêu đề riêng. Sau: một bảng Thiết bị, mỗi thiết bị một dòng, loại thiết bị là một cột. Dòng "LAPTOP" nằm giữa dữ liệu sẽ bị app đọc thành một thiết bị tên "LAPTOP".'],
+  ['Một dòng một bản ghi, một ô một thông tin', 'Cột Ghi chú đang chứa ba thứ: người giữ, vị trí, ghi chú thật. Sau: tách thành Mã người giữ, Vị trí, Ghi chú. "Hà (HC)" không biết là ai nên để trống, tô vàng để hỏi lại. Ngày mua gõ chữ cũng sửa về một kiểu ngày; "đầu năm 2023" không có ngày cụ thể nên để trống để hỏi lại.'],
+  ['Dòng đầu là tiêu đề', 'Trước: hai dòng đầu là tên file và chú thích, ô tiêu đề gộp qua nhiều cột, tên cột nằm ở dòng 5. Sau: dòng 1 là tên cột, không gộp ô. App cần biết đúng dòng nào là tên cột.'],
+  ['Có cột mã không trùng', 'Trước: hai dòng cùng mã TB-LAP-007, một dòng gõ nhầm. Sau: dòng thứ hai là TB-LAP-017 (bước tiếp theo trong dãy). Phiếu mượn trỏ vào mã, mã trùng thì không biết phiếu thuộc máy nào.'],
+  ['Không gộp ô, không dòng tổng, không màu thay dữ liệu', 'Trước: ô tiêu đề gộp qua nhiều cột (app không đọc được ô gộp), dòng "Tổng Laptop: 20" nằm giữa bảng, tình trạng gõ lúc "ok", "hư", "tốt " (thừa dấu cách) và còn tô đỏ, vàng để đánh dấu. Sau: bỏ dòng tổng (đếm bằng công thức khi cần), tình trạng chỉ còn ba giá trị Tốt, Cần sửa, Hỏng.'],
+];
+// [mã, tên, ngày, ngày sau, tình trạng, tình trạng sau, ghi chú gốc, người giữ sau, vị trí sau, ghi chú sau, loại ngày gốc(d=ngày,t=chữ), fill]
+const D = [
+  ['TB-LAP-001','Laptop HP A72','27/10/2025','27/10/2025','Hỏng','Hỏng','Tầng 2 - Phòng họp lớn','','Tầng 2 - Phòng họp lớn','','d','red'],
+  ['TB-LAP-003','Laptop Dell B78','21/03/2023','21/03/2023','Tốt','Tốt','Đang dùng: Hà (HC), Tầng 3 - Chỗ ngồi','?','Tầng 3 - Chỗ ngồi','Người giữ: hỏi lại "Hà (HC)"','t',''],
+  ['TB-LAP-007','Laptop HP B70','28/03/2025','28/03/2025','Tốt','Tốt','Tầng 2 - Phòng hành chính','','Tầng 2 - Phòng hành chính','','t',''],
+  ['TB-LAP-008','Laptop Dell Pro17','đầu năm 2023','?','Tốt','Tốt','Đang dùng: Bùi Thị Lan Anh, Tầng 2 - Chỗ ngồi','NV008','Tầng 2 - Chỗ ngồi','Ngày mua: hỏi lại','t',''],
+  ['TB-LAP-009','Laptop Acer B82','15/12/2022','15/12/2022','hư','Hỏng','Tầng 3 - Phòng đào tạo B','','Tầng 3 - Phòng đào tạo B','','d','red'],
+  ['TB-LAP-007','Laptop Lenovo Plus23','30/06/2022','30/06/2022','Tốt','Tốt','Đang dùng: Đỗ Thanh Mai, Tầng 3 - Chỗ ngồi','NV010','Tầng 3 - Chỗ ngồi','','d',''],
+  ['TB-MH-001','Màn hình AOC B81','09/06/2025','09/06/2025','ok','Tốt','Tầng 2 - Phòng họp lớn','','Tầng 2 - Phòng họp lớn','','d',''],
+];
+let on = [false,false,false,false,false];
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function render(){
+  const f = on, split = f[1];
+  let h = '<thead>';
+  if (!f[2] && !f[4]) h += '<tr class="title"><td colspan="' + (split ? 8 : 6) + '">DANH SÁCH THIẾT BỊ VĂN PHÒNG 2026 (FINAL - bản sửa 2)</td></tr>';
+  if (!f[2]) h += '<tr class="note"><td colspan="' + (split ? 8 : 6) + '">Vàng = cần sửa, Đỏ = hỏng. Hà cập nhật 12/2026</td></tr>';
+  const head = split ? ['Mã thiết bị','Tên thiết bị','Ngày mua','Tình trạng','Mã người giữ','Vị trí','Ghi chú','Loại'] : ['Mã','Tên','Ngày mua','Tình trạng','Ghi chú',''];
+  const headRow = '<tr>' + head.slice(0, split ? 8 : 5).concat(split ? [] : ['']).map(x => `<th>${x}</th>`).join('') + '</tr>';
+  if (f[0]) h += headRow;
+  h += '</thead><tbody>';
+  const cols = split ? 8 : 6;
+  const type = r => r[0].indexOf('-MH-') > 0 ? 'Màn hình' : 'Laptop';
+  const row = (r, i) => {
+    const code = (f[3] && i === 5) ? 'TB-LAP-017' : r[0];
+    const codeBad = !f[3] && (i === 2 || i === 5);
+    const date = f[1] ? r[3] : r[2];
+    const dateBad = !f[1] && r[10] === 't';
+    const st = f[4] ? r[5] : r[4];
+    const stBad = !f[4] && ['hư','ok'].includes(r[4]);
+    const cls = !f[4] ? r[11] : '';
+    let t = `<tr class="${cls}"><td class="${codeBad ? 'bad' : (f[3] && i === 5 ? 'fix' : '')}">${code}</td><td>${esc(r[1])}</td><td class="${dateBad ? 'bad' : (f[1] && r[3] === '?' ? 'chk' : '')}">${f[1] && r[3] === '?' ? '' : date}</td><td class="${stBad ? 'bad' : (f[4] && r[4] !== r[5] ? 'fix' : '')}">${st}</td>`;
+    if (split) t += `<td class="${r[7] === '?' ? 'chk' : ''}">${r[7] === '?' ? '' : r[7]}</td><td>${esc(r[8])}</td><td class="t ${r[9] ? 'chk' : ''}">${esc(r[9])}</td><td>${type(r)}</td>`;
+    else t += `<td class="t bad-note">${esc(r[6])}</td><td></td>`;
+    return t + '</tr>';
+  };
+  const bl = (txt) => `<tr class="block"><td colspan="${cols}">${txt}</td></tr>`;
+  const total = (txt) => `<tr class="total"><td colspan="${cols}">${txt}</td></tr>`;
+  if (!f[0]) h += bl('LAPTOP') + headRow;
+  D.slice(0,6).forEach((r,i) => h += row(r,i));
+  if (!f[4]) h += total('Tổng Laptop: 20');
+  if (!f[0]) h += bl('MÀN HÌNH') + headRow;
+  h += row(D[6],6);
+  if (!f[4]) h += total('Tổng Màn hình: 14');
+  $('tb').innerHTML = h + '</tbody>';
+  $('rules').innerHTML = RULES.map((r,i) => `<button class="rule" data-i="${i}" aria-pressed="${on[i]}"><span class="n">${i+1}</span>${r[0]}</button>`).join('');
+  const done = on.filter(Boolean).length;
+  const last = on.lastIndexOf(true);
+  $('lg').textContent = on[4] ? 'Ô vàng: chỗ cần hỏi lại người biết. Ô xanh: ô vừa được sửa.' : 'Ô viền đỏ: chỗ app sẽ hiểu sai. Dòng nền đỏ, vàng: màu đang thay cho dữ liệu.';
+  $('msg').innerHTML = done === 0 ? 'Chọn một quy tắc để xem bảng thay đổi thế nào. Hiện tại bảng có <b>2 dòng tiêu đề thừa, 2 dòng tổng, 2 khối, 2 mã trùng nhau, 3 cách gõ tình trạng lạ</b>.'
+    : done === 5 ? '<b>Cả năm quy tắc đã áp dụng:</b> một dòng tiêu đề, 7 dòng cho 7 thiết bị, 7 mã không trùng, không ô gộp, không dòng tổng, không màu. Hai ô vàng là việc của người, không phải của AI: hỏi Hà "Hà (HC)" là ai và hỏi ngày mua thật.'
+    : `<b>Quy tắc ${last+1}: ${RULES[last][0]}.</b> ${RULES[last][1]}`;
+}
+$('rules').addEventListener('click', e => { const b = e.target.closest('.rule'); if (!b) return; const i = +b.dataset.i; on[i] = !on[i]; if (on[i]) { render(); $('msg').innerHTML = `<b>Quy tắc ${i+1}: ${RULES[i][0]}.</b> ${RULES[i][1]}`; } else render(); });
+$('all').onclick = () => { on = [true,true,true,true,true]; render(); };
+$('reset').onclick = () => { on = [false,false,false,false,false]; render(); };
+render(); if (new URLSearchParams(location.search).has("het")) $("all").click();
+</script>
+</body>
+</html>

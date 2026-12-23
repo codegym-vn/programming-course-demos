@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine chat-replay: hội thoại chạy từng lượt, tuỳ chọn bảng bên phải dày dần (msgs[].add) và thanh tiến độ (progress). -->
+<style>/*BASE*/
+.wrap{display:grid;grid-template-columns:1fr;gap:8px}
+.wrap.side{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.win{border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.bar{background:var(--soft);border-bottom:1px solid var(--line);padding:5px 10px;font-size:12px;color:var(--muted);display:flex;gap:8px}
+.log{padding:8px 10px;height:var(--lh);overflow:auto}
+.m{margin:0 0 9px;max-width:94%}.m .who{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.m .b{border-radius:10px;padding:7px 10px;font-size:14px}
+.u{margin-left:auto}.u .b{background:var(--blue-s)}.u .who{text-align:right}
+.a .b{background:var(--soft);border:1px solid var(--line)}
+.n .b{border-left:4px solid var(--amber);background:var(--amber-s);font-size:13.5px}
+.m.new .b{animation:pop .35s ease}@keyframes pop{from{opacity:.2;transform:translateY(4px)}to{opacity:1}}
+pre{margin:6px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:12.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.panel{height:var(--ph);overflow:auto;padding:6px 8px}
+.panel ol{margin:0;padding-left:22px;font-size:13px}.panel li{padding:2px 0}
+.panel li.fresh{background:var(--green-s);border-radius:4px}
+.cnt{font-weight:700;color:var(--ink)}
+.prog{display:grid;grid-template-columns:repeat(var(--w),1fr);gap:3px;margin-bottom:6px}
+.prog span{height:10px;border-radius:3px;background:var(--soft);border:1px solid var(--line)}
+.prog span.done{background:var(--green)}.prog span.now{background:var(--blue)}
+.plab{font-size:12px;color:var(--muted);margin:-2px 0 6px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+@media (max-width:600px){.wrap.side{grid-template-columns:1fr}.log{height:calc(var(--lh) - 120px)}.panel{height:150px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<div id="progw"></div>
+<div class="wrap" id="wrap">
+ <div class="win"><div class="bar"><span id="app"></span><span style="margin-left:auto">giao diện minh hoạ</span></div><div class="log" id="log" aria-live="polite"></div></div>
+ <div class="win" id="pw" hidden><div class="bar"><span id="ptitle"></span><span style="margin-left:auto" class="cnt" id="pcnt"></span></div><div class="panel"><ol id="plist"></ol></div></div>
+</div>
+<div class="btns"><button class="on" id="next">Bước tiếp</button><button id="prev">Lùi lại</button><button id="all">Xem hết</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="after"></div>
+<p class="foot" id="foot"></p>
+<script>
+var RAW=/*DATA*/,SC=RAW.scenes||[RAW],si=0,D,n=0;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function fmt(s){return esc(s).replace(/==(.+?)==/g,'<mark>$1</mark>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}
+$('hint').innerHTML=RAW.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+$('foot').textContent='CodeGym (giả định) – tài liệu học tập. '+(RAW.foot||'');
+document.body.style.setProperty('--lh',(RAW.logHeight||400)+'px');document.body.style.setProperty('--ph',(RAW.logHeight||400)+'px');
+if(SC.length>1){var t='';SC.forEach(function(s,i){t+='<button data-i="'+i+'">'+esc(s.tab)+'</button>'});$('tabs').innerHTML=t;
+ document.querySelectorAll('#tabs button').forEach(function(b){b.onclick=function(){load(+b.getAttribute('data-i'))}})}
+function load(i){si=i;D=SC[i];n=1;
+ document.querySelectorAll('#tabs button').forEach(function(b,j){b.className=j===i?'on':''});
+ $('app').textContent=D.app||RAW.app||'';
+ var side=!!(D.panelTitle||RAW.panelTitle);$('pw').hidden=!side;$('wrap').className='wrap'+(side?' side':'');
+ $('ptitle').textContent=D.panelTitle||RAW.panelTitle||'';draw()}
+function draw(){var h='',items=[],fresh=[];
+ D.msgs.slice(0,n).forEach(function(m,k){
+  var c=m.who=='user'?'u':(m.who=='note'?'n':'a');
+  h+='<div class="m '+c+(k===n-1?' new':'')+'"><div class="who">'+esc(m.name||'')+'</div><div class="b">'+fmt(m.text)+(m.code?'<pre>'+esc(m.code)+'</pre>':'')+'</div></div>';
+  (m.add||[]).forEach(function(a){items.push(a);if(k===n-1)fresh.push(items.length-1)})});
+ var l=$('log');l.innerHTML=h;l.scrollTop=l.scrollHeight;
+ if(!$('pw').hidden){var p='';items.forEach(function(a,i){p+='<li'+(fresh.indexOf(i)>=0?' class="fresh"':'')+'>'+esc(a)+'</li>'});
+  $('plist').innerHTML=p;$('pcnt').textContent=items.length+(D.panelUnit?' '+D.panelUnit:'');
+  var pl=$('plist').parentNode;pl.scrollTop=pl.scrollHeight}
+ if(D.progress){var w=D.progress.weeks,cur=D.progress.now,g='';for(var i=1;i<=w;i++)g+='<span class="'+(i<cur?'done':(i===cur?'now':''))+'" title="Tuần '+i+'"></span>';
+  $('progw').innerHTML='<div class="prog" style="--w:'+w+'">'+g+'</div><p class="plab">'+esc(D.progress.label)+'</p>'}else $('progw').innerHTML='';
+ $('after').innerHTML=(n>=D.msgs.length&&D.after)?'<div class="rev">'+fmt(D.after)+'</div>':'';
+ $('st').textContent=n+'/'+D.msgs.length;
+ $('next').disabled=n>=D.msgs.length;$('prev').disabled=n<=1}
+$('next').onclick=function(){if(n<D.msgs.length){n++;draw()}};
+$('prev').onclick=function(){if(n>1){n--;draw()}};
+$('all').onclick=function(){n=D.msgs.length;draw()};
+$('rs').onclick=function(){n=1;draw()};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
+var q=location.search.match(/vd=(\d+)/);load(q&&SC[+q[1]]?+q[1]:0);
+var b=location.search.match(/buoc=(\d+)/);if(b){n=Math.min(D.msgs.length,+b[1]);draw()}
+</script></body></html>

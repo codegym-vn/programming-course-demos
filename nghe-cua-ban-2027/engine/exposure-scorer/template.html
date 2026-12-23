@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine exposure-scorer: 5 câu hỏi -> điểm 0–10 -> cột. -->
+<style>/*BASE*/
+.top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.top select{flex:1 1 260px;min-width:0}.top input{flex:1 1 220px;min-width:0}
+.job{font-size:12.5px;color:var(--muted);margin:0 0 6px}
+.q{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;border-bottom:1px solid var(--line);padding:5px 0}
+.q .t{font-size:14px}.q .t small{display:block;color:var(--muted);font-size:12px}
+.seg{display:flex;gap:4px}.seg button{padding:5px 0;width:40px}
+.seg button.mine{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg button.ref{box-shadow:inset 0 -4px 0 var(--amber)}
+.bar{position:relative;height:30px;border-radius:8px;overflow:hidden;display:grid;grid-template-columns:4fr 4fr 3fr;margin-top:10px;font-size:12px}
+.bar span{display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.z1{background:var(--red-s)}.z2{background:var(--amber-s)}.z3{background:var(--green-s)}
+.needle{position:absolute;top:0;bottom:0;width:4px;background:var(--ink);border-radius:2px;transition:left .25s}
+.scale{display:grid;grid-template-columns:repeat(11,1fr);font-size:11px;color:var(--muted);text-align:center}
+.out{margin-top:6px}
+.out .big{font-size:17px;font-weight:700}
+@media (max-width:520px){.q{grid-template-columns:1fr}.seg button{width:54px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="top"><select id="pick" aria-label="Chọn việc"></select><input type="text" id="own" placeholder="Hoặc gõ một việc của bạn" aria-label="Việc của bạn"></div>
+<p class="job" id="job"></p>
+<div id="qs"></div>
+<div class="bar" aria-hidden="true"><span class="z1">0–3 bạn giữ</span><span class="z2">4–7 AI cùng làm</span><span class="z3">8–10 AI làm</span><div class="needle" id="needle"></div></div>
+<div class="scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
+<div class="out" id="out" aria-live="polite"></div>
+<div class="btns"><button id="ref">So với cách chấm mẫu</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,cur=0,mine=[null,null,null,null,null],showRef=false;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+$('foot').textContent='CodeGym (giả định) – tài liệu học tập. '+(D.foot||'');
+var o='';D.samples.forEach(function(s,i){o+='<option value="'+i+'">'+esc(s.name)+(s.who?' ('+esc(s.who)+')':'')+'</option>'});
+o+='<option value="-1">Việc của tôi (gõ ở ô bên cạnh)</option>';$('pick').innerHTML=o;
+function band(t){return t>=8?2:(t>=4?1:0)}
+var NAMES=['bạn giữ','AI cùng làm','AI làm'];
+function draw(){
+ var s=cur>=0?D.samples[cur]:null;
+ $('job').textContent=s?(s.job||''):'Chấm việc bạn vừa gõ. Trang không lưu gì; tải lại là mất.';
+ var h='';D.questions.forEach(function(q,i){h+='<div class="q"><div class="t">'+(i+1)+'. '+esc(q.q)+'<small>'+esc(q.help)+'</small></div><div class="seg" role="group" aria-label="Điểm câu '+(i+1)+'">';
+  for(var v=0;v<=2;v++){var c=(mine[i]===v?'mine':'')+(showRef&&s&&s.scores[i]===v?' ref':'');
+   h+='<button class="'+c+'" data-q="'+i+'" data-v="'+v+'" aria-pressed="'+(mine[i]===v)+'" title="'+esc(q.opts[v])+'">'+v+'</button>'}
+  h+='</div></div>'});$('qs').innerHTML=h;
+ document.querySelectorAll('.seg button').forEach(function(b){b.onclick=function(){mine[+b.getAttribute('data-q')]=+b.getAttribute('data-v');draw()}});
+ var n=mine.filter(function(x){return x!==null}).length,t=mine.reduce(function(a,x){return a+(x||0)},0);
+ $('needle').style.left='calc('+((t+.5)/11*100)+'% - 2px)';
+ $('st').textContent='Đã trả lời '+n+'/5';
+ var out='';
+ if(n<5){out='<div class="small muted">Trả lời đủ 5 câu (0, 1 hoặc 2) để xem cột gợi ý. Rê chuột lên số để xem nghĩa của từng mức.</div>'}
+ else{var b=band(t),low=[],high=[];mine.forEach(function(x,i){if(x===0)low.push(D.questions[i].short);if(x===2)high.push(D.questions[i].short)});
+  out='<div class="'+(b===2?'rev':(b===1?'warn':'bad'))+'"><span class="big">'+t+'/10 · '+NAMES[b]+'</span><br>'+esc(D.bands[b])+
+  (high.length?'<br><b>Câu được 2 điểm:</b> '+esc(high.join('; ')):'')+(low.length?'<br><b>Câu 0 điểm:</b> '+esc(low.join('; ')):'')+'</div>'}
+ if(showRef&&s){var rt=s.scores.reduce(function(a,x){return a+x},0);
+  out+='<div class="rev"><b>Cách chấm mẫu: '+rt+'/10 · '+NAMES[band(rt)]+'</b> (vạch cam dưới số). '+esc(s.note)+'</div>'}
+ $('out').innerHTML=out;
+ $('ref').disabled=!s}
+$('pick').onchange=function(){cur=+this.value;mine=[null,null,null,null,null];showRef=false;if(cur>=0)$('own').value='';draw()};
+$('own').oninput=function(){if(cur!==-1){cur=-1;$('pick').value='-1';mine=[null,null,null,null,null];showRef=false;draw()}};
+$('ref').onclick=function(){showRef=!showRef;this.textContent=showRef?'Ẩn cách chấm mẫu':'So với cách chấm mẫu';draw()};
+$('rs').onclick=function(){mine=[null,null,null,null,null];showRef=false;$('ref').textContent='So với cách chấm mẫu';draw()};
+var q=location.search.match(/vd=(\d+)/);if(q&&D.samples[+q[1]]){cur=+q[1];$('pick').value=q[1]}
+draw();
+</script></body></html>

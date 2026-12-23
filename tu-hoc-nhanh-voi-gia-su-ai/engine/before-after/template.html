@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Tự học bất cứ kỹ năng nào nhanh gấp đôi với gia sư AI – CodeGym. Engine before-after.
+ Lưu trên máy bằng localStorage, khoá "tgs-baseline" (mốc ngày 1) và "tgs-final" (lần đo sau). Không gửi dữ liệu đi đâu. -->
+<style>/*BASE*/
+.clock{font:600 34px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px}
+.clockrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bars{margin-top:8px}.br{display:grid;grid-template-columns:120px 1fr 70px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.bt{height:20px;border-radius:5px;background:var(--soft);overflow:hidden}.bt i{display:block;height:100%;background:var(--muted)}.bt i.n{background:var(--blue)}
+@media (max-width:420px){.br{grid-template-columns:86px 1fr 58px}.clock{font-size:28px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div id="app"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var KB='tgs-baseline',KF='tgs-final',canStore=true;
+function load(k){try{var s=localStorage.getItem(k);return s?JSON.parse(s):null}catch(e){canStore=false;return null}}
+function save(k,o){try{localStorage.setItem(k,JSON.stringify(o));return true}catch(e){canStore=false;return false}}
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+$('foot').textContent=D.foot||'Dữ liệu chỉ lưu trong trình duyệt trên máy này. Đổi máy hoặc xoá dữ liệu trình duyệt thì mất: hãy chép thêm vào Bảng theo dõi 30 ngày.';
+/* ---------- đồng hồ ---------- */
+var T={sec:0,run:false,h:null,limit:(D.limit_min||20)*60};
+function fmt(s){var m=Math.floor(s/60),r=s%60;return ('0'+m).slice(-2)+':'+('0'+r).slice(-2)}
+function tick(){T.sec++;drawClock()}
+function drawClock(){var c=$('clk');if(!c)return;c.textContent=fmt(T.sec);var L=T.mode=='test';
+ $('clkst').textContent=!L?'Bấm giờ làm thử nhiệm vụ đích: dừng khi xong, hoặc khi đã gấp đôi thời gian đích.':(T.sec>=T.limit?'Đã quá '+(D.limit_min||20)+' phút: dừng lại, ghi kết quả đang có.':'Bài kiểm tra: còn '+fmt(Math.max(0,T.limit-T.sec))+' trong '+(D.limit_min||20)+' phút');
+ $('clkst').className='small '+(L&&T.sec>=T.limit?'no':'muted');
+ $('mT').className=L?'on':'';$('mK').className=L?'':'on';$('go').textContent=T.run?'Tạm dừng':(T.sec?'Chạy tiếp':'Bắt đầu bấm giờ')}
+T.mode='test';
+function clockHTML(){return '<div class="card"><div class="btns" style="margin:0 0 6px"><span class="small muted">Bấm giờ cho:</span><button id="mT">Bài kiểm tra '+(D.limit_min||20)+' phút</button><button id="mK">Làm thử nhiệm vụ đích</button></div><div class="clockrow"><span class="clock" id="clk">00:00</span><span id="clkst" class="small muted"></span></div>'+
+ '<div class="btns"><button class="on" id="go">Bắt đầu bấm giờ</button><button id="rsT">Đặt lại</button><button id="useT">Dùng số phút này</button></div></div>'}
+function bindClock(target){$('mT').onclick=function(){T.mode='test';drawClock()};$('mK').onclick=function(){T.mode='task';drawClock()};$('go').onclick=function(){if(T.run){clearInterval(T.h);T.run=false}else{T.h=setInterval(tick,1000);T.run=true}drawClock()};
+ $('rsT').onclick=function(){clearInterval(T.h);T.run=false;T.sec=0;drawClock()};
+ $('useT').onclick=function(){$(target).value=Math.max(1,Math.round(T.sec/60));};drawClock()}
+/* ---------- chế độ ghi mốc ngày 1 ---------- */
+function baseline(){var b=load(KB)||{};var ex=D.example||{};
+ var h=clockHTML()+'<div class="card"><div class="grid2">'+
+ '<div><label class="f" for="sk">Kỹ năng tôi học</label><input type="text" id="sk" placeholder="'+esc(ex.skill||'')+'"></div>'+
+ '<div><label class="f" for="dt">Ngày làm</label><input type="text" id="dt"></div></div>'+
+ '<label class="f" for="tk">Nhiệm vụ đích (làm được gì ở ngày 30)</label><input type="text" id="tk" placeholder="'+esc(ex.task||'')+'">'+
+ '<div class="grid2"><div><label class="f" for="sc">Điểm bài kiểm tra đầu vào</label><div style="display:flex;gap:6px;align-items:center"><input type="number" id="sc" min="0" step="0.5"><span>/</span><input type="number" id="mx" min="1" value="10" style="max-width:80px"></div></div>'+
+ '<div><label class="f" for="mn">Số phút làm thử nhiệm vụ</label><input type="number" id="mn" min="0" placeholder="Bấm giờ ở trên rồi bấm Dùng số phút này"></div></div>'+
+ '<label class="f" for="nt">Ghi chú mốc (chỗ hay sai, ảnh hoặc video đã lưu ở đâu)</label><textarea id="nt" rows="2"></textarea>'+
+ '<div class="btns"><button class="on" id="sv">Lưu mốc ngày 1</button><button id="exb">Xem ví dụ của '+esc(ex.name||'Hà')+'</button><button id="cp">Sao chép dòng cho Bảng theo dõi</button><button id="del">Xoá mốc</button></div>'+
+ '<div id="msg"></div></div>';
+ $('app').innerHTML=h;bindClock('mn');
+ $('sk').value=b.skill||'';$('tk').value=b.task||'';$('sc').value=b.score!=null?b.score:'';$('mx').value=b.max||10;$('mn').value=b.minutes!=null?b.minutes:'';$('nt').value=b.note||'';$('dt').value=b.date||today();
+ if(b.saved_at)msg('rev','Đã có mốc lưu ngày '+esc(b.date)+'. Sửa rồi bấm Lưu nếu cần.');
+ if(!canStore)msg('warn','Trình duyệt đang chặn lưu trên máy. Hãy bấm "Sao chép dòng" và dán vào Bảng theo dõi 30 ngày.');
+ $('sv').onclick=function(){var o=collect();if(!o)return;o.saved_at=new Date().toISOString();
+  if(save(KB,o))msg('rev','Đã lưu mốc trên trình duyệt này. Ở bài "Có nhanh hơn thật không" (Module 6), trang đo cuối khoá sẽ đọc lại mốc này. Nhớ chép thêm vào Bảng theo dõi 30 ngày.');
+  else msg('warn','Không lưu được trên máy (trình duyệt chặn). Bấm "Sao chép dòng" và dán vào Bảng theo dõi 30 ngày.')};
+ $('exb').onclick=function(){$('sk').value=ex.skill||'';$('tk').value=ex.task||'';$('sc').value=ex.score;$('mx').value=ex.max||10;$('mn').value=ex.minutes;$('nt').value=ex.note||'';msg('warn','Đây là ví dụ giả định. Thay bằng kết quả của bạn rồi mới bấm Lưu.')};
+ $('cp').onclick=function(){var o=collect(true);if(!o)return;var line=['Ngày 1',o.date,o.skill,o.task,o.score+'/'+o.max,o.minutes,o.note].join('\t');copy(line)};
+ $('del').onclick=function(){try{localStorage.removeItem(KB)}catch(e){}msg('warn','Đã xoá mốc trên trình duyệt này.')}}
+function collect(soft){var o={v:1,skill:$('sk').value.trim(),task:$('tk').value.trim(),score:parseFloat($('sc').value),max:parseFloat($('mx').value)||10,minutes:parseFloat($('mn').value),date:$('dt').value.trim()||today(),note:$('nt').value.trim()};
+ if(!o.skill||!o.task){msg('bad','Điền kỹ năng và nhiệm vụ đích trước.');return null}
+ if(isNaN(o.score)||o.score<0||o.score>o.max){msg('bad','Điểm phải từ 0 đến '+o.max+'.');return null}
+ if(isNaN(o.minutes)||o.minutes<0||o.minutes>600){msg('bad','Số phút làm thử phải từ 0 đến 600.');return null}
+ return o}
+function msg(c,t){$('msg').innerHTML='<div class="'+c+'">'+t+'</div>'}
+function copy(s){function ok(){msg('rev','Đã sao chép. Bấm vào ô đầu của dòng Ngày 1 trong Bảng theo dõi 30 ngày rồi dán: các ô tự tách cột.')}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).then(ok,function(){fallback(s)})}else fallback(s)}
+function fallback(s){msg('warn','Trình duyệt không cho sao chép tự động. Chọn và chép dòng sau:<pre class="out">'+esc(s)+'</pre>')}
+/* ---------- chế độ so sánh (Module 6) ---------- */
+function compare(){var b=load(KB),f=load(KF)||{},ex=D.example||{};
+ var h='<div class="card" id="bl"></div>'+clockHTML()+'<div class="card"><div class="grid2">'+
+ '<div><label class="f" for="fs">Điểm bài kiểm tra lần này</label><input type="number" id="fs" min="0" step="0.5"></div>'+
+ '<div><label class="f" for="fm">Số phút làm nhiệm vụ đích</label><input type="number" id="fm" min="0"></div>'+
+ '<div><label class="f" for="fh">Tổng giờ đã học</label><input type="number" id="fh" min="0" step="0.5"></div>'+
+ '<div><label class="f" for="fp">Lần tự học trước: ước bao nhiêu giờ cho mức tương tự?</label><input type="number" id="fp" min="0" step="0.5"></div></div>'+
+ '<div class="btns"><button class="on" id="cmp">So sánh</button><button id="exc">Xem ví dụ</button></div><div id="msg"></div><div class="bars" id="bars"></div></div>';
+ $('app').innerHTML=h;bindClock('fm');
+ function showBase(){$('bl').innerHTML=b?'<b>Mốc ngày 1</b> ('+esc(b.date)+'): '+esc(b.skill)+'. Điểm '+b.score+'/'+b.max+', làm nhiệm vụ '+b.minutes+' phút.<div class="small muted">'+esc(b.task)+'</div>':
+  '<span class="warn" style="display:block">Chưa thấy mốc ngày 1 trên trình duyệt này. Nhập tay mốc từ Bảng theo dõi 30 ngày:</span><div class="grid2"><div><label class="f" for="bs">Điểm ngày 1</label><input type="number" id="bs" min="0" step="0.5"></div><div><label class="f" for="bm">Số phút ngày 1</label><input type="number" id="bm" min="0"></div></div>'}
+ showBase();
+ if(f.score!=null){$('fs').value=f.score;$('fm').value=f.minutes;$('fh').value=f.hours;$('fp').value=f.prev_hours}
+ $('exc').onclick=function(){var e=ex.final||{};b=b||{skill:ex.skill,task:ex.task,score:ex.score,max:ex.max||10,minutes:ex.minutes,date:'ví dụ'};showBase();$('fs').value=e.score;$('fm').value=e.minutes;$('fh').value=e.hours;$('fp').value=e.prev_hours;msg('warn','Số liệu ví dụ, giả định.')};
+ $('cmp').onclick=function(){var base=b||{score:parseFloat(($('bs')||{}).value),minutes:parseFloat(($('bm')||{}).value),max:10};
+  var o={v:1,score:parseFloat($('fs').value),minutes:parseFloat($('fm').value),hours:parseFloat($('fh').value),prev_hours:parseFloat($('fp').value),date:today()};
+  if(isNaN(base.score)||isNaN(base.minutes)){msg('bad','Cần mốc ngày 1 (điểm và số phút).');return}
+  if(isNaN(o.score)||isNaN(o.minutes)){msg('bad','Nhập điểm và số phút lần này.');return}
+  save(KF,o);var mx=base.max||10,rows='';
+  function bar(lbl,v,max,cls,u){return '<div class="br"><span>'+lbl+'</span><span class="bt"><i class="'+cls+'" style="width:'+Math.min(100,max?v/max*100:0)+'%"></i></span><span>'+v+u+'</span></div>'}
+  rows+='<b>Điểm</b>'+bar('Ngày 1',base.score,mx,'',' /'+mx)+bar('Lần này',o.score,mx,'n',' /'+mx);
+  var mm=Math.max(base.minutes,o.minutes,1);rows+='<b>Thời gian làm nhiệm vụ</b>'+bar('Ngày 1',base.minutes,mm,'',' ph')+bar('Lần này',o.minutes,mm,'n',' ph');
+  var t='';if(o.minutes>0&&base.minutes>0)t+='Nhiệm vụ làm nhanh gấp '+(base.minutes/o.minutes).toFixed(1)+' lần so với ngày 1. ';
+  if(o.hours>0&&o.prev_hours>0)t+='Bạn dùng '+o.hours+' giờ học, so với khoảng '+o.prev_hours+' giờ lần tự học trước: tỉ lệ '+(o.prev_hours/o.hours).toFixed(1)+' lần. ';
+  t+=o.score>=base.score?'Điểm tăng '+(o.score-base.score)+'.':'Điểm chưa tăng: xem lại kỹ năng con nào còn yếu.';
+  $('bars').innerHTML=rows+'<div class="rev">'+t+' Đây là số của riêng bạn, không phải con số chung cho mọi người.</div>'}}
+if(D.mode=='compare')compare();else baseline();
+</script></body></html>

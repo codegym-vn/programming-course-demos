@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Công ty CodeGym (giả định) – tài liệu học tập.
+Engine verdict-timer (khoá KCAI, agent A). Dữ liệu JSON:
+ {title, height, mode:"dau"|"cuoi", hint, intro, after,
+  key_dau:"kcai-do-dau-khoa", key_cuoi:"kcai-do-cuoi-khoa",
+  options:["Tin","Cần kiểm","Không tin"],
+  items:[{who, q, ctx?, a (HTML), ans, accept:[...], loi:true|false, kieu, why}]}
+Kết quả lưu localStorage (try/catch) ở key của mode, dạng {diem, tong, giay, ngay, bat, loi}:
+ diem = số thẻ chọn đúng (ans hoặc trong accept), tong = số thẻ, giay = tổng giây,
+ ngay = "YYYY-MM-DD", bat = số thẻ có lỗi không bị chọn "Tin", loi = số thẻ có lỗi.
+mode "cuoi" đọc key_dau để hiện bảng so sánh; không có thì cho nhập tay. -->
+<style>/*BASE*/
+.top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.clock{font:600 18px/1 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:var(--soft)}
+.prog{flex:1;height:8px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;background:var(--blue);width:0}
+.q{font-size:14px;margin:0 0 6px}.q b{color:var(--blue)}
+.ctx{font-size:13px;border:1px dashed var(--line);border-radius:8px;padding:6px 9px;margin:0 0 6px;white-space:pre-wrap}
+.ai{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:9px 11px;font-size:14.5px}
+.ai .who{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pick button{padding:10px 6px;font-weight:600}
+.pick .t{border-color:var(--green)}.pick .k{border-color:var(--amber)}.pick .n{border-color:var(--red)}
+.pick button.on{color:#fff}.pick .t.on{background:var(--green)}.pick .k.on{background:var(--amber)}.pick .n.on{background:var(--red)}
+.big{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
+.big div{flex:1;min-width:120px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center}
+.big b{display:block;font-size:24px}.big span{font-size:12.5px;color:var(--muted)}
+.rv{max-height:300px;overflow:auto;margin-top:8px}
+.rv .it{border:1px solid var(--line);border-radius:10px;padding:6px 9px;margin-bottom:6px;font-size:13px}
+.rv .it.r{border-left:4px solid var(--green)}.rv .it.w{border-left:4px solid var(--red)}
+.lbl{font-size:12px;color:var(--muted)}
+input.n{width:70px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+@media (max-width:460px){.pick{grid-template-columns:1fr}.big b{font-size:20px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div id="app" aria-live="polite"></div>
+<script>
+var D=/*DATA*/;
+var KEY=D.mode=='cuoi'?(D.key_cuoi||'kcai-do-cuoi-khoa'):(D.key_dau||'kcai-do-dau-khoa');
+var st={i:0,pick:{},t0:0,sec:0,timer:null,phase:'start'};
+var CLS={'Tin':'t','Cần kiểm':'k','Không tin':'n'};
+function $(id){return document.getElementById(id)}
+function load(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function mmss(s){s=Math.round(s);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function fmtDate(iso){if(!iso)return'';var p=iso.split('-');return p.length==3?p[2]+'/'+p[1]+'/'+p[0]:iso}
+function ok(it,p){return p==it.ans||(it.accept||[]).indexOf(p)>=0}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng, tình huống giả định</span>';
+function tick(){st.sec=(Date.now()-st.t0)/1000;var c=$('clock');if(c)c.textContent=mmss(st.sec)}
+function start(){st={i:0,pick:{},t0:Date.now(),sec:0,timer:setInterval(tick,500),phase:'card'};draw()}
+function choose(o){st.pick[st.i]=o;if(st.i<D.items.length-1){st.i++;draw()}else finish()}
+function finish(){clearInterval(st.timer);tick();st.phase='done';
+ var diem=0,bat=0,loi=0;D.items.forEach(function(it,i){if(ok(it,st.pick[i]))diem++;if(it.loi){loi++;if(st.pick[i]!='Tin')bat++}});
+ var d=new Date(),iso=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+ st.res={diem:diem,tong:D.items.length,giay:Math.round(st.sec),ngay:iso,bat:bat,loi:loi};st.saved=save(KEY,st.res);draw()}
+function cmpTable(a,b){
+ return '<table class="t" style="margin-top:8px"><tr><th></th><th>Đầu khoá'+(a.ngay?' ('+fmtDate(a.ngay)+')':'')+'</th><th>Cuối khoá</th><th>Thay đổi</th></tr>'+
+ '<tr><td>Điểm</td><td>'+a.diem+'/'+a.tong+'</td><td>'+b.diem+'/'+b.tong+'</td><td>'+((b.diem-a.diem)>=0?'+':'')+(b.diem-a.diem)+'</td></tr>'+
+ (a.bat!=null?'<tr><td>Lỗi bắt được</td><td>'+a.bat+'/'+a.loi+'</td><td>'+b.bat+'/'+b.loi+'</td><td>'+((b.bat-a.bat)>=0?'+':'')+(b.bat-a.bat)+'</td></tr>':'')+
+ '<tr><td>Thời gian</td><td>'+mmss(a.giay)+'</td><td>'+mmss(b.giay)+'</td><td>'+(b.giay<=a.giay?'nhanh hơn ':'chậm hơn ')+mmss(Math.abs(b.giay-a.giay))+'</td></tr></table>'}
+function draw(){var h='',A=$('app');
+ if(st.phase=='start'){var prev=load(KEY);
+  h='<div class="card">'+D.intro+'</div>';
+  if(prev)h+='<p class="small muted">Lần làm trước ('+fmtDate(prev.ngay)+'): '+prev.diem+'/'+prev.tong+' điểm, '+mmss(prev.giay)+'. Làm lại sẽ ghi đè kết quả này.</p>';
+  if(D.mode=='cuoi'){var b0=load(D.key_dau||'kcai-do-dau-khoa');h+='<p class="small muted">'+(b0?'Đã tìm thấy kết quả đầu khoá ('+fmtDate(b0.ngay)+'): '+b0.diem+'/'+b0.tong+' điểm, '+mmss(b0.giay)+'. Cuối bài sẽ có bảng so sánh.':'Chưa thấy kết quả đầu khoá trên trình duyệt này. Cuối bài bạn có thể nhập tay điểm và thời gian đã ghi.')+'</p>'}
+  h+='<div class="btns"><button class="on" id="go">Bắt đầu và bấm giờ</button></div>';A.innerHTML=h;$('go').onclick=start;return}
+ if(st.phase=='card'){var it=D.items[st.i],p=st.pick[st.i];
+  h='<div class="top"><span class="small">Thẻ '+(st.i+1)+'/'+D.items.length+'</span><div class="prog"><i style="width:'+(st.i/D.items.length*100)+'%"></i></div><span class="clock" id="clock">'+mmss(st.sec)+'</span></div>';
+  h+='<p class="q"><b>'+it.who+'</b> hỏi AI: '+it.q+'</p>'+(it.ctx?'<div class="ctx">'+it.ctx+'</div>':'');
+  h+='<div class="ai"><div class="who">Trợ lý AI trả lời</div>'+it.a+'</div>';
+  h+='<div class="pick">'+D.options.map(function(o){return '<button class="'+CLS[o]+(p==o?' on':'')+'" data-o="'+o+'">'+o+'</button>'}).join('')+'</div>';
+  h+='<div class="btns"><button id="back"'+(st.i==0?' disabled':'')+'>Lùi lại</button><span class="st">Tin: dùng luôn · Cần kiểm: phải kiểm trước khi dùng · Không tin: thấy sai</span></div>';
+  A.innerHTML=h;[].forEach.call(A.querySelectorAll('.pick button'),function(b){b.onclick=function(){choose(b.dataset.o)}});
+  $('back').onclick=function(){if(st.i>0){st.i--;draw()}};return}
+ var r=st.res;
+ h='<div class="big"><div><b>'+r.diem+'/'+r.tong+'</b><span>thẻ chọn đúng</span></div><div><b>'+r.bat+'/'+r.loi+'</b><span>lỗi bắt được (không chọn Tin)</span></div><div><b>'+mmss(r.giay)+'</b><span>thời gian</span></div></div>';
+ h+='<p class="small muted">'+(st.saved?'Đã lưu kết quả trên trình duyệt này ('+fmtDate(r.ngay)+'). ':'Trình duyệt không cho lưu: hãy chép ba con số trên vào sổ ghi chú. ')+'Ghi thêm ra giấy để chắc chắn.</p>';
+ if(D.mode=='cuoi'){var b=load(D.key_dau||'kcai-do-dau-khoa');
+  if(b)h+=cmpTable(b,r);else h+='<div class="card small">Nhập kết quả đầu khoá để so: điểm <input class="n" id="md" type="number" min="0" max="'+r.tong+'"> /'+r.tong+', thời gian <input class="n" id="mm" type="number" min="0" max="99"> phút <input class="n" id="ms" type="number" min="0" max="59"> giây <button id="mk">So sánh</button><div id="mko"></div></div>'}
+ if(D.after)h+='<div class="rev">'+D.after+'</div>';
+ h+='<div class="rv">';D.items.forEach(function(it,i){var g=ok(it,st.pick[i]);
+  h+='<div class="it '+(g?'r':'w')+'"><b>Thẻ '+(i+1)+'. '+it.who+'</b> <span class="lbl">'+(it.loi?'Có lỗi: '+it.kieu:'Không có lỗi cài sẵn')+'</span><br>Bạn chọn <b>'+st.pick[i]+'</b>. <b class="'+(g?'ok':'no')+'">'+(g?'Hợp lý':'Nên chọn: '+it.ans)+'.</b> '+it.why+'</div>'});
+ h+='</div><div class="btns"><button id="again">Làm lại từ đầu</button></div>';
+ A.innerHTML=h;$('again').onclick=function(){st.phase='start';draw()};
+ var mk=$('mk');if(mk)mk.onclick=function(){var dd=+$('md').value,s=(+$('mm').value||0)*60+(+$('ms').value||0);
+  if(!(dd>=0&&dd<=r.tong)||s<=0){$('mko').innerHTML='<div class="warn">Nhập điểm từ 0 đến '+r.tong+' và thời gian lớn hơn 0.</div>';return}
+  var a={diem:dd,tong:r.tong,giay:s,ngay:''};save(D.key_dau||'kcai-do-dau-khoa',a);$('mko').innerHTML=cmpTable(a,r)}}
+draw();
+</script></body></html>

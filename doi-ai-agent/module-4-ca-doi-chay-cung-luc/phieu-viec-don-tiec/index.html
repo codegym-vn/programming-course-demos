@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="900">
+<title>Phiếu việc chung: một đơn tiệc đi qua 4 agent</title>
+<link rel="stylesheet" href="../../engine/base.css">
+<style>
+.lanes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+.lane{border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;font-size:12.5px;line-height:1.3;background:var(--card);min-height:54px}
+.lane b{display:block;font-size:13px}
+.lane.on{border:2px solid var(--accent);background:var(--accent-soft)}
+.lane.bad{border:2px solid var(--bad);background:var(--bad-soft)}
+.lane .tag{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:700;color:var(--accent)}
+.lane.bad .tag{color:var(--bad)}
+.states{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.st{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted)}
+.st.done{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.st.cur{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+table.kv td:first-child{width:36%;color:var(--muted);font-size:13px}
+table.kv td{padding:4px 8px;border-bottom:1px solid var(--line);font-size:13.5px}
+table.kv{width:100%;border-collapse:collapse}
+.log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-height:170px;overflow:auto}
+.log div.new{background:var(--accent-soft)}
+.log div.err{color:var(--bad);font-weight:700}
+.warnbox{border-left:4px solid var(--bad);background:var(--bad-soft);padding:6px 10px;border-radius:6px;font-size:13.5px;margin:6px 0}
+.okbox{border-left:4px solid var(--ok);background:var(--ok-soft);padding:6px 10px;border-radius:6px;font-size:13.5px;margin:6px 0}
+@media (max-width:520px){.lanes{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><p class="lead">Theo phiếu V-0001 (tiệc 40 khách của anh Khải) từ lúc khách nhắn đến lúc thu đủ tiền. Bấm <b>Bước tiếp</b> để xem ai đang giữ phiếu. Chọn một tab lỗi để xem chuyện gì xảy ra khi bỏ quy tắc.</p><span class="sim">Giao diện mô phỏng</span></div>
+<div class="tabs" id="mode"></div>
+<div id="flow">
+ <div class="bar" id="bar"></div>
+ <div class="expl" id="info"></div>
+ <div class="lanes" id="lanes"></div>
+ <div class="states" id="states"></div>
+ <div class="grid2">
+  <div class="card"><b>Phiếu trên trang Việc</b><table class="kv" id="kv"></table></div>
+  <div class="card"><b>Nhật ký</b><div class="log" id="log"></div></div>
+ </div>
+</div>
+<div id="err" style="display:none"></div>
+<p class="note small">CodeGym Coffee, anh Khải và mọi số liệu là giả định. Giá gói Tiệc trà cao cấp 120.000 đ/khách; cọc 30% khi xác nhận; phần còn lại trả trong 7 ngày sau tiệc.</p>
+</div>
+<script src="../../engine/agt.js"></script>
+<script>
+const $=id=>document.getElementById(id), esc=AGT.esc;
+const LANES=[['Agent bán hàng','bán hàng'],['Agent kế toán','kế toán'],['Quản lý chi nhánh','người làm tiệc'],['Agent chăm khách','chăm khách'],['Agent báo cáo','báo cáo']];
+const ST=['Mới','Chờ duyệt','Chờ cọc','Chờ làm tiệc','Chờ cảm ơn','Chờ thu đủ','Xong'];
+// mỗi bước: [trạng thái (chỉ số ST, -1 = chưa có phiếu), người giữ, bước tiếp theo, hạn, cập nhật, ghi chú, dòng Nhật ký mới, giải thích]
+const S=[
+ [-1,'','','','','',[],'14/12 23:10: anh Khải nhắn trang quán: "Tiệc trà cao cấp 40 khách, thứ Bảy 26/12 ở chi nhánh 1, giảm cho anh 5% được không?". Chưa có phiếu nào.'],
+ [0,'Agent bán hàng','Soạn báo giá','15/12 11:00','14/12 23:10','',['14/12 23:10 | Agent bán hàng | Tạo phiếu V-0001 (Đặt tiệc, anh Khải) | Mới | Xanh | 0'],
+  'Agent bán hàng chạy mỗi 15 phút, thấy tin mới, <b>tạo phiếu V-0001</b> trước khi kiểm phiếu cùng khách đang mở (không có). Giá lấy từ bảng: 40 × 120.000 = 4.800.000 đ.'],
+ [1,'Agent bán hàng','Quản lý duyệt giảm 5%','15/12 11:00','14/12 23:15','Q-0001 trong Hàng chờ',['14/12 23:15 | Agent bán hàng | Báo giá anh Khải 4.560.000 đ (giảm 5%) | Vào Hàng chờ Q-0001 | Vàng | 1'],
+  'Khách xin giảm 5%: đúng ngưỡng quản lý duyệt, nên báo giá 4.560.000 đ vào Hàng chờ. Trạng thái thành <b>Chờ duyệt</b>; phiếu vẫn do agent bán hàng giữ. Báo giá cần người duyệt nên chưa gửi khách; sáng mai chị Lan mới duyệt.'],
+ [2,'Agent kế toán','Ghi công nợ, nhắc cọc 30% = 1.368.000 đ','18/12 17:00','15/12 09:30','Khách đã chốt',['15/12 08:40 | (chị Lan) | Duyệt Q-0001 | | |','15/12 08:45 | Agent bán hàng | Gửi báo giá V-0001 cho anh Khải | Đã gửi | Xanh | 0','15/12 09:30 | Agent bán hàng | Khách chốt; chuyển V-0001 sang Chờ cọc | Xong phần mình | Xanh | 0'],
+  'Chị Lan duyệt trên điện thoại. Lần chạy sau, agent bán hàng đọc quyết định, gửi báo giá; khách chốt thì nó <b>đổi trạng thái thành Chờ cọc</b> và ghi người giữ là Agent kế toán. Nó không gửi email cho agent kế toán, không gọi agent kế toán.'],
+ [3,'Quản lý chi nhánh','Chuẩn bị và làm tiệc CN1','26/12','16/12 07:00','Đã cọc 1.368.000 đ',['15/12 17:00 | Agent kế toán | Ghi công nợ V-0001 4.560.000 đ; gửi nhắc cọc | Xong | Xanh | 1','16/12 07:00 | Agent kế toán | Thấy cọc 1.368.000 đ; chuyển V-0001 sang Chờ làm tiệc | Xong phần mình | Xanh | 0'],
+  'Agent kế toán chạy lúc 17 giờ, <b>chỉ nhận phiếu Chờ cọc</b>: ghi công nợ, nhắc cọc. Sáng hôm sau thấy tiền cọc thì chuyển phiếu cho người. Làm tiệc là việc của người, agent không chạm vào.'],
+ [4,'Agent chăm khách','Gửi cảm ơn, xin đánh giá','29/12','26/12 21:30','Tiệc xong',['26/12 21:30 | (quản lý CN1) | Đổi V-0001 sang Chờ cảm ơn | | |'],
+  'Tiệc xong tối thứ Bảy 26/12, quản lý chi nhánh 1 chọn trạng thái Chờ cảm ơn trên điện thoại. Bước người làm cũng đi qua cùng một phiếu.'],
+ [5,'Agent kế toán','Thu nốt 3.192.000 đ','02/01/2027','29/12 10:00','Đã cảm ơn',['29/12 10:00 | Agent chăm khách | Gửi cảm ơn + xin đánh giá anh Khải (V-0001) | Đã gửi | Xanh | 1','29/12 10:00 | Agent chăm khách | Chuyển V-0001 sang Chờ thu đủ | Xong phần mình | Xanh | 0'],
+  'Agent chăm khách <b>chỉ nhận phiếu Chờ cảm ơn</b>, nên trước đó nó không nhắn anh Khải lần nào. Nó gửi cảm ơn rồi chuyển phiếu cho agent kế toán thu phần còn lại: 4.560.000 − 1.368.000 = 3.192.000 đ.'],
+ [6,'','','','02/01/2027 07:00','Đã thu đủ',['02/01/2027 07:00 | Agent kế toán | Thu đủ 3.192.000 đ; V-0001 Xong | Xong | Xanh | 0','04/01/2027 07:00 | Agent báo cáo | Tóm tắt tuần: cộng V-0001 vào doanh thu tiệc | Đã gửi | Xanh | 1'],
+  'Thu đủ thì phiếu <b>Xong</b>, không ai giữ. Agent báo cáo chỉ đọc phiếu Xong để cộng vào tóm tắt sáng thứ Hai. Cả chặng: 7 trạng thái, mỗi lúc một người giữ, 4 lượt gọi AI.']
+];
+let LOG=[];
+function show(i){
+ const s=S[i];
+ LOG=[]; for(let k=0;k<=i;k++) S[k][6].forEach(l=>LOG.push([l,k===i]));
+ $('lanes').innerHTML=LANES.map(l=>'<div class="lane'+(s[1]===l[0]?' on':'')+'"><b>'+esc(l[1])+'</b>'+(s[1]===l[0]?'<span class="tag">đang giữ phiếu</span>':'')+'</div>').join('');
+ $('states').innerHTML=ST.map((t,k)=>'<span class="st'+(s[0]>k?' done':s[0]===k?' cur':'')+'">'+esc(t)+'</span>').join('');
+ const rows=s[0]<0?[['Mã phiếu','(chưa có)']]:[['Mã phiếu','V-0001'],['Loại việc','Đặt tiệc'],['Khách','anh Khải'],['Mô tả','Tiệc trà cao cấp 40 khách, 26/12, CN1, xin giảm 5%'],['Trạng thái','<b>'+ST[s[0]]+'</b>'],['Agent đang giữ',s[1]||'(không ai, đã xong)'],['Bước tiếp theo',s[2]||'–'],['Hạn',s[3]||'–'],['Cập nhật lúc',s[4]],['Ghi chú',s[5]]];
+ $('kv').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+(r[0]==='Trạng thái'?r[1]:esc(r[1]))+'</td></tr>').join('');
+ $('log').innerHTML=LOG.length?LOG.map(x=>'<div class="'+(x[1]?'new':'')+'">'+esc(x[0])+'</div>').join(''):'<span class="small">(chưa có dòng nào)</span>';
+ $('log').scrollTop=9999;
+}
+const ERR={
+ 'Lỗi: hai agent cùng nhắn khách':{lanes:['Agent bán hàng','Agent chăm khách'],
+  log:['15/12 08:45 | Agent bán hàng | Gửi báo giá V-0001 cho anh Khải | Đã gửi | Xanh | 0','15/12 09:00 | Agent chăm khách | Thấy khách mới anh Khải; gửi lời chào + giới thiệu gói Sinh nhật | Đã gửi | Xanh | 1'],
+  bad:'Anh Khải nhận 2 tin trong 15 phút, từ hai giọng khác nhau, tin sau còn mời gói đắt hơn. Agent chăm khách đọc thẳng trang Khách thay vì đọc trang Việc.',
+  fix:'Sửa bản mô tả agent chăm khách: chỉ nhận phiếu ở trạng thái Chờ cảm ơn. Khách đang có phiếu mở do agent khác giữ thì không nhắn.'},
+ 'Lỗi: vòng lặp':{lanes:['Agent kế toán','Agent bán hàng'],
+  log:['16/12 07:00 | Agent kế toán | Chưa thấy cọc; tạo việc "gọi khách xác nhận" cho Agent bán hàng | Xong | Xanh | 1','16/12 07:15 | Agent bán hàng | Khách chưa trả lời; tạo việc "kiểm cọc" cho Agent kế toán | Xong | Xanh | 1','16/12 17:00 | Agent kế toán | Chưa thấy cọc; tạo việc "gọi khách xác nhận" cho Agent bán hàng | Xong | Xanh | 1','... 23 phiếu mới trong 2 ngày'],
+  bad:'Hai agent tạo việc cho nhau. Nhật ký có cùng một cặp dòng lặp lại, trang Việc phình ra, lượt gọi AI tăng.',
+  fix:'Quy tắc: không tạo việc cho agent khác, chỉ đổi trạng thái phiếu đang có. Trước khi tạo phiếu, kiểm phiếu đang mở cùng loại việc, cùng khách. Mỗi lần chạy nhận tối đa 10 phiếu. Chưa thấy cọc quá hạn thì vào Hàng chờ cho người gọi.'},
+ 'Lỗi: phiếu treo':{lanes:[],
+  log:['26/12 21:30 | (quản lý CN1) | Làm tiệc xong; quên đổi trạng thái V-0001 | | |','27/12 ... 31/12 | Agent chăm khách | 0 phiếu Chờ cảm ơn | Không có việc | Xanh | 0'],
+  bad:'Phiếu nằm ở Chờ làm tiệc, hạn 26/12 đã qua, không ai giữ thật sự. Không ai cảm ơn khách, không ai đòi nốt 3.192.000 đ.',
+  fix:'Agent báo cáo kiểm mỗi ngày: phiếu chưa Xong mà quá hạn thì báo trong báo cáo 22 giờ, ghi tên người đang giữ. Bước của người cũng phải có hạn.'}
+};
+const MODES=['Đúng quy tắc'].concat(Object.keys(ERR));
+let st=null;
+AGT.tabs($('mode'),MODES,k=>{
+ if(k===0){$('flow').style.display='';$('err').style.display='none';if(!st)st=AGT.stepper({n:S.length-1,show,bar:$('bar'),info:$('info'),notes:S.map(s=>s[7])});return;}
+ const e=ERR[MODES[k]];$('flow').style.display='none';$('err').style.display='';
+ $('err').innerHTML='<div class="lanes">'+LANES.map(l=>'<div class="lane'+(e.lanes.includes(l[0])?' bad':'')+'"><b>'+esc(l[1])+'</b>'+(e.lanes.includes(l[0])?'<span class="tag">liên quan</span>':'')+'</div>').join('')+'</div>'+
+  '<div class="card"><b>Trích Nhật ký</b><div class="log">'+e.log.map(l=>'<div class="err">'+esc(l)+'</div>').join('')+'</div>'+
+  '<div class="warnbox"><b>Chuyện gì xảy ra.</b> '+esc(e.bad)+'</div><div class="okbox"><b>Cách sửa.</b> '+esc(e.fix)+'</div></div>';
+});
+</script>
+</body>
+</html>

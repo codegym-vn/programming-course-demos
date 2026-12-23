@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Bảng chấm 8 câu: nâng gói, nối thêm công cụ hay đổi phần mềm</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 8px}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:8px;align-items:center;padding:5px 2px;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .n{font-size:14px}
+  .row .n small{display:block;color:var(--muted);font-size:12.5px}
+  .seg{display:flex;gap:3px}
+  .seg button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;min-height:34px;border-radius:7px;cursor:pointer;padding:2px 4px}
+  .seg button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+  .res{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:14px;min-height:96px}
+  .res b.big{display:block;font-size:17px;margin-bottom:2px}
+  .bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}
+  .bar{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:12.5px;color:var(--muted)}
+  .bar b{display:block;font-size:16px;color:var(--text)}
+  .bar.win{border-color:var(--accent);background:var(--accent-soft)}
+  .btns{display:flex;gap:6px;margin-top:6px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  @media (max-width:600px){ .row{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Trả lời 8 câu về cửa hàng của bạn (Có, Một phần hoặc Không). Trang cộng điểm cho ba hướng và gợi ý hướng nên thử trước. Đây là bảng gợi ý để đi hỏi nhà cung cấp, không thay cho việc dùng thử. <span class="tag">Giao diện mô phỏng, chạy trong trình duyệt</span></p>
+  <div class="card" id="rows"></div>
+  <div class="res" id="res" aria-live="polite"></div>
+  <div class="btns"><button class="btn" id="clear">Xoá hết</button></div>
+</div>
+<script>
+// Điểm mỗi câu: [nâng gói, nối thêm công cụ, đổi phần mềm]. Dữ liệu giả định để luyện cách hỏi, không phải chấm điểm phần mềm cụ thể.
+const Q=[
+ ['Cần thêm chi nhánh, thêm người dùng hoặc thêm tính năng mà gói đang dùng bị giới hạn?','Hỏi nhà cung cấp gói cao hơn có tính năng này không',[3,0,1]],
+ ['Cần bán thêm online trên nhiều kênh và đồng bộ tồn giữa các kênh?','Kiểm phần mềm có kết nối kênh bán hàng không',[2,1,3]],
+ ['Cần nối với kế toán hoặc xuất hoá đơn điện tử?','Kiểm phần mềm có tích hợp sẵn hay cần bên thứ ba',[2,2,2]],
+ ['Cần gửi tin nhắn hoặc nhắc khách tự động theo nhóm khách?','Tính năng có thể nằm ở gói cao hơn hoặc công cụ ngoài',[2,3,1]],
+ ['Cần báo cáo riêng mà phần mềm không có nhưng xuất Excel được?','Xuất Excel rồi dùng Google Sheets hoặc AI thường đủ',[0,3,0]],
+ ['Phần mềm chậm, hay lỗi hoặc nhà cung cấp hỗ trợ kém trong nhiều tháng?','Trước tiên ghi lại lỗi, gửi nhà cung cấp, đòi thời hạn sửa',[0,0,3]],
+ ['Phần mềm cho xuất toàn bộ dữ liệu (hàng hoá, khách, hoá đơn) ra tệp?','Nếu không xuất được, đổi phần mềm rất khó',[0,1,2]],
+ ['Bạn đã bật gần hết tính năng đang có chưa (điểm tự chấm ở Module 1)?','Chưa bật hết thì chưa nên đổi',[3,0,-2]]
+];
+const A=[['c','Có',1],['m','Một phần',0.5],['k','Không',0]];
+let st=Q.map(()=>null);
+const $=id=>document.getElementById(id);
+$('rows').innerHTML=Q.map((q,i)=>`<div class="row"><div class="n">${i+1}. ${q[0]}<small>${q[1]}</small></div><div class="seg">`+A.map(a=>`<button data-i="${i}" data-v="${a[0]}" aria-pressed="false">${a[1]}</button>`).join('')+'</div></div>').join('');
+function calc(){
+  const s=[0,0,0]; let n=0;
+  st.forEach((v,i)=>{ if(!v) return; n++; const w=A.find(a=>a[0]===v)[2]; Q[i][2].forEach((p,k)=>s[k]+=p*w); });
+  const names=['Nâng gói','Nối thêm công cụ','Đổi phần mềm'];
+  if(n<8){ $('res').innerHTML=`<b class="big">Đã trả lời ${n}/8 câu</b>Trả lời đủ 8 câu để xem gợi ý.`; return; }
+  const mx=Math.max(...s), top=s.map((v,k)=>v===mx?k:-1).filter(k=>k>=0);
+  let t;
+  if(mx<=1.5) t='Chưa có tín hiệu nào mạnh: nhiều khả năng phần mềm hiện tại còn dùng chưa hết. Quay lại bảng tự chấm 30 tính năng ở Module 1 và bật thêm trước khi tính chuyện khác.';
+  else if(top.length>1) t='Hai hướng bằng điểm: hãy thử hướng rẻ và dễ quay lại trước (nâng gói theo tháng hoặc nối thêm công cụ), đừng đổi phần mềm khi chưa cần.';
+  else t=[
+   'Hướng nâng gói: hỏi nhà cung cấp gói cao hơn có đúng tính năng bạn thiếu không, giá theo tháng hay năm, có dùng thử không.',
+   'Hướng nối thêm công cụ: xuất Excel hoặc dùng kết nối của phần mềm sang Google Sheets, công cụ tự động hoá. Thử với 1 báo cáo trước.',
+   'Hướng đổi phần mềm: chỉ làm khi lý do rõ và dữ liệu xuất ra được. Chạy song song 2 đến 4 tuần trước khi bỏ phần mềm cũ.'][top[0]];
+  $('res').innerHTML=`<b class="big">Gợi ý thử trước: ${top.map(k=>names[k]).join(' hoặc ')}</b>`+
+   `<div class="bars">`+s.map((v,k)=>`<div class="bar ${top.includes(k)?'win':''}">${names[k]}<b>${v.toFixed(1).replace('.',',')} điểm</b></div>`).join('')+`</div>${t}<br><small>Gợi ý này không nêu tên hãng nào: hãy hỏi nhà cung cấp và dùng thử bằng dữ liệu của bạn.</small>`;
+}
+$('rows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;st[i]=b.dataset.v;
+  b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));calc();});
+$('clear').onclick=()=>{st=Q.map(()=>null);document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',false));calc();};
+calc();
+</script>
+</body>
+</html>

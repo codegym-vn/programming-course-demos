@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Tính lượng nhập từ lịch sử bán</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309; --warn-soft:#fef3c7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#3b1414; --warn:#fbbf24; --warn-soft:#3a2e0b;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .ctl{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+  .ctl label{font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .ctl b{font-variant-numeric:tabular-nums}
+  select{width:100%;font:inherit;font-size:14.5px;padding:6px 8px;min-height:38px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);margin:4px 0 6px}
+  input[type=range]{width:100%;margin:4px 0 8px;min-height:26px;accent-color:var(--accent)}
+  .grid3{display:grid;gap:0 14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .src{font-size:13px;color:var(--muted);margin:0 0 4px}
+  .m{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:8px}
+  .met{border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:var(--card)}
+  .met small{display:block;color:var(--muted);font-size:12px}
+  .met b{font-size:18px;font-variant-numeric:tabular-nums}
+  .met.bad{background:var(--bad-soft);border-color:var(--bad)} .met.bad b{color:var(--bad)}
+  .met.ok{background:var(--ok-soft);border-color:var(--ok)} .met.ok b{color:var(--ok)}
+  .met.hi{background:var(--accent-soft);border-color:var(--accent)} .met.hi b{color:var(--accent)}
+  .calc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+  .calc div{padding:3px 0;border-bottom:1px dashed var(--line)} .calc div:last-child{border:0}
+  .btns{display:flex;gap:6px;margin-top:8px}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;font-size:13.5px;padding:5px 12px;min-height:36px;border-radius:9px;cursor:pointer}
+  .note{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;min-height:56px}
+  @media (max-width:560px){ .grid3{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn một mặt hàng của mini mart (số liệu giả định, tồn cuối kỳ 29/11/2026) rồi chỉnh số ngày giao hàng, số ngày dự phòng và chu kỳ đặt. Trang tính lượng nhập đề xuất và số ngày có thể hết hàng trong lúc chờ hàng về. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="ctl">
+    <label for="sel"><span>Mặt hàng</span></label>
+    <select id="sel"></select>
+    <p class="src" id="src"></p>
+    <div class="grid3">
+      <div><label for="g"><span>Ngày giao hàng</span><b id="gv"></b></label><input type="range" id="g" min="1" max="7" step="1"></div>
+      <div><label for="d"><span>Ngày dự phòng</span><b id="dv"></b></label><input type="range" id="d" min="0" max="5" step="1"></div>
+      <div><label for="c"><span>Chu kỳ đặt</span><b id="cv"></b></label><input type="range" id="c" min="3" max="14" step="1"></div>
+    </div>
+  </div>
+  <div class="m" id="m"></div>
+  <div class="calc" id="calc"></div>
+  <div class="btns"><button class="btn" id="reset">Về số của bài</button></div>
+  <div class="note" id="note" aria-live="polite"></div>
+</div>
+<script>
+// Số bán 91 ngày: 03-ban-hang-theo-mat-hang.xlsx; tồn, số ngày giao, giá vốn: 06-ton-kho.xlsx. Quy cách nhập (qc) là GIẢ ĐỊNH để minh hoạ làm tròn.
+const I=[
+ {n:'Snack khoai tây vị tảo 52g',s:'Cửa hàng 1',ban:2684,giao:3,ton:47,qc:30,u:'gói',dv:'thùng 30 gói',gv:8500},
+ {n:'Nước ngọt cola lon 330ml',s:'Cửa hàng 1',ban:2730,giao:2,ton:64,qc:24,u:'lon',dv:'thùng 24 lon',gv:7800},
+ {n:'Cà phê sữa đóng lon 235ml',s:'Cửa hàng 1',ban:1194,giao:2,ton:41,qc:24,u:'lon',dv:'thùng 24 lon',gv:9000},
+ {n:'Đậu hũ trắng hộp 300g',s:'Cửa hàng 1',ban:1017,giao:1,ton:23,qc:10,u:'hộp',dv:'khay 10 hộp',gv:6500},
+ {n:'Trứng gà vỉ 10 quả',s:'Cửa hàng 1',ban:1901,giao:1,ton:81,qc:30,u:'vỉ',dv:'thùng 30 vỉ',gv:27500},
+ {n:'Nước suối chai 500ml',s:'Cửa hàng 2',ban:2857,giao:2,ton:34,qc:24,u:'chai',dv:'thùng 24 chai',gv:3300},
+ {n:'Nước tăng lực lon 250ml',s:'Cửa hàng 2',ban:1218,giao:2,ton:0,qc:24,u:'lon',dv:'thùng 24 lon',gv:8200},
+ {n:'Mì gói tôm chua cay 75g',s:'Cửa hàng 2',ban:3182,giao:3,ton:141,qc:30,u:'gói',dv:'thùng 30 gói',gv:3900}
+];
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('vi-VN');
+const f1=n=>(Math.round(n*10)/10).toString().replace('.',',');
+$('sel').innerHTML=I.map((x,i)=>`<option value="${i}">${x.n} (${x.s})</option>`).join('');
+let cur=0;
+function load(){const x=I[cur];$('g').value=x.giao;$('d').value=2;$('c').value=7;draw();}
+function draw(){
+  const x=I[cur], g=+$('g').value, d=+$('d').value, c=+$('c').value, avg=x.ban/91;
+  $('gv').textContent=g+' ngày';$('dv').textContent=d+' ngày';$('cv').textContent=c+' ngày';
+  $('src').textContent=`Bán ${fmt(x.ban)} ${x.u} trong 91 ngày, tức ${f1(avg)} ${x.u}/ngày. Tồn hiện tại ${fmt(x.ton)} ${x.u}. Quy cách nhập giả định: ${x.dv}.`;
+  const dm=Math.round(avg*(g+d)), tgt=avg*(g+d+c), need=Math.max(0,Math.ceil(tgt-x.ton)), packs=Math.ceil(need/x.qc), qty=packs*x.qc;
+  const days=x.ton/avg, gap=Math.max(0,g-days);
+  $('m').innerHTML=
+   `<div class="met hi"><small>Lượng nhập đề xuất (đã làm tròn)</small><b>${fmt(qty)} ${x.u}${need?` (${packs} ${x.dv.split(' ')[0]})`:''}</b></div>`+
+   `<div class="met ${gap>0?'bad':'ok'}"><small>Có thể hết hàng trong lúc chờ hàng về</small><b>${gap>0?f1(gap)+' ngày':'Không'}</b></div>`+
+   `<div class="met"><small>Tiền hàng tạm tính theo giá vốn</small><b>${fmt(qty*x.gv)} đ</b></div>`;
+  $('calc').innerHTML=
+   `<div>1. Bán trung bình mỗi ngày = ${fmt(x.ban)} / 91 = <b>${f1(avg)}</b></div>`+
+   `<div>2. Mức đặt lại (định mức) = ${f1(avg)} × (${g} + ${d}) = <b>${fmt(dm)}</b> ${x.u}</div>`+
+   `<div>3. Mức cần có = ${f1(avg)} × (${g} giao + ${d} dự phòng + ${c} chu kỳ) = <b>${fmt(tgt)}</b> ${x.u}</div>`+
+   `<div>4. Cần nhập = ${fmt(tgt)} − tồn ${fmt(x.ton)} = <b>${fmt(need)}</b> ${x.u}; làm tròn lên theo quy cách = <b>${fmt(qty)}</b> ${x.u}</div>`;
+  let t;
+  if(x.ton>dm && need>0) t=`<b>Chưa chạm định mức.</b> Tồn ${fmt(x.ton)} cao hơn mức đặt lại ${fmt(dm)}, nên hôm nay chưa cần đặt dù công thức ra ${fmt(qty)}. Chờ phần mềm báo hoặc đặt theo chu kỳ.`;
+  else if(gap>0) t=`<b>Tồn ${fmt(x.ton)} chỉ đủ bán ${f1(days)} ngày</b> mà hàng về sau ${g} ngày: có thể hết hàng khoảng ${f1(gap)} ngày. Lượng nhập không cứu được ngày chờ này; chỉ định mức đặt sớm hơn mới tránh được.`;
+  else if(need===0) t=`<b>Tồn hiện tại đã đủ mức cần có.</b> Chưa cần nhập.`;
+  else t=`<b>Lượng nhập hợp lý.</b> Đủ bán tới kỳ đặt sau. Số này vẫn chỉ là gợi ý: mặt hàng bán thất thường, sắp khuyến mãi hay vào mùa cao điểm thì người quyết định.`;
+  $('note').innerHTML=t;
+}
+$('sel').onchange=()=>{cur=+$('sel').value;load()};
+['g','d','c'].forEach(k=>$(k).oninput=draw);
+$('reset').onclick=load;
+load();
+</script>
+</body>
+</html>
