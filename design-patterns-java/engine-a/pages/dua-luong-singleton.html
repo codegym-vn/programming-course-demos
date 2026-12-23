@@ -1,0 +1,119 @@
+<!--meta {"out": "module-1-mau-khoi-tao/1-2-singleton/dua-luong-singleton/index.html", "title": "Singleton: ba luồng cùng gọi getInstance()", "height": 640}-->
+<!--css-->
+.code{height:372px}
+@media (max-width:640px){.code{height:280px}}
+<!--body-->
+<p class="lead">Chọn lịch chạy, bật/tắt <code>synchronized</code>, rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>): vì sao có thể có nhiều hơn một <code>CauHinh</code>?</p>
+<div class="controls">
+  <div class="opts">
+    <label>Lịch chạy <select id="lich"><option value="a">Cả 3 luồng cùng thấy null</option><option value="b">Luồng 3 đến muộn hơn</option></select></label>
+    <label><input type="checkbox" id="sync"> thêm <code>synchronized</code></label>
+  </div>
+  {{BTNS}}
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title"><span id="codefile">Main.java</span></p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Luồng và bộ nhớ <span>vùng static bên phải</span></p><div class="heap" id="heap"></div></div>
+    <div class="card"><p class="panel-title">Console</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<!--js-->
+function code(sync){
+  return `public class Main {
+  public static void main(String[] a)
+      throws Exception {
+    Thread[] ds = new Thread[3];
+    for (int i = 0; i < 3; i++) {
+      ds[i] = new Thread(new Goi());
+      ds[i].start();                 //@start
+    }
+    for (Thread t : ds) {
+      t.join();                      //@join
+    }
+    System.out.println("So lan tao: "  //@print
+        + CauHinh.soLanTao);
+  }
+}
+
+class Goi implements Runnable {
+  public void run() {
+    CauHinh.getInstance();           //@run
+  }
+}
+
+class CauHinh {
+  static int soLanTao = 0;
+  private static CauHinh instance;
+
+  private CauHinh() {
+    soLanTao++;                      //@ctor
+  }
+
+  static ` + (sync ? 'synchronized ' : '') + `CauHinh getInstance() {   //@get
+    if (instance == null) {          //@check
+      nghi(); // gia lap doc tep cham  //@sleep
+      instance = new CauHinh();      //@create
+    }
+    return instance;                 //@ret
+  }
+
+  private static void nghi() {
+    try {
+      Thread.sleep(100);
+    } catch (InterruptedException e) {
+    }
+  }
+}`;
+}
+var lich = 'a', sync = false;
+function build(R){
+  var th = [{s: 'chưa chạy'}, {s: 'chưa chạy'}, {s: 'chưa chạy'}], objs = [], inst = null, cnt = 0, lockBy = null;
+  function heap(cur){
+    var items = [];
+    th.forEach(function(t, i){
+      var f = [{n: 'đang', v: t.s, hi: cur === i}];
+      f.push(t.got ? {n: 'nhận', ref: t.got, acls: 'hi'} : {n: 'nhận', v: '—'});
+      items.push({t: 'obj', id: 't' + i, x: 6, y: 4 + i * 66, w: 150, title: 'Luồng ' + (i + 1), cls: cur === i ? 'hi' : (t.wait ? 'bad' : ''), fields: f});
+    });
+    items.push({t: 'obj', id: 'st', x: 200, y: 6, w: 134, title: 'CauHinh (static)', cls: 'pur', fields: [
+      inst ? {n: 'instance', ref: inst, side: 'top'} : {n: 'instance', v: 'null'}, {n: 'soLanTao', v: String(cnt), hi: cur === 'cnt'}]});
+    if (sync) items.push({t: 'text', x: 200, y: 82, s: lockBy == null ? 'khoá: trống' : 'khoá: Luồng ' + (lockBy + 1) + ' giữ', size: 10.5, bold: true, fill: 'var(--amb)'});
+    objs.forEach(function(o, k){
+      items.push({t: 'obj', id: o, x: 198 + k * 48, y: 118, w: 42, title: o.replace('o', '@'), cls: k === objs.length - 1 && cur === 'new' ? 'new' : ''});
+    });
+    if (objs.length) items.push({t: 'text', x: 198, y: 160, s: 'đối tượng CauHinh trên heap', size: 10});
+    return {w: 340, h: 200, items: items};
+  }
+  function st(line, title, body, cur, extra){ var o = {line: line, title: title, body: body, heap: heap(cur)}; if (extra) for (var k in extra) o[k] = extra[k]; R.step(o); }
+  st('start', 'Khởi động 3 luồng', 'Vòng lặp tạo và <code>start()</code> ba luồng. Mỗi luồng sẽ chạy <code>CauHinh.getInstance()</code>; luồng nào chạy trước, chạy bao lâu là do hệ điều hành quyết định.', null);
+  function check(i){ th[i].s = 'kiểm tra'; st('check', 'Luồng ' + (i + 1) + ': kiểm tra instance', inst ? '<code>instance</code> đã khác <code>null</code>: Luồng ' + (i + 1) + ' bỏ qua khối tạo mới.' : 'Luồng ' + (i + 1) + ' thấy <code>instance == null</code> nên đi vào khối tạo mới.', i); }
+  function sleep(i){ th[i].s = 'ngủ 100ms'; st('sleep', 'Luồng ' + (i + 1) + ': đang "đọc tệp chậm"', 'Trong lúc Luồng ' + (i + 1) + ' ngủ, chưa ai gán <code>instance</code>, nên luồng khác vẫn có thể thấy <code>null</code>.', i); }
+  function create(i){
+    cnt++; var id = 'o' + (objs.length + 1); objs.push(id); var over = inst != null; inst = id; th[i].s = 'tạo @' + cnt;
+    st(['create', 'ctor'], 'Luồng ' + (i + 1) + ': new CauHinh()', 'Constructor chạy, <code>soLanTao</code> tăng lên <b>' + cnt + '</b>. ' + (over ? 'Phép gán <b>ghi đè</b> <code>instance</code>: đối tượng cũ vẫn tồn tại và đã được trả cho luồng trước.' : '<code>instance</code> trỏ vào đối tượng mới.'), 'new');
+  }
+  function ret(i){ th[i].got = inst; th[i].s = 'xong'; st('ret', 'Luồng ' + (i + 1) + ': return instance', 'Luồng ' + (i + 1) + ' nhận <code>' + inst.replace('o', '@') + '</code>.', i); }
+  if (sync) {
+    for (var i = 0; i < 3; i++) {
+      if (i === 0) { lockBy = 0; th[1].s = 'chờ khoá'; th[2].s = 'chờ khoá'; th[1].wait = th[2].wait = true;
+        st('get', 'Luồng 1 giữ khoá', 'Phương thức <code>synchronized</code>: Luồng 1 vào trước và giữ khoá; Luồng 2 và 3 phải <b>chờ</b> ở cửa phương thức.', 0); }
+      else { lockBy = i; th[i].wait = false; st('get', 'Luồng ' + (i + 1) + ' giữ khoá', 'Luồng trước đã ra khỏi phương thức và trả khoá; Luồng ' + (i + 1) + ' được vào.', i); }
+      check(i);
+      if (!inst) { sleep(i); create(i); }
+      ret(i);
+      lockBy = null;
+    }
+  } else if (lich === 'a') {
+    check(0); sleep(0); check(1); sleep(1); check(2); sleep(2);
+    create(0); ret(0); create(1); ret(1); create(2); ret(2);
+  } else {
+    check(0); sleep(0); check(1); sleep(1); create(0); ret(0); check(2); ret(2); create(1); ret(1);
+  }
+  st('join', 'Chờ cả 3 luồng xong', '<code>join()</code> đợi từng luồng kết thúc rồi mới in.', null);
+  st('print', 'In số lần tạo', cnt === 1 ? 'Chỉ một đối tượng được tạo: đúng tinh thần Singleton.' : 'Có <b>' + cnt + '</b> đối tượng <code>CauHinh</code>: các luồng đang giữ những bản khác nhau. Thử bật <code>synchronized</code>.', null, {print: 'So lan tao: ' + cnt, mark: cnt === 1 ? 'ok' : 'bad'});
+}
+var app = DP.run({codes: {main: code(false)}, build: build});
+document.getElementById('lich').onchange = function(e){ lich = e.target.value; app.rebuild(); };
+document.getElementById('sync').onchange = function(e){ sync = e.target.checked; document.getElementById('lich').disabled = sync; app.recode(code(sync)); };

@@ -1,0 +1,99 @@
+<!--meta {"out": "module-2-mau-cau-truc/2-5-proxy/proxy-kiem-quyen/index.html", "title": "Protection Proxy: kiểm quyền trước khi gọi báo cáo thật", "height": 640}-->
+<!--css-->
+.code{height:372px}
+@media (max-width:640px){.code{height:280px}}
+<!--body-->
+<p class="lead">Thêm các lời gọi <code>bc.xem(...)</code> với vai trò khác nhau, rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>): Proxy quyết định có chuyển lời gọi tới báo cáo thật hay không.</p>
+<div class="controls">
+  <div class="opts"><span>Thêm lời gọi:</span>
+    <button class="chip add" data-r="quan ly">"quan ly"</button><button class="chip add" data-r="thu ngan">"thu ngan"</button><button class="chip add" data-r="pha che">"pha che"</button>
+    <button class="chip" id="pop">Bỏ lời gọi cuối</button><button class="chip" id="def">Như bài đọc</button><span class="warn" id="warn"></span></div>
+  {{BTNS}}
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title"><span id="codefile">Main.java</span></p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ và đường đi của lời gọi</p><div class="heap" id="heap"></div></div>
+    <div class="duo">
+      <div class="card"><p class="panel-title">Call stack</p><div class="stack" id="stack"></div></div>
+      <div class="card"><p class="panel-title">Console</p><div class="console" id="con" style="max-height:120px"></div></div>
+    </div>
+  </div>
+</div>
+<!--js-->
+var DEF = ['quan ly', 'thu ngan'], calls = DEF.slice();
+function code(){
+  return `public class Main {
+  public static void main(
+      String[] args) {
+    BaoCao bc = new BaoCaoProxy(      //@m0
+        new BaoCaoThat());
+` + calls.map(function(r, i){ return '    bc.xem("' + r + '");' + '  //@c' + i + '\n'; }).join('') + `  }
+}
+
+// Subject
+interface BaoCao {
+  void xem(String vaiTro);
+}
+
+// RealSubject
+class BaoCaoThat implements BaoCao {
+  public void xem(String vaiTro) {    //@real
+    System.out.println(               //@realP
+        "Doanh thu thang: 120 trieu");
+  }
+}
+
+// Proxy: cung interface, dung truoc
+class BaoCaoProxy implements BaoCao {
+  private final BaoCao that;
+
+  BaoCaoProxy(BaoCao that) {
+    this.that = that;
+  }
+
+  public void xem(String vaiTro) {    //@px
+    if (!vaiTro.equals("quan ly")) {  //@chk
+      System.out.println(             //@deny
+          "Tu choi: " + vaiTro);
+      return;                         //@ret
+    }
+    that.xem(vaiTro);                 //@fwd
+  }
+}`;
+}
+function build(R){
+  function heap(o){
+    o = o || {}; var it = [];
+    it.push({t: 'obj', id: 'p', x: 110, y: 20, w: 120, title: 'BaoCaoProxy', sub: '@2', cls: o.hi === 'p' ? 'hi' : (o.deny ? 'bad' : 'pur'), fields: [{n: 'that', ref: 'r', side: 'top', dir: [0, 1], acls: o.fwd ? 'call' : ''}]});
+    it.push({t: 'obj', id: 'r', x: 110, y: 120, w: 120, title: 'BaoCaoThat', sub: '@1', cls: o.hi === 'r' ? 'hi' : '', fields: [{n: '(dữ liệu doanh thu)'}]});
+    it.push({t: 'var', id: 'bc', x: 34, y: 26, w: 34, n: 'bc', ref: 'p', acls: o.req ? 'call' : ''});
+    if (o.role) it.push({t: 'pill', x: 30, y: 60, s: 'xem("' + o.role + '")', color: 'var(--accent)'});
+    if (o.deny) it.push({t: 'text', x: 240, y: 46, s: '✗ chặn tại đây', size: 11, cls: 'tagbad', bold: true});
+    if (o.fwd) it.push({t: 'text', x: 240, y: 98, s: '✓ cho qua', size: 11, cls: 'tagok', bold: true});
+    it.push({t: 'text', x: 8, y: 186, s: 'Client chỉ thấy kiểu BaoCao; nó không biết có Proxy đứng trước.', size: 10.5});
+    return {w: 340, h: 194, items: it};
+  }
+  R.step({line: 'm0', title: 'Lắp Proxy trước đối tượng thật', body: '<code>bc</code> có kiểu <code>BaoCao</code> nhưng trỏ tới <code>BaoCaoProxy</code>; Proxy giữ báo cáo thật trong trường <code>that</code>.', heap: heap(), stack: ['main']});
+  calls.forEach(function(r, i){
+    var fr = {n: 'Proxy.xem()', note: '"' + r + '"'};
+    R.step({line: ['c' + i, 'px'], title: 'bc.xem("' + r + '")', body: 'Lời gọi tới tay <b>Proxy</b> trước (cùng interface <code>BaoCao</code>).', heap: heap({role: r, req: true, hi: 'p'}), stack: ['main', fr]});
+    var ok = r === 'quan ly';
+    R.step({line: 'chk', title: 'Kiểm quyền', body: '<code>!vaiTro.equals("quan ly")</code> với vaiTro = "' + r + '" là <b>' + !ok + '</b>.', heap: heap({role: r, hi: 'p'}), stack: ['main', fr], mark: ok ? 'ok' : 'bad'});
+    if (!ok) {
+      R.step({line: ['deny', 'ret'], mark: 'bad', title: 'Từ chối', body: 'Proxy in thông báo rồi <code>return</code>: báo cáo thật <b>không hề được gọi</b>.', print: 'Tu choi: ' + r, heap: heap({role: r, deny: true}), stack: ['main', fr]});
+    } else {
+      R.step({line: 'fwd', title: 'Chuyển cho đối tượng thật', body: 'Đủ quyền: Proxy gọi <code>that.xem(vaiTro)</code>.', heap: heap({role: r, fwd: true, hi: 'r'}), stack: ['main', fr, {n: 'BaoCaoThat.xem()'}]});
+      R.step({line: ['real', 'realP'], title: 'Báo cáo thật chạy', body: '<code>BaoCaoThat</code> không có dòng kiểm quyền nào: việc đó nằm hết ở Proxy.', print: 'Doanh thu thang: 120 trieu', heap: heap({role: r, fwd: true, hi: 'r'}), stack: ['main', fr, {n: 'BaoCaoThat.xem()'}]});
+    }
+  });
+  R.step({line: null, title: 'Kết thúc', body: 'Muốn đổi quy tắc truy cập, chỉ sửa <code>BaoCaoProxy</code>; <code>BaoCaoThat</code> và client giữ nguyên.', heap: heap(), stack: []});
+}
+var app = DP.run({codes: {main: code()}, build: build});
+function setCalls(c){ document.getElementById('warn').textContent = ''; calls = c; app.recode(code()); }
+[].forEach.call(document.querySelectorAll('[data-r]'), function(b){
+  b.onclick = function(){ if (calls.length >= 4) { document.getElementById('warn').textContent = 'Tối đa 4 lời gọi.'; return; } setCalls(calls.concat([b.getAttribute('data-r')])); };
+});
+document.getElementById('pop').onclick = function(){ if (!calls.length) { document.getElementById('warn').textContent = 'Chưa có lời gọi nào.'; return; } setCalls(calls.slice(0, -1)); };
+document.getElementById('def').onclick = function(){ setCalls(DEF.slice()); };

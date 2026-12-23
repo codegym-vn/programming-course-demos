@@ -1,0 +1,122 @@
+<!--meta {"out": "module-1-mau-khoi-tao/1-6-prototype/sao-chep-nong-sau/index.html", "title": "Prototype: sao chép nông và sao chép sâu trong bộ nhớ", "height": 640}-->
+<!--css-->
+.code{height:378px}
+@media (max-width:640px){.code{height:280px}}
+<!--body-->
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) và theo dõi mũi tên <code>dsMon</code>: bản sao nông dùng chung danh sách với bản gốc, bản sao sâu có danh sách riêng.</p>
+<div class="controls">
+  <div class="opts"><label><input type="checkbox" id="them"> thêm 2 dòng in <code>nong.dsMon</code> và <code>nong.dsMon == goc.dsMon</code></label></div>
+  {{BTNS}}
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title"><span id="codefile">Main.java</span></p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ <span>mờ = không còn ai trỏ tới</span></p><div class="heap" id="heap"></div></div>
+    <div class="card"><p class="panel-title">Console</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<!--js-->
+function code(them){
+  return `import java.util.ArrayList;
+import java.util.List;
+
+public class Main {
+  public static void main(
+      String[] args) {
+    ComboMau goc = new ComboMau(       //@m1
+        "Combo sang", 45000);
+    goc.dsMon.add("Banh mi");          //@m2
+    goc.dsMon.add("Ca phe");           //@m3
+
+    ComboMau nong = goc.saoChepNong(); //@m4
+    ComboMau sau = goc.saoChepSau();   //@m5
+    nong.dsMon.add("Sua chua");        //@m6
+    sau.dsMon.add("Tra dao");          //@m7
+
+    System.out.println(goc.dsMon);     //@p1
+    System.out.println(sau.dsMon);     //@p2
+` + (them ? `    System.out.println(nong.dsMon);    //@p3
+    System.out.println(nong.dsMon == goc.dsMon);  //@p4
+` : '') + `  }
+}
+
+// Prototype: tu biet sao chep minh
+class ComboMau {
+  String ten;
+  int gia;
+  List<String> dsMon =
+      new ArrayList<>();               //@init
+
+  ComboMau(String ten, int gia) {
+    this.ten = ten;
+    this.gia = gia;
+  }
+
+  // Chep tham chieu danh sach
+  ComboMau saoChepNong() {
+    ComboMau c =
+        new ComboMau(ten, gia);        //@nNew
+    c.dsMon = this.dsMon;              //@nSet
+    return c;
+  }
+
+  // Tao danh sach moi
+  ComboMau saoChepSau() {
+    ComboMau c =
+        new ComboMau(ten, gia);        //@sNew
+    c.dsMon = new ArrayList<>(dsMon);  //@sSet
+    return c;
+  }
+}`;
+}
+var them = false;
+function build(R){
+  var L = {}, C = {}, V = {};  // danh sách, combo, biến
+  function list(id, y, items, cls){ L[id] = {y: y, items: items, cls: cls || ''}; }
+  function heap(o){
+    o = o || {}; var items = [];
+    Object.keys(C).forEach(function(id){
+      var c = C[id];
+      items.push({t: 'obj', id: id, x: 82, y: c.y, w: 118, title: 'ComboMau', sub: id.replace('c', '@'), cls: c.cls, fields: [
+        {n: 'ten', v: '"Combo sang"'}, {n: 'gia', v: '45000'}, {n: 'dsMon', ref: c.ds, hi: o.f === id, side: 'left'}]});
+    });
+    Object.keys(L).forEach(function(id){
+      var l = L[id], f = l.items.map(function(s, i){ return {n: i + ': ' + s, hi: o.add === id && i === l.items.length - 1}; });
+      items.push({t: 'obj', id: id, x: 232, y: l.y, w: 104, title: 'ArrayList', sub: id.replace('l', '@'), cls: l.cls, fields: f});
+    });
+    Object.keys(V).forEach(function(n){ items.push({t: 'var', id: 'v' + n, x: 34, y: C[V[n]].y + 2, w: 32, n: n, ref: V[n]}); });
+    return {w: 340, h: 252, items: items};
+  }
+  list('l2', 4, []); C.c1 = {y: 4, ds: 'l2', cls: 'new'}; V.goc = 'c1';
+  R.step({line: ['m1', 'init'], title: 'Tạo combo gốc', body: '<code>goc</code> trỏ tới <code>ComboMau</code> @1; trường <code>dsMon</code> được khởi tạo bằng một <code>ArrayList</code> rỗng (@2).', heap: heap()});
+  C.c1.cls = ''; L.l2.items.push('Banh mi');
+  R.step({line: 'm2', title: 'Thêm "Banh mi"', body: 'Thêm vào danh sách @2.', heap: heap({add: 'l2'})});
+  L.l2.items.push('Ca phe');
+  R.step({line: 'm3', title: 'Thêm "Ca phe"', body: 'Danh sách @2 có 2 món.', heap: heap({add: 'l2'})});
+  list('l4', 96, []); C.c3 = {y: 86, ds: 'l4', cls: 'new'};
+  R.step({line: ['m4', 'nNew', 'init'], title: 'saoChepNong(): tạo combo mới', body: '<code>new ComboMau(ten, gia)</code> tạo @3. Bộ khởi tạo trường vẫn chạy, nên @3 tạm có danh sách rỗng riêng (@4).', heap: heap({f: 'c3'}), stack: null});
+  C.c3.ds = 'l2'; L.l4.cls = 'dim';
+  R.step({line: 'nSet', title: 'c.dsMon = this.dsMon', body: 'Chỉ chép <b>địa chỉ</b>: <code>dsMon</code> của @3 giờ trỏ vào <b>cùng</b> danh sách @2 với bản gốc. Danh sách rỗng @4 không còn ai dùng.', heap: heap({f: 'c3'}), mark: 'bad'});
+  delete L.l4; C.c3.cls = ''; V.nong = 'c3';
+  R.step({line: 'm4', title: 'nong nhận bản sao nông', body: 'Hai combo, <b>một</b> danh sách: mũi tên của @1 và @3 cùng chỉ vào @2.', heap: heap()});
+  list('l6', 136, []); C.c5 = {y: 168, ds: 'l6', cls: 'new'};
+  R.step({line: ['m5', 'sNew', 'init'], title: 'saoChepSau(): tạo combo mới', body: 'Tạo @5, tạm có danh sách rỗng @6.', heap: heap({f: 'c5'})});
+  list('l7', 168, ['Banh mi', 'Ca phe'], 'new'); C.c5.ds = 'l7'; L.l6.cls = 'dim';
+  R.step({line: 'sSet', title: 'c.dsMon = new ArrayList<>(dsMon)', body: 'Tạo <b>danh sách mới</b> @7 chứa bản sao các món hiện có của @2 (2 món, lúc này chưa có "Sua chua").', heap: heap({f: 'c5'}), mark: 'ok'});
+  delete L.l6; C.c5.cls = ''; L.l7.cls = ''; V.sau = 'c5';
+  R.step({line: 'm5', title: 'sau nhận bản sao sâu', body: 'Danh sách của <code>sau</code> độc lập với bản gốc.', heap: heap()});
+  L.l2.items.push('Sua chua');
+  R.step({line: 'm6', title: 'nong.dsMon.add("Sua chua")', body: 'Đi theo mũi tên của <code>nong</code> tới @2 và thêm vào đó. Vì @1 cũng trỏ vào @2, bản gốc "bị" thêm theo.', heap: heap({add: 'l2', f: 'c3'})});
+  L.l7.items.push('Tra dao');
+  R.step({line: 'm7', title: 'sau.dsMon.add("Tra dao")', body: 'Chỉ danh sách riêng @7 thay đổi; bản gốc không bị ảnh hưởng.', heap: heap({add: 'l7', f: 'c5'})});
+  function show(l){ return '[' + L[l].items.join(', ') + ']'; }
+  R.step({line: 'p1', title: 'In goc.dsMon', body: 'Danh sách @2 có cả "Sua chua" thêm qua bản sao nông.', print: show('l2'), heap: heap({f: 'c1'})});
+  R.step({line: 'p2', title: 'In sau.dsMon', body: 'Danh sách @7: chép lúc chưa có "Sua chua", rồi thêm "Tra dao".', print: show('l7'), heap: heap({f: 'c5'})});
+  if (them) {
+    R.step({line: 'p3', title: 'In nong.dsMon', body: 'Giống hệt <code>goc.dsMon</code>, vì là cùng một danh sách.', print: show('l2'), heap: heap({f: 'c3'})});
+    R.step({line: 'p4', title: 'So sánh tham chiếu', body: '<code>==</code> với đối tượng so sánh <b>địa chỉ</b>: hai biến cùng trỏ @2 nên kết quả là <code>true</code>.', print: 'true', heap: heap({f: 'c3'})});
+  }
+}
+var app = DP.run({codes: {main: code(false)}, build: build});
+document.getElementById('them').onchange = function(e){ them = e.target.checked; app.recode(code(them)); };
