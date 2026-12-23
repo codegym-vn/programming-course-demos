@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/">
+<title>/*TITLE*/</title>
+<style>/*BASE*/
+.grp{margin:0 0 6px}.grp .gl{font-size:12.5px;color:var(--muted);margin:0 0 3px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:13.5px;padding:4px 10px;border-radius:999px}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.out{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0 6px;min-height:44px;font-size:15px;background:var(--soft)}
+.out .ph{color:var(--muted);font-style:italic}
+.crit{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13.5px}
+.crit div::before{content:"○ ";color:var(--muted)}.crit div.ok::before{content:"✓ ";color:var(--green)}.crit div.no::before{content:"✗ ";color:var(--red)}
+.fx{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:7px}
+.fx .b{color:var(--red);font-size:14px}.fx .a{color:var(--ink);font-size:14.5px;margin-top:5px;border-left:4px solid var(--green);padding-left:8px}
+.fx .n{font-size:13px;color:var(--muted);margin-top:3px}
+.fx button{font-size:13px;padding:3px 10px;margin-top:5px}
+#pane2{max-height:430px;overflow:auto}
+@media (max-width:420px){.crit{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<p class="hint"><span id="lead"></span><span class="tag">Giao diện mô phỏng, tình huống giả định</span></p>
+<div class="tabs"><button id="t1" class="on">Ghép câu</button><button id="t2">Sửa 6 câu "trước"</button></div>
+<div id="pane1">
+<div class="tabs small" id="sets"></div>
+<div id="groups"></div>
+<div class="out" id="out" aria-live="polite"></div>
+<div class="crit" id="crit"></div>
+<div id="msg"></div>
+<div class="btns"><button id="b-reset">Làm lại</button><span class="st" id="st"></span></div>
+</div>
+<div id="pane2" hidden></div>
+<p class="foot" id="foot"></p>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),$=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var G=[['verbs','Động từ'],['tasks','Việc'],['hows','Cách làm, công cụ'],['results','Kết quả']];
+var si=0,pick={};
+$('lead').textContent=D.lead;$('foot').textContent=D.foot||'';
+function sets(){$('sets').innerHTML=D.sets.map(function(s,i){return '<button data-s="'+i+'" class="'+(i===si?'on':'')+'">'+esc(s.name)+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#sets button'),function(b){b.onclick=function(){si=+b.getAttribute('data-s');pick={};sets();render()}})}
+function render(){var S=D.sets[si];
+ $('groups').innerHTML=G.map(function(g){return '<div class="grp"><p class="gl">'+g[1]+'</p><div class="chips">'+S[g[0]].map(function(c,j){return '<button class="chip'+(pick[g[0]]===j?' on':'')+'" data-g="'+g[0]+'" data-j="'+j+'">'+esc(c.t)+'</button>'}).join('')+'</div></div>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(b){b.onclick=function(){var g=b.getAttribute('data-g'),j=+b.getAttribute('data-j');pick[g]=pick[g]===j?undefined:j;render()}});
+ var parts=G.map(function(g){return pick[g[0]]!=null?S[g[0]][pick[g[0]]]:null});
+ var txt=parts.filter(Boolean).map(function(p){return p.t}).join(' ');
+ $('out').innerHTML=txt?esc(txt.charAt(0).toUpperCase()+txt.slice(1))+'.':'<span class="ph">Bấm một thẻ ở mỗi hàng để ghép câu.</span>';
+ var c=[['Động từ mạnh, không phải chữ của nhiệm vụ',parts[0]?(parts[0].ok?1:-1):0],['Nói rõ việc gì, cho ai',parts[1]?(parts[1].ok===false?-1:1):0],['Có cách làm hoặc công cụ',parts[2]?(parts[2].ok===false?-1:1):0],['Kết quả đo được, đúng với kho',parts[3]?(parts[3].ok?1:-1):0]];
+ $('crit').innerHTML=c.map(function(x){return '<div class="'+(x[1]>0?'ok':(x[1]<0?'no':''))+'">'+esc(x[0])+'</div>'}).join('');
+ var n=c.filter(function(x){return x[1]>0}).length,all=parts.every(Boolean);
+ $('st').textContent='Đạt '+n+'/4 tiêu chí';
+ var m='';if(all){var bad=parts.filter(function(p){return p.why});m=n===4?'<div class="rev">'+esc(S.good)+'</div>':'<div class="warn">'+bad.map(function(p){return esc(p.why)}).join(' ')+'</div>'}
+ $('msg').innerHTML=m}
+function pane2(){$('pane2').innerHTML=D.fixes.map(function(f,i){return '<div class="fx"><div class="b">Trước: '+esc(f.before)+'</div><div id="fa'+i+'" hidden><div class="a">Sau: '+esc(f.after)+'</div><div class="n">'+esc(f.note)+'</div></div><button data-i="'+i+'">Xem bản "sau"</button></div>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#pane2 button'),function(b){b.onclick=function(){var e=$('fa'+b.getAttribute('data-i'));e.hidden=!e.hidden;b.textContent=e.hidden?'Xem bản "sau"':'Ẩn bản "sau"'}})}
+$('t1').onclick=function(){$('t1').className='on';$('t2').className='';$('pane1').hidden=false;$('pane2').hidden=true};
+$('t2').onclick=function(){$('t2').className='on';$('t1').className='';$('pane1').hidden=true;$('pane2').hidden=false};
+$('b-reset').onclick=function(){pick={};render()};
+var q=new URLSearchParams(location.search);if(q.get('chon')){q.get('chon').split(',').forEach(function(v,k){if(v!=='')pick[G[k][0]]=+v})}
+if(q.get('vd'))si=Math.min(D.sets.length-1,+q.get('vd')||0);
+sets();render();pane2();if(q.get('tab')==='2')$('t2').onclick();
+})();
+</script>
+</body>
+</html>
