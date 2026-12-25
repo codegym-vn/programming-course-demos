@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="500">
+<title>Mô phỏng thread pool: hàng đợi tác vụ, worker và future</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+  --err:#dc2626; --err-soft:#fef2f2; --pur:#7c3aed; --pur-soft:#f5f3ff;
+  --teal:#0d9488; --teal-soft:#f0fdfa;
+  --code-bg:#f1f5f9; --cur:#fef08a; --cur-border:#eab308;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --accent:#3b82f6; --accent-soft:#172554;
+    --ok:#22c55e; --ok-soft:#052e16; --warn:#f59e0b; --warn-soft:#3b2405;
+    --err:#f87171; --err-soft:#3f0d0d; --pur:#a78bfa; --pur-soft:#2e1065;
+    --teal:#2dd4bf; --teal-soft:#042f2e;
+    --code-bg:#0b1220; --cur:#422006; --cur-border:#f59e0b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.step-lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px}
+.code-box{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;overflow-x:auto;padding:6px 0}
+.code-line{display:flex;padding:1px 8px;border-left:3px solid transparent}
+.code-line.active{background:var(--cur);border-left-color:var(--cur-border)}
+.code-line.done{color:var(--muted)}
+.ln{width:20px;color:var(--muted);user-select:none;font-size:11px;text-align:right;margin-right:8px;flex:none}
+.code-txt{white-space:pre}
+.status{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:40px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;border:1px solid}
+.grid2>div{min-width:0}
+
+.pool{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+@media (max-width:600px){.pool{grid-template-columns:1fr}}
+.q{display:flex;gap:4px;flex-wrap:wrap;min-height:40px;padding:6px;border:2px solid var(--accent);border-radius:9px;background:var(--card)}
+.job{font-family:var(--mono);font-size:12px;padding:4px 7px;border-radius:6px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--accent);font-weight:700}
+.wk{display:flex;align-items:center;gap:8px;padding:6px 8px;border:2px solid var(--line);border-radius:9px;margin-bottom:5px;background:var(--card);font-size:13px}
+.wk.busy{border-color:var(--accent);background:var(--accent-soft)}
+.wk.idle{border-color:var(--warn);background:var(--warn-soft)}
+.wk.off{opacity:.55}
+.bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.fut{font-family:var(--mono);font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.fut .ok{color:var(--ok);font-weight:700}.fut .er{color:var(--err);font-weight:700}.fut .pd{color:var(--muted)}
+</style></head><body><div class="wrap">
+<p class="lead"><span class="mono">ThreadPool pool(3)</span> nhận các tác vụ <span class="mono">total_ms(n)</span> như ví dụ trong bài (n âm thì tác vụ ném ngoại lệ). Mô hình đơn giản hoá: mỗi tác vụ chạy vài nhịp.</p>
+<div class="controls">
+<button class="btn primary" id="add">submit(total_ms, <span id="nn"></span>)</button><button class="btn" id="add3">submit 3 tác vụ</button><button class="btn" id="stop">Huỷ pool</button><button class="btn" id="run">Tạm dừng</button><button class="btn" id="reset">Làm lại</button>
+</div>
+<div class="pool">
+<div><div class="pane-title">Hàng đợi tác vụ (head → tail)</div><div class="q" id="q"></div>
+<div class="pane-title" style="margin-top:8px">Worker</div><div id="ws"></div></div>
+<div><div class="pane-title">Future ở main</div><div class="card" id="fs" style="min-height:120px"></div></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+// Engine B: tiện ích chung cho trang mô phỏng khoá C++ đa luồng (tự chứa, không gọi mạng)
+function el(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.startsWith('on')) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); }
+  for(const c of kids){ if(c==null) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+function renderCode(box, lines, active, done){
+  box.innerHTML='';
+  lines.forEach((t,i)=>{
+    const cls='code-line'+(active&&active.includes(i)?' active':'')+(done&&done.includes(i)?' done':'');
+    box.append(el('div',{class:cls},el('span',{class:'ln'},i+1),el('span',{class:'code-txt'},t)));
+  });
+}
+function setStatus(node, text, kind){ node.className='status'+(kind?' '+kind:''); node.innerHTML=text; }
+// Bộ điều khiển bước: states là mảng trạng thái tính trước; render(state, idx)
+function Stepper(states, render, ui){
+  let i=0;
+  const upd=()=>{ render(states[i], i); if(ui.prev) ui.prev.disabled=i===0; if(ui.next) ui.next.disabled=i===states.length-1; if(ui.all) ui.all.disabled=i===states.length-1; if(ui.lbl) ui.lbl.textContent='Bước '+i+'/'+(states.length-1); };
+  if(ui.next) ui.next.onclick=()=>{ if(i<states.length-1){i++;upd();} };
+  if(ui.prev) ui.prev.onclick=()=>{ if(i>0){i--;upd();} };
+  if(ui.all) ui.all.onclick=()=>{ i=states.length-1; upd(); };
+  if(ui.reset) ui.reset.onclick=()=>{ i=0; upd(); };
+  if(!window.__stepKeys){ window.__stepKeys=true; document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'&&ui.next) ui.next.click(); if(e.key==='ArrowLeft'&&ui.prev) ui.prev.click(); }); }
+  const q=new URLSearchParams(location.search).get('buoc'); if(q) i=Math.max(0,Math.min(states.length-1,+q||0));
+  upd();
+  return {go:k=>{i=k;upd();}, get:()=>i};
+}
+
+const $=id=>document.getElementById(id);
+const NS=[10,100,-5,1000,7,20,3,50,-1,30];
+let P,timer=null;
+function total(n){ return n*(n+1)/2; }
+function init(){ P={q:[],w:[null,null,null],f:[],k:0,stopping:false,joined:false,last:''}; if(!timer) timer=setInterval(tick,700); $('run').textContent='Tạm dừng'; draw('Pool vừa tạo 3 worker; hàng rỗng nên cả 3 ngủ trên condition_variable. Bấm <b>submit</b> để thêm tác vụ.','warn'); }
+function submit(){
+  const n=NS[P.k%NS.length]; P.k++;
+  if(P.stopping){ draw('Pool đang dừng: <span class="mono">submit</span> ném <span class="mono">std::runtime_error("ThreadPool: da dung")</span> thay vì nuốt im lặng tác vụ của bạn.','err'); return; }
+  const id=P.f.length; P.f.push({n,state:'pd'}); P.q.push({id,n,len:2+(Math.abs(n)%3)});
+  draw('<span class="mono">submit</span> khoá mutex, đưa tác vụ #'+id+' vào cuối hàng, mở khoá, rồi <span class="mono">notify_one()</span> một worker. Main nhận ngay future #'+id+' (chưa có kết quả).');
+}
+function tick(){
+  let msg='';
+  P.w.forEach((w,i)=>{ if(w){ w.done++; if(w.done>=w.len){ const f=P.f[w.id]; if(w.n<0){ f.state='er'; } else { f.state='ok'; f.v=total(w.n);} msg='Worker '+(i+1)+' chạy xong tác vụ #'+w.id+(w.n<0?': hàm ném ngoại lệ, worker bắt lại và <span class="mono">set_exception</span>, nên worker vẫn sống.':': <span class="mono">set_value</span>, future #'+w.id+' sẵn sàng.'); P.w[i]=null; } } });
+  P.w.forEach((w,i)=>{ if(!w && P.q.length){ P.w[i]=Object.assign(P.q.shift(),{done:0}); if(!msg) msg='Worker '+(i+1)+' thức dậy, lấy tác vụ #'+P.w[i].id+' ở đầu hàng (trong khoá), rồi chạy nó <b>ngoài khoá</b>.'; } });
+  if(P.stopping && !P.q.length && P.w.every(w=>!w) && !P.joined){ P.joined=true; msg='Hết việc và <span class="mono">stopping_</span> là true: từng worker thoát vòng lặp, hàm huỷ join xong. Mọi tác vụ đã submit đều có kết quả.'; draw(msg,'ok'); return; }
+  if(msg) draw(msg, P.stopping?'warn':'');
+  else draw($('st').innerHTML, $('st').className.replace('status','').trim());
+}
+function draw(msg,kind){
+  $('nn').textContent=NS[P.k%NS.length];
+  const q=$('q'); q.innerHTML=''; if(!P.q.length) q.append(el('span',{class:'note'},'(rỗng)')); P.q.forEach(j=>q.append(el('span',{class:'job'},'#'+j.id+' total_ms('+j.n+')')));
+  const ws=$('ws'); ws.innerHTML='';
+  P.w.forEach((w,i)=>{ const off=P.joined; ws.append(el('div',{class:'wk '+(off?'off':(w?'busy':'idle'))},el('b',null,'W'+(i+1)), w?el('span',{class:'mono'},'#'+w.id):el('span',{class:'note',style:'margin:0'},off?'đã thoát':'ngủ, chờ việc'), w?el('div',{class:'bar'},el('i',{style:'width:'+Math.round(100*w.done/w.len)+'%'})):null)); });
+  const fs=$('fs'); fs.innerHTML=''; if(!P.f.length) fs.append(el('div',{class:'note'},'Chưa có future nào.'));
+  P.f.forEach((f,i)=>fs.append(el('div',{class:'fut'},'f['+i+'] total_ms('+f.n+'): ', f.state==='pd'?el('span',{class:'pd'},'đang chờ'):(f.state==='ok'?el('span',{class:'ok'},'get() = '+f.v):el('span',{class:'er'},'get() ném: n am')))));
+  $('stop').disabled=P.stopping;
+  setStatus($('st'),msg,kind||'');
+}
+$('add').onclick=submit; $('add3').onclick=()=>{ submit(); submit(); submit(); if(!P.stopping) draw('Ba tác vụ vào hàng; mỗi lần submit gọi <span class="mono">notify_one()</span> đánh thức một worker.'); };
+$('stop').onclick=()=>{ P.stopping=true; draw('Hàm huỷ: đặt <span class="mono">stopping_ = true</span> (có khoá), <span class="mono">notify_all()</span>, rồi join. Worker <b>vẫn làm hết</b> '+P.q.length+' tác vụ còn trong hàng rồi mới thoát.','warn'); };
+$('run').onclick=()=>{ if(timer){ clearInterval(timer); timer=null; $('run').textContent='Chạy tiếp'; } else { timer=setInterval(tick,700); $('run').textContent='Tạm dừng'; } };
+$('reset').onclick=init;
+init();
+</script></body></html>

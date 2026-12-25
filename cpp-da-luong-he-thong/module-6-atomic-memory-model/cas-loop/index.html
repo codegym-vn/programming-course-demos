@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="470">
+<title>Mô phỏng vòng lặp compare_exchange cập nhật giá trị lớn nhất</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+  --err:#dc2626; --err-soft:#fef2f2; --pur:#7c3aed; --pur-soft:#f5f3ff;
+  --teal:#0d9488; --teal-soft:#f0fdfa;
+  --code-bg:#f1f5f9; --cur:#fef08a; --cur-border:#eab308;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --accent:#3b82f6; --accent-soft:#172554;
+    --ok:#22c55e; --ok-soft:#052e16; --warn:#f59e0b; --warn-soft:#3b2405;
+    --err:#f87171; --err-soft:#3f0d0d; --pur:#a78bfa; --pur-soft:#2e1065;
+    --teal:#2dd4bf; --teal-soft:#042f2e;
+    --code-bg:#0b1220; --cur:#422006; --cur-border:#f59e0b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.step-lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px}
+.code-box{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;overflow-x:auto;padding:6px 0}
+.code-line{display:flex;padding:1px 8px;border-left:3px solid transparent}
+.code-line.active{background:var(--cur);border-left-color:var(--cur-border)}
+.code-line.done{color:var(--muted)}
+.ln{width:20px;color:var(--muted);user-select:none;font-size:11px;text-align:right;margin-right:8px;flex:none}
+.code-txt{white-space:pre}
+.status{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:40px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;border:1px solid}
+.grid2>div{min-width:0}
+
+.state{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+@media (max-width:560px){.state{grid-template-columns:1fr}}
+.cell{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card)}
+.cell .k{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.cell .v{font-family:var(--mono);font-size:14px;font-weight:700}
+.big{font-size:22px!important;color:var(--accent)}
+</style></head><body><div class="wrap">
+<p class="lead">Hai luồng cùng gọi <span class="mono">update_max</span>: luồng A với 900 ms, luồng B với 410 ms; <span class="mono">max_ms</span> đang là 340. Bấm <b>Bước tiếp</b> để xem một CAS thất bại và luồng đó thử lại. Thứ tự xen kẽ là một khả năng có thể xảy ra.</p>
+<div class="controls">
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="grid2">
+<div><div class="pane-title">Luồng A: update_max(900)</div><div class="code-box" id="ca"></div></div>
+<div><div class="pane-title">Luồng B: update_max(410)</div><div class="code-box" id="cb"></div></div>
+</div>
+<div class="state">
+<div class="cell"><div class="k">max_ms (atomic)</div><div class="v big" id="vm"></div></div>
+<div class="cell"><div class="k">cur của A</div><div class="v" id="va"></div></div>
+<div class="cell"><div class="k">cur của B</div><div class="v" id="vb"></div></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+// Engine B: tiện ích chung cho trang mô phỏng khoá C++ đa luồng (tự chứa, không gọi mạng)
+function el(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.startsWith('on')) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); }
+  for(const c of kids){ if(c==null) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+function renderCode(box, lines, active, done){
+  box.innerHTML='';
+  lines.forEach((t,i)=>{
+    const cls='code-line'+(active&&active.includes(i)?' active':'')+(done&&done.includes(i)?' done':'');
+    box.append(el('div',{class:cls},el('span',{class:'ln'},i+1),el('span',{class:'code-txt'},t)));
+  });
+}
+function setStatus(node, text, kind){ node.className='status'+(kind?' '+kind:''); node.innerHTML=text; }
+// Bộ điều khiển bước: states là mảng trạng thái tính trước; render(state, idx)
+function Stepper(states, render, ui){
+  let i=0;
+  const upd=()=>{ render(states[i], i); if(ui.prev) ui.prev.disabled=i===0; if(ui.next) ui.next.disabled=i===states.length-1; if(ui.all) ui.all.disabled=i===states.length-1; if(ui.lbl) ui.lbl.textContent='Bước '+i+'/'+(states.length-1); };
+  if(ui.next) ui.next.onclick=()=>{ if(i<states.length-1){i++;upd();} };
+  if(ui.prev) ui.prev.onclick=()=>{ if(i>0){i--;upd();} };
+  if(ui.all) ui.all.onclick=()=>{ i=states.length-1; upd(); };
+  if(ui.reset) ui.reset.onclick=()=>{ i=0; upd(); };
+  if(!window.__stepKeys){ window.__stepKeys=true; document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'&&ui.next) ui.next.click(); if(e.key==='ArrowLeft'&&ui.prev) ui.prev.click(); }); }
+  const q=new URLSearchParams(location.search).get('buoc'); if(q) i=Math.max(0,Math.min(states.length-1,+q||0));
+  upd();
+  return {go:k=>{i=k;upd();}, get:()=>i};
+}
+
+const C=['int cur = max_ms.load();','while (cur < ms &&','       !max_ms.compare_exchange_weak(cur, ms)) {','  // that bai: cur da duoc nap gia tri moi','}'];
+const S=[
+ {a:-1,b:-1,m:340,ca:'-',cb:'-',msg:'Ban đầu <span class="mono">max_ms = 340</span>. Hai luồng sắp cập nhật cùng lúc.'},
+ {a:0,b:-1,m:340,ca:'340',cb:'-',msg:'A đọc <span class="mono">cur = 340</span>.'},
+ {a:0,b:0,m:340,ca:'340',cb:'340',msg:'B cũng đọc <span class="mono">cur = 340</span>, trước khi A kịp ghi.'},
+ {a:0,b:2,m:410,ca:'340',cb:'340',msg:'B: 340 < 410, gọi CAS. <span class="mono">max_ms</span> đúng bằng <span class="mono">cur</span> (340), nên CAS <b>thành công</b>: ghi 410 trong một bước nguyên tử, trả <span class="mono">true</span>, B thoát vòng lặp.',kind:'ok'},
+ {a:2,b:-1,m:410,ca:'410',cb:'xong',msg:'A: 340 < 900, gọi CAS. Nhưng <span class="mono">max_ms</span> giờ là 410, khác <span class="mono">cur</span> (340): CAS <b>thất bại</b>, không ghi gì, và nạp giá trị hiện tại vào <span class="mono">cur</span>: <span class="mono">cur = 410</span>.',kind:'warn'},
+ {a:1,b:-1,m:410,ca:'410',cb:'xong',msg:'A quay lại đầu vòng lặp và kiểm lại: 410 < 900 vẫn đúng, nên thử tiếp. Nếu B đã ghi số lớn hơn 900, điều kiện này sai và A dừng mà không ghi.'},
+ {a:2,b:-1,m:900,ca:'410',cb:'xong',msg:'A gọi CAS lần hai: <span class="mono">max_ms</span> bằng <span class="mono">cur</span> (410), CAS <b>thành công</b>, ghi 900.',kind:'ok'},
+ {a:-1,b:-1,m:900,ca:'xong',cb:'xong',msg:'Kết quả 900, đúng là lớn nhất, dù hai luồng xen kẽ. Không lần cập nhật nào bị ghi đè mất. Với <span class="mono">compare_exchange_weak</span>, CAS còn có thể thất bại giả dù giá trị bằng <span class="mono">cur</span>; vòng lặp chỉ thử lại, nên vẫn đúng.',kind:'ok'}];
+const $=id=>document.getElementById(id);
+function draw(s){ renderCode($('ca'),C,s.a>=0?[s.a]:[],[]); renderCode($('cb'),C,s.b>=0?[s.b]:[],[]); $('vm').textContent=s.m; $('va').textContent=s.ca; $('vb').textContent=s.cb; setStatus($('st'),s.msg,s.kind||''); }
+Stepper(S,draw,{prev:$('prev'),next:$('next'),all:$('all'),reset:$('reset'),lbl:$('lbl')});
+</script></body></html>
