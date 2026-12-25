@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="520">
+<title>Mô phỏng SQL injection ở form đăng nhập</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--code-bg:#111827;--code-text:#e5e7eb;--inj:#f87171;--str:#6ee7b7;--param:#fbbf24}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--code-bg:#05070b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;flex:1 1 260px;min-width:0}
+.card h3{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+label{display:block;font-size:13px;font-weight:600;margin-top:4px}
+input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px dashed var(--muted);background:transparent;color:var(--text);padding:3px 9px;border-radius:999px;cursor:pointer;font:12px ui-monospace,Menlo,Consolas,monospace}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.btn{margin-top:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600}
+pre{background:var(--code-bg);color:var(--code-text);border-radius:8px;padding:8px 10px;margin:0;white-space:pre-wrap;word-break:break-all;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.s{color:var(--str)} .i{color:var(--inj);font-weight:700;text-decoration:underline} .p{color:var(--param);font-weight:700} .c{color:#9ca3af;font-style:italic}
+.verdict{margin-top:10px;padding:8px 10px;border-radius:8px;font-weight:600}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)} .verdict.bad{background:var(--bad-soft);color:var(--bad)} .verdict.info{background:var(--accent-soft);color:var(--accent)}
+table{border-collapse:collapse;font-size:12.5px;margin-top:8px;width:100%}
+th,td{border:1px solid var(--line);padding:3px 7px;text-align:left}
+th{background:var(--accent-soft)}
+.note{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tConcat" aria-selected="true">Nối chuỗi (không an toàn)</button>
+    <button class="tab" role="tab" id="tParam" aria-selected="false">Câu lệnh tham số</button>
+  </div>
+  <div class="row">
+    <div class="card">
+      <h3>Form đăng nhập</h3>
+      <label for="u">Tên đăng nhập</label>
+      <input id="u" autocomplete="off" spellcheck="false" maxlength="80" value="hang">
+      <label for="pw">Mật khẩu</label>
+      <input id="pw" autocomplete="off" spellcheck="false" maxlength="80" value="sai-mat-khau">
+      <div class="chips" aria-label="Thử nhanh">
+        <button class="chip" data-u="hang" data-p="Hang@2026">hang / Hang@2026</button>
+        <button class="chip" data-u="admin' --" data-p="gi-cung-duoc">admin' --</button>
+        <button class="chip" data-u="x" data-p="' OR '1'='1">mật khẩu: ' OR '1'='1</button>
+        <button class="chip" data-u="' OR 1=1 --" data-p="">' OR 1=1 --</button>
+      </div>
+      <button class="btn" id="go">Đăng nhập</button>
+    </div>
+    <div class="card">
+      <h3>Câu lệnh gửi tới CSDL</h3>
+      <pre id="sql"></pre>
+      <div id="binds"></div>
+      <div class="verdict info" id="verdict">Bấm Đăng nhập để chạy.</div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <h3>Kết quả SQLite trả về</h3>
+    <div id="result" class="note">Chưa chạy.</div>
+    <div class="note">Bảng accounts chỉ có 3 tài khoản và lưu mật khẩu dạng chữ để bạn dễ quan sát; ứng dụng thật phải lưu bản băm. Mọi thứ chạy bằng SQLite ngay trong trình duyệt của bạn.</div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script>
+let db=null, mode='concat';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SETUP=`CREATE TABLE accounts (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password TEXT NOT NULL, role TEXT NOT NULL);
+INSERT INTO accounts VALUES (1,'admin','Adm!n#9x','admin'),(2,'hang','Hang@2026','staff'),(3,'trang','Trang@2026','staff');`;
+function init(){
+  if(typeof initSqlJs!=='function'){$('verdict').className='verdict bad';$('verdict').textContent='Không tải được thư viện SQLite. Kiểm tra kết nối mạng rồi tải lại trang.';return}
+  initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/'+f}).then(SQL=>{db=new SQL.Database();db.run(SETUP);run()})
+   .catch(()=>{$('verdict').className='verdict bad';$('verdict').textContent='Không khởi động được SQLite trong trình duyệt.'});
+}
+const PRE="SELECT id, username, role FROM accounts WHERE username = '", MID="' AND password = '", END="'";
+// To mau: phan nguoi dung go nam trong '...'; neu chu ky ' lam vo chuoi thi phan sau do la "ma bi chen"
+function highlightConcat(u,p){
+  function part(v){ // tra ve html cua gia tri nguoi dung; doan sau dau ' dau tien la ma chen
+    const k=v.indexOf("'"); if(k<0) return '<span class="s">'+esc(v)+'</span>';
+    return '<span class="s">'+esc(v.slice(0,k))+'</span><span class="i">'+esc(v.slice(k))+'</span>';
+  }
+  return esc(PRE)+part(u)+esc(MID)+part(p)+esc(END);
+}
+function render(rows,cols,sqlHtml,bindsHtml,err){
+  $('sql').innerHTML=sqlHtml; $('binds').innerHTML=bindsHtml||'';
+  const v=$('verdict');
+  if(err){v.className='verdict bad';v.textContent='CSDL báo lỗi: '+err+'. Ứng dụng coi như đăng nhập thất bại.';$('result').innerHTML='<span class="note">Không có kết quả.</span>';return}
+  if(!rows.length){v.className='verdict info';v.textContent='Không có dòng nào: đăng nhập thất bại.';$('result').innerHTML='<span class="note">0 dòng.</span>';return}
+  const u=rows[0];
+  const ok=($('u').value===u[1]&&!$('u').value.includes("'"));
+  v.className='verdict '+(ok?'ok':'bad');
+  v.textContent=(ok?'Đăng nhập đúng: ':'Bị chiếm quyền! Ứng dụng lấy dòng đầu và cho vào với tài khoản ')+u[1]+' (vai trò '+u[2]+').'+(rows.length>1?' Truy vấn trả về '+rows.length+' dòng.':'');
+  $('result').innerHTML='<table><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+function run(){
+  if(!db)return;
+  const u=$('u').value,p=$('pw').value;
+  if(mode==='concat'){
+    const sql=PRE+u+MID+p+END;
+    try{const r=db.exec(sql);const res=r[0]||{columns:['id','username','role'],values:[]};render(res.values,res.columns,highlightConcat(u,p),'',null)}
+    catch(e){render([],[],highlightConcat(u,p),'',String(e.message||e))}
+  }else{
+    const sql="SELECT id, username, role FROM accounts WHERE username = ? AND password = ?";
+    const st=db.prepare(sql);st.bind([u,p]);const rows=[];while(st.step())rows.push(st.get());const cols=st.getColumnNames();st.free();
+    const sh=esc(sql).replace(/\?/g,'<span class="p">?</span>');
+    const bh='<pre style="margin-top:6px"><span class="c">-- tham số gửi riêng, luôn là DỮ LIỆU</span>\n<span class="p">?1</span> = '+esc(JSON.stringify(u))+'\n<span class="p">?2</span> = '+esc(JSON.stringify(p))+'</pre>';
+    render(rows,cols,sh,bh,null);
+  }
+}
+function setMode(m){mode=m;$('tConcat').setAttribute('aria-selected',m==='concat');$('tParam').setAttribute('aria-selected',m==='param');run()}
+$('tConcat').onclick=()=>setMode('concat');$('tParam').onclick=()=>setMode('param');
+$('go').onclick=run;
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{$('u').value=c.dataset.u;$('pw').value=c.dataset.p;run()});
+['u','pw'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')run()}));
+const q=new URLSearchParams(location.search);if(q.has('u'))$('u').value=q.get('u');if(q.has('p'))$('pw').value=q.get('p');if(q.get('che_do')==='tham-so')mode='param';
+if(mode==='param'){$('tConcat').setAttribute('aria-selected','false');$('tParam').setAttribute('aria-selected','true')}
+init();
+</script>
+</body>
+</html>

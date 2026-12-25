@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="700">
+<title>Mô phỏng: chuẩn hoá từng bước từ phiếu khám đến 3NF</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--dup:#fde2e1;--dup-text:#9f1d1d;--key:#fff1b8;--new:#e3f4e8;--new-text:#166534;--code-bg:#f3f5f8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--dup:#4a1f1f;--dup-text:#fca5a5;--key:#3d3412;--new:#13301f;--new-text:#86efac;--code-bg:#11151c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:12px}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.dot{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.dot[aria-current="step"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.explain{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.explain h2{font-size:15px;margin:0 0 4px}
+.explain p{margin:0}
+.fd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:var(--code-bg);border-radius:6px;padding:6px 8px;margin-top:6px;white-space:pre-wrap}
+.grid{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;overflow-x:auto;max-width:100%}
+.tbl h3{margin:0 0 6px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.tbl.fresh{border-color:var(--new-text)}
+.tbl.fresh h3::after{content:" mới";color:var(--new-text);font-family:system-ui;font-size:11px;font-weight:600}
+table{border-collapse:collapse;font-size:12.5px}
+th,td{border:1px solid var(--line);padding:3px 7px;text-align:left;white-space:nowrap}
+th{background:var(--accent-soft);font-weight:600}
+th.pk{background:var(--key)}
+th.pk::before{content:"🔑 "}
+td.dup{background:var(--dup);color:var(--dup-text)}
+td.multi{background:var(--dup);color:var(--dup-text);font-weight:600}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="steps" id="dots" role="tablist" aria-label="Các bước"></div>
+    <div class="btns">
+      <button class="btn ghost" id="prev">◀ Lùi lại</button>
+      <button class="btn" id="next">Bước tiếp ▶</button>
+      <button class="btn ghost" id="all">Chạy hết</button>
+      <button class="btn ghost" id="reset">Làm lại</button>
+    </div>
+  </div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+  <div class="grid" id="grid"></div>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--key)"></span>cột khoá chính</span>
+    <span><span class="sw" style="background:var(--dup)"></span>dữ liệu lặp hoặc ô chứa danh sách</span>
+    <span><span class="sw" style="border-color:var(--new-text)"></span>bảng vừa tách ra</span>
+  </div>
+</div>
+<script>
+// Du lieu phieu kham (khong chuan hoa)
+const visits=[
+ {a:1,date:'2026-06-01 08:00',pat:'Phạm Thu Hà',phone:'0912000001',doc:'Lê Thị Hoà',spec:'Nội',svc:[['Khám tổng quát',150000],['Xét nghiệm máu',220000]]},
+ {a:2,date:'2026-06-01 08:00',pat:'Phạm Minh Khôi',phone:'0912000001',doc:'Trần Văn Bảo',spec:'Nhi',svc:[['Khám tổng quát',150000]]},
+ {a:3,date:'2026-06-01 14:00',pat:'Phạm Thu Hà',phone:'0912000001',doc:'Lê Thị Hoà',spec:'Nội',svc:[['Khám tổng quát',150000],['Siêu âm bụng',300000]]}
+];
+const fmt=n=>n.toLocaleString('vi-VN');
+// lines 1NF
+const lines=[];visits.forEach(v=>v.svc.forEach(s=>lines.push({...v,sname:s[0],price:s[1]})));
+function uniq(arr,key){const seen=new Set();return arr.filter(x=>{const k=key(x);if(seen.has(k))return false;seen.add(k);return true})}
+// danh dau lap: gia tri cua mot cot "thuoc thuc the khac" lap lai qua nhieu dong
+function dupMarks(rows,cols,groupKey){ // tra ve set "rowIndex:col" neu cung groupKey xuat hien > 1
+  const cnt={};rows.forEach(r=>{const k=groupKey(r);cnt[k]=(cnt[k]||0)+1});
+  const s=new Set();rows.forEach((r,i)=>{if(cnt[groupKey(r)]>1)cols.forEach(c=>s.add(i+':'+c))});return s}
+function T(name,cols,pk,rows,opts={}){return {name,cols,pk,rows,dup:opts.dup||new Set(),multi:opts.multi||new Set(),fresh:!!opts.fresh}}
+const steps=[];
+// Buoc 0: UNF
+steps.push({title:'Bước 0. Phiếu khám chép từ Excel',
+ text:'Lễ tân ghi mỗi lượt khám một dòng. Cột dịch vụ và giá chứa danh sách: ô tô đỏ đậm. Tìm "ai đã siêu âm bụng" phải dùng LIKE trên chuỗi.',
+ fd:'',
+ tables:[T('phieu_kham',['appt_id','start_time','patient','phone','doctor','specialty','services','prices'],['appt_id'],
+   visits.map(v=>[v.a,v.date,v.pat,v.phone,v.doc,v.spec,v.svc.map(s=>s[0]).join(', '),v.svc.map(s=>fmt(s[1])).join(', ')]),
+   {multi:new Set(visits.flatMap((v,i)=>v.svc.length>1?[i+':6',i+':7']:[]))})]});
+// Buoc 1: 1NF
+const l1=lines.map(l=>[l.a,l.sname,l.date,l.pat,l.phone,l.doc,l.spec,fmt(l.price)]);
+const d1=new Set([...dupMarks(lines,[2,3,4,5,6],l=>l.a),...dupMarks(lines,[7],l=>l.sname)]);
+steps.push({title:'Bước 1. Đưa về 1NF: mỗi ô một giá trị',
+ text:'Tách mỗi dịch vụ thành một dòng. Khoá chính giờ là cặp (appt_id, service). Hết ô chứa danh sách, nhưng thông tin lượt khám và giá dịch vụ bị lặp (ô đỏ).',
+ fd:'',
+ tables:[T('visit_lines',['appt_id','service','start_time','patient','phone','doctor','specialty','price'],['appt_id','service'],l1,{dup:d1})]});
+// Buoc 2: tim phu thuoc ham
+steps.push({title:'Bước 2. Tìm phụ thuộc hàm',
+ text:'Hỏi từng cột: cần biết gì để xác định nó? Nhiều cột chỉ cần MỘT phần của khoá ghép: đó là phụ thuộc một phần, vi phạm 2NF.',
+ fd:'appt_id            → start_time, patient, phone, doctor, specialty   (một phần khoá)\nservice            → price (giá niêm yết)                           (một phần khoá)\n(appt_id, service) → unit_price (giá lúc khám)                      (toàn bộ khoá)',
+ tables:[T('visit_lines',['appt_id','service','start_time','patient','phone','doctor','specialty','price'],['appt_id','service'],l1,{dup:d1})]});
+// Buoc 3: 2NF
+const appts=visits.map(v=>[v.a,v.date,v.pat,v.phone,v.doc,v.spec]);
+const d3=new Set([...dupMarks(visits,[2,3],v=>v.pat),...dupMarks(visits,[5],v=>v.doc)]);
+const svcs=uniq(lines,l=>l.sname).map((l,i)=>[i+1,l.sname,fmt(l.price)]);
+const sid=n=>svcs.find(s=>s[1]===n)[0];
+const as=lines.map(l=>[l.a,sid(l.sname),fmt(l.price)]);
+steps.push({title:'Bước 3. Đưa về 2NF: tách theo từng phần của khoá',
+ text:'Cột phụ thuộc appt_id đi vào appointments, cột phụ thuộc dịch vụ đi vào services. Phần còn lại phụ thuộc toàn bộ khoá ở lại appointment_services, kèm giá lúc khám. Nhưng appointments vẫn lặp tên, số điện thoại bệnh nhân và chuyên khoa bác sĩ.',
+ fd:'',
+ tables:[T('appointments',['id','start_time','patient','phone','doctor','specialty'],['id'],appts,{dup:d3,fresh:true}),
+   T('services',['id','name','price'],['id'],svcs,{fresh:true}),
+   T('appointment_services',['appointment_id','service_id','unit_price'],['appointment_id','service_id'],as,{fresh:true})]});
+// Buoc 4: phu thuoc bac cau
+steps.push({title:'Bước 4. Tìm phụ thuộc bắc cầu',
+ text:'Trong appointments, specialty không phụ thuộc trực tiếp vào id mà đi vòng qua doctor; phone đi vòng qua patient. Đó là phụ thuộc bắc cầu, vi phạm 3NF.',
+ fd:'id → doctor  → specialty\nid → patient → phone',
+ tables:[T('appointments',['id','start_time','patient','phone','doctor','specialty'],['id'],appts,{dup:d3})]});
+// Buoc 5: 3NF
+const pats=uniq(visits,v=>v.pat).map((v,i)=>[i+1,v.pat,v.phone]);
+const specs=uniq(visits,v=>v.spec).map((v,i)=>[i+1,v.spec]);
+const docs=uniq(visits,v=>v.doc).map((v,i)=>[i+1,v.doc,specs.find(s=>s[1]===v.spec)[0]]);
+const pid=n=>pats.find(p=>p[1]===n)[0], did=n=>docs.find(d=>d[1]===n)[0];
+const appts3=visits.map(v=>[v.a,pid(v.pat),did(v.doc),v.date]);
+steps.push({title:'Bước 5. Đạt 3NF: mỗi sự thật một chỗ',
+ text:'Tách patients, doctors, specialties. appointments chỉ còn khoá ngoại và thời điểm. Hai bệnh nhân dùng chung số 0912000001 vẫn là hai dòng riêng với id riêng. Không còn ô đỏ: đổi tên khoa hay số điện thoại chỉ sửa đúng một dòng.',
+ fd:'',
+ tables:[T('appointments',['id','patient_id','doctor_id','start_time'],['id'],appts3),
+   T('patients',['id','full_name','phone'],['id'],pats,{fresh:true}),
+   T('doctors',['id','full_name','specialty_id'],['id'],docs,{fresh:true}),
+   T('specialties',['id','name'],['id'],specs,{fresh:true}),
+   T('services',['id','name','price'],['id'],svcs),
+   T('appointment_services',['appointment_id','service_id','unit_price'],['appointment_id','service_id'],as)]});
+
+let cur=0;
+const params=new URLSearchParams(location.search);const b=parseInt(params.get('buoc'));if(!isNaN(b))cur=Math.max(0,Math.min(steps.length-1,b));
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function render(){
+ const s=steps[cur];
+ $('explain').innerHTML='<h2>'+esc(s.title)+'</h2><p>'+esc(s.text)+'</p>'+(s.fd?'<div class="fd">'+esc(s.fd)+'</div>':'');
+ $('grid').innerHTML=s.tables.map(t=>{
+  const head='<tr>'+t.cols.map(c=>'<th'+(t.pk.includes(c)?' class="pk"':'')+'>'+esc(c)+'</th>').join('')+'</tr>';
+  const body=t.rows.map((r,i)=>'<tr>'+r.map((v,j)=>{const k=i+':'+j;const cls=t.multi.has(k)?'multi':t.dup.has(k)?'dup':'';return '<td'+(cls?' class="'+cls+'"':'')+'>'+esc(v)+'</td>'}).join('')+'</tr>').join('');
+  return '<div class="tbl'+(t.fresh?' fresh':'')+'"><h3>'+esc(t.name)+' ('+t.rows.length+' dòng)</h3><table>'+head+body+'</table></div>'}).join('');
+ $('dots').innerHTML=steps.map((x,i)=>'<button class="dot" '+(i===cur?'aria-current="step"':'')+' data-i="'+i+'">'+(i===0?'Phiếu khám':i===1?'1NF':i===3?'2NF':i===5?'3NF':'Bước '+i)+'</button>').join('');
+ $('prev').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+}
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$('prev').onclick=()=>{if(cur>0){cur--;render()}};
+$('all').onclick=()=>{cur=steps.length-1;render()};
+$('reset').onclick=()=>{cur=0;render()};
+$('dots').onclick=e=>{const i=e.target.dataset.i;if(i!==undefined){cur=+i;render()}};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
+render();
+</script>
+</body>
+</html>
