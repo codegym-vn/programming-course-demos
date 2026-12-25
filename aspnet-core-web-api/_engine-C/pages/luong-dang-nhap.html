@@ -1,0 +1,109 @@
+<!-- out: module-7-bao-mat-api/luong-dang-nhap | title: Luồng xác thực và phân quyền của CodeGym Mart API | height: 640 -->
+<style>
+.who{display:flex;flex-wrap:wrap;gap:6px}
+.resp-head{display:flex;align-items:center;gap:8px;margin:0 0 4px;flex-wrap:wrap}
+</style>
+<p class="lead">Chọn người gọi và endpoint, bấm <b>Gửi request</b>: xem request dừng ở bước nào và nhận mã gì. Mọi response lấy từ API chạy thật.</p>
+<div class="card">
+  <div class="controls">
+    <span class="lbl">Người gọi</span>
+    <div class="seg" id="who" role="group" aria-label="Người gọi"></div>
+  </div>
+  <div class="controls">
+    <span class="lbl">Endpoint</span>
+    <div class="tabs" id="eps" role="tablist" aria-label="Endpoint"></div>
+  </div>
+  <div class="controls">
+    <div class="btns"><button class="btn" id="send">Gửi request</button><button class="btn ghost" id="reset">Làm lại</button></div>
+    <span class="hint" id="rule"></span>
+  </div>
+  <div class="pipe" id="pipe">
+    <div class="stage" id="s0"><b>1. Client</b><small>gửi request</small><span class="res"></span></div>
+    <span class="arrow">→</span>
+    <div class="stage" id="s1"><b>2. Xác thực</b><small>UseAuthentication</small><span class="res"></span></div>
+    <span class="arrow">→</span>
+    <div class="stage" id="s2"><b>3. Phân quyền</b><small>UseAuthorization</small><span class="res"></span></div>
+    <span class="arrow">→</span>
+    <div class="stage" id="s3"><b>4. Controller, service</b><small>kiểm chủ sở hữu</small><span class="res"></span></div>
+  </div>
+  <div class="status" id="status" style="margin-top:8px"><b>Giải thích</b><span id="explain">Chọn người gọi, endpoint rồi bấm Gửi request.</span></div>
+  <div class="grid">
+    <div><div class="lbl">Request</div><pre class="http" id="req"></pre></div>
+    <div><div class="resp-head"><span class="lbl">Response</span><span id="badge"></span></div><pre class="http" id="res"><span class="ph">(chưa gửi)</span></pre></div>
+  </div>
+</div>
+<script>
+var F = window.FLOW;
+var WHO = [
+  {id:'anon', name:'Khách lạ', note:'không gửi token'},
+  {id:'expired', name:'Token hết hạn', note:'token của Bình đã quá exp'},
+  {id:'an', name:'Khách An', note:'vai trò Customer, user id 1'},
+  {id:'admin', name:'Quản trị', note:'vai trò Admin'}
+];
+var EPS = [
+  {k:'GET /api/products?pageSize=2', label:'GET /api/products', rule:'Công khai: [AllowAnonymous]', need:'public'},
+  {k:'GET /api/orders/1', label:'GET /api/orders/1', rule:'Đăng nhập; đơn 1 là của An', need:'login'},
+  {k:'GET /api/orders/2', label:'GET /api/orders/2', rule:'Đăng nhập; đơn 2 là của Bình', need:'login'},
+  {k:'POST /api/categories', label:'POST /api/categories', rule:'Policy AdminOnly', need:'admin', body:'{"name":"Đồ chơi","slug":"do-choi"}'},
+  {k:'GET /api/reports/revenue-by-category?from=2026-11-01&to=2026-12-01', label:'GET /api/reports/...', rule:'Policy AdminOnly', need:'admin'}
+];
+var who='an', ep=1, sent=false;
+function el(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function build(){
+  el('who').innerHTML = WHO.map(function(w){return '<button aria-pressed="'+(w.id===who)+'" data-w="'+w.id+'" title="'+w.note+'">'+w.name+'</button>';}).join('');
+  el('eps').innerHTML = EPS.map(function(e,i){return '<button class="tab mono" role="tab" aria-selected="'+(i===ep)+'" data-e="'+i+'">'+e.label+'</button>';}).join('');
+  Array.prototype.forEach.call(el('who').children,function(b){b.onclick=function(){who=b.dataset.w;sent=false;build();};});
+  Array.prototype.forEach.call(el('eps').children,function(b){b.onclick=function(){ep=+b.dataset.e;sent=false;build();};});
+  var e=EPS[ep], w=WHO.filter(function(x){return x.id===who;})[0];
+  el('rule').textContent = 'Luật: '+e.rule;
+  var m=e.k.split(' ');
+  var tok = F.tokens[who];
+  var r = m[0]+' http://localhost:5080'+m[1]+'\n';
+  if(tok) r += 'Authorization: Bearer '+tok+'\n';
+  if(e.body) r += 'Content-Type: application/json\n\n'+e.body;
+  el('req').textContent = r;
+  if(!sent){
+    ['s0','s1','s2','s3'].forEach(function(s){el(s).className='stage';el(s).querySelector('.res').textContent='';});
+    el('res').innerHTML='<span class="ph">(chưa gửi)</span>'; el('badge').innerHTML='';
+    el('explain').textContent = w.name+' ('+w.note+') sắp gọi '+e.label+'. Bạn đoán API trả mã nào?';
+  }
+}
+function send(){
+  sent=true; build();
+  var e=EPS[ep], key=who+'|'+e.k, x=F.results[key];
+  var st=x.status;
+  function set(id,cls,txt){el(id).className='stage '+cls; el(id).querySelector('.res').textContent=txt;}
+  set('s0','pass','đã gửi');
+  var ex='';
+  if(e.need==='public'){
+    set('s1','skip','không bắt buộc'); set('s2','skip','AllowAnonymous'); set('s3','pass','200 OK');
+    ex='Endpoint công khai: có token hay không đều qua. Token hết hạn cũng không bị chặn vì endpoint không yêu cầu xác thực.';
+  } else if(st===401){
+    set('s1','stop cur','401 dừng ở đây'); set('s2','skip','—'); set('s3','skip','—');
+    ex = who==='anon' ? 'Không có token: server không biết bạn là ai. Header WWW-Authenticate: Bearer mời client gửi token.' :
+      'Token hết hạn: JwtBearer từ chối, header WWW-Authenticate nói rõ error="invalid_token" và thời điểm hết hạn. Client nên đăng nhập lại.';
+  } else if(st===403){
+    set('s1','pass','biết bạn là An'); set('s2','stop cur','403 dừng ở đây'); set('s3','skip','—');
+    ex='Token hợp lệ nên xác thực thành công, nhưng vai trò Customer không thoả policy AdminOnly: 403 Forbidden.';
+  } else if(st===404){
+    set('s1','pass','biết bạn là An'); set('s2','pass','đã đăng nhập'); set('s3','stop cur','404: không phải đơn của bạn');
+    ex='Qua cả hai bước, nhưng service so order.UserId (2) với claim sub (1): không khớp và không phải Admin nên trả 404, không lộ đơn của người khác (chống IDOR).';
+  } else {
+    set('s1','pass', who==='admin'?'biết bạn là Admin':'biết bạn là An'); set('s2','pass','đủ quyền'); set('s3','pass cur', st+(st===201?' Created':' OK'));
+    ex = who==='admin' && ep===2 ? 'Admin xem được mọi đơn, kể cả đơn của Bình.' : (st===201?'Admin tạo danh mục: 201 Created kèm header Location.':'Đủ quyền: endpoint chạy và trả dữ liệu.');
+  }
+  el('explain').textContent = ex;
+  var cls = st<300?'ok':'bad';
+  el('badge').innerHTML = '<span class="badge '+cls+'">'+st+'</span>';
+  var h='<span class="st '+(st<300?'ok2':'bad2')+'">HTTP/1.1 '+st+'</span>\n';
+  Object.keys(x.headers).forEach(function(k){h+=esc(k)+': '+esc(x.headers[k])+'\n';});
+  if(x.body!=='' && x.body!=null) h+='\n'+esc(JSON.stringify(x.body,null,2));
+  el('res').innerHTML=h;
+}
+el('send').onclick=send;
+el('reset').onclick=function(){who='an';ep=1;sent=false;build();};
+var q=new URLSearchParams(location.search);
+if(q.get('who')) who=q.get('who'); if(q.get('ep')) ep=+q.get('ep');
+build(); if(q.get('send')) send();
+</script>

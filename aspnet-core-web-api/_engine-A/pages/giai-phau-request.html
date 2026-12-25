@@ -1,0 +1,82 @@
+<!-- out: module-2-http-rest-api-dau-tien/giai-phau-request | title: Giải phẫu request và response HTTP | height: 560 -->
+<style>
+  .raw{background:var(--code-bg);border-radius:8px;padding:7px 8px;font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    white-space:pre-wrap;word-break:break-all}
+  .pt{cursor:pointer;border-radius:4px;padding:1px 2px;border-bottom:2px solid transparent;transition:background .2s}
+  .pt:hover{background:var(--accent-soft)}
+  .pt.on{background:var(--cur);border-bottom-color:var(--cur-bar)}
+  .pt:focus-visible{outline:2px solid var(--accent)}
+  .blank{display:block;color:var(--muted);font-style:italic;font-family:system-ui,sans-serif;font-size:12px}
+  .exp{min-height:96px}
+  .exp b{display:block;color:var(--accent);font-size:12.5px;margin-bottom:2px}
+  .chip{display:inline-block;font:600 11px system-ui,sans-serif;border-radius:999px;padding:0 8px;margin-left:6px;vertical-align:middle}
+  .chip.q{background:var(--accent-soft);color:var(--accent)} .chip.r{background:var(--true-soft);color:var(--true)}
+</style>
+<p class="lead">Bấm vào từng phần của request và response thật (chữ được tô khi rê chuột) để xem nó là gì.</p>
+<div class="controls"><div class="tabs" id="tabs"></div><span class="hint" id="count"></span></div>
+<div class="status exp" id="exp"></div>
+<div class="grid">
+  <div class="card"><div class="panel-title">Request<span class="chip q">client gửi</span></div><div class="raw" id="req"></div></div>
+  <div class="card"><div class="panel-title">Response<span class="chip r">server trả</span></div><div class="raw" id="resp"></div></div>
+</div>
+<script>
+  var EXP = {
+    method: ['Method', 'Việc client muốn server làm. GET đọc, POST tạo mới, PUT thay, PATCH sửa một phần, DELETE xoá.'],
+    path: ['Path (đường dẫn)', 'Tài nguyên nào trên server. /api/categories là tập danh mục, /api/products là tập sản phẩm.'],
+    query: ['Query string', 'Tham số thêm sau dấu ?, các cặp tên=giá trị nối bằng &. Ở đây: keyword=500 (tên chứa "500") và minPrice=150000 (giá từ 150.000).'],
+    version: ['Phiên bản giao thức', 'HTTP/1.1. Trình duyệt với trang https thường dùng HTTP/2, ý nghĩa các phần không đổi.'],
+    host: ['Header Host', 'Máy chủ và cổng mà request gửi tới. Cùng với path tạo thành URL http://localhost:5080/...'],
+    ctype: ['Header Content-Type (request)', 'Kiểu dữ liệu của body đang gửi. Thiếu header này khi gửi body JSON, API trả 415 Unsupported Media Type.'],
+    accept: ['Header Accept', 'Kiểu dữ liệu client muốn nhận về. App của chị Hà xin JSON.'],
+    clen: ['Header Content-Length', 'Độ dài body tính bằng byte (không phải số ký tự): chữ có dấu chiếm nhiều byte hơn.'],
+    rbody: ['Body của request', 'Dữ liệu gửi kèm: danh mục mới dạng JSON. Không có id vì server tự cấp.'],
+    nobody: ['Không có body', 'Request GET thường không có body; mọi thông tin nằm trên URL.'],
+    sline: ['Dòng trạng thái', 'Phiên bản, mã trạng thái và lời mô tả. 201 Created: đã tạo xong; 200 OK: thành công. Client kiểm mã này trước khi đọc body.'],
+    sctype: ['Header Content-Type (response)', 'Body trả về là JSON, mã hoá UTF-8 nên chữ có dấu hiển thị đúng.'],
+    date: ['Header Date', 'Thời điểm server trả lời, theo giờ GMT.'],
+    server: ['Header Server', 'Kestrel là máy chủ web có sẵn trong ASP.NET Core.'],
+    location: ['Header Location', 'Địa chỉ của tài nguyên vừa tạo. Client gọi GET /api/categories/4 để lấy lại danh mục mới.'],
+    te: ['Header Transfer-Encoding', 'chunked: body được gửi thành từng khúc, không báo trước độ dài. Công cụ như curl hay REST Client tự ghép lại.'],
+    sbody: ['Body của response', 'Dữ liệu server trả về dạng JSON. Tên thuộc tính viết camelCase (id, name), không có giá vốn.']
+  };
+  var cur = 0, sel = null, keys = [];
+  function pt(k, text){ keys.push(k); return '<span class="pt" tabindex="0" data-k="' + k + '">' + esc(text) + '</span>'; }
+  function header(line, map){
+    var name = line.split(':')[0].toLowerCase();
+    return pt(map[name] || 'host', line);
+  }
+  var RQ = {'host':'host','content-type':'ctype','accept':'accept','content-length':'clen'};
+  var RS = {'content-type':'sctype','date':'date','server':'server','location':'location','transfer-encoding':'te'};
+  function pretty(b){ try { return JSON.stringify(JSON.parse(b), null, 1).replace(/\n\s*/g, ' ').replace(/\{ /g, '{').replace(/ \}/g, '}'); } catch(e){ return b; } }
+  function render(){
+    var d = DATA[cur]; keys = [];
+    var first = d.req[0].split(' '), url = first[1], qi = url.indexOf('?');
+    var h = pt('method', first[0]) + ' ' + pt('path', qi < 0 ? url : url.slice(0, qi)) + (qi < 0 ? '' : pt('query', url.slice(qi))) + ' ' + pt('version', first[2]);
+    d.req.slice(1).forEach(function(l){ h += '\n' + header(l, RQ); });
+    h += '<span class="blank">(dòng trống: hết phần header)</span>';
+    h += d.reqBody ? pt('rbody', d.reqBody) : pt('nobody', '(không có body)');
+    $('req').innerHTML = h;
+    var s = pt('sline', d.resp[0]);
+    d.resp.slice(1).forEach(function(l){ s += '\n' + header(l, RS); });
+    s += '<span class="blank">(dòng trống)</span>' + pt('sbody', d.respBody);
+    $('resp').innerHTML = s;
+    if (sel && keys.indexOf(sel) < 0) sel = null;
+    pick(sel || 'method');
+  }
+  function pick(k){
+    sel = k;
+    document.querySelectorAll('.pt').forEach(function(e){ e.classList.toggle('on', e.dataset.k === k); });
+    var e = EXP[k];
+    $('exp').innerHTML = '<b>' + esc(e[0]) + '</b>' + esc(e[1]);
+  }
+  $('tabs').innerHTML = [['POST /api/categories', 'Tạo danh mục'], ['GET /api/products?...', 'Lọc sản phẩm']].map(function(t, i){
+    return '<button class="tab mono" aria-selected="' + (i === 0) + '" data-i="' + i + '">' + esc(t[0]) + '</button>'; }).join('');
+  $('tabs').addEventListener('click', function(e){
+    var b = e.target.closest('.tab'); if (!b) return; cur = +b.dataset.i;
+    $('tabs').querySelectorAll('.tab').forEach(function(x){ x.setAttribute('aria-selected', x === b); });
+    render();
+  });
+  document.addEventListener('click', function(e){ var p = e.target.closest('.pt'); if (p) pick(p.dataset.k); });
+  document.addEventListener('keydown', function(e){ var p = e.target.closest && e.target.closest('.pt'); if (p && (e.key === 'Enter' || e.key === ' ')) { pick(p.dataset.k); e.preventDefault(); } });
+  render();
+</script>

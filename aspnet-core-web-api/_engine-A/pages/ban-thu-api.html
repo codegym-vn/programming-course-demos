@@ -1,0 +1,93 @@
+<!-- out: module-2-http-rest-api-dau-tien/ban-thu-api | title: Bàn thử CodeGym Mart API | height: 620 -->
+<style>
+  .bt{display:grid;grid-template-columns:250px 1fr;gap:10px}
+  .bt>*{min-width:0}
+  @media (max-width:600px){.bt{grid-template-columns:1fr}}
+  .eplist{display:flex;flex-direction:column;gap:4px}
+  .ep{display:flex;gap:6px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--text);
+    border-radius:8px;padding:5px 8px;cursor:pointer;font:inherit;font-size:12.5px}
+  .ep[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .m{flex:none;font:700 10.5px ui-monospace,Menlo,Consolas,monospace;border-radius:5px;padding:1px 5px;min-width:46px;text-align:center}
+  .m.GET{background:var(--true-soft);color:var(--true)} .m.POST{background:var(--accent-soft);color:var(--accent)}
+  .m.DELETE{background:var(--false-soft);color:var(--false)}
+  @media (max-width:600px){.eplist{flex-direction:row;flex-wrap:wrap}.ep{flex:1 1 46%}}
+  .pre{background:var(--code-bg);border-radius:8px;padding:7px 10px;white-space:pre-wrap;word-break:break-word;
+    font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0}
+  .pre .h{color:var(--muted)} .pre .rl{font-weight:700}
+  .resp{opacity:0;transition:opacity .3s}
+  #resp{max-height:290px;overflow:auto}
+  .resp.on{opacity:1}
+  .st{font:700 13px ui-monospace,Menlo,Consolas,monospace;border-radius:6px;padding:2px 8px}
+  .st.s2{background:var(--true-soft);color:var(--true)} .st.s4{background:var(--false-soft);color:var(--false)}
+  .note{font-size:12.5px;color:var(--muted);margin-top:4px}
+</style>
+<p class="lead">Chọn một request trong danh sách, bấm <b>Gửi</b> để xem response mà CodeGym Mart API (Module 2) trả về khi chạy thật.</p>
+<div class="bt">
+  <div class="card"><div class="panel-title">Tệp CodeGymMart.Api.http</div><div class="eplist" id="list"></div></div>
+  <div class="col">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="panel-title" style="margin:0">Request</div><button class="btn" id="send">Gửi</button></div>
+      <pre class="pre" id="req"></pre>
+    </div>
+    <div class="card resp" id="respCard">
+      <div class="row" style="margin-bottom:4px"><div class="panel-title" style="margin:0">Response</div><span class="st" id="st"></span></div>
+      <pre class="pre" id="resp"></pre>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+</div>
+<script>
+  var cur = 0;
+  function pretty(b){
+    try { var j = JSON.parse(b); return JSON.stringify(j, null, 2); } catch(e) { return b; }
+  }
+  var notes = {
+    cats: 'Trả đối tượng thường từ lambda: 200 OK, body là JSON của danh sách.',
+    cat2: 'TypedResults.Ok(category): 200 kèm danh mục.',
+    cat99: 'TypedResults.NotFound(): 404, body rỗng (Content-Length: 0).',
+    catslug: 'Route {slug} khớp vì "thuc-pham" không phải số (route id có ràng buộc :int).',
+    postcat: 'Results.Created: 201 kèm header Location chỉ tới danh mục mới.',
+    postNoCT: 'Thiếu Content-Type: application/json nên server từ chối đọc body: 415. Body là trang lỗi dành cho lập trình viên (chỉ hiện dòng đầu).',
+    postBadJson: 'Body không phải JSON hợp lệ: 400. Body là trang lỗi dành cho lập trình viên (chỉ hiện dòng đầu).',
+    prodsKw: 'Tham số không có trong route được đọc từ query string: keyword và minPrice.',
+    prodsP3: 'page=3, pageSize mặc định 5: bỏ qua 10 sản phẩm đầu, còn 2.',
+    prod5: 'Route {id:int} khớp, hàm ToView bỏ costPrice và isActive.',
+    prodabc: '"abc" không qua ràng buộc :int, không khớp route nào: 404.',
+    prodsBadMin: 'Khớp route nhưng "abc" không đổi được sang decimal: 400.',
+    del: 'URL đúng nhưng method không được hỗ trợ: 405 kèm header Allow: GET.'
+  };
+  function reqText(d){
+    var s = '<span class="rl">' + esc(d.method + ' ' + d.path + ' HTTP/1.1') + '</span>\n<span class="h">Host: localhost:5080</span>';
+    Object.keys(d.reqHeaders).forEach(function(k){ s += '\n<span class="h">' + esc(k + ': ' + d.reqHeaders[k]) + '</span>'; });
+    if (d.reqBody !== null) s += '\n\n' + esc(d.reqBody);
+    return s;
+  }
+  function respText(d){
+    var s = '<span class="rl">' + esc('HTTP/1.1 ' + d.status + ' ' + d.reason) + '</span>';
+    d.headers.forEach(function(h){ s += '\n<span class="h">' + esc(h[0] + ': ' + h[1]) + '</span>'; });
+    s += '\n\n' + (d.body === '' ? '<span class="h">(body rỗng)</span>' : esc(d.truncated ? d.body + '\n   ...' : pretty(d.body)));
+    return s;
+  }
+  function show(i){
+    cur = i; var d = DATA[i];
+    $('list').querySelectorAll('.ep').forEach(function(b, j){ b.setAttribute('aria-pressed', j === i); });
+    $('req').innerHTML = reqText(d);
+    $('respCard').classList.remove('on');
+    $('resp').innerHTML = '<span class="h">Bấm Gửi để xem response.</span>';
+    $('st').textContent = ''; $('st').className = 'st'; $('note').textContent = '';
+  }
+  function send(){
+    var d = DATA[cur];
+    $('resp').innerHTML = respText(d);
+    $('st').textContent = d.status + ' ' + d.reason;
+    $('st').className = 'st ' + (d.status < 300 ? 's2' : 's4');
+    $('note').textContent = notes[d.id] || '';
+    $('respCard').classList.add('on');
+  }
+  $('list').innerHTML = DATA.map(function(d, i){
+    return '<button type="button" class="ep" data-i="' + i + '"><span class="m ' + d.method + '">' + d.method + '</span><span>' + esc(d.label) + '</span></button>';
+  }).join('');
+  $('list').addEventListener('click', function(e){ var b = e.target.closest('.ep'); if (b) show(+b.dataset.i); });
+  $('send').addEventListener('click', send);
+  show(0); $('respCard').classList.add('on');
+</script>

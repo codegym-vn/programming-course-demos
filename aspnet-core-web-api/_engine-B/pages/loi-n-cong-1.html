@@ -1,0 +1,73 @@
+<!-- out: module-6-ef-core-nang-cao/loi-n-cong-1 | title: Lỗi N+1: đếm câu SQL theo số đơn hàng | height: 580 -->
+<style>
+  .slider{display:flex;align-items:center;gap:8px;font-size:13.5px}
+  .slider input{width:180px}
+  .big{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .big .var{min-width:120px}
+  .bars{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+  .bar{display:flex;align-items:center;gap:6px;font-size:12px}
+  .bar span.l{width:24px;color:var(--muted);text-align:right}
+  .bar i{display:block;height:10px;border-radius:3px;background:var(--false)}
+  .bar i.p{background:var(--true)}
+  .logbox{max-height:300px;overflow:auto}
+  .logbox .q{display:block;border-bottom:1px dashed #374151;padding:2px 0}
+  .logbox .q.it{color:#fca5a5}
+</style>
+<p class="lead">Kéo thanh chọn số đơn hàng N, chọn cách viết rồi bấm <b>Chạy</b>. Số câu SQL là số đếm thật từ log EF Core 10 khi lấy N đơn trên dữ liệu mẫu (tối đa 8 đơn).</p>
+<div class="controls">
+  <label class="slider">Số đơn N <input type="range" id="n" min="1" max="8" value="8"><b id="nv">8</b></label>
+  <div id="ways"></div>
+  <div class="btns"><button class="btn" id="run">Chạy</button></div>
+</div>
+<div class="grid">
+  <div class="card">
+    <div class="panel-title">Code</div><div class="code" id="code"></div>
+    <div class="big" style="margin-top:8px">
+      <div class="var" id="vc"><small>Số câu SQL</small><strong id="cnt">–</strong></div>
+      <div class="var"><small>Công thức</small><strong id="fx">–</strong></div>
+    </div>
+    <div class="panel-title">So sánh N = 1..8 (đếm thật)</div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="card"><div class="panel-title" id="lt">Log SQL</div><div class="console logbox" id="log"></div></div>
+</div>
+<script>
+  var CODE = {
+    loop: ['var orders = await db.Orders.AsNoTracking()', '    .OrderBy(o => o.Id).ToListAsync();', 'foreach (var o in orders)', '{', '    var items = await db.OrderItems', '        .Where(i => i.OrderId == o.Id).ToListAsync();', '}'],
+    proj: ['var rows = await db.Orders.AsNoTracking()', '    .OrderBy(o => o.Id)', '    .Select(o => new', '    {', '        o.Id, Customer = o.Customer!.FullName,', '        Lines = o.Items.Count,', '        Total = o.Items.Sum(i => i.UnitPrice * i.Quantity)', '    })', '    .ToListAsync();']
+  };
+  var way = qs('cach') === 'proj' ? 'proj' : 'loop', n = parseInt(qs('n'), 10) || 8, ran = !!qs('chay');
+  $('ways').innerHTML = seg('w', [['loop', 'Vòng lặp'], ['proj', 'Projection']], way);
+  onSeg('w', function(v){ way = v; ran = false; render(); });
+  $('n').value = n;
+  $('n').oninput = function(){ n = +this.value; ran = false; render(); };
+  function rec(){ for (var i = 0; i < DATA.sweep.length; i++) if (DATA.sweep[i].n === n) return DATA.sweep[i]; }
+  function render(){
+    $('nv').textContent = n;
+    $('code').innerHTML = codeHtml(CODE[way], way === 'loop' ? {cls: {4: 'edit', 5: 'edit'}} : {});
+    var r = rec(), c = way === 'loop' ? r.loop : r.proj;
+    $('bars').innerHTML = DATA.sweep.map(function(s){
+      var v = way === 'loop' ? s.loop : s.proj;
+      return '<div class="bar"><span class="l">' + s.n + '</span><i class="' + (way === 'proj' ? 'p' : '') + '" style="width:' + (v * 18) + 'px"></i><span>' + v + ' câu</span></div>';
+    }).join('');
+    if (!ran) { $('cnt').textContent = '–'; $('fx').textContent = '–'; $('vc').className = 'var'; $('log').innerHTML = conHtml([], 'Bấm Chạy để xem log.'); $('lt').textContent = 'Log SQL'; return; }
+    $('cnt').textContent = c; $('vc').className = 'var chg';
+    $('fx').textContent = way === 'loop' ? '1 + ' + n : '1';
+    $('lt').textContent = 'Log SQL · ' + c + ' câu';
+    var h = '';
+    if (way === 'loop') {
+      h += '<span class="q">-- câu 1: lấy danh sách đơn\n' + esc(DATA.ordersSql) + '</span>';
+      for (var i = 1; i <= n; i++) {
+        var o = DATA.orders[i - 1];
+        h += '<span class="q it">-- câu ' + (i + 1) + ': dòng hàng của đơn ' + o.id + ' (' + o.lines + ' dòng)\n' + esc(DATA.itemsSql) + '</span>';
+      }
+    } else {
+      h += '<span class="q">-- câu duy nhất\n' + esc(DATA.projSql) + '</span>\n';
+      h += DATA.orders.slice(0, n).map(function(o){ return esc('Don ' + o.id + ' (' + o.customer + '): ' + o.lines + ' dong, ' + o.total + ' d'); }).join('\n');
+    }
+    if (n < 8) h += '\n<span style="color:#9aa3b2">-- Câu SQL in ở đây là bản lấy cả 8 đơn; khi N &lt; 8, câu đầu có thêm LIMIT.</span>';
+    $('log').innerHTML = h;
+  }
+  $('run').onclick = function(){ ran = true; render(); };
+  render();
+</script>

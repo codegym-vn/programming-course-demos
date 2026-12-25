@@ -1,0 +1,72 @@
+<!-- out: module-3-controller-dto-kiem-tra-du-lieu/minimal-vs-controller | title: Minimal API và Controller: cùng một endpoint | height: 560 -->
+<style>
+  .code .ln{cursor:pointer}
+  .code .ln.grp{background:var(--accent-soft)}
+  .code .ln.cur{background:var(--cur)}
+  .cmp .card{display:flex;flex-direction:column}
+  .cmp .code{flex:1}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+</style>
+<p class="lead">Cùng endpoint <code>GET /api/products/{id}</code> của CodeGym Mart, viết hai cách (code chạy thật trên .NET 10). Bấm vào một dòng hoặc một nhãn để thấy phần tương ứng ở bên kia.</p>
+<div class="legend" id="legend"></div>
+<div class="status" id="status"></div>
+<div class="grid cmp">
+  <div class="card"><div class="panel-title">Minimal API (Module 2, Program.cs)</div><div class="code" id="left"></div></div>
+  <div class="card"><div class="panel-title">Controller (Module 3, ProductsController.cs)</div><div class="code" id="right"></div></div>
+</div>
+<script>
+  var L = [
+    'app.MapGet("/api/products/{id:int}", (int id) =>',
+    '{',
+    '    var product = products.FirstOrDefault(p => p.Id == id);',
+    '    return product is null',
+    '        ? Results.NotFound()',
+    '        : Results.Ok(ToView(product));',
+    '});'
+  ];
+  var R = [
+    '[ApiController]',
+    '[Route("api/[controller]")]',
+    'public class ProductsController : ControllerBase',
+    '{',
+    '    [HttpGet("{id:int}")]',
+    '    public ActionResult<ProductResponse> GetById(int id)',
+    '    {',
+    '        var product = Products.FirstOrDefault(',
+    '            p => p.Id == id && p.IsActive);',
+    '        if (product is null)',
+    '            return NotFound();',
+    '        return product.ToResponse();',
+    '    }',
+    '}'
+  ];
+  // nhom: [ten, dong ben trai, dong ben phai, giai thich]
+  var G = [
+    ['Method và route', [0], [1, 4], 'Minimal API ghi method (MapGet) và cả đường dẫn trong một lời gọi. Controller tách đôi: [Route("api/[controller]")] trên lớp cho tiền tố /api/products, [HttpGet("{id:int}")] trên action cho phần còn lại và method GET.'],
+    ['Tham số id', [0], [5], 'Cả hai nhận id từ route nhờ trùng tên với {id:int}. Ràng buộc :int giống nhau: GET /api/products/abc trả 404 ở cả hai.'],
+    ['Tìm sản phẩm', [2], [7, 8], 'Logic giống nhau. Bản Controller lọc thêm IsActive để sản phẩm đã xoá mềm trả 404.'],
+    ['Không tìm thấy', [3, 4], [9, 10], 'Results.NotFound() trả 404 với body rỗng. NotFound() trong controller có [ApiController] trả 404 kèm body ProblemDetails: ' + DATA.controller404],
+    ['Thành công', [5], [11], 'Minimal API gọi Results.Ok(...). Action trả thẳng ProductResponse, ActionResult<T> tự bọc thành 200 OK. Cả hai trả ' + DATA.controller200],
+    ['[ApiController] và lớp', [], [0, 2, 3, 13], 'Chỉ có ở Controller: lớp kế thừa ControllerBase, [ApiController] bật tự trả 400 khi dữ liệu sai, tự đọc tham số phức tạp từ body và trả lỗi dạng ProblemDetails. Program.cs cần AddControllers() và MapControllers().']
+  ];
+  var cur = 0;
+  function render(){
+    var g = G[cur], lc = {}, rc = {};
+    g[1].forEach(function(i){ lc[i] = 'cur'; }); g[2].forEach(function(i){ rc[i] = 'cur'; });
+    $('left').innerHTML = codeHtml(L, {cls: lc});
+    $('right').innerHTML = codeHtml(R, {cls: rc});
+    $('status').innerHTML = '<b>' + esc(g[0]) + '</b>' + esc(g[3]) + (g[1].length ? '' : ' <span class="hint">(bản Minimal API không có phần này)</span>');
+    $('legend').querySelectorAll('.tab').forEach(function(b, i){ b.setAttribute('aria-selected', i === cur); });
+  }
+  $('legend').innerHTML = G.map(function(g, i){ return '<button class="tab" data-i="' + i + '">' + esc(g[0]) + '</button>'; }).join('');
+  $('legend').addEventListener('click', function(e){ var b = e.target.closest('.tab'); if (b) { cur = +b.dataset.i; render(); } });
+  function bind(id, side){
+    $(id).addEventListener('click', function(e){
+      var ln = e.target.closest('.ln'); if (!ln) return;
+      var idx = Array.prototype.indexOf.call($(id).children, ln);
+      for (var k = 0; k < G.length; k++) { var j = (cur + 1 + k) % G.length; if (G[j][side].indexOf(idx) >= 0) { cur = j; render(); return; } }
+    });
+  }
+  bind('left', 1); bind('right', 2);
+  render();
+</script>

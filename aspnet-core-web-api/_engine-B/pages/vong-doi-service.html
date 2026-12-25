@@ -1,0 +1,104 @@
+<!-- out: module-4-di-middleware-cau-hinh/vong-doi-service | title: Vòng đời Singleton, Scoped, Transient qua hai request | height: 560 -->
+<style>
+  .boxes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .box{border:2px dashed var(--line);border-radius:10px;padding:6px;min-height:120px}
+  .box h4{margin:0 0 6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .box.closed{opacity:.45}
+  .chip{display:flex;justify-content:space-between;gap:6px;align-items:center;border:1.5px solid var(--node-line);background:var(--node);
+    border-radius:8px;padding:3px 8px;margin-bottom:5px;font:12.5px ui-monospace,Menlo,Consolas,monospace;transition:all .25s}
+  .chip small{font:600 11px system-ui,sans-serif;color:var(--muted)}
+  .chip.newc{border-color:var(--true);background:var(--true-soft)}
+  .chip.reuse{border-color:var(--accent);background:var(--accent-soft)}
+  .chip.dead{opacity:.45;text-decoration:line-through;border-style:dashed}
+  .who{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tbl th,.tbl td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+  .tbl th{font-size:11.5px;color:var(--muted)}
+  .tbl td.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .tbl tr.hi td{background:var(--cur)}
+  @media (max-width:600px){.boxes{grid-template-columns:1fr}.who{grid-template-columns:1fr}.box{min-height:0}}
+</style>
+<p class="lead">Mỗi request, <b>LifetimeController</b> rồi <b>LifetimeReporter</b> lần lượt xin ba service. Bấm <b>Bước tiếp</b> để xem container tạo mới (xanh lá) hay dùng lại (xanh dương) đối tượng nào. Mã đối tượng lấy từ hai request chạy thật trên .NET 10.</p>
+<div class="controls"><div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div></div>
+<div class="status" id="status"></div>
+<div class="boxes">
+  <div class="box"><h4>Singleton (cả ứng dụng)</h4><div id="bs"></div></div>
+  <div class="box" id="scopebox"><h4 id="scopett">Scope của request</h4><div id="bsc"></div></div>
+  <div class="box"><h4>Transient (mỗi lần xin)</h4><div id="bt"></div></div>
+</div>
+<div class="who">
+  <div class="card"><div class="panel-title">Mã nhận được</div><table class="tbl" id="tbl"></table></div>
+  <div class="card"><div class="panel-title">Response JSON</div><div class="console" id="con"></div></div>
+</div>
+<script>
+  var KINDS = ['singleton', 'scoped', 'transient'];
+  var LABEL = {singleton: 'SingletonService', scoped: 'ScopedService', transient: 'TransientService'};
+  // Dung danh sach buoc tu du lieu that
+  var steps = [{t: 'Ứng dụng vừa khởi động', b: 'Container chưa tạo đối tượng nào. Gửi request 1.', req: 0, done: []}];
+  DATA.forEach(function(resp, r){
+    ['controller', 'reporter'].forEach(function(who){
+      KINDS.forEach(function(k){
+        steps.push({req: r + 1, who: who, kind: k, id: resp[who][k]});
+      });
+    });
+    steps.push({req: r + 1, end: true});
+  });
+  var step = 0;
+  function state(n){
+    // tinh trang thai sau n buoc
+    var single = null, scopes = {}, trans = [], rows = [], made = {}, cur = null, curReq = 0, ended = {};
+    for (var i = 1; i <= n; i++) {
+      var s = steps[i]; curReq = s.req;
+      if (s.end) { ended[s.req] = true; continue; }
+      var isNew = !made[s.id]; made[s.id] = true;
+      if (s.kind === 'singleton') single = s.id;
+      if (s.kind === 'scoped') scopes[s.req] = s.id;
+      if (s.kind === 'transient') trans.push({id: s.id, req: s.req, who: s.who});
+      rows.push({req: s.req, who: s.who, kind: s.kind, id: s.id, isNew: isNew});
+      if (i === n) cur = {id: s.id, isNew: isNew, s: s};
+    }
+    return {single: single, scopes: scopes, trans: trans, rows: rows, cur: cur, curReq: curReq, ended: ended, last: steps[n]};
+  }
+  function chip(id, label, cls, note){ return '<div class="chip ' + cls + '"><span>' + esc(label) + ' <b>' + esc(id) + '</b></span><small>' + esc(note || '') + '</small></div>'; }
+  function render(){
+    var st = state(step), s = steps[step], curId = st.cur ? st.cur.id : null;
+    var title, body;
+    if (step === 0) { title = steps[0].t; body = steps[0].b; }
+    else if (s.end) {
+      title = 'Request ' + s.req + ' kết thúc';
+      body = 'Response đã gửi, scope đóng: ScopedService <code>' + esc(st.scopes[s.req]) + '</code> và hai TransientService của request này bị huỷ. Singleton vẫn sống.' + (s.req < DATA.length ? ' Bấm tiếp để gửi request ' + (s.req + 1) + '.' : '');
+    } else {
+      title = 'Request ' + s.req + ': ' + (s.who === 'controller' ? 'LifetimeController' : 'LifetimeReporter') + ' xin ' + LABEL[s.kind];
+      body = st.cur.isNew ? 'Container <b>tạo mới</b> đối tượng <code>' + esc(s.id) + '</code>.' :
+        'Container <b>dùng lại</b> đối tượng <code>' + esc(s.id) + '</code> đã tạo trước đó' + (s.kind === 'scoped' ? ' trong cùng request.' : '.');
+    }
+    $('status').innerHTML = '<b>Bước ' + (step + 1) + '/' + steps.length + ' · ' + esc(title) + '</b><span>' + body + '</span>';
+    $('bs').innerHTML = st.single ? chip(st.single, 'Singleton', st.single === curId ? (st.cur.isNew ? 'newc' : 'reuse') : '', 'sống mãi') : '<span class="lbl">chưa có</span>';
+    var r = st.curReq || 1, closed = st.ended[r];
+    $('scopett').textContent = 'Scope của request ' + r;
+    $('scopebox').className = 'box' + (closed ? ' closed' : '');
+    var sc = st.scopes[r];
+    var old = r > 1 && st.scopes[r - 1] ? chip(st.scopes[r - 1], 'Scoped', 'dead', 'request ' + (r - 1) + ', đã huỷ') : '';
+    $('bsc').innerHTML = old + (sc ? chip(sc, 'Scoped', sc === curId ? (st.cur.isNew ? 'newc' : 'reuse') : (closed ? 'dead' : ''), closed ? 'đã huỷ' : 'request ' + r) : (old ? '' : '<span class="lbl">chưa có</span>'));
+    $('bt').innerHTML = st.trans.length ? st.trans.map(function(t){
+      var dead = st.ended[t.req];
+      return chip(t.id, 'Transient', t.id === curId ? 'newc' : (dead ? 'dead' : ''), 'req ' + t.req + ', ' + t.who);
+    }).join('') : '<span class="lbl">chưa có</span>';
+    var h = '<tr><th>Req</th><th>Ai xin</th><th>Service</th><th>Mã</th><th></th></tr>';
+    st.rows.slice(-6).forEach(function(x){
+      h += '<tr' + (x.id === curId && x === st.rows[st.rows.length - 1] ? ' class="hi"' : '') + '><td>' + x.req + '</td><td>' + x.who + '</td><td>' + x.kind + '</td><td class="m">' + x.id + '</td><td>' + (x.isNew ? '<span class="badge ok">mới</span>' : '<span class="badge n">dùng lại</span>') + '</td></tr>';
+    });
+    $('tbl').innerHTML = h;
+    var out = [];
+    for (var q = 1; q <= DATA.length; q++) if (st.ended[q]) out.push('GET /api/lifetime  (request ' + q + ')', JSON.stringify(DATA[q - 1]));
+    $('con').innerHTML = conHtml(out, 'Response hiện ra khi request kết thúc.');
+    $('prev').disabled = step === 0; $('next').disabled = $('all').disabled = step === steps.length - 1;
+  }
+  function go(n){ step = Math.max(0, Math.min(steps.length - 1, n)); render(); }
+  $('next').onclick = function(){ go(step + 1); };
+  $('prev').onclick = function(){ go(step - 1); };
+  $('all').onclick = function(){ go(steps.length - 1); };
+  $('reset').onclick = function(){ go(0); };
+  document.addEventListener('keydown', function(e){ if (e.key === 'ArrowRight') go(step + 1); if (e.key === 'ArrowLeft') go(step - 1); });
+  go(parseInt(qs('buoc'), 10) - 1 || 0);
+</script>

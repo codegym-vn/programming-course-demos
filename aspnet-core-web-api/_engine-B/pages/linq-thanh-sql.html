@@ -1,0 +1,63 @@
+<!-- out: module-5-ef-core-co-ban/linq-thanh-sql | title: LINQ thành SQL: đoán câu lệnh EF Core sinh ra | height: 620 -->
+<style>
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tbl th,.tbl td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .tbl th{font-size:11.5px;color:var(--muted)}
+  .tblbox{overflow:auto;max-height:200px}
+  .sqlbox{white-space:pre-wrap;word-break:break-word;min-height:120px}
+  .hint{font-size:12.5px;color:var(--muted);margin:4px 0 0}
+  .warn{background:var(--false-soft);color:var(--false);border-radius:8px;padding:6px 8px;font-size:12.5px;margin-top:6px}
+  .okm{background:var(--true-soft);color:var(--true);border-radius:8px;padding:6px 8px;font-size:12.5px;margin-top:6px}
+</style>
+<p class="lead">Chọn một truy vấn LINQ, tự đoán câu SQL rồi bấm <b>Xem SQL thật</b>. Câu SQL do EF Core 10 sinh ra trên <code>MartDbContext</code>; kết quả là chạy chính câu SQL đó trên 12 sản phẩm mẫu.</p>
+<div class="controls"><div class="tabs" id="tabs"></div></div>
+<div class="grid">
+  <div class="card">
+    <div class="panel-title">LINQ</div><div class="code" id="code"></div>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="show">Xem SQL thật</button><button class="btn ghost" id="hide">Ẩn</button></div>
+    <p class="hint" id="hint"></p>
+  </div>
+  <div class="card">
+    <div class="panel-title">SQL gửi tới SQLite</div>
+    <div class="console sqlbox" id="sql"></div>
+    <div id="extra"></div>
+  </div>
+</div>
+<div class="card" style="margin-top:10px"><div class="panel-title" id="rt">Kết quả</div><div class="tblbox" id="res"></div></div>
+<script>
+  var Q = DATA.queries, cur = qs('q') || 'Q1', shown = !!qs('xem');
+  var NAMES = {Q1: 'Where + OrderBy', Q2: 'Select 2 cột', Q3: 'Contains + Take', Q4: 'GroupBy + Count', Q5: 'Skip + Take', Q6: 'GroupBy + Sum', E1: 'Where rồi ToListAsync', E2: 'ToList rồi Where', E3: 'IEnumerable rồi Where'};
+  var HINT = {Q1: 'Có WHERE không? ORDER BY theo cột nào?', Q2: 'SELECT lấy mấy cột?', Q3: 'Contains với SQLite thành hàm gì? Take thành gì?', Q4: 'COUNT nằm ở đâu?', Q5: 'Skip và Take dùng mấy tham số?', Q6: 'Nhóm rỗng thì SUM trả gì?',
+    E1: 'Lọc ở cơ sở dữ liệu hay trong RAM?', E2: 'Câu SQL có WHERE không?', E3: 'Biến kiểu IEnumerable thì Where chạy ở đâu?'};
+  function find(k){ for (var i = 0; i < Q.length; i++) if (Q[i].key === k) return Q[i]; return Q[0]; }
+  $('tabs').innerHTML = Q.map(function(q){ return '<button class="tab" data-k="' + q.key + '">' + esc(NAMES[q.key]) + '</button>'; }).join('');
+  $('tabs').addEventListener('click', function(e){ var b = e.target.closest('.tab'); if (b) { cur = b.dataset.k; shown = false; render(); } });
+  function render(){
+    var q = find(cur);
+    $('tabs').querySelectorAll('.tab').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.k === cur); });
+    $('code').innerHTML = codeHtml(q.linq, {});
+    $('hint').textContent = 'Gợi ý: ' + HINT[q.key];
+    if (!shown) {
+      $('sql').innerHTML = '<span class="ph">Đoán trước, rồi bấm Xem SQL thật.</span>';
+      $('extra').innerHTML = ''; $('res').innerHTML = '<span class="lbl">Kết quả hiện ra cùng câu SQL.</span>'; $('rt').textContent = 'Kết quả';
+      return;
+    }
+    var p = Object.keys(q.params).map(function(k){ return k + ' = ' + q.params[k]; }).join(', ');
+    $('sql').innerHTML = esc(q.sql) + (p ? '\n<span style="color:#9aa3b2">-- tham số: ' + esc(p) + '</span>' : '');
+    if (q.key.charAt(0) === 'E') {
+      var where = /WHERE/.test(q.sql);
+      $('extra').innerHTML = where ? '<div class="okm">Có WHERE: SQLite chỉ trả về hàng khớp điều kiện.</div>' :
+        '<div class="warn">Không có WHERE: SQLite trả về cả ' + q.sqlRows + ' hàng, việc lọc chạy trong RAM.</div>';
+      $('rt').textContent = 'Kết quả';
+      $('res').innerHTML = '<table class="tbl"><tr><th>Hàng SQLite trả về</th><th>Kết quả sau khi lọc (C#)</th></tr><tr><td>' + (where ? q.result : q.sqlRows) + '</td><td>' + q.result + ' sản phẩm</td></tr></table>';
+      return;
+    }
+    $('extra').innerHTML = '';
+    $('rt').textContent = 'Kết quả · ' + q.rows.length + ' hàng';
+    $('res').innerHTML = '<table class="tbl"><tr>' + q.cols.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' +
+      q.rows.map(function(r){ return '<tr>' + r.map(function(c){ return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+  }
+  $('show').onclick = function(){ shown = true; render(); };
+  $('hide').onclick = function(){ shown = false; render(); };
+  render();
+</script>

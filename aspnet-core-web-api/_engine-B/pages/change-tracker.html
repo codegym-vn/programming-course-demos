@@ -1,0 +1,70 @@
+<!-- out: module-5-ef-core-co-ban/change-tracker | title: Change Tracker theo từng thao tác: trạng thái entity và SQL | height: 700 -->
+<style>
+  .ents{display:flex;flex-direction:column;gap:6px}
+  .ent{border:1.5px solid var(--node-line);background:var(--node);border-radius:8px;padding:4px 8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace}
+  .ent .hd{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700}
+  .ent.Added{border-color:var(--true)} .ent.Modified{border-color:var(--cur-bar)} .ent.Deleted{border-color:var(--false);opacity:.85}
+  .ent .pp{color:var(--muted)}
+  .ent .pp.chg{color:var(--text);background:var(--cur);border-radius:3px;padding:0 3px}
+  .st{border-radius:999px;padding:0 8px;font:700 11.5px system-ui,sans-serif}
+  .st.Unchanged{background:var(--code-bg);color:var(--muted)} .st.Modified{background:var(--cur);color:#8a5a00}
+  .st.Added{background:var(--true-soft);color:var(--true)} .st.Deleted{background:var(--false-soft);color:var(--false)}
+  .entbox{max-height:520px;overflow:auto}
+  .sqlc{min-height:90px;max-height:200px;overflow:auto}
+</style>
+<p class="lead">Bốn thao tác trên cùng một <code>MartDbContext</code>: sửa giá sản phẩm 1, xoá sản phẩm 4, chỉ đọc sản phẩm 2, thêm sản phẩm mới, rồi lưu. Bấm <b>Bước tiếp</b>, xem Change Tracker và câu SQL gửi đi ở mỗi bước. Mọi trạng thái lấy từ <code>DebugView</code> chạy thật (EF Core 10).</p>
+<div class="controls"><div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div></div>
+<div class="status" id="status"></div>
+<div class="grid">
+  <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+    <div class="card"><div class="panel-title">Code</div><div class="code" id="code"></div></div>
+    <div class="card"><div class="panel-title">SQL gửi tới SQLite ở bước này</div><div class="console sqlc" id="sql"></div></div>
+  </div>
+  <div class="card"><div class="panel-title" id="ttl">Change Tracker</div><div class="entbox"><div class="ents" id="ents"></div></div></div>
+</div>
+<script>
+  var LINES = [
+    'var p1 = await db.Products.FindAsync(1);',
+    'p1!.Price = 199000;',
+    'var p4 = await db.Products.FindAsync(4);',
+    'db.Products.Remove(p4!);',
+    'var p2 = await db.Products.FindAsync(2);',
+    'db.Products.Add(new Product { Sku = "GD-005", ... });',
+    'var n = await db.SaveChangesAsync();'
+  ];
+  var NOTES = [
+    'DbContext vừa tạo, Change Tracker trống.',
+    'FindAsync gửi một SELECT và bắt đầu theo dõi sản phẩm 1 ở trạng thái Unchanged, kèm bản sao giá trị gốc.',
+    'Gán Price: không có SQL nào. So với giá trị gốc, Price đổi nên sản phẩm 1 thành Modified.',
+    'Đọc sản phẩm 4: thêm một SELECT, thêm một entity Unchanged.',
+    'Remove chỉ đánh dấu Deleted, chưa có câu DELETE nào.',
+    'Đọc sản phẩm 2 và không sửa gì: Unchanged.',
+    'Add đánh dấu Added. Id âm là khoá tạm, chưa phải khoá thật.',
+    'SaveChangesAsync biến trạng thái thành SQL: một DELETE, một UPDATE chỉ có cột Price, một INSERT; sản phẩm 2 không sinh câu nào. Sau đó mọi entity về Unchanged, sản phẩm 4 không còn được theo dõi, sản phẩm mới nhận khoá thật do SQLite cấp.'
+  ];
+  var step = 0, N = DATA.length - 1;
+  function entHtml(e){
+    var props = e.props.map(function(p){
+      var chg = / Modified Originally /.test(p) || (e.state === 'Added' && /PK Temporary/.test(p));
+      return '<div class="pp' + (chg ? ' chg' : '') + '">' + esc(p) + '</div>';
+    }).join('');
+    return '<div class="ent ' + e.state + '"><div class="hd"><span>Product {Id: ' + e.id + '}</span><span class="st ' + e.state + '">' + e.state + '</span></div>' + props + '</div>';
+  }
+  function render(){
+    var s = DATA[step];
+    $('code').innerHTML = codeHtml(LINES, step ? {cur: step - 1} : {});
+    $('sql').innerHTML = conHtml(s.sql.concat(s.out), step ? 'Không có câu SQL nào ở bước này.' : 'Chưa chạy.');
+    $('ents').innerHTML = s.entities.length ? s.entities.map(entHtml).join('') : '<span class="lbl">(trống)</span>';
+    $('ttl').textContent = 'Change Tracker · ' + s.entities.length + ' entity';
+    var title = step ? LINES[step - 1] : 'Bắt đầu';
+    $('status').innerHTML = '<b>Bước ' + (step + 1) + '/' + (N + 1) + ' · <code>' + esc(title) + '</code></b><span>' + NOTES[step] + '</span>';
+    $('prev').disabled = step === 0; $('next').disabled = $('all').disabled = step === N;
+  }
+  function go(n){ step = Math.max(0, Math.min(N, n)); render(); }
+  $('next').onclick = function(){ go(step + 1); };
+  $('prev').onclick = function(){ go(step - 1); };
+  $('all').onclick = function(){ go(N); };
+  $('reset').onclick = function(){ go(0); };
+  document.addEventListener('keydown', function(e){ if (e.key === 'ArrowRight') go(step + 1); if (e.key === 'ArrowLeft') go(step - 1); });
+  go(parseInt(qs('buoc'), 10) - 1 || 0);
+</script>
