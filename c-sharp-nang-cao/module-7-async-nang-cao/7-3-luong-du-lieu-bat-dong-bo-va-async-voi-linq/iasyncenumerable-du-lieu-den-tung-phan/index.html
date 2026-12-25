@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="1120">
+<title>Mô phỏng: IAsyncEnumerable, dữ liệu đến từng phần</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;
+--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;
+--b1:#2563eb;--b1s:#dbe7ff;--b2:#9333ea;--b2s:#efdcff;--b3:#c2410c;--b3s:#ffe3d1;--idle:#d6dae2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;
+--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b93a1;
+--b1:#6ea0ff;--b1s:#1f3358;--b2:#c9a0ff;--b2s:#35244f;--b3:#fdba74;--b3s:#4a2c16;--idle:#343b48}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:14px 14px 22px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:9px 13px;margin-bottom:12px;min-height:62px}
+.status b.h{display:block;font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
+.grid>*{min-width:0}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.btns{margin-left:0}}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 7px}
+.code{background:var(--code-bg);border-radius:8px;padding:7px 0;overflow-x:auto;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ln{display:flex;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent}
+.ln .no{width:30px;flex:none;text-align:right;padding-right:10px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}
+.console{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:9px 11px;min-height:64px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.console .ph{color:#7b8494;font-family:system-ui,sans-serif;font-size:13px}
+.console .new{color:#fde68a}
+.console .err{color:#fca5a5}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--code-bg);border-radius:8px;padding:5px 11px;font-size:13px;min-width:80px}
+.chip small{display:block;color:var(--muted);font:12px ui-monospace,Menlo,Consolas,monospace}
+.chip strong{font:700 15px ui-monospace,Menlo,Consolas,monospace}
+.chip.ok strong{color:var(--ok)}.chip.bad strong{color:var(--bad)}.chip.warn strong{color:var(--warn)}.chip.on{outline:2px solid var(--cur-bar);background:var(--cur)}
+.tl{position:relative;font-size:12.5px}
+.row{display:flex;align-items:center;gap:8px;margin:5px 0}
+.row .lab{width:92px;flex:none;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{position:relative;flex:1;height:24px;background:var(--code-bg);border-radius:6px;overflow:hidden}
+.bar{position:absolute;top:3px;bottom:3px;border-radius:5px;font:600 11px system-ui,sans-serif;display:flex;align-items:center;padding-left:6px;white-space:nowrap;overflow:hidden;color:var(--text)}
+.bar.wait{background:repeating-linear-gradient(45deg,var(--b1s),var(--b1s) 6px,transparent 6px,transparent 11px);border:1.5px solid var(--b1)}
+.bar.busy{background:var(--b3s);border:1.5px solid var(--b3)}
+.bar.block{background:var(--bad-soft);border:1.5px solid var(--bad)}
+.bar.done{background:var(--ok-soft);border:1.5px solid var(--ok)}
+.bar.queue{background:transparent;border:1.5px dashed var(--muted);color:var(--muted)}
+.bar.c1{background:var(--b1s);border:1.5px solid var(--b1)}.bar.c2{background:var(--b2s);border:1.5px solid var(--b2)}.bar.c3{background:var(--b3s);border:1.5px solid var(--b3)}
+.bar.ghost{opacity:.35}
+.cursor{position:absolute;top:0;bottom:0;width:2px;background:var(--cur-bar);z-index:2}
+.axis{display:flex;justify-content:space-between;margin-left:100px;color:var(--muted);font:11px ui-monospace,Menlo,monospace}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+.prog{height:22px;background:var(--code-bg);border-radius:6px;overflow:hidden;display:flex}
+.prog div{flex:1;border-right:2px solid var(--card);display:flex;align-items:center;justify-content:center;font:600 11px system-ui}
+.prog .f{background:var(--ok-soft);color:var(--ok)}.prog .x{background:var(--bad-soft);color:var(--bad)}.prog .r{background:var(--cur)}
+.note{font-size:13px;color:var(--muted);margin-top:6px}
+.stack{display:flex;flex-direction:column-reverse;gap:4px}
+.frame{border:1.5px solid var(--line);border-radius:7px;padding:5px 9px;font:12.5px ui-monospace,Menlo,Consolas,monospace;background:var(--card)}
+.frame.act{border-color:var(--cur-bar);background:var(--cur);font-weight:700}
+.frame.wait{border-style:dashed;color:var(--muted)}
+.big{font:700 18px ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Ba đơn hàng tới cách nhau 300 ms (thời gian làm tròn xuống hàng trăm ms). So sánh hai tab rồi bấm <b>Bước tiếp</b> (hoặc phím →).</p>
+<div class="controls">
+<div class="tabs" id="tabs" role="tablist"></div>
+<div class="btns">
+<button class="btn ghost" id="reset">Làm lại</button>
+<button class="btn ghost" id="prev">◀ Lùi lại</button>
+<button class="btn" id="next">Bước tiếp ▶</button>
+<button class="btn ghost" id="all">Chạy hết</button>
+</div>
+</div>
+<div class="status" id="stt" aria-live="polite"></div>
+<div class="grid">
+<div class="card" style="grid-column:1/-1"><p class="pt">Code C#</p><div class="code" id="code"></div></div>
+<div class="card" style="grid-column:1/-1"><p class="pt">Dòng thời gian</p><div id="viz"></div></div>
+<div class="card" style="grid-column:1/-1"><p class="pt">Console</p><div class="console" id="con"></div></div>
+</div>
+</div>
+<script>
+const DATA={"scen": [{"name": "Task<List<Order>>", "code": ["using System.Diagnostics;", "using CodeGymShop;", "", "var sw = Stopwatch.StartNew();", "long Ms() => sw.ElapsedMilliseconds / 100 * 100;", "", "List<Order> list = await DocTatCaAsync();", "foreach (Order o in list)", "{", "    Console.WriteLine($\"  [{Ms()} ms] Xu ly don {o.Id}\");", "}", "", "async Task<List<Order>> DocTatCaAsync()", "{", "    var result = new List<Order>();", "    foreach (Order o in SeedData.Orders().Take(3))", "    {", "        await Task.Delay(300);", "        Console.WriteLine($\"[{Ms()} ms] Nhan don {o.Id}\");", "        result.Add(o);", "    }", "    return result;", "}"], "steps": [{"ln": [7], "t": "Main gọi <code>DocTatCaAsync()</code> và <code>await</code> cả danh sách. Main chưa làm được gì cho tới khi đủ 3 đơn.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"cursor\" style=\"left:0.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"cursor\" style=\"left:0.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip \"><small>đơn 101</small><strong>chưa tới</strong></div><div class=\"chip \"><small>đơn 102</small><strong>chưa tới</strong></div><div class=\"chip \"><small>đơn 103</small><strong>chưa tới</strong></div></div>", "out": []}, {"ln": [19], "t": "Đơn 101 tới sau 300 ms, được thêm vào danh sách tạm. Main vẫn chờ.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"cursor\" style=\"left:30.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"cursor\" style=\"left:30.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip \"><small>đơn 101</small><strong>đã nhận</strong></div><div class=\"chip \"><small>đơn 102</small><strong>chưa tới</strong></div><div class=\"chip \"><small>đơn 103</small><strong>chưa tới</strong></div></div>", "out": ["[300 ms] Nhan don 101"]}, {"ln": [19], "t": "Đơn 102 tới lúc 600 ms. Đã có 2 đơn nhưng chưa đơn nào được xử lý.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"bar c1\" style=\"left:30.00%;width:30.00%\">đơn 102</div><div class=\"cursor\" style=\"left:60.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"cursor\" style=\"left:60.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip \"><small>đơn 101</small><strong>đã nhận</strong></div><div class=\"chip \"><small>đơn 102</small><strong>đã nhận</strong></div><div class=\"chip \"><small>đơn 103</small><strong>chưa tới</strong></div></div>", "out": ["[600 ms] Nhan don 102"]}, {"ln": [19, 22], "t": "Đơn 103 tới lúc 900 ms, danh sách đủ, <code>return result</code>: Task&lt;List&lt;Order&gt;&gt; mới xong.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"bar c1\" style=\"left:30.00%;width:30.00%\">đơn 102</div><div class=\"bar c1\" style=\"left:60.00%;width:30.00%\">đơn 103</div><div class=\"cursor\" style=\"left:90.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"cursor\" style=\"left:90.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip \"><small>đơn 101</small><strong>đã nhận</strong></div><div class=\"chip \"><small>đơn 102</small><strong>đã nhận</strong></div><div class=\"chip \"><small>đơn 103</small><strong>đã nhận</strong></div></div>", "out": ["[900 ms] Nhan don 103"]}, {"ln": [10], "t": "Lúc này Main mới duyệt danh sách: cả 3 đơn được xử lý dồn vào mốc 900 ms. Đơn 101 đã nằm chờ 600 ms.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"bar c1\" style=\"left:30.00%;width:30.00%\">đơn 102</div><div class=\"bar c1\" style=\"left:60.00%;width:30.00%\">đơn 103</div><div class=\"cursor\" style=\"left:90.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"bar done\" style=\"left:90.00%;width:2.50%\"></div><div class=\"bar done\" style=\"left:92.50%;width:2.50%\"></div><div class=\"bar done\" style=\"left:95.00%;width:2.50%\"></div><div class=\"cursor\" style=\"left:90.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip ok\"><small>đơn 101</small><strong>đã xử lý</strong></div><div class=\"chip ok\"><small>đơn 102</small><strong>đã xử lý</strong></div><div class=\"chip ok\"><small>đơn 103</small><strong>đã xử lý</strong></div></div><div class=\"note\">Task<List<T>>: phần tử đầu tiên chỉ dùng được khi có đủ cả danh sách.</div>", "out": ["  [900 ms] Xu ly don 101", "  [900 ms] Xu ly don 102", "  [900 ms] Xu ly don 103"]}]}, {"name": "IAsyncEnumerable<Order>", "code": ["using System.Diagnostics;", "using CodeGymShop;", "", "var sw = Stopwatch.StartNew();", "long Ms() => sw.ElapsedMilliseconds / 100 * 100;", "", "await foreach (Order o in DocDonHangAsync())", "{", "    Console.WriteLine($\"  [{Ms()} ms] Xu ly don {o.Id}\");", "}", "", "async IAsyncEnumerable<Order> DocDonHangAsync()", "{", "    foreach (Order o in SeedData.Orders().Take(3))", "    {", "        await Task.Delay(300);", "        Console.WriteLine($\"[{Ms()} ms] Nhan don {o.Id}\");", "        yield return o;", "    }", "}"], "steps": [{"ln": [7], "t": "<code>await foreach</code> xin phần tử đầu tiên. Iterator chạy tới <code>await Task.Delay(300)</code> và tạm dừng.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"cursor\" style=\"left:0.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"cursor\" style=\"left:0.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip \"><small>đơn 101</small><strong>chưa tới</strong></div><div class=\"chip \"><small>đơn 102</small><strong>chưa tới</strong></div><div class=\"chip \"><small>đơn 103</small><strong>chưa tới</strong></div></div>", "out": []}, {"ln": [17, 18], "t": "Đơn 101 tới lúc 300 ms. <code>yield return</code> trao đơn cho vòng lặp ngay, không chờ các đơn sau.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"cursor\" style=\"left:30.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"cursor\" style=\"left:30.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip \"><small>đơn 101</small><strong>đã nhận</strong></div><div class=\"chip \"><small>đơn 102</small><strong>chưa tới</strong></div><div class=\"chip \"><small>đơn 103</small><strong>chưa tới</strong></div></div>", "out": ["[300 ms] Nhan don 101"]}, {"ln": [9], "t": "Thân vòng lặp xử lý đơn 101 ngay ở mốc 300 ms, rồi mới xin đơn tiếp theo.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"cursor\" style=\"left:30.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"bar done\" style=\"left:30.00%;width:2.50%\"></div><div class=\"cursor\" style=\"left:30.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip ok\"><small>đơn 101</small><strong>đã xử lý</strong></div><div class=\"chip \"><small>đơn 102</small><strong>chưa tới</strong></div><div class=\"chip \"><small>đơn 103</small><strong>chưa tới</strong></div></div>", "out": ["  [300 ms] Xu ly don 101"]}, {"ln": [17, 18], "t": "Iterator chạy tiếp từ sau <code>yield return</code>, chờ 300 ms nữa: đơn 102 tới lúc 600 ms.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"bar c1\" style=\"left:30.00%;width:30.00%\">đơn 102</div><div class=\"cursor\" style=\"left:60.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"bar done\" style=\"left:30.00%;width:2.50%\"></div><div class=\"cursor\" style=\"left:60.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip ok\"><small>đơn 101</small><strong>đã xử lý</strong></div><div class=\"chip \"><small>đơn 102</small><strong>đã nhận</strong></div><div class=\"chip \"><small>đơn 103</small><strong>chưa tới</strong></div></div>", "out": ["[600 ms] Nhan don 102"]}, {"ln": [9], "t": "Đơn 102 được xử lý ngay lúc 600 ms.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"bar c1\" style=\"left:30.00%;width:30.00%\">đơn 102</div><div class=\"cursor\" style=\"left:60.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"bar done\" style=\"left:30.00%;width:2.50%\"></div><div class=\"bar done\" style=\"left:60.00%;width:2.50%\"></div><div class=\"cursor\" style=\"left:60.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip ok\"><small>đơn 101</small><strong>đã xử lý</strong></div><div class=\"chip ok\"><small>đơn 102</small><strong>đã xử lý</strong></div><div class=\"chip \"><small>đơn 103</small><strong>chưa tới</strong></div></div>", "out": ["  [600 ms] Xu ly don 102"]}, {"ln": [17, 9], "t": "Đơn 103 tới và được xử lý lúc 900 ms. Tổng thời gian vẫn khoảng 900 ms, nhưng mỗi đơn được dùng <b>ngay khi tới</b>.", "viz": "<div class=\"tl\"><div class=\"row\"><div class=\"lab\">Nhận đơn</div><div class=\"track\"><div class=\"bar c1\" style=\"left:0.00%;width:30.00%\">đơn 101</div><div class=\"bar c1\" style=\"left:30.00%;width:30.00%\">đơn 102</div><div class=\"bar c1\" style=\"left:60.00%;width:30.00%\">đơn 103</div><div class=\"cursor\" style=\"left:90.00%\"></div></div></div><div class=\"row\"><div class=\"lab\">Xử lý đơn</div><div class=\"track\"><div class=\"bar done\" style=\"left:30.00%;width:2.50%\"></div><div class=\"bar done\" style=\"left:60.00%;width:2.50%\"></div><div class=\"bar done\" style=\"left:90.00%;width:2.50%\"></div><div class=\"cursor\" style=\"left:90.00%\"></div></div></div><div class=\"axis\"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000 ms</span></div><div class=\"legend\"><span><i class=\"bar c1\" style=\"position:static;display:inline-block\"></i>chờ một đơn tới</span><span><i class=\"bar done\" style=\"position:static;display:inline-block\"></i>xử lý một đơn</span></div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip ok\"><small>đơn 101</small><strong>đã xử lý</strong></div><div class=\"chip ok\"><small>đơn 102</small><strong>đã xử lý</strong></div><div class=\"chip ok\"><small>đơn 103</small><strong>đã xử lý</strong></div></div><div class=\"note\">IAsyncEnumerable<T>: nhận đến đâu xử lý đến đó, không cần giữ cả danh sách.</div>", "out": ["[900 ms] Nhan don 103", "  [900 ms] Xu ly don 103"]}]}]};
+
+const KW=new Set("using var new static async await return int string bool decimal void class record public private if else try catch finally foreach for in while true false null Task List throw yield using".split(" "));
+function hl(s){
+  let out="",i=0;
+  const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  while(i<s.length){
+    if(s.startsWith("//",i)){out+='<span class="cm">'+esc(s.slice(i))+'</span>';break;}
+    const c=s[i];
+    if(c=='"'||(c=='$'&&s[i+1]=='"')){let j=i+(c=='$'?2:1);while(j<s.length&&s[j]!='"'){if(s[j]=='\\')j++;j++;}out+='<span class="str">'+esc(s.slice(i,j+1))+'</span>';i=j+1;continue;}
+    if(/[0-9]/.test(c)&&!/[A-Za-z_]/.test(s[i-1]||"")){let j=i;while(j<s.length&&/[0-9_]/.test(s[j]))j++;out+='<span class="num">'+esc(s.slice(i,j))+'</span>';i=j;continue;}
+    if(/[A-Za-z_]/.test(c)){let j=i;while(j<s.length&&/[A-Za-z0-9_]/.test(s[j]))j++;const w=s.slice(i,j);out+=KW.has(w)?'<span class="kw">'+w+'</span>':esc(w);i=j;continue;}
+    out+=esc(c);i++;
+  }
+  return out;
+}
+const $=id=>document.getElementById(id);
+let sc=0, st=0;
+function render(){
+  const S=DATA.scen[sc], P=S.steps[st];
+  document.querySelectorAll(".tab").forEach((b,k)=>b.setAttribute("aria-selected",k==sc?"true":"false"));
+  $("code").innerHTML=S.code.map((l,k)=>'<div class="ln'+((P.ln||[]).includes(k+1)?' cur':'')+'"><span class="no">'+(k+1)+'</span><span>'+hl(l)+'</span></div>').join("");
+  $("stt").innerHTML='<b class="h">Bước '+(st+1)+'/'+S.steps.length+'</b>'+P.t;
+  $("viz").innerHTML=P.viz||"";
+  let lines=[];S.steps.slice(0,st+1).forEach((q,k)=>(q.out||[]).forEach(o=>lines.push([o,k==st])));
+  $("con").innerHTML=lines.length?lines.map(([o,n])=>'<div class="'+(n?'new':'')+(o.startsWith("!")?' err':'')+'">'+o.replace(/^!/,"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</div>').join(""):'<span class="ph">(chưa in gì)</span>';
+  $("prev").disabled=st==0;$("next").disabled=st==S.steps.length-1;$("all").disabled=st==S.steps.length-1;
+}
+function go(n){const L=DATA.scen[sc].steps.length;st=Math.max(0,Math.min(L-1,n));render();}
+function init(){
+  const tabs=$("tabs");
+  if(DATA.scen.length>1){DATA.scen.forEach((S,k)=>{const b=document.createElement("button");b.className="tab";b.textContent=S.name;b.onclick=()=>{sc=k;st=0;render();};tabs.appendChild(b);});}
+  else tabs.style.display="none";
+  $("next").onclick=()=>go(st+1);$("prev").onclick=()=>go(st-1);$("all").onclick=()=>go(1e9);$("reset").onclick=()=>go(0);
+  document.addEventListener("keydown",e=>{if(e.key=="ArrowRight")go(st+1);if(e.key=="ArrowLeft")go(st-1);});
+  const q=new URLSearchParams(location.search);
+  if(q.get("vd"))sc=Math.max(0,Math.min(DATA.scen.length-1,(+q.get("vd")||1)-1));
+  if(q.get("buoc"))st=Math.max(0,Math.min(DATA.scen[sc].steps.length-1,(+q.get("buoc")||1)-1));
+  render();
+}
+init();
+
+</script>
+</body>
+</html>

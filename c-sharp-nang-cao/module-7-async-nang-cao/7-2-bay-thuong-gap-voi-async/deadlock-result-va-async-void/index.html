@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="860">
+<title>Mô phỏng: deadlock do .Result và async void</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;
+--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;
+--b1:#2563eb;--b1s:#dbe7ff;--b2:#9333ea;--b2s:#efdcff;--b3:#c2410c;--b3s:#ffe3d1;--idle:#d6dae2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;
+--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b93a1;
+--b1:#6ea0ff;--b1s:#1f3358;--b2:#c9a0ff;--b2s:#35244f;--b3:#fdba74;--b3s:#4a2c16;--idle:#343b48}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:14px 14px 22px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:9px 13px;margin-bottom:12px;min-height:62px}
+.status b.h{display:block;font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
+.grid>*{min-width:0}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.btns{margin-left:0}}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 7px}
+.code{background:var(--code-bg);border-radius:8px;padding:7px 0;overflow-x:auto;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ln{display:flex;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent}
+.ln .no{width:30px;flex:none;text-align:right;padding-right:10px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}
+.console{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:9px 11px;min-height:64px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.console .ph{color:#7b8494;font-family:system-ui,sans-serif;font-size:13px}
+.console .new{color:#fde68a}
+.console .err{color:#fca5a5}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--code-bg);border-radius:8px;padding:5px 11px;font-size:13px;min-width:80px}
+.chip small{display:block;color:var(--muted);font:12px ui-monospace,Menlo,Consolas,monospace}
+.chip strong{font:700 15px ui-monospace,Menlo,Consolas,monospace}
+.chip.ok strong{color:var(--ok)}.chip.bad strong{color:var(--bad)}.chip.warn strong{color:var(--warn)}.chip.on{outline:2px solid var(--cur-bar);background:var(--cur)}
+.tl{position:relative;font-size:12.5px}
+.row{display:flex;align-items:center;gap:8px;margin:5px 0}
+.row .lab{width:92px;flex:none;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{position:relative;flex:1;height:24px;background:var(--code-bg);border-radius:6px;overflow:hidden}
+.bar{position:absolute;top:3px;bottom:3px;border-radius:5px;font:600 11px system-ui,sans-serif;display:flex;align-items:center;padding-left:6px;white-space:nowrap;overflow:hidden;color:var(--text)}
+.bar.wait{background:repeating-linear-gradient(45deg,var(--b1s),var(--b1s) 6px,transparent 6px,transparent 11px);border:1.5px solid var(--b1)}
+.bar.busy{background:var(--b3s);border:1.5px solid var(--b3)}
+.bar.block{background:var(--bad-soft);border:1.5px solid var(--bad)}
+.bar.done{background:var(--ok-soft);border:1.5px solid var(--ok)}
+.bar.queue{background:transparent;border:1.5px dashed var(--muted);color:var(--muted)}
+.bar.c1{background:var(--b1s);border:1.5px solid var(--b1)}.bar.c2{background:var(--b2s);border:1.5px solid var(--b2)}.bar.c3{background:var(--b3s);border:1.5px solid var(--b3)}
+.bar.ghost{opacity:.35}
+.cursor{position:absolute;top:0;bottom:0;width:2px;background:var(--cur-bar);z-index:2}
+.axis{display:flex;justify-content:space-between;margin-left:100px;color:var(--muted);font:11px ui-monospace,Menlo,monospace}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+.prog{height:22px;background:var(--code-bg);border-radius:6px;overflow:hidden;display:flex}
+.prog div{flex:1;border-right:2px solid var(--card);display:flex;align-items:center;justify-content:center;font:600 11px system-ui}
+.prog .f{background:var(--ok-soft);color:var(--ok)}.prog .x{background:var(--bad-soft);color:var(--bad)}.prog .r{background:var(--cur)}
+.note{font-size:13px;color:var(--muted);margin-top:6px}
+.stack{display:flex;flex-direction:column-reverse;gap:4px}
+.frame{border:1.5px solid var(--line);border-radius:7px;padding:5px 9px;font:12.5px ui-monospace,Menlo,Consolas,monospace;background:var(--card)}
+.frame.act{border-color:var(--cur-bar);background:var(--cur);font-weight:700}
+.frame.wait{border-style:dashed;color:var(--muted)}
+.big{font:700 18px ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Hai tab đầu minh hoạ khái niệm trong một ứng dụng giao diện (WinForms/WPF, chưa cần chạy); tab cuối là chương trình console chạy thật. Bấm <b>Bước tiếp</b> (hoặc phím →).</p>
+<div class="controls">
+<div class="tabs" id="tabs" role="tablist"></div>
+<div class="btns">
+<button class="btn ghost" id="reset">Làm lại</button>
+<button class="btn ghost" id="prev">◀ Lùi lại</button>
+<button class="btn" id="next">Bước tiếp ▶</button>
+<button class="btn ghost" id="all">Chạy hết</button>
+</div>
+</div>
+<div class="status" id="stt" aria-live="polite"></div>
+<div class="grid">
+<div class="card" style="grid-column:1/-1"><p class="pt">Code C#</p><div class="code" id="code"></div></div>
+<div class="card"><p class="pt">Ai đang chờ ai</p><div id="viz"></div></div>
+<div class="card"><p class="pt">Diễn biến</p><div class="console" id="con"></div></div>
+</div>
+</div>
+<script>
+const DATA={"scen": [{"name": ".Result trong ứng dụng giao diện", "code": ["private void BtnTai_Click(object sender, EventArgs e)", "{", "    var list = LoadOrdersAsync().Result; // chan luong", "    lblSoDon.Text = $\"{list.Count} don\";", "}", "", "private async Task<List<Order>> LoadOrdersAsync()", "{", "    await Task.Delay(500);", "    return SeedData.Orders();", "}"], "steps": [{"ln": [1], "t": "Người dùng bấm nút. Hàm xử lý chạy trên <b>luồng giao diện</b> (UI thread), luồng duy nhất được vẽ lại cửa sổ.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame act\"><b>Luồng giao diện:</b> chạy BtnTai_Click</div><div class=\"frame \"><b>LoadOrdersAsync:</b> chưa gọi</div></div>", "out": ["Nguoi dung bam nut Tai"]}, {"ln": [3, 9], "t": "Gọi <code>LoadOrdersAsync()</code>: chạy tới <code>await Task.Delay(500)</code>, chưa xong nên trả về Task chưa xong. Ngay sau đó <code>.Result</code> <b>chặn luồng giao diện</b> để chờ Task.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame wait\"><b>Luồng giao diện:</b> bị chặn ở .Result</div><div class=\"frame wait\"><b>LoadOrdersAsync:</b> tạm dừng ở await, chờ 500 ms</div></div><div class=\"note\">Cửa sổ không vẽ lại được nữa.</div>", "out": ["Cua so dung hinh..."]}, {"ln": [9, 10], "t": "500 ms sau Delay xong. Phần sau <code>await</code> (dòng 10) cần chạy tiếp <b>trên luồng giao diện</b>, vì ứng dụng giao diện đưa mọi phần tiếp theo về đúng luồng đó.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame wait\"><b>Luồng giao diện:</b> bị chặn ở .Result (chờ Task xong)</div><div class=\"frame wait\"><b>LoadOrdersAsync:</b> muốn chạy dòng 10, chờ luồng giao diện rảnh</div></div>", "out": []}, {"ln": [3, 10], "t": "Luồng giao diện chờ Task xong; Task chỉ xong khi được chạy trên luồng giao diện. <b>Hai bên chờ nhau mãi</b>: ứng dụng treo vĩnh viễn.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame wait\"><b>Luồng giao diện:</b> chờ Task</div><div class=\"frame wait\"><b>LoadOrdersAsync:</b> chờ luồng giao diện</div></div><div class=\"chips\" style=\"margin-top:10px\"><div class=\"chip bad\"><small>Tình trạng</small><strong>DEADLOCK: hai bên chờ nhau mãi</strong></div></div><div class=\"note\">Console và ASP.NET Core không có quy tắc \"quay về đúng luồng\" nên không treo kiểu này, nhưng .Result vẫn chặn một luồng vô ích.</div>", "out": ["!Ung dung treo (Not Responding)"]}]}, {"name": "Sửa bằng await", "code": ["private async void BtnTai_Click(object sender, EventArgs e)", "{", "    var list = await LoadOrdersAsync();", "    lblSoDon.Text = $\"{list.Count} don\";", "}", "", "private async Task<List<Order>> LoadOrdersAsync()", "{", "    await Task.Delay(500);", "    return SeedData.Orders();", "}"], "steps": [{"ln": [1], "t": "Bản sửa: hàm xử lý sự kiện được khai báo <code>async void</code>. Đây là chỗ <b>duy nhất</b> nên dùng async void, vì sự kiện Click bắt buộc trả void.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame act\"><b>Luồng giao diện:</b> chạy BtnTai_Click</div><div class=\"frame \"><b>LoadOrdersAsync:</b> chưa gọi</div></div>", "out": ["Nguoi dung bam nut Tai"]}, {"ln": [3, 9], "t": "<code>LoadOrdersAsync</code> tạm dừng ở <code>await Task.Delay(500)</code>. Hàm xử lý cũng <code>await</code> nên tạm dừng và <b>trả luồng giao diện</b> về.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame \"><b>Luồng giao diện:</b> rảnh: vẫn vẽ cửa sổ, nhận thao tác</div><div class=\"frame wait\"><b>LoadOrdersAsync:</b> tạm dừng ở await, chờ 500 ms</div></div><div class=\"note\">Người dùng vẫn kéo, bấm cửa sổ được.</div>", "out": ["Cua so van muot"]}, {"ln": [10], "t": "Delay xong, luồng giao diện đang rảnh nên chạy tiếp dòng 10 ngay, trả danh sách 10 đơn.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame act\"><b>Luồng giao diện:</b> chạy tiếp LoadOrdersAsync</div><div class=\"frame act\"><b>LoadOrdersAsync:</b> dòng 10: return</div></div>", "out": []}, {"ln": [4], "t": "Hàm xử lý chạy tiếp sau <code>await</code>, cập nhật nhãn. Không chặn, không deadlock.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame act\"><b>Luồng giao diện:</b> cập nhật nhãn</div><div class=\"frame \"><b>LoadOrdersAsync:</b> đã xong</div></div>", "out": ["lblSoDon: 10 don"]}]}, {"name": "async void trong console", "code": ["try", "{", "    GuiEmail(101);", "}", "catch (Exception)", "{", "    Console.WriteLine(\"Khong bao gio vao day\");", "}", "await Task.Delay(500);", "Console.WriteLine(\"Dong nay khong kip in\");", "", "static async void GuiEmail(int id)", "{", "    await Task.Delay(100);", "    throw new InvalidOperationException($\"Khong gui duoc email don {id}\");", "}"], "steps": [{"ln": [3], "t": "Gọi <code>GuiEmail(101)</code> bên trong try. Phương thức là <code>async void</code> nên không trả Task: nơi gọi không có gì để await.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame act\"><b>Main:</b> Main: gọi GuiEmail</div><div class=\"frame act\"><b>GuiEmail:</b> chạy tới await Task.Delay(100)</div></div>", "out": []}, {"ln": [3, 9], "t": "GuiEmail tạm dừng ở await và trả về ngay. Khối try kết thúc <b>không có lỗi nào</b>, Main chạy tiếp tới <code>await Task.Delay(500)</code>.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame wait\"><b>Main:</b> Main: chờ Delay 500 ms</div><div class=\"frame wait\"><b>GuiEmail:</b> tạm dừng, chờ 100 ms</div></div>", "out": []}, {"ln": [16], "t": "100 ms sau, GuiEmail chạy tiếp và ném exception. Không có Task nào giữ exception, và khối catch đã qua từ lâu: exception bị ném thẳng ra ngoài.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame wait\"><b>Main:</b> Main: vẫn đang chờ</div><div class=\"frame wait\"><b>GuiEmail:</b> ném InvalidOperationException</div></div>", "out": []}, {"ln": [16], "t": "Chương trình bị dừng đột ngột (Unhandled exception). Hai dòng in phía dưới không bao giờ chạy. Sửa: đổi thành <code>async Task</code> và <code>await GuiEmail(101)</code>.", "viz": "<div class=\"stack\" style=\"flex-direction:column;gap:6px\"><div class=\"frame wait\"><b>Main:</b> bị dừng</div><div class=\"frame wait\"><b>GuiEmail:</b> exception không ai bắt</div></div><div class=\"note\">Kết quả này là output thật khi chạy chương trình bằng dotnet run.</div>", "out": ["!Unhandled exception. System.InvalidOperationException: Khong gui duoc email don 101"]}]}]};
+
+const KW=new Set("using var new static async await return int string bool decimal void class record public private if else try catch finally foreach for in while true false null Task List throw yield using".split(" "));
+function hl(s){
+  let out="",i=0;
+  const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  while(i<s.length){
+    if(s.startsWith("//",i)){out+='<span class="cm">'+esc(s.slice(i))+'</span>';break;}
+    const c=s[i];
+    if(c=='"'||(c=='$'&&s[i+1]=='"')){let j=i+(c=='$'?2:1);while(j<s.length&&s[j]!='"'){if(s[j]=='\\')j++;j++;}out+='<span class="str">'+esc(s.slice(i,j+1))+'</span>';i=j+1;continue;}
+    if(/[0-9]/.test(c)&&!/[A-Za-z_]/.test(s[i-1]||"")){let j=i;while(j<s.length&&/[0-9_]/.test(s[j]))j++;out+='<span class="num">'+esc(s.slice(i,j))+'</span>';i=j;continue;}
+    if(/[A-Za-z_]/.test(c)){let j=i;while(j<s.length&&/[A-Za-z0-9_]/.test(s[j]))j++;const w=s.slice(i,j);out+=KW.has(w)?'<span class="kw">'+w+'</span>':esc(w);i=j;continue;}
+    out+=esc(c);i++;
+  }
+  return out;
+}
+const $=id=>document.getElementById(id);
+let sc=0, st=0;
+function render(){
+  const S=DATA.scen[sc], P=S.steps[st];
+  document.querySelectorAll(".tab").forEach((b,k)=>b.setAttribute("aria-selected",k==sc?"true":"false"));
+  $("code").innerHTML=S.code.map((l,k)=>'<div class="ln'+((P.ln||[]).includes(k+1)?' cur':'')+'"><span class="no">'+(k+1)+'</span><span>'+hl(l)+'</span></div>').join("");
+  $("stt").innerHTML='<b class="h">Bước '+(st+1)+'/'+S.steps.length+'</b>'+P.t;
+  $("viz").innerHTML=P.viz||"";
+  let lines=[];S.steps.slice(0,st+1).forEach((q,k)=>(q.out||[]).forEach(o=>lines.push([o,k==st])));
+  $("con").innerHTML=lines.length?lines.map(([o,n])=>'<div class="'+(n?'new':'')+(o.startsWith("!")?' err':'')+'">'+o.replace(/^!/,"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</div>').join(""):'<span class="ph">(chưa in gì)</span>';
+  $("prev").disabled=st==0;$("next").disabled=st==S.steps.length-1;$("all").disabled=st==S.steps.length-1;
+}
+function go(n){const L=DATA.scen[sc].steps.length;st=Math.max(0,Math.min(L-1,n));render();}
+function init(){
+  const tabs=$("tabs");
+  if(DATA.scen.length>1){DATA.scen.forEach((S,k)=>{const b=document.createElement("button");b.className="tab";b.textContent=S.name;b.onclick=()=>{sc=k;st=0;render();};tabs.appendChild(b);});}
+  else tabs.style.display="none";
+  $("next").onclick=()=>go(st+1);$("prev").onclick=()=>go(st-1);$("all").onclick=()=>go(1e9);$("reset").onclick=()=>go(0);
+  document.addEventListener("keydown",e=>{if(e.key=="ArrowRight")go(st+1);if(e.key=="ArrowLeft")go(st-1);});
+  const q=new URLSearchParams(location.search);
+  if(q.get("vd"))sc=Math.max(0,Math.min(DATA.scen.length-1,(+q.get("vd")||1)-1));
+  if(q.get("buoc"))st=Math.max(0,Math.min(DATA.scen[sc].steps.length-1,(+q.get("buoc")||1)-1));
+  render();
+}
+init();
+
+</script>
+</body>
+</html>
