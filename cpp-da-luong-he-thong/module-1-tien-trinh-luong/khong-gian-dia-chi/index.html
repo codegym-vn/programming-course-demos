@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Mô phỏng không gian địa chỉ: tiến trình và luồng</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+  --err:#dc2626; --err-soft:#fef2f2; --pur:#7c3aed; --pur-soft:#f5f3ff;
+  --teal:#0d9488; --teal-soft:#f0fdfa;
+  --code-bg:#f1f5f9; --cur:#fef08a; --cur-border:#eab308;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --accent:#3b82f6; --accent-soft:#172554;
+    --ok:#22c55e; --ok-soft:#052e16; --warn:#f59e0b; --warn-soft:#3b2405;
+    --err:#f87171; --err-soft:#3f0d0d; --pur:#a78bfa; --pur-soft:#2e1065;
+    --teal:#2dd4bf; --teal-soft:#042f2e;
+    --code-bg:#0b1220; --cur:#422006; --cur-border:#f59e0b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.step-lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px}
+.code-box{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;overflow-x:auto;padding:6px 0}
+.code-line{display:flex;padding:1px 8px;border-left:3px solid transparent}
+.code-line.active{background:var(--cur);border-left-color:var(--cur-border)}
+.code-line.done{color:var(--muted)}
+.ln{width:20px;color:var(--muted);user-select:none;font-size:11px;text-align:right;margin-right:8px;flex:none}
+.code-txt{white-space:pre}
+.status{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:40px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;border:1px solid}
+
+.procs{display:flex;flex-direction:column;gap:10px}
+.proc{border:2px solid var(--accent);border-radius:10px;padding:8px;background:var(--card)}
+.proc.p2{border-color:var(--pur)}
+.ph{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:6px;font-size:13.5px}
+.regions{display:grid;grid-template-columns:1fr 1fr 1.2fr 2fr;gap:6px}
+@media (max-width:640px){.regions{grid-template-columns:1fr 1fr}}
+.reg{border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--code-bg);min-height:70px}
+.reg h4{margin:0 0 4px;font-size:11.5px;text-transform:uppercase;color:var(--muted);letter-spacing:.4px}
+.cell{font-family:var(--mono);font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:2px 6px;margin:3px 0;display:flex;justify-content:space-between;gap:6px}
+.cell.flash{border-color:var(--warn);background:var(--warn-soft)}
+.stacks{display:flex;gap:6px;flex-wrap:wrap}
+.stk{flex:1;min-width:92px;border:1px dashed var(--teal);border-radius:7px;padding:4px;background:var(--teal-soft)}
+.stk b{font-size:11.5px;color:var(--teal)}
+.stk.new{animation:pop .5s}
+@keyframes pop{from{transform:scale(.85);opacity:.2}to{transform:none;opacity:1}}
+.shared{color:var(--accent);font-size:11px;font-weight:700}
+</style></head><body><div class="wrap">
+<p class="lead">Bấm các nút để thêm luồng, thêm tiến trình, rồi cho luồng mới nhất tăng biến toàn cục <span class="mono">requests</span>. Mô hình đơn giản hoá, không vẽ đúng tỉ lệ bộ nhớ thật.</p>
+<div class="controls">
+<button class="btn primary" id="addT">+ Thêm luồng</button>
+<button class="btn" id="addP">+ Thêm tiến trình</button>
+<button class="btn" id="inc">Luồng mới nhất: requests++</button>
+<button class="btn" id="reset">Làm lại</button>
+</div>
+<div class="procs" id="procs"></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+// Engine A: tiện ích chung cho trang mô phỏng khoá C++ đa luồng (tự chứa, không gọi mạng)
+function el(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.startsWith('on')) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); }
+  for(const c of kids){ if(c==null) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+function renderCode(box, lines, active, done){
+  box.innerHTML='';
+  lines.forEach((t,i)=>{
+    const cls='code-line'+(active&&active.includes(i)?' active':'')+(done&&done.includes(i)?' done':'');
+    box.append(el('div',{class:cls},el('span',{class:'ln'},i+1),el('span',{class:'code-txt'},t)));
+  });
+}
+function setStatus(node, text, kind){ node.className='status'+(kind?' '+kind:''); node.innerHTML=text; }
+// Bộ điều khiển bước: states là mảng trạng thái tính trước; render(state, idx)
+function Stepper(states, render, ui){
+  let i=0;
+  const upd=()=>{ render(states[i], i); if(ui.prev) ui.prev.disabled=i===0; if(ui.next) ui.next.disabled=i===states.length-1; if(ui.all) ui.all.disabled=i===states.length-1; if(ui.lbl) ui.lbl.textContent='Bước '+i+'/'+(states.length-1); };
+  if(ui.next) ui.next.onclick=()=>{ if(i<states.length-1){i++;upd();} };
+  if(ui.prev) ui.prev.onclick=()=>{ if(i>0){i--;upd();} };
+  if(ui.all) ui.all.onclick=()=>{ i=states.length-1; upd(); };
+  if(ui.reset) ui.reset.onclick=()=>{ i=0; upd(); };
+  document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'&&ui.next) ui.next.click(); if(e.key==='ArrowLeft'&&ui.prev) ui.prev.click(); });
+  const q=new URLSearchParams(location.search).get('buoc'); if(q) i=Math.max(0,Math.min(states.length-1,+q||0));
+  upd();
+  return {go:k=>{i=k;upd();}, get:()=>i};
+}
+
+const MAXT=4;
+let procs, flash=null, last=null;
+function init(){ procs=[{pid:1, req:0, threads:[{name:'main', local:0}]}]; flash=null; last={p:0,t:0}; draw('Tiến trình 1 vừa được tạo, có một luồng chính chạy <span class="mono">main</span>. Mỗi tiến trình có bốn vùng: code, dữ liệu (biến toàn cục), heap và stack.'); }
+function draw(msg,kind){
+  const box=document.getElementById('procs'); box.innerHTML='';
+  procs.forEach((p,pi)=>{
+    const stacks=el('div',{class:'stacks'});
+    p.threads.forEach((t,ti)=>{
+      const s=el('div',{class:'stk'+(last&&last.p===pi&&last.t===ti&&last.isNew?' new':'')},el('b',null,t.name==='main'?'Stack luồng chính':'Stack '+t.name),
+        el('div',{class:'cell'},el('span',null,'local'),el('span',null,t.local)));
+      stacks.append(s);
+    });
+    const shared=el('span',{class:'shared'},p.threads.length>1?'dùng chung cho '+p.threads.length+' luồng':'');
+    box.append(el('div',{class:'proc'+(pi?' p2':'')},
+      el('div',{class:'ph'},el('span',null,'Tiến trình '+p.pid+' (không gian địa chỉ riêng)'),el('span',{class:'tag',style:'color:var(--muted)'},p.threads.length+' luồng')),
+      el('div',{class:'regions'},
+        el('div',{class:'reg'},el('h4',null,'Code'),el('div',{class:'cell'},'main(), work()'),p.threads.length>1?el('div',{class:'shared'},'dùng chung'):null),
+        el('div',{class:'reg'},el('h4',null,'Dữ liệu'),el('div',{class:'cell'+(flash===pi?' flash':'')},el('span',null,'requests'),el('span',null,p.req)),p.threads.length>1?el('div',{class:'shared'},'dùng chung'):null),
+        el('div',{class:'reg'},el('h4',null,'Heap'),el('div',{class:'cell'},el('span',null,'buf[64]'),el('span',null,'...')),p.threads.length>1?el('div',{class:'shared'},'dùng chung'):null),
+        el('div',{class:'reg'},el('h4',null,'Stack (mỗi luồng một cái)'),stacks))));
+  });
+  setStatus(document.getElementById('st'),msg,kind);
+  document.getElementById('addT').disabled=procs[procs.length-1].threads.length>=MAXT;
+  document.getElementById('addP').disabled=procs.length>=2;
+}
+document.getElementById('addT').onclick=()=>{
+  const pi=procs.length-1, p=procs[pi]; const n=p.threads.length;
+  p.threads.push({name:'T'+n, local:0}); last={p:pi,t:n,isNew:true}; flash=null;
+  draw('Luồng <b>T'+n+'</b> được tạo trong tiến trình '+p.pid+': chỉ có thêm một <b>stack mới</b> (và bộ thanh ghi riêng). Code, biến toàn cục <span class="mono">requests</span> và heap vẫn là một, các luồng dùng chung.');
+};
+document.getElementById('addP').onclick=()=>{
+  const src=procs[0];
+  procs.push({pid:2, req:src.req, threads:[{name:'main', local:0}]}); last={p:1,t:0,isNew:true}; flash=null;
+  draw('Tiến trình 2 có <b>bản riêng</b> của mọi vùng nhớ, kể cả <span class="mono">requests</span> (bắt đầu bằng '+src.req+' vì chạy cùng chương trình). Từ giờ, thay đổi ở tiến trình này không ảnh hưởng tiến trình kia.','warn');
+};
+document.getElementById('inc').onclick=()=>{
+  const pi=last?last.p:0, p=procs[pi], t=p.threads[last?last.t:0];
+  p.req++; t.local++; flash=pi; last={p:pi,t:last?last.t:0,isNew:false};
+  const other=procs.length>1?' Biến <span class="mono">requests</span> của tiến trình '+procs[1-pi].pid+' vẫn là '+procs[1-pi].req+'.':'';
+  const tn=t.name==='main'?'luồng chính':t.name;
+  draw('<b>'+tn+'</b> của tiến trình '+p.pid+' tăng <span class="mono">requests</span> lên '+p.req+' và tăng <span class="mono">local</span> của chính nó. Mọi luồng trong tiến trình '+p.pid+' đều thấy requests = '+p.req+'; biến <span class="mono">local</span> trên stack của luồng khác không đổi.'+other,'ok');
+};
+document.getElementById('reset').onclick=init;
+init();
+</script></body></html>
