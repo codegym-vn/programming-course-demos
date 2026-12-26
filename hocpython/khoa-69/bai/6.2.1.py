@@ -6,9 +6,9 @@ d = np.genfromtxt(
     encoding="utf-8",
 )
 km, phut = d["km"], d["phut_giao"]
-doc, goc = np.polyfit(km, phut, 1)
-print(f"phút = {goc:.1f} + {doc:.2f} x km")
-print(f"Đơn 4 km: {goc + doc * 4:.1f} phút")
+he_so, dau = np.polyfit(km, phut, 1)
+print(f"phút = {dau:.1f} + {he_so:.2f} x km")
+print(f"Đơn 4 km: {dau + he_so * 4:.1f} phút")
 print("km từ", km.min(), "đến", km.max())
 
 # Rút lại theo cặp: km đi cùng phút
