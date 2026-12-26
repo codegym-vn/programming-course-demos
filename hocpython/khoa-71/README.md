@@ -24,7 +24,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 ## Dự án Bến Xanh theo chương
 
-Dự án lớn dần theo khoá. Học liền mạch thì chỉ cần tải mốc chương 1. Bị lỡ chương nào thì tải mốc của chương kế tiếp và đi tiếp từ đó.
+Dự án lớn dần theo khoá. **Đầu mỗi chương, tải mốc của chương đó** và làm trong thư mục mới, tách khỏi thư mục cũ. Mốc có sẵn tệp cần cho chương và bản hoàn chỉnh của các chương trước, nên bị lỡ hay làm rối chương trước cũng không sao.
 
 | Bắt đầu chương | Tải về | Đã có sẵn |
 |---|---|---|
