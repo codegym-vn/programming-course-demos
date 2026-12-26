@@ -13,7 +13,7 @@ Chạy: python 5-3-1-khoi-gpt.py
 #
 # **Khoá Deep learning với PyTorch, bài 5.3.** Một khối gồm chú ý, mạng thường, nối tắt và chuẩn hoá. Ta ghép từng phần, kiểm từng phần, rồi bỏ bớt để xem phần nào thật sự cần.
 #
-# Trên máy soạn bài, cả notebook chạy khoảng nửa phút. Colab có thể chậm hơn vài lần.
+# Trên máy soạn bài, cả notebook chạy khoảng nửa phút. Colab bản CPU cần khoảng 5 phút rưỡi.
 
 # %%
 import platform

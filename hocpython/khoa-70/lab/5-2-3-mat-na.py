@@ -13,7 +13,7 @@ Chạy: python 5-2-3-mat-na.py
 #
 # **Khoá Deep learning với PyTorch, bài 5.2.** Hai mạng giống hệt nhau, chỉ khác một dòng mặt nạ. Mạng nào loss thấp hơn? Mạng nào viết được?
 #
-# Trên máy soạn bài, cả notebook chạy khoảng 15 giây. Colab có thể chậm hơn vài lần.
+# Trên máy soạn bài, cả notebook chạy khoảng 15 giây. Colab bản CPU cần khoảng 1 phút rưỡi.
 
 # %%
 import platform

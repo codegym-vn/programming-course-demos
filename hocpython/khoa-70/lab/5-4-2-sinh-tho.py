@@ -13,7 +13,7 @@ Chạy: python 5-4-2-sinh-tho.py
 #
 # **Khoá Deep learning với PyTorch, bài 5.4.** Mô hình viết từng chữ. Sau đó ta đếm: bao nhiêu dòng đúng 6 hoặc 8 tiếng, bao nhiêu tiếng có thật, và máy có chép nguyên văn không.
 #
-# Trên máy soạn bài, cả notebook chạy khoảng một phút. Colab có thể mất vài phút.
+# Trên máy soạn bài, cả notebook chạy khoảng một phút. Colab bản CPU cần khoảng 9 phút.
 
 # %%
 import platform

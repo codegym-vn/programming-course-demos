@@ -13,7 +13,7 @@ Chạy: python 4-4-3-tinh-chinh.py
 #
 # **Khoá Deep learning với PyTorch, bài 4.4.** Ba cách cùng học ảnh lá đậu: CNN tự dựng học từ đầu, ResNet18 đóng băng, và ResNet18 tinh chỉnh cả mạng.
 #
-# **Lab này nặng.** Với 2 luồng CPU, máy soạn bài (Apple M4 Pro) chạy hết 5 tới 13 phút, tuỳ bản PyTorch và lúc máy bận. Colab bản CPU và máy yếu có thể chậm hơn; chưa đo, hãy dự trù 30 phút. Không muốn chờ thì đặt `NHANH = True`: một seed, ít ảnh, chỉ để xem mã chạy.
+# **Lab này nặng.** Với 2 luồng CPU, máy soạn bài (Apple M4 Pro) chạy hết 5 tới 13 phút, tuỳ bản PyTorch và lúc máy bận. Colab bản CPU cần khoảng 40 phút, máy yếu cũng có thể lâu như vậy. Không muốn chờ thì đặt `NHANH = True`: một seed, ít ảnh, chỉ để xem mã chạy, trên Colab mất khoảng 4 phút.
 
 # %%
 import platform

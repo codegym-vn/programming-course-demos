@@ -13,7 +13,7 @@ Chạy: python 5-3-3-huan-luyen.py
 #
 # **Khoá Deep learning với PyTorch, bài 5.3.** Mô hình 367.332 tham số học trong 1.200 bước, ba seed. Câu hỏi của bài: **nó hơn việc đếm chữ bao nhiêu?**
 #
-# Trên máy soạn bài, cả notebook chạy hơn một phút. Colab có thể mất vài phút. Muốn xem nhanh thì đặt `NHANH = True`.
+# Trên máy soạn bài, cả notebook chạy hơn một phút. Colab bản CPU cần khoảng 10 phút. Muốn xem nhanh thì đặt `NHANH = True`.
 
 # %%
 import platform
