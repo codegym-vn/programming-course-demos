@@ -8,7 +8,7 @@ Tệp thực hành của khoá "Nhập môn Data Engineering" trên Học Python
 |---|---|
 | Máy | Windows 10 hoặc 11, macOS, Linux. Còn trống khoảng 2 GB ổ đĩa |
 | Phần mềm | `uv`. Không cần cài Python trước, `uv` tự tải Python 3.12 |
-| Chương 5 và 6 | macOS, Linux, hoặc Ubuntu trong WSL2 trên Windows |
+| Chạy Airflow (chương 5, một phần đồ án) | macOS, Linux, hoặc Ubuntu trong WSL2 trên Windows |
 
 Cài `uv` (làm một lần), rồi **mở lại** cửa sổ lệnh:
 
@@ -62,7 +62,7 @@ uv run bx.py ghi nap.py 2026-11-05
 uv run dong_goi.py
 ```
 
-Dòng đầu chạy một lệnh và chép kết quả vào `ket-qua.md`. Dòng sau chọn đúng tệp, nén thành `bai-nop.zip` và báo nếu bài quá lớn.
+Dòng đầu chạy một lệnh và chép kết quả vào `ket-qua.md`. Dòng sau chọn đúng tệp, nén thành `bai-nop.zip` và báo nếu bài quá lớn. `ket-qua.md` quá dài thì nó tự tách thành `ket-qua-1.md`, `ket-qua-2.md` trong bản nén.
 
 ## Dữ liệu đồ án
 
