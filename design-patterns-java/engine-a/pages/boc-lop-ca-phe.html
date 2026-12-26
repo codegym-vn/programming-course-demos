@@ -1,0 +1,165 @@
+<!--meta {"out": "module-2-mau-cau-truc/2-2-decorator/boc-lop-ca-phe/index.html", "title": "Decorator: lời gọi đi qua các lớp bọc", "height": 640}-->
+<!--css-->
+.code{height:392px}
+@media (max-width:640px){.code{height:300px}}
+<!--body-->
+<p class="lead">Lắp ly, rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>): <code>gia()</code> đi xuống qua từng lớp bọc và cộng dồn khi quay ra.</p>
+<div class="controls">
+  <div class="opts"><span>Lắp ly:</span>
+    <button class="chip add" id="addSua">+ ThemSua</button><button class="chip add" id="addShot">+ ThemShot</button>
+    <button class="chip" id="pop">Bỏ lớp ngoài cùng</button><button class="chip" id="def">Như bài đọc</button>
+    <span class="warn" id="warn"></span></div>
+  <div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title"><span id="codefile">Main.java</span></p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ <span>mũi tên = tham chiếu</span></p><div class="heap" id="heap"></div></div>
+    <div class="duo">
+      <div class="card"><p class="panel-title">Call stack</p><div class="stack" id="stack"></div></div>
+      <div class="card"><p class="panel-title">Console</p><div class="console" id="con"></div></div>
+    </div>
+  </div>
+</div>
+<!--js-->
+var REST = `
+// Component
+interface DoUong {
+  String moTa();
+  long gia();
+}
+
+// ConcreteComponent
+class CaPheDen implements DoUong {
+  public String moTa() {
+    return "Ca phe den";   //@denMoTa
+  }
+  public long gia() {
+    return 25000;          //@denGia
+  }
+}
+
+// Decorator: cung interface, boc
+// mot DoUong ben trong
+abstract class ThemMon
+    implements DoUong {
+  protected final DoUong ben;
+
+  ThemMon(DoUong ben) {
+    this.ben = ben;        //@ctor
+  }
+}
+
+class ThemSua extends ThemMon {
+  ThemSua(DoUong d) { super(d); }
+  public String moTa() {
+    return ben.moTa() + " + sua";   //@suaMoTa
+  }
+  public long gia() {
+    return ben.gia() + 5000;        //@suaGia
+  }
+}
+
+class ThemShot extends ThemMon {
+  ThemShot(DoUong d) { super(d); }
+  public String moTa() {
+    return ben.moTa() + " + shot";  //@shotMoTa
+  }
+  public long gia() {
+    return ben.gia() + 10000;       //@shotGia
+  }
+}`;
+var DEF = ['Sua', 'Shot', 'Shot'];
+var chain = DEF.slice();
+var INFO = {Sua: {cls: 'ThemSua', add: 5000, txt: ' + sua'}, Shot: {cls: 'ThemShot', add: 10000, txt: ' + shot'}};
+function mainCode(){
+  var s = 'public class Main {\n  public static void main(\n      String[] args) {\n    DoUong ly = new CaPheDen();   //@m0\n';
+  chain.forEach(function(k, i){ s += '    ly = new ' + INFO[k].cls + '(ly);' + ' //@m' + (i + 1) + '\n'; });
+  s += '    System.out.println(ly.moTa());  //@pMoTa\n    System.out.println(ly.gia());   //@pGia\n  }\n}\n';
+  return s + REST;
+}
+function fmt(n){ return String(n); }
+var app;
+function build(R){
+  var n = chain.length, objs = [];
+  // objs[0] = CaPheDen, objs[i] = lớp bọc thứ i (i = 1..n)
+  var X = 70, W = 118, GAP = 46;
+  function H(){ return Math.max(130, 12 + (n + 1) * GAP); }
+  function heap(k, o){
+    // k: số đối tượng đã tạo (1..n+1); o: {hi, call, ret, vals, lyTo}
+    o = o || {};
+    var items = [], top = k - 1; // đối tượng ngoài cùng hiện có
+    for (var i = top; i >= 0; i--) {
+      var row = top - i, y = 8 + row * GAP, id = 'o' + i;
+      var title = i === 0 ? 'CaPheDen' : INFO[chain[i - 1]].cls;
+      var cls = (o.hi === i ? 'hi' : '') + (o.nw === i ? ' new' : '');
+      var fields = i === 0 ? [] : [{n: 'ben', ref: 'o' + (i - 1), side: 'right', dir: [1, 0], bend: 34, acls: o.call && o.call.indexOf(i) >= 0 ? 'call' : ''}];
+      items.push({t: 'obj', id: id, x: X, y: y, w: W, title: title, sub: '@' + (i + 1), cls: cls, fields: fields});
+      var add = i === 0 ? '25000' : '+' + INFO[chain[i - 1]].add;
+      if (o.money) items.push({t: 'pill', x: X + W + 40, y: y + 1, s: add});
+      if (o.vals && o.vals[i] != null) items.push({t: 'text', x: X + W + 40, y: y + 32, s: o.vals[i], size: 11.5, cls: 'tagok', bold: true});
+      if (o.vals && o.vals[i] == null && o.call && o.call.indexOf(i) >= 0) items.push({t: 'text', x: X + W + 40, y: y + 32, s: 'đang chờ...', size: 10.5});
+    }
+    items.push({t: 'var', id: 'ly', x: 18, y: 8, w: 30, n: 'ly', ref: 'o' + (o.lyTo != null ? o.lyTo : top), acls: o.lyHi ? 'hi' : ''});
+    return {w: 320, h: H(), items: items};
+  }
+  R.step({line: 'm0', title: 'Tạo đối tượng gốc', body: '<code>new CaPheDen()</code> tạo ly cà phê gốc; biến <code>ly</code> trỏ tới nó.', heap: heap(1, {nw: 0}), stack: ['main']});
+  for (var i = 1; i <= n; i++) {
+    var c = INFO[chain[i - 1]].cls;
+    R.step({line: ['m' + i, 'ctor'], title: 'Bọc thêm một lớp ' + c,
+      body: '<code>new ' + c + '(ly)</code> nhận ly hiện tại làm <code>ben</code> (bên trong). Sau phép gán, <code>ly</code> trỏ vào lớp bọc mới; đối tượng cũ vẫn còn, nằm bên trong.',
+      heap: heap(i + 1, {nw: i, lyHi: true}), stack: ['main']});
+  }
+  var vals = {};
+  // moTa: gom gọn 2 bước
+  var desc = 'Ca phe den';
+  for (var j = 1; j <= n; j++) desc += INFO[chain[j - 1]].txt;
+  var all = []; for (var a = 1; a <= n; a++) all.push(a);
+  R.step({line: n ? ['pMoTa', chain[n - 1] === 'Sua' ? 'suaMoTa' : 'shotMoTa'] : ['pMoTa', 'denMoTa'], title: 'ly.moTa(): gọi xuống từng lớp',
+    body: n ? 'Lớp ngoài cùng chưa biết mô tả đầy đủ, nó gọi <code>ben.moTa()</code>; lời gọi đi xuống tới <code>CaPheDen</code> (mũi tên xanh).' : 'Không có lớp bọc nào: gọi thẳng <code>CaPheDen.moTa()</code>.',
+    heap: heap(n + 1, {call: all, hi: 0}), stack: ['main'].concat(callStack('moTa', n))});
+  R.step({line: 'pMoTa', title: 'Ghép chuỗi khi quay ra rồi in',
+    body: 'Mỗi lớp nối thêm phần của mình vào chuỗi của lớp trong: <code>' + DP.esc(desc) + '</code>.', print: desc,
+    heap: heap(n + 1, {}), stack: ['main']});
+  // gia: chi tiết
+  for (var d = n; d >= 0; d--) {
+    var called = []; for (var q = n; q > d; q--) called.push(q);
+    var cls0 = d === 0 ? 'CaPheDen' : INFO[chain[d - 1]].cls;
+    var ln = d === 0 ? 'denGia' : (chain[d - 1] === 'Sua' ? 'suaGia' : 'shotGia');
+    R.step({line: d === n ? ['pGia', ln] : ln, title: (d === n ? 'ly.gia(): ' : '') + cls0 + '.gia()',
+      body: d === 0 ? '<code>CaPheDen</code> là đối tượng gốc, không bọc gì: trả ngay <b>25000</b>.' :
+        '<code>' + cls0 + '</code> (@' + (d + 1) + ') chưa biết tổng, nó gọi <code>ben.gia()</code> của lớp bên trong (@' + d + ') và chờ kết quả.',
+      heap: heap(n + 1, {call: called.concat(d > 0 ? [d] : []), hi: d, money: true, vals: d === 0 ? {0: 'trả 25000'} : {}}), stack: ['main'].concat(callStack('gia', n, d))});
+  }
+  var sum = 25000; vals = {0: 'trả 25000'};
+  for (var u = 1; u <= n; u++) {
+    var inf = INFO[chain[u - 1]], prev = sum; sum += inf.add; vals[u] = 'trả ' + sum;
+    var still = []; for (var z = n; z > u; z--) still.push(z);
+    R.step({line: chain[u - 1] === 'Sua' ? 'suaGia' : 'shotGia', title: inf.cls + ' (@' + (u + 1) + ') nhận kết quả',
+      body: 'Lớp bên trong trả <b>' + prev + '</b>; <code>' + inf.cls + '</code> cộng thêm ' + inf.add + ' và trả <b>' + sum + '</b> ra ngoài.',
+      heap: heap(n + 1, {call: still, hi: u, money: true, vals: copy(vals)}), stack: ['main'].concat(callStack('gia', n, u))});
+  }
+  R.step({line: 'pGia', title: 'In tổng tiền', body: 'Kết quả cuối cùng về tới <code>main</code>: <b>' + sum + '</b>. Thử lắp ly khác bằng các nút ở trên.', print: fmt(sum),
+    heap: heap(n + 1, {money: true, vals: copy(vals)}), stack: ['main']});
+}
+function copy(o){ var r = {}; for (var k in o) r[k] = o[k]; return r; }
+function callStack(m, n, upto){
+  if (upto == null) upto = 0;
+  var s = [];
+  for (var i = n; i >= upto; i--) s.push({n: (i === 0 ? 'CaPheDen' : INFO[chain[i - 1]].cls) + '.' + m + '()', note: '@' + (i + 1)});
+  return s;
+}
+var cfg = {codes: {main: mainCode()}, build: build};
+app = DP.run(cfg);
+function setChain(c){
+  document.getElementById('warn').textContent = '';
+  chain = c; refreshNoRebind();
+}
+// Chạy lại không gắn thêm sự kiện: thay codes rồi rebuild
+function refreshNoRebind(){ app.recode(mainCode()); }
+document.getElementById('addSua').onclick = function(){ add('Sua'); };
+document.getElementById('addShot').onclick = function(){ add('Shot'); };
+document.getElementById('pop').onclick = function(){ if (!chain.length) { document.getElementById('warn').textContent = 'Ly chưa có lớp bọc nào.'; return; } setChain(chain.slice(0, -1)); };
+document.getElementById('def').onclick = function(){ setChain(DEF.slice()); };
+function add(k){ if (chain.length >= 5) { document.getElementById('warn').textContent = 'Tối đa 5 lớp bọc.'; return; } setChain(chain.concat([k])); }

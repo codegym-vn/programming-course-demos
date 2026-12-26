@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="520">
+<title>Mô phỏng condition_variable: wait và notify</title>
+<style>
+/*ENGINE_CSS*/
+.state{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+@media (max-width:640px){.state{grid-template-columns:1fr 1fr}}
+.cell{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card)}
+.cell .k{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.cell .v{font-family:var(--mono);font-size:13px;font-weight:700}
+</style></head><body><div class="wrap">
+<p class="lead">Chọn kịch bản rồi bấm <b>Bước tiếp</b>. Thứ tự chạy thật do bộ lập lịch quyết định; ở đây bạn xem hai thứ tự có thể xảy ra (mô hình đơn giản hoá). Input mẫu: <span class="mono">GET /api/products 200 35</span>.</p>
+<div class="controls">
+<button class="btn on" id="sc1">Worker chạy trước</button><button class="btn" id="sc2">Main chạy trước</button>
+<span style="flex-basis:100%;height:0"></span>
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="grid2">
+<div><div class="pane-title">Luồng worker</div><div class="code-box" id="cw"></div></div>
+<div><div class="pane-title">Luồng main</div><div class="code-box" id="cm"></div></div>
+</div>
+<div class="state">
+<div class="cell"><div class="k">mutex m</div><div class="v" id="vm"></div></div>
+<div class="cell"><div class="k">ready</div><div class="v" id="vr"></div></div>
+<div class="cell"><div class="k">worker</div><div class="v" id="vw"></div></div>
+<div class="cell"><div class="k">Output</div><div class="v" id="vo" style="white-space:pre;font-size:11.5px"></div></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const W=['void worker() {','  std::unique_lock lk(m);','  cv.wait(lk, [] { return ready; });','  std::cout << "Worker nhan: " << data;','}'];
+const M=['std::thread t(worker);','std::getline(std::cin, line);','{ std::lock_guard lk(m);','  data = line; ready = true; }','cv.notify_one();','t.join();','std::cout << "Main: xong\\n";'];
+const OUT1='Worker nhan: GET /api/products 200 35';
+const A=[ // worker chạy trước
+ {w:-1,m:0,mu:'rảnh',r:'false',ws:'chưa chạy',o:'',msg:'main tạo luồng worker. Giả sử bộ lập lịch cho worker chạy trước.'},
+ {w:1,m:0,mu:'worker giữ',r:'false',ws:'đang chạy',o:'',msg:'worker khoá mutex bằng <span class="mono">unique_lock</span>.'},
+ {w:2,m:0,mu:'worker giữ',r:'false',ws:'kiểm predicate',o:'',msg:'<span class="mono">wait</span> kiểm predicate trước: <span class="mono">ready</span> đang <b>false</b>, nên phải ngủ.'},
+ {w:2,m:0,mu:'rảnh',r:'false',ws:'ngủ',o:'',msg:'worker <b>ngủ</b> trên cv, và <span class="mono">wait</span> <b>mở mutex</b> trong lúc ngủ. Nhờ vậy main mới khoá được để đổi điều kiện. Worker không tốn CPU.',kind:'warn'},
+ {w:2,m:1,mu:'rảnh',r:'false',ws:'ngủ',o:'',msg:'main đọc dòng input.'},
+ {w:2,m:3,mu:'main giữ',r:'true',ws:'ngủ',o:'',msg:'main khoá mutex, ghi <span class="mono">data</span> và đặt <span class="mono">ready = true</span> <b>khi đang giữ khoá</b>, rồi mở khoá ở cuối khối.'},
+ {w:2,m:4,mu:'rảnh',r:'true',ws:'được đánh thức',o:'',msg:'<span class="mono">notify_one()</span> đánh thức worker.'},
+ {w:2,m:5,mu:'worker giữ',r:'true',ws:'kiểm lại predicate',o:'',msg:'Thức dậy, <span class="mono">wait</span> khoá lại mutex rồi <b>kiểm lại</b> predicate: <span class="mono">ready</span> là true nên thoát khỏi wait. Main đang chờ ở <span class="mono">join</span>.',kind:'ok'},
+ {w:3,m:5,mu:'worker giữ',r:'true',ws:'đang chạy',o:OUT1,msg:'worker in dữ liệu main đã chuẩn bị.'},
+ {w:-1,m:6,mu:'rảnh',r:'true',ws:'đã xong',o:OUT1+'\nMain: xong',msg:'worker kết thúc, join trả về, main in dòng cuối. Output giống hệt kịch bản kia.',kind:'ok'}];
+const B=[ // main chạy trước
+ {w:-1,m:0,mu:'rảnh',r:'false',ws:'chưa chạy',o:'',msg:'main tạo luồng worker, nhưng lần này worker <b>chưa kịp chạy</b>.'},
+ {w:-1,m:1,mu:'rảnh',r:'false',ws:'chưa chạy',o:'',msg:'main đọc dòng input.'},
+ {w:-1,m:3,mu:'main giữ',r:'true',ws:'chưa chạy',o:'',msg:'main khoá mutex, ghi <span class="mono">data</span>, đặt <span class="mono">ready = true</span>, mở khoá.'},
+ {w:-1,m:4,mu:'rảnh',r:'true',ws:'chưa chạy',o:'',msg:'<span class="mono">notify_one()</span> lúc chưa ai ngủ trên cv: tín hiệu này <b>không được lưu lại</b>. Nếu worker chỉ biết chờ tín hiệu, nó sẽ ngủ mãi (mất tín hiệu, lost wakeup).',kind:'warn'},
+ {w:1,m:5,mu:'worker giữ',r:'true',ws:'đang chạy',o:'',msg:'main tới <span class="mono">join</span> và chờ. Giờ worker mới chạy, khoá mutex.'},
+ {w:2,m:5,mu:'worker giữ',r:'true',ws:'kiểm predicate',o:'',msg:'<span class="mono">wait</span> kiểm predicate <b>trước khi ngủ</b>: <span class="mono">ready</span> đã true, nên <b>không ngủ</b> mà đi tiếp ngay. Predicate là thứ cứu chương trình khỏi mất tín hiệu.',kind:'ok'},
+ {w:3,m:5,mu:'worker giữ',r:'true',ws:'đang chạy',o:OUT1,msg:'worker in dữ liệu.'},
+ {w:-1,m:6,mu:'rảnh',r:'true',ws:'đã xong',o:OUT1+'\nMain: xong',msg:'join trả về, main in dòng cuối. Cùng output với kịch bản worker chạy trước.',kind:'ok'}];
+const $=id=>document.getElementById(id);
+function draw(s){
+  renderCode($('cw'),W,s.w>=0?[s.w]:[],[]); renderCode($('cm'),M,s.m>=0?[s.m]:[],[]);
+  $('vm').textContent=s.mu; $('vr').textContent=s.r; $('vw').textContent=s.ws; $('vo').textContent=s.o||'(trống)';
+  setStatus($('st'),s.msg,s.kind||'');
+}
+const ui={prev:$('prev'),next:$('next'),all:$('all'),reset:$('reset'),lbl:$('lbl')};
+let cur=A;
+function use(sc){ cur=sc; $('sc1').classList.toggle('on',sc===A); $('sc2').classList.toggle('on',sc===B); Stepper(cur,draw,ui); }
+$('sc1').onclick=()=>use(A); $('sc2').onclick=()=>use(B);
+if(new URLSearchParams(location.search).get('kb')==='2') use(B); else use(A);
+</script></body></html>

@@ -1,0 +1,69 @@
+<!--build {"out": "module-4-solid-lsp-isp-dip/di-tiem-phu-thuoc/index.html", "title": "Dependency Injection: ai tạo kho đơn hàng", "height": 560,
+ "codes": {"n": "di0.java", "d": "di1.java"},
+ "css": ".dg{display:grid;grid-template-columns:auto auto;justify-content:start;gap:10px 36px;align-items:center}.dg .obj{min-width:140px}.who{font:600 11px system-ui,sans-serif;color:var(--muted);display:block}"} -->
+// rows: [{dv: {v, cls, hi}, kho: {id, lop, v, cls, extra}}]; dv null thi chi ve kho
+function mem(rows){
+  var ar = [];
+  var h = '<div class="dg">' + rows.map(function(r, i){
+    var left = '<div></div>';
+    if (r.dv) {
+      left = '<div class="obj ' + (r.dv.cls || '') + '"><span class="who">' + (r.dv.v || 'không tên biến') + '</span><span class="oh">DichVuDatHang</span>' +
+        '<div class="fld' + (r.dv.hi ? ' hi' : '') + '"><span>kho</span><b id="k' + i + '">' + (r.kho ? '→' : 'null') + '</b></div></div>';
+      if (r.kho) ar.push({from: 'k' + i, to: 'o' + i, out: 'r', side: 'l', cls: r.dv.hi ? 'hi' : 'acc'});
+    }
+    var right = '<div></div>';
+    if (r.kho) right = '<div class="obj ' + (r.kho.cls || '') + '" id="o' + i + '"><span class="who">' + (r.kho.v || '') + '</span><span class="oh">' + r.kho.lop + '</span>' +
+      (r.kho.extra || '') + '<span class="who">tạo bởi: ' + r.kho.by + '</span></div>';
+    return left + right;
+  }).join('') + '</div>';
+  return {html: h, ar: ar};
+}
+function M(rows){ var m = mem(rows); return {mem: m.html, arrows: m.ar}; }
+function S(base, extra){ for (var k in extra) base[k] = extra[k]; return base; }
+var BY_DV = 'DichVuDatHang', BY_MAIN = 'main';
+function list(a){ return '<div class="fld"><span>daLuu</span><b>[' + a.join(', ') + ']</b></div>'; }
+window.PAGE = {
+  lead: '<code>DichVuDatHang</code> cần một <code>KhoDonHang</code>. Chọn cách lấy phụ thuộc rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để xem ai tạo kho, và kiểm tra nghiệp vụ có cần cơ sở dữ liệu thật không.',
+  memTitle: 'Bộ nhớ',
+  codeH: 320,
+  tabs: [
+    {id: 'tunew', label: 'Tự new bên trong', code: 'n', steps: [
+      S({t: 'Tạo dịch vụ', b: 'Khi <code>new DichVuDatHang()</code>, trường <code>kho</code> tự khởi tạo bằng <code>new KhoMySql()</code>. Người gọi không có quyền chọn.',
+        cur: ['private final KhoDonHang kho =', 'new KhoMySql();'], tags: {'new DichVuDatHang()': '← lời gọi'}},
+        M([{dv: {hi: true}, kho: {lop: 'KhoMySql', by: BY_DV, cls: 'hi'}}])),
+      {t: 'Đặt đơn HD1', b: 'Số lượng 2 hợp lệ, dịch vụ gọi <code>kho.luu</code> và đơn được ghi vào MySQL.',
+        cur: ['public void luu(String ma) {', '"[MySQL] INSERT " + ma);'], tags: {'.dat("HD1", 2);': '← lời gọi'}, out: ['[MySQL] INSERT HD1']},
+      S({t: 'Muốn kiểm tra nghiệp vụ', b: 'Để kiểm tra <code>dat</code>, bạn tạo thêm một dịch vụ. Nó lại tự tạo một <code>KhoMySql</code> nữa: không có cách nào truyền một kho giả vào.',
+        cur: ['DichVuDatHang dv =', 'new DichVuDatHang();']},
+        M([{dv: {}, kho: {lop: 'KhoMySql', by: BY_DV}}, {dv: {v: 'dv', hi: true}, kho: {lop: 'KhoMySql', by: BY_DV, cls: 'hi'}}])),
+      S({t: 'dv.dat("HD2", 1)', b: 'Lần chạy kiểm tra cũng ghi thẳng vào cơ sở dữ liệu thật. Muốn chạy được kiểm tra, máy phải có MySQL, và dữ liệu thử lẫn vào dữ liệu thật.',
+        cur: 'dv.dat("HD2", 1);', bad: true, out: ['[MySQL] INSERT HD1', '[MySQL] INSERT HD2'], cls: {1: 'err'}},
+        M([{dv: {}, kho: {lop: 'KhoMySql', by: BY_DV}}, {dv: {v: 'dv'}, kho: {lop: 'KhoMySql', by: BY_DV, cls: 'bad'}}])),
+      {t: 'dv.dat("HD3", 0)', b: 'Số lượng 0 bị từ chối, không in gì. Nhưng không có chỗ nào để đọc lại những đơn đã lưu, nên không viết được <code>assertEquals</code> để kiểm tra tự động.',
+        cur: 'dv.dat("HD3", 0);'}
+    ]},
+    {id: 'di', label: 'Constructor Injection', code: 'd', steps: [
+      S({t: 'main tạo KhoMySql', b: '<code>main</code> là nơi lắp ráp: nó tạo bản thật <code>KhoMySql</code> trước.',
+        cur: 'new DichVuDatHang(new KhoMySql())'}, M([{dv: null, kho: {lop: 'KhoMySql', by: BY_MAIN, cls: 'hi'}}])),
+      S({t: 'Truyền kho qua constructor', b: 'Constructor nhận <code>KhoDonHang</code> và gán vào trường <code>final</code>. <code>DichVuDatHang</code> chỉ biết interface, không biết đó là MySQL.',
+        cur: 'this.kho = kho;', tags: {'new DichVuDatHang(new KhoMySql())': '← lời gọi'}},
+        M([{dv: {hi: true}, kho: {lop: 'KhoMySql', by: BY_MAIN}}])),
+      {t: 'Đặt đơn HD1', b: '<code>kho.luu(ma)</code> chạy phương thức của đối tượng được truyền vào: bản MySQL in lệnh INSERT.',
+        cur: ['public void luu(String ma) {', 1], tags: {'.dat("HD1", 2);': '← lời gọi'}, out: ['[MySQL] INSERT HD1']},
+      S({t: 'Tạo kho giả', b: 'Để kiểm tra, <code>main</code> tạo <code>KhoGhiNho</code>: nó không ghi đi đâu cả, chỉ nhớ mã đơn vào danh sách <code>daLuu</code>.',
+        cur: 'KhoGhiNho gia = new KhoGhiNho();'},
+        M([{dv: {}, kho: {lop: 'KhoMySql', by: BY_MAIN}}, {dv: null, kho: {v: 'gia', lop: 'KhoGhiNho', by: BY_MAIN, cls: 'hi', extra: list([])}}])),
+      S({t: 'Truyền kho giả', b: 'Cùng lớp <code>DichVuDatHang</code>, không sửa dòng nào, nhưng lần này nhận kho giả.',
+        cur: ['DichVuDatHang dv =', 'new DichVuDatHang(gia);']},
+        M([{dv: {}, kho: {lop: 'KhoMySql', by: BY_MAIN}}, {dv: {v: 'dv', hi: true}, kho: {v: 'gia', lop: 'KhoGhiNho', by: BY_MAIN, extra: list([])}}])),
+      S({t: 'dv.dat("HD2", 1)', b: 'Đơn hợp lệ: <code>kho.luu("HD2")</code> chạy bản của <code>KhoGhiNho</code>, chỉ thêm vào danh sách. Không có gì ghi vào cơ sở dữ liệu.',
+        cur: 'daLuu.add(ma);', tags: {'dv.dat("HD2", 1);': '← lời gọi'}},
+        M([{dv: {}, kho: {lop: 'KhoMySql', by: BY_MAIN}}, {dv: {v: 'dv', hi: true}, kho: {v: 'gia', lop: 'KhoGhiNho', by: BY_MAIN, cls: 'hi', extra: list(['"HD2"'])}}])),
+      S({t: 'dv.dat("HD3", 0)', b: 'Số lượng 0: <code>dat</code> trả về <code>false</code> trước khi gọi kho, nên <code>daLuu</code> giữ nguyên.',
+        cur: ['if (sl <= 0) {', 'return false;'], tags: {'dv.dat("HD3", 0);': '← lời gọi'}},
+        M([{dv: {}, kho: {lop: 'KhoMySql', by: BY_MAIN}}, {dv: {v: 'dv'}, kho: {v: 'gia', lop: 'KhoGhiNho', by: BY_MAIN, extra: list(['"HD2"'])}}])),
+      {t: 'Kiểm tra bằng assertEquals', b: 'So <code>List.of("HD2")</code> với <code>gia.daLuu</code>: khớp, in <code>PASS</code>. Nghiệp vụ được kiểm tra trọn vẹn mà không cần cơ sở dữ liệu thật.',
+        cur: ['assertEquals(List.of("HD2"),', 'gia.daLuu, "luu don hop le");'], out: ['[MySQL] INSERT HD1', 'PASS luu don hop le'], cls: {1: 'new'}}
+    ]}
+  ]
+};

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="540">
+<title>Mô phỏng xen kẽ: hai luồng cùng tăng counter</title>
+<style>
+/*ENGINE_CSS*/
+.thr{border:2px solid var(--accent);border-radius:10px;padding:8px;background:var(--card)}
+.thr.t2{border-color:var(--pur)}
+.thr h3{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.reg{font-family:var(--mono);font-size:12.5px;margin-top:6px}
+.mem{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0;padding:8px;border-radius:10px;border:2px dashed var(--warn);background:var(--warn-soft)}
+.mem .v{font-family:var(--mono);font-size:22px;font-weight:800}
+.hist{font-family:var(--mono);font-size:12px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px;max-height:120px;overflow:auto}
+.hist div{white-space:pre}
+</style></head><body><div class="wrap">
+<p class="lead">Mỗi luồng chạy <span class="mono">++counter</span> một lần, gồm ba bước máy: đọc, cộng, ghi. <b>Bạn đóng vai bộ lập lịch</b>: chọn luồng nào chạy bước tiếp theo. Mô hình đơn giản hoá.</p>
+<div class="controls">
+<button class="btn primary" id="b1">T1 chạy một bước</button>
+<button class="btn primary" id="b2" style="background:var(--pur);border-color:var(--pur)">T2 chạy một bước</button>
+<button class="btn" id="demo">Thử một cách xen kẽ xấu</button>
+<button class="btn" id="reset">Làm lại</button>
+</div>
+<div class="mem"><span>Bộ nhớ dùng chung:</span><span class="mono">counter =</span><span class="v" id="cv"></span></div>
+<div class="grid2">
+<div class="thr" id="th1"></div><div class="thr t2" id="th2"></div>
+</div>
+<div class="pane-title" style="margin-top:8px">Lịch sử các bước</div>
+<div class="hist" id="hist"></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const CODE=['r = counter;   // doc','r = r + 1;     // cong','counter = r;   // ghi'];
+let st;
+function init(){ st={counter:41,t:[{pc:0,r:null},{pc:0,r:null}],hist:[]}; draw('counter bắt đầu bằng 41. Hai lần tăng đúng thì kết quả phải là <b>43</b>. Bấm nút của T1 hoặc T2 để chạy từng bước.'); }
+function step(i){
+  const t=st.t[i]; if(t.pc>=3) return;
+  let msg='';
+  if(t.pc===0){ t.r=st.counter; msg=`T${i+1} đọc counter = ${t.r} vào thanh ghi r của nó.`; }
+  else if(t.pc===1){ t.r=t.r+1; msg=`T${i+1} cộng trong thanh ghi: r = ${t.r}. Bộ nhớ chưa đổi.`; }
+  else { st.counter=t.r; msg=`T${i+1} ghi r = ${t.r} vào counter.`; }
+  st.hist.push(`T${i+1}: ${CODE[t.pc].split('//')[0].trim()}  -> ${t.pc===2?'counter = '+st.counter:'r = '+t.r}`);
+  t.pc++;
+  const done=st.t[0].pc===3&&st.t[1].pc===3;
+  if(done){
+    if(st.counter===43) draw(msg+' Cả hai luồng xong: counter = <b>43</b>, đúng. Lần này không có hai luồng nào xen vào giữa đọc và ghi của nhau. Bấm <b>Làm lại</b> và thử thứ tự khác.','ok');
+    else draw(msg+` Cả hai luồng xong: counter = <b>${st.counter}</b> thay vì 43. <b>Một cập nhật bị mất</b>: cả hai luồng đã đọc cùng giá trị cũ trước khi luồng kia kịp ghi.`,'err');
+  } else draw(msg);
+}
+function draw(msg,kind){
+  document.getElementById('cv').textContent=st.counter;
+  st.t.forEach((t,i)=>{
+    const box=document.getElementById('th'+(i+1)); box.innerHTML='';
+    const code=el('div',{class:'code-box'}); renderCode(code,CODE,t.pc<3?[t.pc]:[],[...Array(t.pc).keys()]);
+    box.append(el('h3',null,el('span',null,'Luồng T'+(i+1)),el('span',{class:'tag',style:'color:var(--muted)'},t.pc<3?'bước '+(t.pc+1)+'/3':'xong')),code,el('div',{class:'reg'},'thanh ghi r = '+(t.r===null?'?':t.r)));
+  });
+  document.getElementById('b1').disabled=st.t[0].pc>=3; document.getElementById('b2').disabled=st.t[1].pc>=3;
+  const h=document.getElementById('hist'); h.innerHTML=''; st.hist.forEach(x=>h.append(el('div',null,x))); h.scrollTop=h.scrollHeight;
+  setStatus(document.getElementById('st'),msg,kind);
+}
+document.getElementById('b1').onclick=()=>step(0);
+document.getElementById('b2').onclick=()=>step(1);
+document.getElementById('reset').onclick=init;
+document.getElementById('demo').onclick=()=>{ init(); [0,1,0,1,0,1].forEach(i=>step(i)); };
+init();
+</script></body></html>

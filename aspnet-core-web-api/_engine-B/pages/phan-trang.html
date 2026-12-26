@@ -1,0 +1,64 @@
+<!-- out: module-6-ef-core-nang-cao/phan-trang | title: Lọc, sắp xếp và phân trang: Skip, Take, SQL và JSON | height: 640 -->
+<style>
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tbl th,.tbl td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .tbl th{font-size:11.5px;color:var(--muted)}
+  .tbl td.r,.tbl th.r{text-align:right}
+  .tbl td.nm{white-space:normal}
+  .pager{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+  .pager button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:6px;min-width:30px;padding:3px 8px;cursor:pointer;font:inherit;font-size:13px}
+  .pager button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .pager button:disabled{opacity:.4;cursor:default}
+  .url{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:var(--code-bg);border-radius:6px;padding:4px 8px;margin-bottom:8px;word-break:break-all}
+  .sqlbox{white-space:pre-wrap;word-break:break-word;font-size:12px}
+  .meta{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);margin-top:6px;word-break:break-all}
+</style>
+<p class="lead">Chọn kiểu sắp xếp, số sản phẩm mỗi trang rồi chuyển trang. Mọi JSON và câu SQL là response chạy thật của <code>GET /api/products</code> trên 12 sản phẩm mẫu.</p>
+<div class="controls">
+  <span class="lbl">sort</span><div id="srt"></div>
+  <span class="lbl">pageSize</span><div id="sz"></div>
+</div>
+<div class="url" id="url"></div>
+<div class="grid">
+  <div class="card">
+    <div class="panel-title">Repository</div>
+    <div class="code" id="code"></div>
+    <div class="vars" style="margin-top:8px">
+      <div class="var chg"><small>Skip</small><strong id="skip"></strong></div>
+      <div class="var chg"><small>Take</small><strong id="take"></strong></div>
+      <div class="var"><small>totalPages</small><strong id="tp"></strong></div>
+    </div>
+    <div class="panel-title" style="margin-top:8px">SQL (2 câu)</div>
+    <div class="console sqlbox" id="sql"></div>
+  </div>
+  <div class="card">
+    <div class="tophead" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><div class="panel-title" style="margin:0">Response · items</div><div class="pager" id="pager"></div></div>
+    <table class="tbl" id="tbl"></table>
+    <div class="meta" id="meta"></div>
+  </div>
+</div>
+<script>
+  var sort = qs('sort') || '-price', size = parseInt(qs('size'), 10) || 5, page = parseInt(qs('page'), 10) || 1;
+  if (!DATA[(sort === 'none' ? '' : sort) + '|' + size + '|' + page]) { sort = '-price'; size = 5; page = 1; }
+  $('srt').innerHTML = seg('s', [['none', 'mặc định (Id)'], ['price', 'price'], ['-price', '-price'], ['name', 'name'], ['-name', '-name']], sort);
+  $('sz').innerHTML = seg('z', [['3', '3'], ['5', '5'], ['10', '10']], String(size));
+  onSeg('s', function(v){ sort = v; page = 1; render(); });
+  onSeg('z', function(v){ size = +v; page = 1; render(); });
+  var ORDER = {none: '_ => query.OrderBy(p => p.Id)', price: '"price" => query.OrderBy(p => p.Price).ThenBy(p => p.Id)', '-price': '"-price" => query.OrderByDescending(p => p.Price).ThenBy(p => p.Id)', name: '"name" => query.OrderBy(p => p.Name).ThenBy(p => p.Id)', '-name': '"-name" => query.OrderByDescending(p => p.Name).ThenBy(p => p.Id)'};
+  function money(n){ return Number(n).toLocaleString('vi-VN'); }
+  function render(){
+    var key = (sort === 'none' ? '' : sort) + '|' + size + '|' + page, r = DATA[key], d = JSON.parse(r.json);
+    $('url').textContent = 'GET http://localhost:5080/api/products?page=' + page + '&pageSize=' + size + (sort === 'none' ? '' : '&sort=' + sort);
+    $('code').innerHTML = codeHtml(['var total = await query.CountAsync(ct);', 'query = q.Sort switch { ... ' + ORDER[sort] + ' };', 'var items = await query', '    .Skip((' + page + ' - 1) * ' + size + ')', '    .Take(' + size + ')', '    .ToListAsync(ct);'], {cur: [3, 4]});
+    $('skip').textContent = (page - 1) * size; $('take').textContent = size; $('tp').textContent = d.totalPages;
+    $('sql').innerHTML = esc(r.sql.join('\n\n'));
+    var h = '';
+    for (var i = 1; i <= d.totalPages; i++) h += '<button data-p="' + i + '" aria-pressed="' + (i === page) + '">' + i + '</button>';
+    $('pager').innerHTML = '<button data-p="' + (page - 1) + '"' + (page === 1 ? ' disabled' : '') + '>‹</button>' + h + '<button data-p="' + (page + 1) + '"' + (page === d.totalPages ? ' disabled' : '') + '>›</button>';
+    $('tbl').innerHTML = '<tr><th>#</th><th>id</th><th>sku</th><th>name</th><th class="r">price</th></tr>' + d.items.map(function(p, i){
+      return '<tr><td>' + ((page - 1) * size + i + 1) + '</td><td>' + p.id + '</td><td>' + esc(p.sku) + '</td><td class="nm">' + esc(p.name) + '</td><td class="r">' + money(p.price) + '</td></tr>'; }).join('');
+    $('meta').textContent = '"page":' + d.page + ',"pageSize":' + d.pageSize + ',"totalCount":' + d.totalCount + ',"totalPages":' + d.totalPages;
+  }
+  $('pager').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b || b.disabled) return; page = +b.dataset.p; render(); });
+  render();
+</script>

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Mô phỏng: trình biên dịch thay T trong Hop&lt;T&gt;</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;
+--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;--ty:#0e7490;--node:#fff;--node-line:#c9ced8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;
+--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b95a5;--ty:#67e8f9;--node:#1d222c;--node-line:#3a4250}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:14px 12px 20px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 11px;border-radius:8px;cursor:pointer;font:13.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:9px 13px;margin-bottom:12px;min-height:62px}
+.status>b:first-child{display:block;font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.status.err{border-color:var(--bad);background:var(--bad-soft)}.status.err>b:first-child{color:var(--bad)}
+.status.good{border-color:var(--ok);background:var(--ok-soft)}.status.good>b:first-child{color:var(--ok)}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}.grid>*{min-width:0}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.btns{margin-left:0}}
+.code{font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+.code{background:var(--code-bg);border-radius:8px;padding:6px 0;overflow-x:auto;font:13.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ln{display:flex;white-space:pre;padding-right:12px;border-left:3px solid transparent}
+.ln .no{width:30px;flex:none;text-align:right;padding-right:10px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.ln.errl{background:var(--bad-soft);border-left-color:var(--bad)}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}.ty{color:var(--ty)}
+.console{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:9px 12px;min-height:64px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.console .ph{color:#7b8494;font-family:system-ui,sans-serif;font-size:13px}
+.console .e{color:#fca5a5}.console .w{color:#fcd34d}
+.st{font-size:14px}
+.tbl{width:100%;border-collapse:collapse;font:13.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tbl th{font:600 12px system-ui,sans-serif;color:var(--muted);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.tbl td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr.hl td{background:var(--cur)}
+.tag{white-space:nowrap;display:inline-block;padding:0 7px;border-radius:6px;font-weight:700;font-size:12.5px;font-family:system-ui,sans-serif}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.n{background:var(--code-bg);color:var(--muted)}
+.box{background:var(--code-bg);border-radius:8px;padding:8px 10px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto}
+.box mark{background:var(--cur);color:inherit;border-radius:3px;padding:0 2px}
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:2px solid var(--node-line);background:var(--node);border-radius:8px;padding:4px 9px;font:13px ui-monospace,Menlo,Consolas,monospace}
+.chip.on{border-color:var(--cur-bar);background:var(--cur);font-weight:700}
+.chip.done{border-color:var(--accent)}
+.chip.bad{border-color:var(--bad);background:var(--bad-soft)}
+.chip.off{opacity:.45;border-style:dashed}
+.arrow{color:var(--muted)}
+.muted{color:var(--muted);font-size:13px}
+.cellrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.cell{border:2px solid var(--node-line);border-radius:8px;padding:4px 10px;text-align:center;background:var(--node);min-width:70px}
+.cell small{display:block;color:var(--muted);font:11.5px ui-monospace,Menlo,Consolas,monospace}
+.cell strong{font:700 17px ui-monospace,Menlo,Consolas,monospace}
+.cell.on{border-color:var(--cur-bar);background:var(--cur)}
+.cell.shared{border-color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn một đối số kiểu, bấm Bước tiếp (hoặc phím →) để xem trình biên dịch thay T và chặn lỗi gán sai kiểu; tab cuối so sánh với cách dùng object.</p>
+<div class="controls">
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="btns">
+    <button class="btn ghost" id="bBack">&larr; Lùi lại</button>
+    <button class="btn" id="bNext">Bước tiếp &rarr;</button>
+    <button class="btn ghost" id="bAll">Chạy hết</button>
+    <button class="btn ghost" id="bReset">Làm lại</button>
+  </div>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="pt" id="codeTitle">Code C#</p><div class="code" id="code"></div></div>
+  <div class="side">
+    <div class="card"><p class="pt" id="stTitle">Trạng thái</p><div class="st" id="state"></div></div>
+    <div class="card"><p class="pt">Console</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+</div>
+<script>
+const DATA = {"types": ["Hop", "HopObject", "Product", "Console", "SeedData"], "tabs": [{"id": "decimal", "label": "Hop<decimal>", "code": ["var hopGia = new Hop<decimal>(890_000m);", "decimal gia = hopGia.Lay();", "Console.WriteLine($\"Gia: {gia:N0}\");", "hopGia.Dat(\"abc\");"], "steps": [{"line": 0, "msg": "Bấm <b>Bước tiếp</b> để xem trình biên dịch xử lý từng dòng.", "state": "<span class=\"muted\">Trình biên dịch chưa đọc dòng nào.</span>", "out": []}, {"line": 1, "msg": "Gặp <code>Hop&lt;decimal&gt;</code>: trình biên dịch lấy khuôn <code>Hop&lt;T&gt;</code> và <b>thay mọi chữ T bằng decimal</b>. Constructor giờ chỉ nhận decimal.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = decimal\nclass Hop\n{\n    private decimal _giaTri;\n<mark>    public Hop(decimal giaTri) { ... }</mark>\n    public decimal Lay() { ... }\n    public void Dat(decimal giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"hl\"><td>hopGia</td><td>Hop&lt;decimal&gt;</td><td>890000</td></tr></table>", "out": []}, {"line": 2, "msg": "<code>Lay()</code> của <code>Hop&lt;decimal&gt;</code> trả về đúng <b>decimal</b>, nên gán thẳng được, không cần ép kiểu, không boxing.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = decimal\nclass Hop\n{\n    private decimal _giaTri;\n    public Hop(decimal giaTri) { ... }\n<mark>    public decimal Lay() { ... }</mark>\n    public void Dat(decimal giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopGia</td><td>Hop&lt;decimal&gt;</td><td>890000</td></tr><tr class=\"hl\"><td>gia</td><td>decimal</td><td>890000</td></tr></table>", "out": []}, {"line": 3, "msg": "Biến <code>gia</code> có kiểu decimal nên dùng được mọi thành viên của decimal.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = decimal\nclass Hop\n{\n    private decimal _giaTri;\n    public Hop(decimal giaTri) { ... }\n    public decimal Lay() { ... }\n    public void Dat(decimal giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopGia</td><td>Hop&lt;decimal&gt;</td><td>890000</td></tr><tr class=\"\"><td>gia</td><td>decimal</td><td>890000</td></tr></table>", "out": ["Gia: 890.000"]}, {"line": 4, "kind": "err", "msg": "<code>Dat</code> chỉ nhận decimal, mà &quot;abc&quot; (string) không phải decimal: <b>lỗi biên dịch CS1503</b>. Thật ra lỗi này bị bắt ngay khi biên dịch, chương trình không chạy dòng nào; mô phỏng tách ra để bạn thấy dòng nào bị chặn.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = decimal\nclass Hop\n{\n    private decimal _giaTri;\n    public Hop(decimal giaTri) { ... }\n    public decimal Lay() { ... }\n<mark>    public void Dat(decimal giaTri) { ... }</mark>\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopGia</td><td>Hop&lt;decimal&gt;</td><td>890000</td></tr><tr class=\"\"><td>gia</td><td>decimal</td><td>890000</td></tr></table>", "out": [{"t": "error CS1503: Argument 1: cannot convert from 'string' to 'decimal'", "c": "e"}, {"t": "The build failed. Fix the build errors and run again.", "c": "e"}]}], "stateTitle": "Lớp sau khi thay T và các biến"}, {"id": "string", "label": "Hop<string>", "code": ["var hopTen = new Hop<string>(\"Ban phim co K87\");", "string ten = hopTen.Lay();", "Console.WriteLine(ten.ToUpper());", "hopTen.Dat(890000);"], "steps": [{"line": 0, "msg": "Bấm <b>Bước tiếp</b> để xem trình biên dịch xử lý từng dòng.", "state": "<span class=\"muted\">Trình biên dịch chưa đọc dòng nào.</span>", "out": []}, {"line": 1, "msg": "Gặp <code>Hop&lt;string&gt;</code>: trình biên dịch lấy khuôn <code>Hop&lt;T&gt;</code> và <b>thay mọi chữ T bằng string</b>. Constructor giờ chỉ nhận string.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = string\nclass Hop\n{\n    private string _giaTri;\n<mark>    public Hop(string giaTri) { ... }</mark>\n    public string Lay() { ... }\n    public void Dat(string giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"hl\"><td>hopTen</td><td>Hop&lt;string&gt;</td><td>\"Ban phim co K87\"</td></tr></table>", "out": []}, {"line": 2, "msg": "<code>Lay()</code> của <code>Hop&lt;string&gt;</code> trả về đúng <b>string</b>, nên gán thẳng được, không cần ép kiểu, không boxing.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = string\nclass Hop\n{\n    private string _giaTri;\n    public Hop(string giaTri) { ... }\n<mark>    public string Lay() { ... }</mark>\n    public void Dat(string giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopTen</td><td>Hop&lt;string&gt;</td><td>\"Ban phim co K87\"</td></tr><tr class=\"hl\"><td>ten</td><td>string</td><td>\"Ban phim co K87\"</td></tr></table>", "out": []}, {"line": 3, "msg": "Biến <code>ten</code> có kiểu string nên dùng được mọi thành viên của string.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = string\nclass Hop\n{\n    private string _giaTri;\n    public Hop(string giaTri) { ... }\n    public string Lay() { ... }\n    public void Dat(string giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopTen</td><td>Hop&lt;string&gt;</td><td>\"Ban phim co K87\"</td></tr><tr class=\"\"><td>ten</td><td>string</td><td>\"Ban phim co K87\"</td></tr></table>", "out": ["BAN PHIM CO K87"]}, {"line": 4, "kind": "err", "msg": "<code>Dat</code> chỉ nhận string, mà 890000 (int) không phải string: <b>lỗi biên dịch CS1503</b>. Thật ra lỗi này bị bắt ngay khi biên dịch, chương trình không chạy dòng nào; mô phỏng tách ra để bạn thấy dòng nào bị chặn.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = string\nclass Hop\n{\n    private string _giaTri;\n    public Hop(string giaTri) { ... }\n    public string Lay() { ... }\n<mark>    public void Dat(string giaTri) { ... }</mark>\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopTen</td><td>Hop&lt;string&gt;</td><td>\"Ban phim co K87\"</td></tr><tr class=\"\"><td>ten</td><td>string</td><td>\"Ban phim co K87\"</td></tr></table>", "out": [{"t": "error CS1503: Argument 1: cannot convert from 'int' to 'string'", "c": "e"}, {"t": "The build failed. Fix the build errors and run again.", "c": "e"}]}], "stateTitle": "Lớp sau khi thay T và các biến"}, {"id": "product", "label": "Hop<Product>", "code": ["var hopSp = new Hop<Product>(SeedData.Products()[1]);", "Product sp = hopSp.Lay();", "Console.WriteLine(sp.Name);", "hopSp.Dat(\"Chuot\");"], "steps": [{"line": 0, "msg": "Bấm <b>Bước tiếp</b> để xem trình biên dịch xử lý từng dòng.", "state": "<span class=\"muted\">Trình biên dịch chưa đọc dòng nào.</span>", "out": []}, {"line": 1, "msg": "Gặp <code>Hop&lt;Product&gt;</code>: trình biên dịch lấy khuôn <code>Hop&lt;T&gt;</code> và <b>thay mọi chữ T bằng Product</b>. Constructor giờ chỉ nhận Product.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = Product\nclass Hop\n{\n    private Product _giaTri;\n<mark>    public Hop(Product giaTri) { ... }</mark>\n    public Product Lay() { ... }\n    public void Dat(Product giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"hl\"><td>hopSp</td><td>Hop&lt;Product&gt;</td><td>Product #2 Chuot khong day M2</td></tr></table>", "out": []}, {"line": 2, "msg": "<code>Lay()</code> của <code>Hop&lt;Product&gt;</code> trả về đúng <b>Product</b>, nên gán thẳng được, không cần ép kiểu, không boxing.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = Product\nclass Hop\n{\n    private Product _giaTri;\n    public Hop(Product giaTri) { ... }\n<mark>    public Product Lay() { ... }</mark>\n    public void Dat(Product giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopSp</td><td>Hop&lt;Product&gt;</td><td>Product #2 Chuot khong day M2</td></tr><tr class=\"hl\"><td>sp</td><td>Product</td><td>Product #2 Chuot khong day M2</td></tr></table>", "out": []}, {"line": 3, "msg": "Biến <code>sp</code> có kiểu Product nên dùng được mọi thành viên của Product.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = Product\nclass Hop\n{\n    private Product _giaTri;\n    public Hop(Product giaTri) { ... }\n    public Product Lay() { ... }\n    public void Dat(Product giaTri) { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopSp</td><td>Hop&lt;Product&gt;</td><td>Product #2 Chuot khong day M2</td></tr><tr class=\"\"><td>sp</td><td>Product</td><td>Product #2 Chuot khong day M2</td></tr></table>", "out": ["Chuot khong day M2"]}, {"line": 4, "kind": "err", "msg": "<code>Dat</code> chỉ nhận Product, mà &quot;Chuot&quot; (string) không phải Product: <b>lỗi biên dịch CS1503</b>. Thật ra lỗi này bị bắt ngay khi biên dịch, chương trình không chạy dòng nào; mô phỏng tách ra để bạn thấy dòng nào bị chặn.", "state": "<div class=\"box\">// Hop&lt;T&gt; voi T = Product\nclass Hop\n{\n    private Product _giaTri;\n    public Hop(Product giaTri) { ... }\n    public Product Lay() { ... }\n<mark>    public void Dat(Product giaTri) { ... }</mark>\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hopSp</td><td>Hop&lt;Product&gt;</td><td>Product #2 Chuot khong day M2</td></tr><tr class=\"\"><td>sp</td><td>Product</td><td>Product #2 Chuot khong day M2</td></tr></table>", "out": [{"t": "error CS1503: Argument 1: cannot convert from 'string' to 'CodeGymShop.Product'", "c": "e"}, {"t": "The build failed. Fix the build errors and run again.", "c": "e"}]}], "stateTitle": "Lớp sau khi thay T và các biến"}, {"id": "object", "label": "HopObject (object)", "code": ["var hop = new HopObject();", "hop.Dat(890000);", "int gia = (int)hop.Lay();", "Console.WriteLine($\"Gia: {gia}\");", "hop.Dat(\"Ban phim co K87\");", "int giaSai = (int)hop.Lay();"], "steps": [{"line": 0, "msg": "So sánh với chiếc hộp dùng <code>object</code>. Bấm <b>Bước tiếp</b>.", "state": "<div class=\"box\">class HopObject\n{\n    private object _giaTri = 0;\n    public void Dat(object giaTri) { ... }\n    public object Lay() { ... }\n}</div>", "out": []}, {"line": 1, "msg": "Không có T nào để thay: <code>HopObject</code> luôn nhận và trả <b>object</b>. Trình biên dịch không biết trong hộp sẽ là gì.", "state": "<div class=\"box\">class HopObject\n{\n<mark>    private object _giaTri = 0;</mark>\n    public void Dat(object giaTri) { ... }\n    public object Lay() { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"hl\"><td>hop</td><td>HopObject</td><td>_giaTri = 0</td></tr></table>", "out": []}, {"line": 2, "msg": "890000 là int, gán vào object nên bị <b>boxing</b>: .NET tạo một ô nhớ mới trên heap chứa số này.", "state": "<div class=\"box\">class HopObject\n{\n    private object _giaTri = 0;\n<mark>    public void Dat(object giaTri) { ... }</mark>\n    public object Lay() { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"hl\"><td>hop</td><td>HopObject</td><td>_giaTri = [hộp int 890000]</td></tr></table>", "out": []}, {"line": 3, "msg": "<code>Lay()</code> trả về object, phải <b>ép kiểu</b> <code>(int)</code> (unboxing). Lần này trong hộp đúng là int nên trót lọt.", "state": "<div class=\"box\">class HopObject\n{\n    private object _giaTri = 0;\n    public void Dat(object giaTri) { ... }\n<mark>    public object Lay() { ... }</mark>\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hop</td><td>HopObject</td><td>_giaTri = [hộp int 890000]</td></tr><tr class=\"hl\"><td>gia</td><td>int</td><td>890000</td></tr></table>", "out": []}, {"line": 4, "msg": "In giá trị.", "state": "<div class=\"box\">class HopObject\n{\n    private object _giaTri = 0;\n    public void Dat(object giaTri) { ... }\n    public object Lay() { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hop</td><td>HopObject</td><td>_giaTri = [hộp int 890000]</td></tr><tr class=\"\"><td>gia</td><td>int</td><td>890000</td></tr></table>", "out": ["Gia: 890000"]}, {"line": 5, "msg": "Bỏ một string vào hộp: trình biên dịch <b>vẫn cho qua</b>, vì string cũng là object.", "state": "<div class=\"box\">class HopObject\n{\n    private object _giaTri = 0;\n<mark>    public void Dat(object giaTri) { ... }</mark>\n    public object Lay() { ... }\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"hl\"><td>hop</td><td>HopObject</td><td>_giaTri = \"Ban phim co K87\"</td></tr><tr class=\"\"><td>gia</td><td>int</td><td>890000</td></tr></table>", "out": ["Gia: 890000"]}, {"line": 6, "kind": "err", "msg": "Ép một string thành int: <b>InvalidCastException lúc chạy</b>. Lỗi chỉ lộ ra khi chương trình đã chạy tới đây, có thể là trên máy khách hàng.", "state": "<div class=\"box\">class HopObject\n{\n    private object _giaTri = 0;\n    public void Dat(object giaTri) { ... }\n<mark>    public object Lay() { ... }</mark>\n}</div><table class=\"tbl\"><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th></tr><tr class=\"\"><td>hop</td><td>HopObject</td><td>_giaTri = \"Ban phim co K87\"</td></tr><tr class=\"\"><td>gia</td><td>int</td><td>890000</td></tr></table>", "out": ["Gia: 890000", {"t": "Unhandled exception. System.InvalidCastException: Unable to cast object of type 'System.String' to type 'System.Int32'.", "c": "e"}]}], "stateTitle": "Lớp và các biến"}]};
+const KW = new Set("var new class public private static void int decimal string bool return if else for foreach in while out ref where struct delegate event null true false try catch throw this object interface readonly get set protected virtual using".split(" "));
+const TY = new Set(DATA.types || []);
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function hl(line){
+  let out="", i=0;
+  const ci=line.indexOf("//");
+  let code=line, cm="";
+  if(ci>=0){ // ignore // inside strings (rare here)
+    const q=(line.slice(0,ci).match(/"/g)||[]).length;
+    if(q%2===0){code=line.slice(0,ci);cm=line.slice(ci);}
+  }
+  const re=/(\$?"(?:[^"\\]|\\.)*")|(\b\d[\d_]*(?:\.\d+)?m?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"$]+|\$)/g;
+  let m;
+  while((m=re.exec(code))!==null){
+    if(m[1]) out+='<span class="str">'+esc(m[1])+'</span>';
+    else if(m[2]) out+='<span class="num">'+esc(m[2])+'</span>';
+    else if(m[3]) out+= KW.has(m[3])?'<span class="kw">'+m[3]+'</span>':(TY.has(m[3])?'<span class="ty">'+m[3]+'</span>':m[3]);
+    else out+=esc(m[4]);
+  }
+  if(cm) out+='<span class="cm">'+esc(cm)+'</span>';
+  return out||" ";
+}
+let tab=0, step=0;
+const P=new URLSearchParams(location.search);
+if(P.get("vd")){const k=DATA.tabs.findIndex(t=>t.id===P.get("vd"));if(k>=0)tab=k;}
+if(P.get("buoc")) step=Math.max(0,parseInt(P.get("buoc"))||0);
+function T(){return DATA.tabs[tab];}
+function renderTabs(){
+  const el=document.getElementById("tabs");el.innerHTML="";
+  if(DATA.tabs.length<2){el.style.display="none";return;}
+  DATA.tabs.forEach((t,k)=>{const b=document.createElement("button");b.className="tab";b.setAttribute("role","tab");
+    b.setAttribute("aria-selected",k===tab);b.textContent=t.label;b.onclick=()=>{tab=k;step=0;render();};el.appendChild(b);});
+}
+function render(){
+  const t=T(); step=Math.min(step,t.steps.length-1);
+  renderTabs();
+  const s=t.steps[step];
+  document.getElementById("codeTitle").textContent=t.codeTitle||"Code C#";
+  document.getElementById("stTitle").textContent=t.stateTitle||"Trạng thái";
+  const code=document.getElementById("code");
+  code.innerHTML=t.code.map((l,k)=>'<div class="ln'+((s.line===k+1)?(s.kind==="err"?" errl":" cur"):"")+'"><span class="no">'+(k+1)+'</span><span>'+hl(l)+'</span></div>').join("");
+  const st=document.getElementById("status");
+  st.className="status"+(s.kind==="err"?" err":(s.kind==="good"?" good":""));
+  st.innerHTML='<b>Bước '+step+' / '+(t.steps.length-1)+'</b>'+s.msg;
+  document.getElementById("state").innerHTML=s.state||'<span class="muted">Chưa có gì.</span>';
+  const con=document.getElementById("con");
+  con.innerHTML=(s.out&&s.out.length)?s.out.map(o=>typeof o==="string"?esc(o):'<span class="'+o.c+'">'+esc(o.t)+'</span>').join("\n"):'<span class="ph">(chưa in gì)</span>';
+  document.getElementById("bBack").disabled=step===0;
+  document.getElementById("bNext").disabled=step===t.steps.length-1;
+  document.getElementById("bAll").disabled=step===t.steps.length-1;
+}
+document.getElementById("bNext").onclick=()=>{step++;render();};
+document.getElementById("bBack").onclick=()=>{step--;render();};
+document.getElementById("bAll").onclick=()=>{step=T().steps.length-1;render();};
+document.getElementById("bReset").onclick=()=>{step=0;render();};
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight"&&step<T().steps.length-1){step++;render();}
+  if(e.key==="ArrowLeft"&&step>0){step--;render();}});
+render();
+</script>
+</body>
+</html>

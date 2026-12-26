@@ -1,0 +1,276 @@
+<!--meta {"out": "module-1-mau-khoi-tao/1-1-design-pattern-la-gi/doc-quan-he-uml/index.html", "title": "Đọc quan hệ UML từ code Java", "height": 540}-->
+<!--css-->
+[hidden]{display:none!important}
+.code{min-height:150px}
+.uml svg{display:block;width:100%;height:auto;max-height:240px}
+.uml text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:var(--text)}
+.uml .lbl{font-family:system-ui,sans-serif;fill:var(--muted)}
+.uml .box{fill:var(--node);stroke:var(--node-line);stroke-width:1.5}
+.uml .head{fill:var(--node-head)}
+.uml .ln{stroke:var(--accent);stroke-width:2;fill:none}
+.uml .hol{fill:var(--node);stroke:var(--accent);stroke-width:2}
+.uml .sol{fill:var(--accent);stroke:var(--accent);stroke-width:2}
+.uml .q{fill:var(--muted);font-family:system-ui,sans-serif;font-weight:700}
+.sign{font-size:13px;margin:6px 0 0}
+.sign b{color:var(--accent)}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.qtext{font-size:13px;margin:0 0 6px}
+.fb{border-radius:8px;padding:6px 10px;font-size:13px;margin-top:6px}
+.fb:empty{display:none}
+.fb.ok{background:var(--ok-soft);border-left:4px solid var(--ok)}
+.fb.bad{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.chip.right{background:var(--ok);border-color:var(--ok);color:#fff}
+.chip.wrong{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.score{font-size:12.5px;color:var(--muted)}
+<!--body-->
+<p class="lead">Mỗi quan hệ trên sơ đồ lớp đến từ một dấu hiệu trong code Java. <b>Khám phá</b>: chọn quan hệ để xem code và mũi tên. <b>Tự nhận ra</b>: đọc code mới rồi chọn quan hệ đúng.</p>
+<div class="tabs" role="tablist">
+  <button class="chip" id="tab1" aria-pressed="true">Khám phá</button><button class="chip" id="tab2" aria-pressed="false">Tự nhận ra</button>
+</div>
+<div id="pane1">
+  <div class="opts" id="rels" style="margin-bottom:8px"></div>
+</div>
+<div id="pane2" hidden>
+  <p class="qtext"><b id="qno"></b> Lớp trên sơ đồ sẽ nối với nhau bằng quan hệ nào? <span class="score" id="score"></span></p>
+  <div class="opts" id="ans" style="margin-bottom:6px"></div>
+</div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Code Java <span id="file"></span></p><div class="code" id="code"></div>
+    <p class="sign" id="sign"></p></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Sơ đồ lớp</p><div class="heap uml" id="uml"></div>
+      <div class="fb" id="fb" aria-live="polite"></div></div>
+    <div class="btns" id="qbtns" hidden><button class="btn" id="nextq">Câu tiếp</button><button class="btn ghost" id="again">Làm lại từ đầu</button></div>
+  </div>
+</div>
+<!--js-->
+var REL = {
+  inh: {ten: 'Kế thừa', dash: false, head: 'tri', ky: 'nét liền, tam giác rỗng chỉ về lớp cha'},
+  rea: {ten: 'Hiện thực', dash: true, head: 'tri', ky: 'nét đứt, tam giác rỗng chỉ về interface'},
+  ass: {ten: 'Liên kết', dash: false, head: 'open', ky: 'nét liền, mũi tên thường chỉ về lớp được giữ'},
+  dep: {ten: 'Phụ thuộc', dash: true, head: 'open', ky: 'nét đứt, mũi tên thường chỉ về lớp được dùng tạm'},
+  com: {ten: 'Hợp thành', dash: false, head: 'dfill', ky: 'nét liền, hình thoi đặc ở phía lớp chứa'},
+  agg: {ten: 'Kết tập', dash: false, head: 'dhol', ky: 'nét liền, hình thoi rỗng ở phía lớp chứa'}
+};
+var ORDER = ['inh', 'rea', 'ass', 'dep', 'com', 'agg'];
+// Khám phá: ví dụ quán cà phê. top = lớp ở trên sơ đồ, bot = lớp ở dưới.
+var EX = {
+  inh: {top: ['MonAn', '# ten: String'], bot: ['CaPhe', '+ gia(): long'], code:
+`abstract class MonAn {
+  protected String ten;
+}
+
+class CaPhe extends MonAn {     //@k
+  public long gia() {
+    return 30000;
+  }
+}`, sign: '<b>extends</b>: <code>CaPhe</code> là một loại <code>MonAn</code>.'},
+  rea: {top: ['«interface»\nDoUong', '+ gia(): long'], bot: ['CaPhe', '+ gia(): long'], code:
+`interface DoUong {
+  long gia();
+}
+
+class CaPhe implements DoUong { //@k
+  public long gia() {
+    return 30000;
+  }
+}`, sign: '<b>implements</b>: <code>CaPhe</code> cài đặt mọi phương thức của <code>DoUong</code>.'},
+  ass: {top: ['CaPhe', '+ gia(): long'], bot: ['DonHang', '- mon: CaPhe'], code:
+`class DonHang {
+  private CaPhe mon;            //@k
+
+  DonHang(CaPhe mon) {
+    this.mon = mon;
+  }
+
+  long tong() {
+    return mon.gia();
+  }
+}`, sign: '<b>thuộc tính</b> kiểu <code>CaPhe</code>: <code>DonHang</code> giữ <code>CaPhe</code> suốt đời sống của nó.'},
+  dep: {top: ['MayIn', '+ in(s: String)'], bot: ['DonHang', '+ inHoaDon(m: MayIn)'], code:
+`class DonHang {
+  private long tong = 50000;
+
+  void inHoaDon(MayIn may) {    //@k
+    may.in("Tong: " + tong);
+  }
+}`, sign: '<b>tham số</b> (hoặc biến cục bộ) kiểu <code>MayIn</code>: dùng xong là thôi, không lưu lại.'},
+  com: {top: ['DonHang', '- dong: List<DongDon>'], bot: ['DongDon', '- mon: String'], code:
+`class DonHang {
+  private final List<DongDon> dong
+      = new ArrayList<>();
+
+  void them(String mon) {
+    dong.add(new DongDon(mon)); //@k
+  }
+}`, sign: '<b>tự new phần bên trong</b>: <code>DongDon</code> sinh ra trong <code>DonHang</code> và mất cùng đơn.'},
+  agg: {top: ['CaLam', '- ds: List<NhanVien>'], bot: ['NhanVien', '- ten: String'], code:
+`class CaLam {
+  private final List<NhanVien> ds;
+
+  CaLam(List<NhanVien> ds) {    //@k
+    this.ds = ds;
+  }
+}`, sign: '<b>nhận phần từ bên ngoài</b>: hết ca, <code>NhanVien</code> vẫn còn đó.'}
+};
+// Tự nhận ra: code khác với phần khám phá.
+var QS = [
+  {rel: 'agg', top: ['Menu', '- mon: List<MonAn>'], bot: ['MonAn', '- ten: String'], code:
+`class Menu {
+  private final List<MonAn> mon;
+
+  Menu(List<MonAn> monCoSan) {  //@k
+    this.mon = monCoSan;
+  }
+}`, why: '<code>Menu</code> nhận danh sách món đã có sẵn từ ngoài: bỏ menu đi thì các món vẫn còn. Đó là kết tập.'},
+  {rel: 'rea', top: ['«interface»\nMayPha', '+ pha(): String'], bot: ['MayEspresso', '+ pha(): String'], code:
+`interface MayPha {
+  String pha();
+}
+
+class MayEspresso implements MayPha { //@k
+  public String pha() {
+    return "Espresso";
+  }
+}`, why: '<code>implements</code> một interface: hiện thực, nét đứt và tam giác rỗng.'},
+  {rel: 'dep', top: ['BangGia', '+ giaCua(ten): long'], bot: ['ThuNgan', '+ tinh(bg: BangGia)'], code:
+`class ThuNgan {
+  long tinh(BangGia bg) {       //@k
+    long g = bg.giaCua("Tra dao");
+    return g * 2;
+  }
+}`, why: '<code>BangGia</code> chỉ là tham số, không được lưu vào thuộc tính: phụ thuộc.'},
+  {rel: 'inh', top: ['DoUongNong', '# nhietDo: int'], bot: ['TraGung', '+ gia(): long'], code:
+`class DoUongNong {
+  protected int nhietDo = 80;
+}
+
+class TraGung extends DoUongNong { //@k
+  public long gia() {
+    return 25000;
+  }
+}`, why: '<code>extends</code> một lớp: kế thừa, nét liền và tam giác rỗng.'},
+  {rel: 'com', top: ['HoaDon', '- dong: List<DongHD>'], bot: ['DongHD', '- soTien: long'], code:
+`class HoaDon {
+  private final List<DongHD> dong
+      = new ArrayList<>();
+
+  void ghi(long soTien) {
+    dong.add(new DongHD(soTien)); //@k
+  }
+}`, why: '<code>HoaDon</code> tự tạo từng <code>DongHD</code> và không cho ai khác giữ chúng: dòng hoá đơn mất cùng hoá đơn. Đó là hợp thành.'},
+  {rel: 'ass', top: ['KhachHang', '- sdt: String'], bot: ['TheThanhVien', '- chuThe: KhachHang'], code:
+`class TheThanhVien {
+  private KhachHang chuThe;     //@k
+  private int diem;
+
+  TheThanhVien(KhachHang k) {
+    this.chuThe = k;
+  }
+}`, why: '<code>TheThanhVien</code> có thuộc tính kiểu <code>KhachHang</code> và giữ nó lâu dài: liên kết.'}
+];
+
+function boxSvg(x, y, w, lines){
+  var name = lines[0].split('\n'), nh = 6 + name.length * 15, h = nh + 22, s = '';
+  s += '<rect class="box" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4"/>';
+  s += '<rect class="head" x="' + (x + 1) + '" y="' + (y + 1) + '" width="' + (w - 2) + '" height="' + (nh - 1) + '" rx="3"/>';
+  s += '<line x1="' + x + '" y1="' + (y + nh) + '" x2="' + (x + w) + '" y2="' + (y + nh) + '" stroke="var(--node-line)"/>';
+  name.forEach(function(t, i){
+    var st = t.charAt(0) === '«';
+    s += '<text x="' + (x + w / 2) + '" y="' + (y + 16 + i * 15) + '" text-anchor="middle" font-size="' + (st ? 10.5 : 12.5) + '" font-weight="' + (st ? 400 : 700) + '"' + (st ? ' class="lbl"' : '') + '>' + DP.esc(t) + '</text>';
+  });
+  s += '<text x="' + (x + 8) + '" y="' + (y + nh + 15) + '" font-size="11">' + DP.esc(lines[1]) + '</text>';
+  return {svg: s, h: h};
+}
+// rel = null: chưa biết quan hệ (vẽ đường xám có dấu ?)
+function uml(ex, rel){
+  var W = 320, bw = 200, bx = (W - bw) / 2;
+  var a = boxSvg(bx, 8, bw, ex.top), yTop = 8 + a.h;
+  var b = boxSvg(bx, yTop + 96, bw, ex.bot), yBot = yTop + 96;
+  var H = yBot + b.h + 8, cx = W / 2, s = a.svg + b.svg;
+  if (!rel) {
+    s += '<line x1="' + cx + '" y1="' + yBot + '" x2="' + cx + '" y2="' + yTop + '" stroke="var(--node-line)" stroke-width="2" stroke-dasharray="2 5"/>';
+    s += '<text class="q" x="' + (cx + 12) + '" y="' + (yTop + 52) + '" font-size="18">?</text>';
+  } else {
+    var r = REL[rel], dash = r.dash ? ' stroke-dasharray="7 5"' : '';
+    if (rel === 'com' || rel === 'agg') {
+      // hình thoi ở lớp chứa (trên), đường kéo xuống lớp phần (dưới)
+      var d = 'M' + cx + ',' + yTop + ' l7,11 l-7,11 l-7,-11 z';
+      s += '<line class="ln" x1="' + cx + '" y1="' + (yTop + 22) + '" x2="' + cx + '" y2="' + yBot + '"/>';
+      s += '<path class="' + (rel === 'com' ? 'sol' : 'hol') + '" d="' + d + '"/>';
+    } else {
+      var tip = yTop, base = yTop + 14;
+      s += '<line class="ln" x1="' + cx + '" y1="' + yBot + '" x2="' + cx + '" y2="' + (r.head === 'tri' ? base : tip + 1) + '"' + dash + '/>';
+      if (r.head === 'tri') s += '<path class="hol" d="M' + cx + ',' + tip + ' l8,14 l-16,0 z"/>';
+      else s += '<path class="ln" d="M' + (cx - 7) + ',' + (tip + 12) + ' L' + cx + ',' + tip + ' L' + (cx + 7) + ',' + (tip + 12) + '"/>';
+    }
+    s += '<text x="' + (cx + 14) + '" y="' + (yTop + 44) + '" font-size="12.5" font-weight="700" fill="var(--accent)" style="fill:var(--accent);font-family:system-ui,sans-serif">' + r.ten + '</text>';
+    s += '<text class="lbl" x="' + (cx + 14) + '" y="' + (yTop + 60) + '" font-size="10.5">' + (r.dash ? 'nét đứt' : 'nét liền') + '</text>';
+  }
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Sơ đồ hai lớp ' + DP.esc(ex.top[0].replace('\n', ' ')) + ' và ' + DP.esc(ex.bot[0]) + '">' + s + '</svg>';
+}
+function showCode(src){
+  var pc = DP.parseCode(src), k = pc.tags.k;
+  document.getElementById('code').innerHTML = pc.lines.map(function(l, i){
+    return '<div class="ln' + (i === k ? ' cur' : '') + '"><span class="no">' + (i + 1) + '</span><span>' + DP.hl(l) + '</span></div>';
+  }).join('');
+  var el = document.querySelector('#code .cur'); if (el) el.scrollIntoView({block: 'nearest'});
+}
+var $ = function(id){ return document.getElementById(id); };
+// ---- Khám phá ----
+var cur = 'inh';
+$('rels').innerHTML = ORDER.map(function(k){ return '<button class="chip" data-k="' + k + '">' + REL[k].ten + '</button>'; }).join('');
+function explore(k){
+  cur = k; var ex = EX[k];
+  [].forEach.call($('rels').children, function(b){ b.setAttribute('aria-pressed', b.dataset.k === k); });
+  showCode(ex.code);
+  $('file').textContent = '';
+  $('sign').innerHTML = 'Dấu hiệu trong code: ' + ex.sign;
+  $('uml').innerHTML = uml(ex, k);
+  $('fb').className = 'fb'; $('fb').innerHTML = 'Ký hiệu: ' + REL[k].ky + '.';
+}
+$('rels').addEventListener('click', function(e){ var b = e.target.closest('button'); if (b) explore(b.dataset.k); });
+// ---- Tự nhận ra ----
+var qi = 0, score = 0, done = false;
+$('ans').innerHTML = ORDER.map(function(k){ return '<button class="chip" data-k="' + k + '">' + REL[k].ten + '</button>'; }).join('');
+function ask(){
+  var q = QS[qi]; done = false;
+  $('qno').textContent = 'Câu ' + (qi + 1) + '/' + QS.length + '.';
+  $('score').textContent = 'Đúng ngay lần đầu: ' + score;
+  [].forEach.call($('ans').children, function(b){ b.className = 'chip'; b.disabled = false; });
+  showCode(q.code);
+  $('sign').innerHTML = 'Dòng tô vàng là chỗ nên nhìn.';
+  $('uml').innerHTML = uml(q, null);
+  $('fb').className = 'fb'; $('fb').innerHTML = '';
+  $('nextq').disabled = true; $('nextq').textContent = qi === QS.length - 1 ? 'Xem kết quả' : 'Câu tiếp';
+}
+var tries = 0;
+$('ans').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b || done) return;
+  var q = QS[qi];
+  if (b.dataset.k === q.rel) {
+    if (tries === 0) score++;
+    done = true; tries = 0; b.className = 'chip right';
+    $('uml').innerHTML = uml(q, q.rel);
+    $('fb').className = 'fb ok'; $('fb').innerHTML = '<b>Đúng.</b> ' + q.why;
+    $('score').textContent = 'Đúng ngay lần đầu: ' + score;
+    $('nextq').disabled = false;
+  } else {
+    tries++; b.className = 'chip wrong'; b.disabled = true;
+    $('fb').className = 'fb bad'; $('fb').innerHTML = '<b>Chưa đúng.</b> ' + REL[b.dataset.k].ten + ' cần dấu hiệu khác trong code. Nhìn lại dòng tô vàng rồi chọn lại.';
+  }
+});
+$('nextq').addEventListener('click', function(){
+  if (qi < QS.length - 1) { qi++; ask(); return; }
+  $('fb').className = 'fb ok';
+  $('fb').innerHTML = '<b>Xong ' + QS.length + ' câu.</b> Đúng ngay lần đầu ' + score + '/' + QS.length + '. Bấm "Làm lại từ đầu" để thử lần nữa.';
+  $('nextq').disabled = true;
+});
+$('again').addEventListener('click', function(){ qi = 0; score = 0; tries = 0; ask(); });
+function tab(n){
+  $('tab1').setAttribute('aria-pressed', n === 1); $('tab2').setAttribute('aria-pressed', n === 2);
+  $('pane1').hidden = n !== 1; $('pane2').hidden = n !== 2; $('qbtns').hidden = n !== 2;
+  if (n === 1) explore(cur); else ask();
+}
+$('tab1').onclick = function(){ tab(1); }; $('tab2').onclick = function(){ tab(2); };
+tab(DP.qs('che-do') === 'tu-nhan-ra' ? 2 : 1);

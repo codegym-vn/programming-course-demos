@@ -1,0 +1,132 @@
+<!-- out: module-1-clean-code/1-7-xu-ly-loi-gon-gang/nem-va-bat-exception | title: Ném và bắt HetHangException | height: 640 -->
+<style>
+  .grid{grid-template-columns:1.1fr 1fr}
+  .code{max-height:408px}
+  .objs{display:flex;flex-direction:column;gap:6px}
+  .obj .fld{font-size:12px}
+  .obj.exc{border-color:var(--false);background:var(--false-soft)}
+  .obj.exc .oh{color:var(--false)}
+  .fly{font:600 11.5px system-ui,sans-serif;color:var(--false);text-align:center;margin-top:2px}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để xem exception được ném ra, rời khỏi <code>xuat</code> và rơi vào khối <code>catch</code>.</p>
+<div id="ctrl"></div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Call stack</p><div class="stack" id="stack"></div><div class="fly" id="fly"></div></div>
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="objs" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+$('ctrl').outerHTML = CTRL;
+document.querySelector('.controls').insertAdjacentHTML('beforeend', '<span class="lbl">Lần xuất thứ hai:</span><span id="vdbox"></span>');
+var LINES = [
+'class HetHangException',
+'    extends RuntimeException {',
+'  HetHangException(String ten,',
+'      int con) {',
+'    super("Het hang: " + ten',
+'        + " chi con " + con);',
+'  }',
+'}',
+'',
+'class Kho {',
+'  private int tonKho = 3;',
+'',
+'  void xuat(String ten, int soLuong) {',
+'    if (soLuong > tonKho) {',
+'      throw new HetHangException(',
+'          ten, tonKho);',
+'    }',
+'    tonKho -= soLuong;',
+'  }',
+'',
+'  int layTonKho() {',
+'    return tonKho;',
+'  }',
+'}',
+'',
+'public class Main {',
+'  public static void main(',
+'      String[] args) {',
+'    Kho kho = new Kho();',
+'    try {',
+'      kho.xuat("Sua tuoi", 2);',
+'      kho.xuat("Sua tuoi", 5);',
+'      System.out.println("Xong");',
+'    } catch (HetHangException e) {',
+'      System.out.println(',
+'          e.getMessage());',
+'    }',
+'    System.out.println("Ton kho: "',
+'        + kho.layTonKho());',
+'  }',
+'}'];
+var n2 = qs('vd') === '1' ? 1 : 5;
+function sim(){
+  var S = [], out = [], st = [], nNew = 0, ton = null, exc = null, fly = '', bad = false;
+  var lines = LINES.slice(); lines[31] = '      kho.xuat("Sua tuoi", ' + n2 + ');';
+  function snap(ln, title, body){ S.push({ln: ln, title: title, body: body, st: JSON.parse(JSON.stringify(st)), ton: ton, exc: exc, fly: fly, bad: bad, out: out.slice(), nNew: nNew, lines: lines}); nNew = 0; fly = ''; bad = false; }
+  st.push({n: 'main()', v: ''});
+  ton = 3;
+  snap(28, 'Tạo kho', 'Đối tượng <code>Kho</code> có <code>tonKho = 3</code>.');
+  snap(29, 'Vào khối try', 'Các lệnh trong <code>try</code> là luồng chính, không chen câu <code>if</code> kiểm tra mã lỗi nào.');
+  function xuat(ln, sl){
+    st.push({n: 'xuat("Sua tuoi", ' + sl + ')', v: ''});
+    snap(ln, 'Gọi xuat(' + sl + ')', 'Khung <code>xuat</code> được đẩy lên stack.');
+    if (sl > ton) {
+      snap(13, sl + ' > ' + ton + ': không đủ hàng', 'Số lượng cần xuất lớn hơn tồn kho.');
+      exc = 'Het hang: Sua tuoi chi con ' + ton;
+      snap([14, 15], 'throw new HetHangException', 'Tạo đối tượng exception mang thông báo đủ ngữ cảnh: <code>' + esc(exc) + '</code>.');
+      st[st.length - 1].gone = true; fly = 'exception rời khỏi xuat, đi tìm catch'; bad = true;
+      snap([14, 15], 'Ném ra!', 'Lệnh <code>tonKho -= soLuong</code> <b>không</b> chạy. Khung <code>xuat</code> bị huỷ ngay, exception đi ngược xuống stack tìm khối <code>catch</code> phù hợp.');
+      st.pop();
+      return false;
+    }
+    snap(13, sl + ' > ' + ton + '? Không', 'Đủ hàng, bỏ qua lệnh <code>throw</code>.');
+    ton -= sl;
+    snap(17, 'tonKho = ' + ton, 'Trừ tồn kho: còn <code>' + ton + '</code>.');
+    st.pop();
+    snap(18, 'xuat kết thúc bình thường', 'Quay về <code>main</code>, chạy lệnh tiếp theo trong <code>try</code>.');
+    return true;
+  }
+  xuat(30, 2);
+  if (xuat(31, n2)) {
+    out.push('Xong'); nNew = 1;
+    snap(32, 'In "Xong"', 'Không có lỗi nên chạy hết khối <code>try</code>; khối <code>catch</code> bị bỏ qua.');
+  } else {
+    snap(32, 'Bỏ qua "Xong"', 'Dòng này nằm sau lệnh gây lỗi trong <code>try</code> nên bị nhảy qua.');
+    snap(33, 'catch (HetHangException e)', 'Kiểu exception khớp: biến <code>e</code> trỏ tới đối tượng exception vừa ném.');
+    out.push(exc); nNew = 1;
+    snap([34, 35], 'In e.getMessage()', 'Thông báo cho biết hết hàng gì, còn bao nhiêu: không phải đoán ý nghĩa của một con số <code>-1</code>.');
+    exc = null;
+  }
+  st.push({n: 'layTonKho()', v: ''});
+  snap(21, 'Hỏi tồn kho', '<code>layTonKho</code> trả về <code>' + ton + '</code>.');
+  st.pop();
+  out.push('Ton kho: ' + ton); nNew = 1;
+  snap([37, 38], 'In tồn kho', n2 > 1 ? 'Lần xuất lỗi không làm hỏng dữ liệu: tồn kho vẫn là <code>1</code>, vì lệnh trừ chưa kịp chạy.' : 'Cả hai lần xuất đều đủ hàng.');
+  st.pop();
+  snap(null, 'Kết thúc', 'Lỗi không thể bị lờ đi: hoặc có <code>catch</code> xử lý, hoặc chương trình dừng và báo rõ. Đổi lần xuất thứ hai ở trên để so sánh.');
+  return S;
+}
+$('vdbox').innerHTML = seg('vd', [['5', 'xuat(..., 5)'], ['1', 'xuat(..., 1)']], String(n2));
+var stp = Stepper({
+  build: function(){ return sim(); },
+  render: function(sn){
+    $('code').innerHTML = codeHtml(sn.lines, {cur: sn.ln, bad: sn.bad}); scrollToCur($('code'));
+    $('stack').innerHTML = sn.st.length ? sn.st.map(function(f, i){ var t = i === sn.st.length - 1;
+      return '<div class="frame' + (f.gone ? ' err' : t ? ' active' : '') + '"><span>' + esc(f.n) + '</span><small>' + (f.gone ? 'bị huỷ' : t ? 'đang chạy' : 'chờ') + '</small></div>'; }).join('') : '<div class="hint" style="margin:auto">Stack trống</div>';
+    $('fly').textContent = sn.fly;
+    var m = '';
+    if (sn.ton !== null) m += '<div class="obj"><div class="oh">kho: Kho</div><div class="fld"><span>tonKho</span><b>' + sn.ton + '</b></div></div>';
+    if (sn.exc) m += '<div class="obj exc"><div class="oh">đối tượng HetHangException</div><div class="fld"><span>message</span><b>"' + esc(sn.exc) + '"</b></div></div>';
+    $('mem').innerHTML = m || '<span class="hint">Chưa có đối tượng.</span>';
+    $('con').innerHTML = conNew(sn.out, sn.nNew);
+  }
+});
+onSeg('vd', function(v){ n2 = +v; stp.reset(); });
+stp.reset();
+</script>

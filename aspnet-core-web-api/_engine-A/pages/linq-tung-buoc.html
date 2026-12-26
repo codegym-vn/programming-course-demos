@@ -1,0 +1,74 @@
+<!-- out: module-1-csharp-hien-dai/linq-tung-buoc | title: LINQ từng bước trên 12 sản phẩm CodeGym Mart | height: 560 -->
+<style>
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tbl th,.tbl td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .tbl th{font-size:11.5px;color:var(--muted);font-weight:700}
+  .tbl td.r,.tbl th.r{text-align:right}
+  .tbl td.nm{white-space:normal;min-width:120px}
+  .tbl tr.hi td{background:var(--cur)}
+  .tblbox{overflow:auto;max-height:340px}
+  .cnt{margin-left:auto;white-space:nowrap}
+  .tophead{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .tophead .panel-title{margin:0}
+  #ttl{text-transform:none;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:0}
+  @media (max-width:600px){.tbl .cat,.tbl .sku{display:none}}
+</style>
+<p class="lead">Ba chuỗi LINQ trên danh sách 12 sản phẩm mẫu của CodeGym Mart. Bấm <b>Bước tiếp</b> để chạy từng toán tử và xem danh sách thay đổi. Mọi kết quả lấy từ lần chạy thật trên .NET 10.</p>
+<div class="controls">
+  <div class="tabs" id="tabs"></div>
+  <div class="btns"><button class="btn ghost" id="prev">Bước trước</button><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="reset">Làm lại</button></div>
+</div>
+<div class="status" id="status"></div>
+<div class="grid">
+  <div class="card"><div class="panel-title">Chuỗi LINQ</div><div class="code" id="code"></div></div>
+  <div class="card">
+    <div class="tophead"><div class="panel-title" id="ttl">Danh sách</div><span class="badge n cnt" id="cnt"></span></div>
+    <div class="tblbox"><table class="tbl" id="tbl"></table></div>
+  </div>
+</div>
+<script>
+  var C = {
+    a: {name: 'Lọc, sắp, phân trang', lines: ['var result = products', '    .Where(p => p.CategoryId != 2)', '    .OrderBy(p => p.Price)', '    .Skip(2)', '    .Take(4);'],
+      notes: ['Danh sách gốc: 12 sản phẩm theo thứ tự Id. Chưa toán tử nào chạy.',
+        'Where giữ sản phẩm thoả điều kiện: bỏ 4 sản phẩm thực phẩm (CategoryId = 2), còn 8.',
+        'OrderBy sắp 8 sản phẩm theo giá tăng dần. Số lượng không đổi, chỉ đổi thứ tự.',
+        'Skip(2) bỏ qua 2 sản phẩm đầu (hai món rẻ nhất), còn 6.',
+        'Take(4) lấy 4 sản phẩm đầu của phần còn lại. Đây là kết quả cuối cùng: 4 sản phẩm.']},
+    b: {name: 'Sắp hai tầng', lines: ['var result = products', '    .OrderBy(p => p.CategoryId)', '    .ThenByDescending(p => p.Price)', '    .Take(6);'],
+      notes: ['Danh sách gốc: 12 sản phẩm theo thứ tự Id.',
+        'OrderBy theo CategoryId. Danh sách gốc vốn đã xếp theo danh mục nên nhìn không đổi: trong cùng danh mục, thứ tự cũ được giữ nguyên (sắp xếp ổn định).',
+        'ThenByDescending sắp lại bên trong từng danh mục theo giá giảm dần. Danh mục vẫn là tiêu chí chính.',
+        'Take(6) lấy 6 dòng đầu: cả 4 sản phẩm gia dụng và 2 món thực phẩm đắt nhất.']},
+    c: {name: 'Trang 2, mỗi trang 5', lines: ['int page = 2, pageSize = 5;', 'var result = products', '    .OrderBy(p => p.Id)', '    .Skip((page - 1) * pageSize)', '    .Take(pageSize);'],
+      notes: ['Danh sách gốc: 12 sản phẩm.',
+        'OrderBy theo Id để thứ tự trang luôn cố định giữa các lần gọi.',
+        'Skip((2 - 1) * 5) = Skip(5): bỏ 5 sản phẩm của trang 1, còn 7.',
+        'Take(5) lấy 5 sản phẩm của trang 2: Id 6 đến 10.']}
+  };
+  var lineOf = {a: [0, 1, 2, 3, 4], b: [0, 1, 2, 3], c: [1, 2, 3, 4]};
+  var data = {}; DATA.forEach(function(x){ data[x.id] = x.steps; });
+  var cid = 'a', step = 0;
+  function money(n){ return n.toLocaleString('vi-VN'); }
+  function render(){
+    var c = C[cid], steps = data[cid], list = steps[step], prevIds = step ? steps[step - 1].map(function(p){ return p.id; }) : null;
+    var ln = lineOf[cid][step], cur = step === 0 ? [0, cid === 'c' ? 1 : 0] : ln;
+    $('code').innerHTML = codeHtml(c.lines, {cur: cur});
+    $('status').innerHTML = '<b>Bước ' + step + ' / ' + (steps.length - 1) + '</b>' + esc(c.notes[step]);
+    $('ttl').textContent = step === 0 ? 'products (gốc)' : 'Sau ' + c.lines[ln].trim().replace(/;$/, '');
+    $('cnt').textContent = list.length + ' / 12 sản phẩm';
+    var h = '<tr><th>#</th><th class="sku">SKU</th><th>Tên</th><th class="r">Giá</th><th class="r">Tồn</th><th class="r cat">DM</th></tr>';
+    list.forEach(function(p, i){
+      var moved = prevIds && prevIds.length === list.length && prevIds.indexOf(p.id) !== i;
+      h += '<tr' + (moved ? ' class="hi"' : '') + '><td>' + (i + 1) + '</td><td class="sku">' + esc(p.sku) + '</td><td class="nm">' + esc(p.name) + '</td><td class="r">' + money(p.price) + '</td><td class="r">' + p.stock + '</td><td class="r cat">' + p.categoryId + '</td></tr>';
+    });
+    $('tbl').innerHTML = h;
+    $('prev').disabled = step === 0; $('next').disabled = step === steps.length - 1;
+    $('tabs').querySelectorAll('.tab').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.c === cid); });
+  }
+  $('tabs').innerHTML = Object.keys(C).map(function(k){ return '<button class="tab" data-c="' + k + '">' + esc(C[k].name) + '</button>'; }).join('');
+  $('tabs').addEventListener('click', function(e){ var b = e.target.closest('.tab'); if (b) { cid = b.dataset.c; step = 0; render(); } });
+  $('next').onclick = function(){ step++; render(); };
+  $('prev').onclick = function(){ step--; render(); };
+  $('reset').onclick = function(){ step = 0; render(); };
+  render();
+</script>

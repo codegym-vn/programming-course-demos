@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Mô phỏng: hai giao dịch cùng mua chiếc màn hình cuối cùng</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--a:#2563eb;--a-soft:#e7eefc;--b:#b45309;--b-soft:#fdf0dc;--hl:#fff1b8;--bad:#fde2e1;--bad-text:#9f1d1d;--good:#e3f4e8;--good-text:#166534;--code-bg:#f3f5f8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--a:#6ea0ff;--a-soft:#1e2a44;--b:#f0a54a;--b-soft:#3a2a12;--hl:#3d3412;--bad:#4a1f1f;--bad-text:#fca5a5;--good:#13301f;--good-text:#86efac;--code-bg:#11151c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.prog{color:var(--muted);font-size:13px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.explain{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:10px;min-height:66px}
+.explain.bad{border-left-color:var(--bad-text)}
+.explain.good{border-left-color:var(--good-text)}
+.cols{display:grid;grid-template-columns:1fr 200px 1fr;gap:10px}
+@media (max-width:640px){.cols{grid-template-columns:1fr}}
+.tx{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.tx h3{margin:0 0 6px;font-size:13px}
+.tx.A h3{color:var(--a)} .tx.B h3{color:var(--b)}
+.line{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:var(--code-bg);border-radius:6px;padding:4px 7px;margin:3px 0;white-space:pre-wrap;opacity:.35;border:1px solid transparent}
+.line.done{opacity:1}
+.line.cur{opacity:1;background:var(--hl);border-color:var(--line)}
+.line .res{display:block;color:var(--muted);font-family:system-ui;font-size:12px}
+.line.wait{opacity:1;border-style:dashed;border-color:var(--b)}
+.db{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.db h3{margin:0 0 6px;font-size:13px}
+.big{font-size:34px;font-weight:700;line-height:1.1}
+.small{color:var(--muted);font-size:12px}
+.pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:12px;margin-top:6px}
+.lockA{background:var(--a-soft);color:var(--a)} .lockB{background:var(--b-soft);color:var(--b)} .lockN{background:var(--code-bg);color:var(--muted)}
+.orders{margin-top:8px;font-size:13px}
+.orders b.bad{color:var(--bad-text)} .orders b.good{color:var(--good-text)}
+.hint{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs" role="tablist" aria-label="Chọn cách viết code đặt hàng" id="tabs"></div>
+  <div class="top">
+    <span class="prog" id="prog"></span>
+    <div class="btns">
+      <button class="btn ghost" id="prev">◀ Lùi lại</button>
+      <button class="btn" id="next">Bước tiếp ▶</button>
+      <button class="btn ghost" id="all">Chạy hết</button>
+      <button class="btn ghost" id="reset">Làm lại</button>
+    </div>
+  </div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+  <div class="cols">
+    <div class="tx A"><h3>Giao dịch A: chị Kiều Thu Trang bán cho khách 1</h3><div id="colA"></div></div>
+    <div class="db"><h3>CSDL: sản phẩm 17</h3>
+      <div class="small">Màn hình 32 inch 4K, stock</div>
+      <div class="big" id="stock"></div>
+      <div id="lock"></div>
+      <div class="orders" id="orders"></div>
+    </div>
+    <div class="tx B"><h3>Giao dịch B: anh Tạ Quang Vinh bán cho khách 2</h3><div id="colB"></div></div>
+  </div>
+  <div class="hint">Phím ← → để lùi, tiến. Hai giao dịch chạy xen kẽ theo thời gian, từ trên xuống.</div>
+</div>
+<script>
+(function(){
+  "use strict";
+  // Mỗi kịch bản: các dòng của A và B, và danh sách bước.
+  // Bước: {who:'A'|'B', i: chỉ số dòng, res: kết quả, stock, lock, orders, wait:{who,i}, text, tone}
+  var V = {
+    "mat-cap-nhat": {
+      label: "Đọc rồi mới ghi",
+      A: ["BEGIN;", "SELECT stock FROM products WHERE id = 17;", "UPDATE products SET stock = 0 WHERE id = 17;", "INSERT INTO orders ... ;", "COMMIT;"],
+      B: ["BEGIN;", "SELECT stock FROM products WHERE id = 17;", "UPDATE products SET stock = 0 WHERE id = 17;", "INSERT INTO orders ... ;", "COMMIT;"],
+      start: "Chỉ còn 1 chiếc. Code đặt hàng đọc stock, thấy còn hàng thì ghi stock = (giá trị đọc được - 1). Mức cô lập READ COMMITTED.",
+      steps: [
+        {who:"A", i:0, res:"", stock:1, lock:"", orders:0, text:"A mở giao dịch."},
+        {who:"B", i:0, res:"", stock:1, lock:"", orders:0, text:"B cũng mở giao dịch, gần như cùng lúc."},
+        {who:"A", i:1, res:"→ stock = 1, còn hàng", stock:1, lock:"", orders:0, text:"A đọc stock = 1. SELECT thường không khoá hàng."},
+        {who:"B", i:1, res:"→ stock = 1, còn hàng", stock:1, lock:"", orders:0, text:"B cũng đọc stock = 1, vì A chưa ghi gì. Cả hai đều tin rằng mình mua được."},
+        {who:"A", i:2, res:"→ 1 hàng bị sửa", stock:0, lock:"A", orders:0, text:"A ghi stock = 1 - 1 = 0 và giữ khoá ghi trên hàng 17 tới khi kết thúc giao dịch."},
+        {who:"A", i:3, res:"→ đơn của khách 1", stock:0, lock:"A", orders:1, text:"A tạo đơn cho khách 1."},
+        {who:"A", i:4, res:"", stock:0, lock:"", orders:1, text:"A COMMIT, nhả khoá."},
+        {who:"B", i:2, res:"→ 1 hàng bị sửa", stock:0, lock:"B", orders:1, text:"B ghi stock = 0, giá trị B tính từ lần đọc cũ. Câu UPDATE vẫn thành công vì không có điều kiện nào kiểm lại stock."},
+        {who:"B", i:3, res:"→ đơn của khách 2", stock:0, lock:"B", orders:2, text:"B tạo đơn cho khách 2."},
+        {who:"B", i:4, res:"", stock:0, lock:"", orders:2, tone:"bad", text:"Mất cập nhật: kho ghi 0 nhưng có 2 đơn cho 1 chiếc màn hình. Một khách sẽ nhận cuộc gọi xin lỗi."}
+      ]
+    },
+    "update-co-dieu-kien": {
+      label: "UPDATE có điều kiện",
+      A: ["BEGIN;", "UPDATE products SET stock = stock - 1\n  WHERE id = 17 AND stock >= 1;", "INSERT INTO orders ... ;", "COMMIT;"],
+      B: ["BEGIN;", "UPDATE products SET stock = stock - 1\n  WHERE id = 17 AND stock >= 1;", "ROLLBACK;  -- báo hết hàng"],
+      start: "Chỉ còn 1 chiếc. Lần này kiểm tra và trừ kho nằm trong cùng một câu UPDATE; ứng dụng xem số hàng bị sửa.",
+      steps: [
+        {who:"A", i:0, res:"", stock:1, lock:"", orders:0, text:"A mở giao dịch."},
+        {who:"B", i:0, res:"", stock:1, lock:"", orders:0, text:"B mở giao dịch."},
+        {who:"A", i:1, res:"→ 1 hàng bị sửa", stock:0, lock:"A", orders:0, text:"A thấy stock = 1 thoả điều kiện, trừ còn 0 và khoá hàng 17."},
+        {who:"B", i:1, res:"đang chờ khoá của A...", stock:0, lock:"A", orders:0, wait:true, text:"B cũng muốn sửa hàng 17 nhưng A đang giữ khoá, nên B phải chờ. B chưa đọc được gì."},
+        {who:"A", i:2, res:"→ đơn của khách 1", stock:0, lock:"A", orders:1, text:"A tạo đơn cho khách 1. B vẫn chờ."},
+        {who:"A", i:3, res:"", stock:0, lock:"", orders:1, text:"A COMMIT, nhả khoá."},
+        {who:"B", i:1, res:"→ 0 hàng bị sửa (stock = 0 không thoả stock >= 1)", stock:0, lock:"", orders:1, text:"B được chạy tiếp. CSDL kiểm lại điều kiện trên giá trị mới nhất: stock = 0, nên không hàng nào bị sửa."},
+        {who:"B", i:2, res:"", stock:0, lock:"", orders:1, tone:"good", text:"Ứng dụng thấy 0 hàng bị sửa, ROLLBACK và báo khách 2 là hết hàng. Kho 0, đúng 1 đơn."}
+      ]
+    },
+    "for-update": {
+      label: "SELECT ... FOR UPDATE",
+      A: ["BEGIN;", "SELECT stock FROM products\n  WHERE id = 17 FOR UPDATE;", "UPDATE products SET stock = stock - 1 WHERE id = 17;", "INSERT INTO orders ... ;", "COMMIT;"],
+      B: ["BEGIN;", "SELECT stock FROM products\n  WHERE id = 17 FOR UPDATE;", "ROLLBACK;  -- báo hết hàng"],
+      start: "Chỉ còn 1 chiếc. Code vẫn đọc trước rồi mới quyết định, nhưng đọc bằng FOR UPDATE (MySQL, PostgreSQL) để khoá hàng ngay khi đọc.",
+      steps: [
+        {who:"A", i:0, res:"", stock:1, lock:"", orders:0, text:"A mở giao dịch."},
+        {who:"B", i:0, res:"", stock:1, lock:"", orders:0, text:"B mở giao dịch."},
+        {who:"A", i:1, res:"→ stock = 1, hàng 17 bị khoá", stock:1, lock:"A", orders:0, text:"A đọc stock = 1 và khoá hàng 17 ngay lúc đọc."},
+        {who:"B", i:1, res:"đang chờ khoá của A...", stock:1, lock:"A", orders:0, wait:true, text:"B cũng đọc bằng FOR UPDATE nên phải chờ A. B không thể đọc giá trị cũ rồi dùng nó."},
+        {who:"A", i:2, res:"→ 1 hàng bị sửa", stock:0, lock:"A", orders:0, text:"A trừ kho còn 0."},
+        {who:"A", i:3, res:"→ đơn của khách 1", stock:0, lock:"A", orders:1, text:"A tạo đơn cho khách 1."},
+        {who:"A", i:4, res:"", stock:0, lock:"", orders:1, text:"A COMMIT, nhả khoá."},
+        {who:"B", i:1, res:"→ stock = 0, hết hàng", stock:0, lock:"B", orders:1, text:"B được đọc, và đọc giá trị mới nhất: stock = 0."},
+        {who:"B", i:2, res:"", stock:0, lock:"", orders:1, tone:"good", text:"B ROLLBACK và báo khách 2 là hết hàng. Kho 0, đúng 1 đơn. Đổi lại, B phải chờ: giữ giao dịch càng ngắn càng tốt."}
+      ]
+    }
+  };
+  var order = ["mat-cap-nhat", "update-co-dieu-kien", "for-update"];
+  var params = new URLSearchParams(location.search);
+  var cur = V[params.get("vd")] ? params.get("vd") : order[0];
+  var pos = 0;
+  var b0 = parseInt(params.get("buoc"), 10);
+  if (!isNaN(b0)) pos = Math.max(0, Math.min(b0, V[cur].steps.length));
+
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function renderTabs(){
+    $("tabs").innerHTML = order.map(function(k){
+      return '<button class="tab" role="tab" data-k="' + k + '" aria-selected="' + (k === cur) + '">' + esc(V[k].label) + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("tabs").querySelectorAll(".tab"), function(b){
+      b.addEventListener("click", function(){ cur = b.getAttribute("data-k"); pos = 0; renderTabs(); render(); });
+    });
+  }
+
+  function render(){
+    var sc = V[cur], steps = sc.steps, n = steps.length;
+    // trạng thái từng dòng: kết quả mới nhất của dòng đó trong các bước đã chạy
+    var st = {A: sc.A.map(function(){ return null; }), B: sc.B.map(function(){ return null; })};
+    for (var k = 0; k < pos; k++){ var s = steps[k]; st[s.who][s.i] = s; }
+    var last = pos > 0 ? steps[pos - 1] : null;
+    ["A","B"].forEach(function(w){
+      $("col" + w).innerHTML = sc[w].map(function(code, i){
+        var s = st[w][i], cls = "line";
+        if (s) cls += s.wait ? " wait" : " done";
+        if (last && last.who === w && last.i === i) cls += " cur";
+        return '<div class="' + cls + '">' + esc(code) + (s && s.res ? '<span class="res">' + esc(s.res) + "</span>" : "") + "</div>";
+      }).join("");
+    });
+    var stock = last ? last.stock : 1, lock = last ? last.lock : "", orders = last ? last.orders : 0;
+    $("stock").textContent = stock;
+    $("lock").innerHTML = lock ? '<span class="pill lock' + lock + '">khoá ghi: giao dịch ' + lock + "</span>" : '<span class="pill lockN">không ai giữ khoá</span>';
+    var tone = (pos === n && last.tone) ? last.tone : "";
+    $("orders").innerHTML = "Số đơn đã tạo cho sản phẩm 17: <b class=\"" + (orders > 1 ? "bad" : (pos === n ? "good" : "")) + "\">" + orders + "</b>";
+    var ex = $("explain");
+    ex.className = "explain" + (tone ? " " + tone : "");
+    ex.innerHTML = "<p>" + esc(last ? last.text : sc.start + " Bấm Bước tiếp để bắt đầu.") + "</p>";
+    $("prog").textContent = "Bước " + pos + " / " + n;
+    $("prev").disabled = pos === 0;
+    $("next").disabled = pos === n;
+    $("all").disabled = pos === n;
+  }
+  $("prev").addEventListener("click", function(){ if (pos > 0){ pos--; render(); } });
+  $("next").addEventListener("click", function(){ if (pos < V[cur].steps.length){ pos++; render(); } });
+  $("all").addEventListener("click", function(){ pos = V[cur].steps.length; render(); });
+  $("reset").addEventListener("click", function(){ pos = 0; render(); });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "ArrowRight") $("next").click();
+    else if (e.key === "ArrowLeft") $("prev").click();
+  });
+  renderTabs(); render();
+})();
+</script>
+</body>
+</html>

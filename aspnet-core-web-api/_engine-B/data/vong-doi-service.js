@@ -1,0 +1,2 @@
+// Hai response that cua GET /api/lifetime (.NET 10, du an thu nghiem demo-lifetime)
+var DATA = [{"controller": {"singleton": "bf38592b", "scoped": "32882c66", "transient": "d38a4f3c"}, "reporter": {"singleton": "bf38592b", "scoped": "32882c66", "transient": "2fb6b304"}}, {"controller": {"singleton": "bf38592b", "scoped": "97df8ebe", "transient": "64d51afb"}, "reporter": {"singleton": "bf38592b", "scoped": "97df8ebe", "transient": "0a81b72e"}}];

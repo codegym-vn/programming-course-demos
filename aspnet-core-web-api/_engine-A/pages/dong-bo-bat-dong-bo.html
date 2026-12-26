@@ -1,0 +1,93 @@
+<!-- out: module-1-csharp-hien-dai/dong-bo-bat-dong-bo | title: Đồng bộ và bất đồng bộ: 12 request, 4 luồng | height: 600 -->
+<style>
+  .gantt{position:relative;font-size:12px}
+  .grow{display:flex;align-items:center;height:22px}
+  .grow .rl{width:46px;flex:none;color:var(--muted);font:600 11.5px ui-monospace,Menlo,Consolas,monospace}
+  .track{position:relative;flex:1;height:16px;background:var(--code-bg);border-radius:4px}
+  .bar{position:absolute;top:0;height:16px;border-radius:4px;font:600 10.5px system-ui,sans-serif;color:#fff;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+  .bar.busy{background:var(--accent)}
+  .bar.q{background:repeating-linear-gradient(45deg,var(--false-soft),var(--false-soft) 4px,transparent 4px,transparent 8px);border:1px dashed var(--false);color:var(--false)}
+  .bar.wait{background:repeating-linear-gradient(45deg,var(--true-soft),var(--true-soft) 4px,transparent 4px,transparent 8px);border:1px dashed var(--true);color:var(--true)}
+  .bar.tick{background:var(--accent);min-width:3px}
+  .bar.dim{opacity:.18}
+  .cursor{position:absolute;top:0;bottom:0;width:2px;background:var(--cur-bar);pointer-events:none}
+  .axis{position:relative;margin-left:46px;height:16px;color:var(--muted);font-size:11px;margin-top:2px}
+  .axis span{position:absolute;white-space:nowrap;transform:translateX(-50%)}
+  .axis span:first-child{transform:none}
+  .threads{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+  .th{border:2px solid var(--node-line);border-radius:8px;padding:3px 6px;text-align:center;background:var(--node);transition:all .2s}
+  .th small{display:block;color:var(--muted);font-size:11px}
+  .th strong{font:700 13px ui-monospace,Menlo,Consolas,monospace}
+  .th.on{border-color:var(--accent);background:var(--accent-soft)}
+  .th.free strong{color:var(--true)}
+  .legend2{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-top:6px}
+  .legend2 i{display:inline-block;width:18px;height:10px;border-radius:3px;vertical-align:middle;margin-right:4px}
+  input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+</style>
+<p class="lead">Thí nghiệm chạy thật trên .NET 10: thread pool giới hạn 4 luồng, gửi cùng lúc 12 request, mỗi request chờ "database" 1 giây. Chọn chế độ, bấm <b>Chạy</b> hoặc kéo thanh thời gian.</p>
+<div class="controls">
+  <div class="seg" id="mode"><button data-m="sync" aria-pressed="true">Đồng bộ (Thread.Sleep)</button><button data-m="async" aria-pressed="false">Bất đồng bộ (await Task.Delay)</button></div>
+  <button class="btn" id="run">Chạy</button>
+  <input type="range" id="t" min="0" max="3100" step="10" value="0" aria-label="Thời điểm (ms)">
+  <span class="badge n" id="tl">0 ms</span>
+</div>
+<div class="status" id="status"></div>
+<div class="card">
+  <div class="panel-title">4 luồng của thread pool tại thời điểm đang xem</div>
+  <div class="threads" id="threads"></div>
+  <div class="panel-title">Dòng thời gian 12 request (0 đến 3,1 giây)</div>
+  <div class="gantt" id="gantt"></div>
+  <div class="axis"><span style="left:0">0 s</span><span style="left:32.26%">1 s</span><span style="left:64.52%">2 s</span><span style="left:96.77%">3 s</span></div>
+  <div class="legend2"><span><i style="background:var(--accent)"></i>đang giữ luồng</span><span><i style="background:var(--false-soft);border:1px dashed var(--false)"></i>xếp hàng chờ luồng</span><span><i style="background:var(--true-soft);border:1px dashed var(--true)"></i>đang chờ, không giữ luồng (luồng bắt đầu → luồng chạy tiếp sau await)</span></div>
+</div>
+<script>
+  var MAX = 3100, TH = [6, 8, 10, 11], mode = 'sync', t = 0, timer = null;
+  function pct(ms){ return (ms / MAX * 100) + '%'; }
+  function bar(cls, a, b, txt, dim){ return '<div class="bar ' + cls + (dim ? ' dim' : '') + '" style="left:' + pct(a) + ';width:calc(' + pct(b - a) + ')">' + (txt || '') + '</div>'; }
+  function render(){
+    var D = DATA[mode], R = D.requests, html = '', hold = {}, queued = 0, done = 0, waiting = 0;
+    R.forEach(function(r){
+      var row = '';
+      if (mode === 'sync') {
+        if (r.start > 20) row += bar('q', 0, r.start, 'chờ luồng', t < 0);
+        row += bar('busy', r.start, r.end, 'luồng ' + r.thread, t < r.start);
+        if (t >= r.start && t < r.end) hold[r.thread] = r.n;
+        if (t < r.start) queued++;
+      } else {
+        row += bar('tick', r.start, r.start + 30, '', t < r.start);
+        row += bar('wait', r.start + 30, r.end - 30, 'luồng ' + r.thread + ' → ' + r.threadAfter, t < r.start);
+        row += bar('tick', r.end - 30, r.end, '', t < r.end - 30);
+        if (t >= r.start && t < r.end) waiting++;
+      }
+      if (t >= r.end) done++;
+      html += '<div class="grow"><span class="rl">#' + r.n + '</span><div class="track">' + row + '</div></div>';
+    });
+    $('gantt').innerHTML = html + '<div class="cursor" style="left:calc(46px + (100% - 46px) * ' + (t / MAX) + ')"></div>';
+    $('threads').innerHTML = TH.map(function(id){
+      var n = hold[id];
+      return '<div class="th ' + (n ? 'on' : 'free') + '"><small>luồng ' + id + '</small><strong>' + (n ? 'giữ #' + n : 'rảnh') + '</strong></div>';
+    }).join('');
+    $('tl').textContent = t + ' ms';
+    var s;
+    if (mode === 'sync') s = '<b>Đồng bộ: tổng ' + D.total_ms + ' ms</b>' + 'Đã xong ' + done + '/12. ' + (queued ? queued + ' request đang xếp hàng vì cả 4 luồng đều bị Thread.Sleep giữ. ' : '') + (done === 12 ? 'Ba đợt, mỗi đợt 4 request, mỗi đợt 1 giây.' : 'Luồng bận nhưng CPU không làm gì: chỉ ngồi chờ.');
+    else s = '<b>Bất đồng bộ: tổng ' + D.total_ms + ' ms</b>' + 'Đã xong ' + done + '/12. ' + (waiting ? waiting + ' request đang chờ cùng lúc nhưng không giữ luồng nào: cả 4 luồng rảnh. ' : '') + (done === 12 ? 'Cả 12 request chờ song song. Sau await, phần còn lại có thể chạy trên luồng khác (ví dụ #1 bắt đầu trên luồng 10, kết thúc trên luồng 6).' : 'Mỗi request chỉ giữ luồng vài mili giây lúc bắt đầu và lúc trả kết quả.');
+    $('status').innerHTML = s;
+    $('t').value = t;
+  }
+  function stop(){ if (timer) { clearInterval(timer); timer = null; $('run').textContent = 'Chạy'; } }
+  $('run').onclick = function(){
+    if (timer) { stop(); return; }
+    if (t >= MAX) t = 0;
+    $('run').textContent = 'Dừng';
+    timer = setInterval(function(){ t = Math.min(MAX, t + 40); render(); if (t >= MAX) stop(); }, 40);
+  };
+  $('t').oninput = function(){ stop(); t = +this.value; render(); };
+  $('mode').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if (!b) return;
+    stop(); mode = b.dataset.m; t = 0;
+    $('mode').querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed', x === b); });
+    render();
+  });
+  render();
+</script>

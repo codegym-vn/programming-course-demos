@@ -1,0 +1,73 @@
+<!-- out: module-1-clean-code/1-5-comment-dung-cho/phan-loai-comment | title: Phân loại comment: nên giữ hay nên xoá | height: 560 -->
+<style>
+  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .score{font-weight:700;font-size:13.5px}
+  .item .code{font-size:12.5px;line-height:1.5;padding:8px 0}
+  .ln.cmt{background:var(--accent-soft)}
+  .choose{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .choose .btn{flex:1;min-width:140px}
+  .btn.keep{background:var(--true);border-color:var(--true)}
+  .btn.del{background:var(--false);border-color:var(--false)}
+  .fb{margin-top:10px;border-radius:8px;padding:8px 12px;font-size:13.5px;display:none}
+  .fb.ok{display:block;background:var(--true-soft);border-left:4px solid var(--true)}
+  .fb.no{display:block;background:var(--false-soft);border-left:4px solid var(--false)}
+  .fb b{display:block}
+  .bins{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .bin{border:2px dashed var(--line);border-radius:10px;padding:6px 8px;min-height:64px}
+  .bin h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .bin.k h4{color:var(--true)}.bin.d h4{color:var(--false)}
+  .chip{display:inline-block;font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--code-bg);border-radius:6px;padding:1px 6px;margin:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chip.x{outline:1.5px solid var(--false)}
+  @media (max-width:600px){.bins{grid-template-columns:1fr}}
+</style>
+<p class="lead">Đọc từng đoạn code, xem dòng comment được tô xanh: <b>nên giữ</b> (nói điều code không nói được) hay <b>nên xoá</b>?</p>
+<div class="top"><span class="score" id="score"></span><div class="btns"><button class="btn ghost" id="next2" disabled>Câu tiếp</button><button class="btn ghost" id="rs">Làm lại</button></div></div>
+<div class="card item"><p class="panel-title" id="no"></p><div class="code" id="code"></div>
+  <div class="choose"><button class="btn keep" id="bk">Nên giữ</button><button class="btn del" id="bd">Nên xoá</button></div>
+  <div class="fb" id="fb"></div>
+</div>
+<div class="bins"><div class="bin k"><h4>Nên giữ</h4><div id="ik"></div></div><div class="bin d"><h4>Nên xoá</h4><div id="id"></div></div></div>
+<script>
+// c: cac dong code, m: chi so dong comment, k: true = nen giu
+var ITEMS = [
+  {c: ['soLanThu++; // tang soLanThu len 1'], m: [0], k: false, why: 'Kể lại đúng điều dòng code đã nói. Người đọc Java đều biết <code>++</code> làm gì.'},
+  {c: ['// Ngan hang chi nhan so tien', '// la boi so cua 1000', 'long soTienRut = soTien / 1000 * 1000;'], m: [0, 1], k: true, why: 'Comment nói <b>vì sao</b> phải làm tròn: một ràng buộc từ bên ngoài mà code không tự nói ra được.'},
+  {c: ['long tong = tamTinh + phiShip;', '// double thue = tong * 0.1;', '// tong = tong + thue;', 'return tong;'], m: [1, 2], k: false, why: 'Code bị comment bỏ "phòng khi cần". Không ai biết nó còn đúng không; Git đã giữ lịch sử nếu cần xem lại.'},
+  {c: ['// kiem tra khach VIP', 'if (kh.tongChi > 10_000_000) {'], m: [0], k: false, why: 'Comment bù cho code chưa tự giải thích. Đổi thành <code>if (laKhachVip(kh))</code> thì không cần comment, và quy định nằm ở một chỗ.'},
+  {c: ['// Goi API ngan hang, mat khoang', '// 3 giay: dung goi trong vong lap', 'KetQua kq = nganHang.xacNhan(don);'], m: [0, 1], k: true, why: 'Cảnh báo hệ quả: người sửa code sau này cần biết điều này mà tên hàm không nói được.'},
+  {c: ['/**', ' * Tinh phi gui xe theo so gio.', ' * @param soGio so gio gui, khong am', ' * @return phi (VND), toi da 30000', ' */', 'public static long tinhPhi(int soGio)'], m: [0, 1, 2, 3, 4], k: true, why: 'Javadoc cho phương thức công khai: người dùng lớp biết tham số, giá trị trả về và giới hạn mà không phải đọc thân hàm.'},
+  {c: ['// Tra ve tong tien', 'return tongTien;'], m: [0], k: false, why: 'Tên biến <code>tongTien</code> đã nói hết. Comment chỉ làm code dài thêm.'},
+  {c: ['// Sua ngay 12/3 boi Nam:', '// them dong duoi de sua loi', 'tonKho = Math.max(tonKho, 0);'], m: [0, 1], k: false, why: 'Nhật ký sửa đổi thuộc về Git (ai sửa, khi nào, vì sao). Để trong code, nó chỉ cũ dần.'},
+  {c: ['// Ke toan yeu cau lam tron XUONG', '// de khong cap thua diem cho khach.', 'int diem = (int) (tongTien / 10_000);'], m: [0, 1], k: true, why: 'Giải thích quy định nghiệp vụ đứng sau cách làm tròn: đúng loại comment "vì sao".'}
+];
+var cur = 0, ans = [];
+function render(){
+  var n = ans.filter(function(a){ return a.ok; }).length;
+  $('score').textContent = 'Đúng ' + n + '/' + ans.length + ' · câu ' + Math.min(cur + 1, ITEMS.length) + '/' + ITEMS.length;
+  var it = ITEMS[cur], done = ans.length > cur;
+  if (!it) {
+    $('no').textContent = 'Hoàn thành';
+    $('code').innerHTML = '<div class="ln"><span class="no"></span><span>' + esc('// Quy tắc: comment nói "vì sao", cảnh báo, hoặc là Javadoc → giữ.') + '</span></div><div class="ln"><span class="no"></span><span>' + esc('// Comment kể lại code, code bị comment bỏ, nhật ký sửa → xoá.') + '</span></div>';
+    $('bk').disabled = $('bd').disabled = true; $('next2').disabled = true;
+    $('fb').className = 'fb ok'; $('fb').innerHTML = '<b>Bạn đúng ' + n + '/' + ITEMS.length + ' câu.</b>Câu sai được viền đỏ trong hai ngăn bên dưới. Bấm "Làm lại" để thử lần nữa.';
+  } else {
+    $('no').textContent = 'Đoạn ' + (cur + 1);
+    var cls = {}; it.m.forEach(function(i){ cls[i] = 'cmt'; });
+    $('code').innerHTML = it.c.map(function(l, i){ var c = cls[i] !== undefined, j = l.indexOf('//'), h = c ? (j > 0 ? hl(l.slice(0, j)) + '<span class="cm">' + esc(l.slice(j)) + '</span>' : '<span class="cm">' + esc(l) + '</span>') : hl(l); return '<div class="ln' + (c ? ' cmt' : '') + '"><span class="no">' + (i + 1) + '</span><span>' + h + '</span></div>'; }).join('');
+    $('bk').disabled = $('bd').disabled = done; $('next2').disabled = !done;
+    if (!done) { $('fb').className = 'fb'; $('fb').innerHTML = ''; }
+    else { var a = ans[cur]; $('fb').className = 'fb ' + (a.ok ? 'ok' : 'no'); $('fb').innerHTML = '<b>' + (a.ok ? 'Đúng: ' : 'Chưa đúng: ') + (it.k ? 'nên giữ.' : 'nên xoá.') + '</b>' + it.why; }
+  }
+  $('ik').innerHTML = ''; $('id').innerHTML = '';
+  ans.forEach(function(a, i){ var t = ITEMS[i].c[ITEMS[i].m[0] === 0 && ITEMS[i].c[0] === '/**' ? 1 : ITEMS[i].m[0]].trim();
+    $(a.keep ? 'ik' : 'id').insertAdjacentHTML('beforeend', '<span class="chip' + (a.ok ? '' : ' x') + '" title="' + esc(t) + '">' + esc(t) + '</span>'); });
+}
+function pick(keep){ if (ans.length > cur || !ITEMS[cur]) return; ans.push({keep: keep, ok: keep === ITEMS[cur].k}); render(); }
+$('bk').addEventListener('click', function(){ pick(true); });
+$('bd').addEventListener('click', function(){ pick(false); });
+$('next2').addEventListener('click', function(){ if (ans.length > cur) { cur++; render(); } });
+$('rs').addEventListener('click', function(){ cur = 0; ans = []; render(); });
+var demo = parseInt(qs('demo'), 10);
+if (demo > 0) { for (var i = 0; i < demo && i < ITEMS.length; i++) { ans.push({keep: i % 3 !== 1 ? ITEMS[i].k : !ITEMS[i].k, ok: i % 3 !== 1}); cur = i + 1; } }
+render();
+</script>

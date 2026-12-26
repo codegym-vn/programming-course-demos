@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="520">
+<title>Mô phỏng condition_variable: wait và notify</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+  --err:#dc2626; --err-soft:#fef2f2; --pur:#7c3aed; --pur-soft:#f5f3ff;
+  --teal:#0d9488; --teal-soft:#f0fdfa;
+  --code-bg:#f1f5f9; --cur:#fef08a; --cur-border:#eab308;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --accent:#3b82f6; --accent-soft:#172554;
+    --ok:#22c55e; --ok-soft:#052e16; --warn:#f59e0b; --warn-soft:#3b2405;
+    --err:#f87171; --err-soft:#3f0d0d; --pur:#a78bfa; --pur-soft:#2e1065;
+    --teal:#2dd4bf; --teal-soft:#042f2e;
+    --code-bg:#0b1220; --cur:#422006; --cur-border:#f59e0b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.step-lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px}
+.code-box{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;overflow-x:auto;padding:6px 0}
+.code-line{display:flex;padding:1px 8px;border-left:3px solid transparent}
+.code-line.active{background:var(--cur);border-left-color:var(--cur-border)}
+.code-line.done{color:var(--muted)}
+.ln{width:20px;color:var(--muted);user-select:none;font-size:11px;text-align:right;margin-right:8px;flex:none}
+.code-txt{white-space:pre}
+.status{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:40px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;border:1px solid}
+.grid2>div{min-width:0}
+
+.state{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+@media (max-width:640px){.state{grid-template-columns:1fr 1fr}}
+.cell{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card)}
+.cell .k{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.cell .v{font-family:var(--mono);font-size:13px;font-weight:700}
+</style></head><body><div class="wrap">
+<p class="lead">Chọn kịch bản rồi bấm <b>Bước tiếp</b>. Thứ tự chạy thật do bộ lập lịch quyết định; ở đây bạn xem hai thứ tự có thể xảy ra (mô hình đơn giản hoá). Input mẫu: <span class="mono">GET /api/products 200 35</span>.</p>
+<div class="controls">
+<button class="btn on" id="sc1">Worker chạy trước</button><button class="btn" id="sc2">Main chạy trước</button>
+<span style="flex-basis:100%;height:0"></span>
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="grid2">
+<div><div class="pane-title">Luồng worker</div><div class="code-box" id="cw"></div></div>
+<div><div class="pane-title">Luồng main</div><div class="code-box" id="cm"></div></div>
+</div>
+<div class="state">
+<div class="cell"><div class="k">mutex m</div><div class="v" id="vm"></div></div>
+<div class="cell"><div class="k">ready</div><div class="v" id="vr"></div></div>
+<div class="cell"><div class="k">worker</div><div class="v" id="vw"></div></div>
+<div class="cell"><div class="k">Output</div><div class="v" id="vo" style="white-space:pre;font-size:11.5px"></div></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+// Engine B: tiện ích chung cho trang mô phỏng khoá C++ đa luồng (tự chứa, không gọi mạng)
+function el(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.startsWith('on')) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); }
+  for(const c of kids){ if(c==null) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+function renderCode(box, lines, active, done){
+  box.innerHTML='';
+  lines.forEach((t,i)=>{
+    const cls='code-line'+(active&&active.includes(i)?' active':'')+(done&&done.includes(i)?' done':'');
+    box.append(el('div',{class:cls},el('span',{class:'ln'},i+1),el('span',{class:'code-txt'},t)));
+  });
+}
+function setStatus(node, text, kind){ node.className='status'+(kind?' '+kind:''); node.innerHTML=text; }
+// Bộ điều khiển bước: states là mảng trạng thái tính trước; render(state, idx)
+function Stepper(states, render, ui){
+  let i=0;
+  const upd=()=>{ render(states[i], i); if(ui.prev) ui.prev.disabled=i===0; if(ui.next) ui.next.disabled=i===states.length-1; if(ui.all) ui.all.disabled=i===states.length-1; if(ui.lbl) ui.lbl.textContent='Bước '+i+'/'+(states.length-1); };
+  if(ui.next) ui.next.onclick=()=>{ if(i<states.length-1){i++;upd();} };
+  if(ui.prev) ui.prev.onclick=()=>{ if(i>0){i--;upd();} };
+  if(ui.all) ui.all.onclick=()=>{ i=states.length-1; upd(); };
+  if(ui.reset) ui.reset.onclick=()=>{ i=0; upd(); };
+  if(!window.__stepKeys){ window.__stepKeys=true; document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'&&ui.next) ui.next.click(); if(e.key==='ArrowLeft'&&ui.prev) ui.prev.click(); }); }
+  const q=new URLSearchParams(location.search).get('buoc'); if(q) i=Math.max(0,Math.min(states.length-1,+q||0));
+  upd();
+  return {go:k=>{i=k;upd();}, get:()=>i};
+}
+
+const W=['void worker() {','  std::unique_lock lk(m);','  cv.wait(lk, [] { return ready; });','  std::cout << "Worker nhan: " << data;','}'];
+const M=['std::thread t(worker);','std::getline(std::cin, line);','{ std::lock_guard lk(m);','  data = line; ready = true; }','cv.notify_one();','t.join();','std::cout << "Main: xong\\n";'];
+const OUT1='Worker nhan: GET /api/products 200 35';
+const A=[ // worker chạy trước
+ {w:-1,m:0,mu:'rảnh',r:'false',ws:'chưa chạy',o:'',msg:'main tạo luồng worker. Giả sử bộ lập lịch cho worker chạy trước.'},
+ {w:1,m:0,mu:'worker giữ',r:'false',ws:'đang chạy',o:'',msg:'worker khoá mutex bằng <span class="mono">unique_lock</span>.'},
+ {w:2,m:0,mu:'worker giữ',r:'false',ws:'kiểm predicate',o:'',msg:'<span class="mono">wait</span> kiểm predicate trước: <span class="mono">ready</span> đang <b>false</b>, nên phải ngủ.'},
+ {w:2,m:0,mu:'rảnh',r:'false',ws:'ngủ',o:'',msg:'worker <b>ngủ</b> trên cv, và <span class="mono">wait</span> <b>mở mutex</b> trong lúc ngủ. Nhờ vậy main mới khoá được để đổi điều kiện. Worker không tốn CPU.',kind:'warn'},
+ {w:2,m:1,mu:'rảnh',r:'false',ws:'ngủ',o:'',msg:'main đọc dòng input.'},
+ {w:2,m:3,mu:'main giữ',r:'true',ws:'ngủ',o:'',msg:'main khoá mutex, ghi <span class="mono">data</span> và đặt <span class="mono">ready = true</span> <b>khi đang giữ khoá</b>, rồi mở khoá ở cuối khối.'},
+ {w:2,m:4,mu:'rảnh',r:'true',ws:'được đánh thức',o:'',msg:'<span class="mono">notify_one()</span> đánh thức worker.'},
+ {w:2,m:5,mu:'worker giữ',r:'true',ws:'kiểm lại predicate',o:'',msg:'Thức dậy, <span class="mono">wait</span> khoá lại mutex rồi <b>kiểm lại</b> predicate: <span class="mono">ready</span> là true nên thoát khỏi wait. Main đang chờ ở <span class="mono">join</span>.',kind:'ok'},
+ {w:3,m:5,mu:'worker giữ',r:'true',ws:'đang chạy',o:OUT1,msg:'worker in dữ liệu main đã chuẩn bị.'},
+ {w:-1,m:6,mu:'rảnh',r:'true',ws:'đã xong',o:OUT1+'\nMain: xong',msg:'worker kết thúc, join trả về, main in dòng cuối. Output giống hệt kịch bản kia.',kind:'ok'}];
+const B=[ // main chạy trước
+ {w:-1,m:0,mu:'rảnh',r:'false',ws:'chưa chạy',o:'',msg:'main tạo luồng worker, nhưng lần này worker <b>chưa kịp chạy</b>.'},
+ {w:-1,m:1,mu:'rảnh',r:'false',ws:'chưa chạy',o:'',msg:'main đọc dòng input.'},
+ {w:-1,m:3,mu:'main giữ',r:'true',ws:'chưa chạy',o:'',msg:'main khoá mutex, ghi <span class="mono">data</span>, đặt <span class="mono">ready = true</span>, mở khoá.'},
+ {w:-1,m:4,mu:'rảnh',r:'true',ws:'chưa chạy',o:'',msg:'<span class="mono">notify_one()</span> lúc chưa ai ngủ trên cv: tín hiệu này <b>không được lưu lại</b>. Nếu worker chỉ biết chờ tín hiệu, nó sẽ ngủ mãi (mất tín hiệu, lost wakeup).',kind:'warn'},
+ {w:1,m:5,mu:'worker giữ',r:'true',ws:'đang chạy',o:'',msg:'main tới <span class="mono">join</span> và chờ. Giờ worker mới chạy, khoá mutex.'},
+ {w:2,m:5,mu:'worker giữ',r:'true',ws:'kiểm predicate',o:'',msg:'<span class="mono">wait</span> kiểm predicate <b>trước khi ngủ</b>: <span class="mono">ready</span> đã true, nên <b>không ngủ</b> mà đi tiếp ngay. Predicate là thứ cứu chương trình khỏi mất tín hiệu.',kind:'ok'},
+ {w:3,m:5,mu:'worker giữ',r:'true',ws:'đang chạy',o:OUT1,msg:'worker in dữ liệu.'},
+ {w:-1,m:6,mu:'rảnh',r:'true',ws:'đã xong',o:OUT1+'\nMain: xong',msg:'join trả về, main in dòng cuối. Cùng output với kịch bản worker chạy trước.',kind:'ok'}];
+const $=id=>document.getElementById(id);
+function draw(s){
+  renderCode($('cw'),W,s.w>=0?[s.w]:[],[]); renderCode($('cm'),M,s.m>=0?[s.m]:[],[]);
+  $('vm').textContent=s.mu; $('vr').textContent=s.r; $('vw').textContent=s.ws; $('vo').textContent=s.o||'(trống)';
+  setStatus($('st'),s.msg,s.kind||'');
+}
+const ui={prev:$('prev'),next:$('next'),all:$('all'),reset:$('reset'),lbl:$('lbl')};
+let cur=A;
+function use(sc){ cur=sc; $('sc1').classList.toggle('on',sc===A); $('sc2').classList.toggle('on',sc===B); Stepper(cur,draw,ui); }
+$('sc1').onclick=()=>use(A); $('sc2').onclick=()=>use(B);
+if(new URLSearchParams(location.search).get('kb')==='2') use(B); else use(A);
+</script></body></html>

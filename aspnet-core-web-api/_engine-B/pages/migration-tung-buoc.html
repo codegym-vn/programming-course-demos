@@ -1,0 +1,82 @@
+<!-- out: module-5-ef-core-co-ban/migration-tung-buoc | title: Chạy migration từng bước: lệnh, output và cơ sở dữ liệu | height: 660 -->
+<style>
+  .term{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:7px 10px;height:420px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+    font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .term .pr{color:#93c5fd;font-weight:700}
+  .term .old{opacity:.5}
+  .term .nw{background:rgba(224,168,0,.18);display:block;border-radius:3px}
+  .files div,.dbs div{font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;padding:1px 6px;border-radius:4px}
+  .files .nwf,.dbs .nwf{background:var(--true-soft);color:var(--true);font-weight:700}
+  .dbs h5{margin:8px 0 2px;font-size:11.5px;color:var(--muted)}
+  .side{display:flex;flex-direction:column;gap:8px}
+  .tbl{width:100%;border-collapse:collapse;font:12px ui-monospace,Menlo,Consolas,monospace}
+  .tbl th,.tbl td{padding:2px 6px;border-bottom:1px solid var(--line);text-align:left}
+  .tbl th{font:700 11px system-ui,sans-serif;color:var(--muted)}
+  .tbl tr.nwf td{background:var(--true-soft);color:var(--true);font-weight:700}
+  @media (max-width:600px){.term{height:300px}}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> để chạy lần lượt từng lệnh của bài. Terminal hiện output thật của <code>dotnet ef</code> 10.0.16 và <code>sqlite3</code>; bên phải là thư mục <code>Migrations/</code> và tệp <code>mart.db</code> sau mỗi lệnh.</p>
+<div class="controls"><div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div></div>
+<div class="status" id="status"></div>
+<div class="grid">
+  <div class="card"><div class="panel-title">Terminal</div><div class="term" id="term"></div></div>
+  <div class="side">
+    <div class="card"><div class="panel-title">Migrations/</div><div class="files" id="files"></div></div>
+    <div class="card"><div class="panel-title">mart.db</div><div class="dbs" id="db"></div></div>
+  </div>
+</div>
+<script>
+  var NOTES = [
+    'Đã có entity, MartDbContext và chuỗi kết nối. Chưa có migration, chưa có tệp mart.db.',
+    'migrations add so mô hình trong code với snapshot (chưa có) và sinh ba tệp C#. Lệnh này <b>không</b> chạm cơ sở dữ liệu: vẫn chưa có mart.db.',
+    'database update tạo mart.db, chạy Up() của InitialCreate (CREATE TABLE, CREATE INDEX) rồi ghi tên migration vào __EFMigrationsHistory.',
+    'Mở mart.db bằng sqlite3: ba bảng của dự án và hai bảng EF Core dùng để quản lý migration.',
+    'Bạn thêm thuộc tính Slug vào Category rồi tạo migration mới. Lại chỉ sinh tệp, cơ sở dữ liệu chưa đổi.',
+    'migrations list đọc __EFMigrationsHistory: AddCategorySlug có trong code nhưng chưa áp dụng, nên ghi (Pending).',
+    'database update chỉ chạy migration còn thiếu: một câu ALTER TABLE thêm cột Slug, rồi ghi lịch sử.',
+    'Bảng Categories giờ có cột Slug (TEXT, NOT NULL, mặc định chuỗi rỗng).'
+  ];
+  var step = 0, N = DATA.length;
+  function stateAt(n){
+    var files = [], db = null, newFiles = [], dbChanged = false;
+    for (var i = 0; i < n; i++) {
+      var s = DATA[i];
+      if (s.files) { s.files.forEach(function(f){ var base = f.replace(' (cập nhật)', ''); if (files.indexOf(base) < 0) files.push(base); }); if (i === n - 1) newFiles = s.files.map(function(f){ return f.replace(' (cập nhật)', ''); }); }
+      if (s.db) { db = s.db; if (i === n - 1) dbChanged = true; }
+    }
+    return {files: files, db: db, newFiles: newFiles, dbChanged: dbChanged, prevDb: n > 1 ? stateAt(n - 1).db : null};
+  }
+  function render(){
+    var h = '';
+    for (var i = 0; i < step; i++) {
+      var cls = i === step - 1 ? 'nw' : 'old';
+      h += '<span class="' + cls + '"><span class="pr">$ ' + esc(DATA[i].cmd) + '</span>\n' + esc(DATA[i].out.join('\n')) + '\n</span>';
+    }
+    $('term').innerHTML = h || '<span class="pr">$ </span><span style="color:#9aa3b2">Chưa chạy lệnh nào.</span>';
+    $('term').scrollTop = $('term').scrollHeight;
+    var st = stateAt(step);
+    $('files').innerHTML = st.files.length ? st.files.map(function(f){
+      return '<div class="' + (st.newFiles.indexOf(f) >= 0 ? 'nwf' : '') + '">' + esc(f.replace('Migrations/', '')) + '</div>';
+    }).join('') : '<span class="lbl">(trống)</span>';
+    if (!st.db) $('db').innerHTML = '<span class="lbl">Chưa có tệp mart.db.</span>';
+    else {
+      var prevH = st.prevDb ? st.prevDb.history : [], prevC = st.prevDb ? st.prevDb.categories : [];
+      var d = '<h5>Bảng</h5><div>' + esc(st.db.tables.join(' ').replace(/\s+/g, ', ')) + '</div>';
+      d += '<h5>__EFMigrationsHistory</h5>' + st.db.history.map(function(x){ return '<div class="' + (st.dbChanged && prevH.indexOf(x) < 0 ? 'nwf' : '') + '">' + esc(x) + '</div>'; }).join('');
+      d += '<h5>Cột của Categories</h5><table class="tbl"><tr><th>cid</th><th>name</th><th>type</th><th>notnull</th><th>default</th><th>pk</th></tr>' + st.db.categories.map(function(r){
+        var c = r.split('|'); return '<tr class="' + (st.dbChanged && prevC.indexOf(r) < 0 && st.prevDb ? 'nwf' : '') + '"><td>' + c.map(esc).join('</td><td>') + '</td></tr>';
+      }).join('') + '</table>';
+      $('db').innerHTML = d;
+    }
+    var title = step === 0 ? 'Trước khi chạy lệnh' : '$ ' + DATA[step - 1].cmd;
+    $('status').innerHTML = '<b>Bước ' + (step + 1) + '/' + (N + 1) + ' · ' + esc(title) + '</b><span>' + NOTES[step] + '</span>';
+    $('prev').disabled = step === 0; $('next').disabled = $('all').disabled = step === N;
+  }
+  function go(n){ step = Math.max(0, Math.min(N, n)); render(); }
+  $('next').onclick = function(){ go(step + 1); };
+  $('prev').onclick = function(){ go(step - 1); };
+  $('all').onclick = function(){ go(N); };
+  $('reset').onclick = function(){ go(0); };
+  document.addEventListener('keydown', function(e){ if (e.key === 'ArrowRight') go(step + 1); if (e.key === 'ArrowLeft') go(step - 1); });
+  go(parseInt(qs('buoc'), 10) - 1 || 0);
+</script>

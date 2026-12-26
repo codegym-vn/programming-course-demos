@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Mô phỏng deadlock: hai luồng, hai mutex</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+  --err:#dc2626; --err-soft:#fef2f2; --pur:#7c3aed; --pur-soft:#f5f3ff;
+  --teal:#0d9488; --teal-soft:#f0fdfa;
+  --code-bg:#f1f5f9; --cur:#fef08a; --cur-border:#eab308;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --accent:#3b82f6; --accent-soft:#172554;
+    --ok:#22c55e; --ok-soft:#052e16; --warn:#f59e0b; --warn-soft:#3b2405;
+    --err:#f87171; --err-soft:#3f0d0d; --pur:#a78bfa; --pur-soft:#2e1065;
+    --teal:#2dd4bf; --teal-soft:#042f2e;
+    --code-bg:#0b1220; --cur:#422006; --cur-border:#f59e0b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.step-lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px}
+.code-box{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;overflow-x:auto;padding:6px 0}
+.code-line{display:flex;padding:1px 8px;border-left:3px solid transparent}
+.code-line.active{background:var(--cur);border-left-color:var(--cur-border)}
+.code-line.done{color:var(--muted)}
+.ln{width:20px;color:var(--muted);user-select:none;font-size:11px;text-align:right;margin-right:8px;flex:none}
+.code-txt{white-space:pre}
+.status{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:40px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;border:1px solid}
+
+.thr{border:2px solid var(--accent);border-radius:10px;padding:8px;background:var(--card)}
+.thr.t2{border-color:var(--pur)}
+.thr h3{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.layout{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media (max-width:700px){.layout{grid-template-columns:1fr}}
+svg{width:100%;height:auto;display:block}
+.mode{display:flex;gap:4px}
+</style></head><body><div class="wrap">
+<p class="lead">Luồng T1 chuyển tiền từ ví A sang B, luồng T2 chuyển ngược lại. Mỗi ví có một mutex. Bạn chọn luồng nào chạy bước tiếp theo và xem đồ thị chờ. Mô hình đơn giản hoá.</p>
+<div class="controls">
+<button class="btn primary" id="b1">T1 chạy một bước</button>
+<button class="btn primary" id="b2" style="background:var(--pur);border-color:var(--pur)">T2 chạy một bước</button>
+<button class="btn" id="demo">Xem cách gây deadlock</button>
+<button class="btn" id="reset">Làm lại</button>
+</div>
+<div class="controls mode"><span class="step-lbl" style="margin:0 4px 0 0">Thứ tự khoá của T2:</span>
+<button class="btn on" id="mRev">Ngược (B rồi A)</button><button class="btn" id="mSame">Thống nhất (A rồi B)</button></div>
+<div class="layout">
+<div class="thr" id="th1"></div>
+<div class="card"><div class="pane-title">Đồ thị chờ</div><svg id="g" viewBox="0 0 220 200"></svg>
+<div class="note">Mũi tên liền xanh: mutex đang thuộc luồng. Mũi tên đứt đỏ: luồng đang chờ mutex.</div></div>
+<div class="thr t2" id="th2"></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+// Engine A: tiện ích chung cho trang mô phỏng khoá C++ đa luồng (tự chứa, không gọi mạng)
+function el(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.startsWith('on')) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); }
+  for(const c of kids){ if(c==null) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+function renderCode(box, lines, active, done){
+  box.innerHTML='';
+  lines.forEach((t,i)=>{
+    const cls='code-line'+(active&&active.includes(i)?' active':'')+(done&&done.includes(i)?' done':'');
+    box.append(el('div',{class:cls},el('span',{class:'ln'},i+1),el('span',{class:'code-txt'},t)));
+  });
+}
+function setStatus(node, text, kind){ node.className='status'+(kind?' '+kind:''); node.innerHTML=text; }
+// Bộ điều khiển bước: states là mảng trạng thái tính trước; render(state, idx)
+function Stepper(states, render, ui){
+  let i=0;
+  const upd=()=>{ render(states[i], i); if(ui.prev) ui.prev.disabled=i===0; if(ui.next) ui.next.disabled=i===states.length-1; if(ui.all) ui.all.disabled=i===states.length-1; if(ui.lbl) ui.lbl.textContent='Bước '+i+'/'+(states.length-1); };
+  if(ui.next) ui.next.onclick=()=>{ if(i<states.length-1){i++;upd();} };
+  if(ui.prev) ui.prev.onclick=()=>{ if(i>0){i--;upd();} };
+  if(ui.all) ui.all.onclick=()=>{ i=states.length-1; upd(); };
+  if(ui.reset) ui.reset.onclick=()=>{ i=0; upd(); };
+  document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'&&ui.next) ui.next.click(); if(e.key==='ArrowLeft'&&ui.prev) ui.prev.click(); });
+  const q=new URLSearchParams(location.search).get('buoc'); if(q) i=Math.max(0,Math.min(states.length-1,+q||0));
+  upd();
+  return {go:k=>{i=k;upd();}, get:()=>i};
+}
+
+let mode='rev', s;
+function prog(i){ const order=(i===0||mode==='same')?['A','B']:['B','A'];
+  return [{op:'lock',m:order[0],t:`lock(${order[0]}.m);`},{op:'lock',m:order[1],t:`lock(${order[1]}.m);`},{op:'work',t:'chuyen tien;'},{op:'unlock',m:order[1],t:`unlock(${order[1]}.m);`},{op:'unlock',m:order[0],t:`unlock(${order[0]}.m);`}]; }
+function init(){ s={own:{A:null,B:null},t:[{pc:0,wait:null},{pc:0,wait:null}],dead:false};
+  draw(mode==='rev'?'T1 khoá A rồi B; T2 khoá <b>B rồi A</b>. Thử chạy sao cho mỗi luồng lấy được một khoá trước.':'Cả hai luồng khoá theo cùng thứ tự <b>A rồi B</b>. Thử mọi cách xen kẽ: không cách nào tạo được vòng chờ.'); }
+function step(i){
+  if(s.dead) return; const t=s.t[i], P=prog(i); if(t.pc>=P.length) return;
+  const ins=P[t.pc], other=1-i; let msg;
+  if(ins.op==='lock'){
+    if(s.own[ins.m]===null||s.own[ins.m]===i){ s.own[ins.m]=i; t.wait=null; t.pc++; msg=`T${i+1} khoá được ${ins.m}.m.`; }
+    else { t.wait=ins.m; msg=`T${i+1} muốn khoá ${ins.m}.m nhưng T${other+1} đang giữ: T${i+1} phải <b>chờ</b>.`; }
+  } else if(ins.op==='unlock'){ s.own[ins.m]=null; t.pc++; msg=`T${i+1} mở khoá ${ins.m}.m.`;
+    const o=s.t[other]; if(o.wait===ins.m) msg+=` T${other+1} đang chờ ${ins.m}.m, bước tới của nó sẽ lấy được.`; }
+  else { t.pc++; msg=`T${i+1} giữ cả hai khoá và chuyển tiền an toàn.`; }
+  // phát hiện chờ vòng tròn
+  const a=s.t[0],b=s.t[1];
+  if(a.wait&&b.wait&&s.own[a.wait]===1&&s.own[b.wait]===0){ s.dead=true;
+    return draw(msg+` <b>Deadlock!</b> T1 chờ ${a.wait}.m (T2 giữ), T2 chờ ${b.wait}.m (T1 giữ). Đồ thị chờ khép thành vòng tròn; không luồng nào đi tiếp được. Chương trình thật sẽ đứng im mãi mãi.`,'err'); }
+  if(a.pc>=5&&b.pc>=5) return draw(msg+' Cả hai giao dịch hoàn tất, không deadlock.','ok');
+  draw(msg, t.wait?'warn':'');
+}
+function edge(x1,y1,x2,y2,col,dash){ const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L; const sx=x1+ux*22,sy=y1+uy*22,ex=x2-ux*24,ey=y2-uy*24;
+  return `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="2.5" ${dash?'stroke-dasharray="6 4"':''}/><path d="M${ex} ${ey} l${-ux*10-uy*5} ${-uy*10+ux*5} l${uy*10} ${-ux*10}z" fill="${col}"/>`; }
+function draw(msg,kind){
+  [0,1].forEach(i=>{ const box=document.getElementById('th'+(i+1)); box.innerHTML=''; const P=prog(i),t=s.t[i];
+    const code=el('div',{class:'code-box'}); renderCode(code,P.map(x=>x.t),t.pc<P.length?[t.pc]:[],[...Array(t.pc).keys()]);
+    box.append(el('h3',null,el('span',null,'Luồng T'+(i+1)+(i===0?': A → B':': B → A')),el('span',{class:'tag',style:'color:'+(t.wait?'var(--err)':'var(--muted)')},t.wait?'đang chờ':(t.pc>=P.length?'xong':'chạy'))),code); });
+  const N={T1:[30,100],T2:[190,100],A:[110,30],B:[110,170]};
+  let g='';
+  for(const m of ['A','B']) if(s.own[m]!==null){ const T='T'+(s.own[m]+1); g+=edge(N[m][0],N[m][1],N[T][0],N[T][1],'var(--ok)',false); }
+  s.t.forEach((t,i)=>{ if(t.wait){ const T='T'+(i+1); g+=edge(N[T][0],N[T][1],N[t.wait][0],N[t.wait][1],'var(--err)',true); } });
+  for(const [k,[x,y]] of Object.entries(N)){ const th=k[0]==='T'; g+= th?`<circle cx="${x}" cy="${y}" r="20" fill="var(--card)" stroke="${k==='T1'?'var(--accent)':'var(--pur)'}" stroke-width="2.5"/>`:`<rect x="${x-24}" y="${y-17}" width="48" height="34" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2.5"/>`;
+    g+=`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor" font-family="ui-monospace,Menlo,monospace">${th?k:k+'.m'}</text>`; }
+  document.getElementById('g').innerHTML=g;
+  document.getElementById('b1').disabled=s.dead||s.t[0].pc>=5; document.getElementById('b2').disabled=s.dead||s.t[1].pc>=5;
+  setStatus(document.getElementById('st'),msg,kind);
+}
+document.getElementById('b1').onclick=()=>step(0);
+document.getElementById('b2').onclick=()=>step(1);
+document.getElementById('reset').onclick=init;
+document.getElementById('demo').onclick=()=>{ setMode('rev'); [0,1,0,1].forEach(step); };
+function setMode(m){ mode=m; document.getElementById('mRev').classList.toggle('on',m==='rev'); document.getElementById('mSame').classList.toggle('on',m==='same'); init(); }
+document.getElementById('mRev').onclick=()=>setMode('rev');
+document.getElementById('mSame').onclick=()=>setMode('same');
+init();
+</script></body></html>

@@ -1,0 +1,110 @@
+<!-- out: module-2-http-rest-api-dau-tien/chon-ma-trang-thai | title: Chọn mã trạng thái HTTP cho CodeGym Mart | height: 620 -->
+<style>
+  .q{font-size:15px;font-weight:600;margin:2px 0 8px}
+  .path{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;min-height:22px}
+  .path span{font-size:12px;background:var(--code-bg);border-radius:6px;padding:1px 7px;color:var(--muted)}
+  .path span b{color:var(--text)}
+  .ans{display:flex;gap:8px;flex-wrap:wrap}
+  .pre{background:var(--code-bg);border-radius:8px;padding:7px 10px;white-space:pre-wrap;word-break:break-word;margin:0;
+    font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:300px;overflow:auto}
+  .pre .h{color:var(--muted)} .pre .rl{font-weight:700}
+  .code-big{font:800 30px ui-monospace,Menlo,Consolas,monospace;color:var(--accent)}
+  .code-big.e4{color:var(--num)} .code-big.e5{color:var(--false)} .code-big.ok{color:var(--true)}
+  .verdict{margin:6px 0;font-size:13.5px}
+  .sc{width:100%;font:inherit;font-size:13.5px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  .hint2{font-size:12.5px;color:var(--muted);margin-top:6px}
+</style>
+<p class="lead">Chọn một tình huống của CodeGym Mart, rồi trả lời lần lượt các câu hỏi theo thứ tự ASP.NET Core kiểm tra request. Tới cuối, bạn thấy mã trạng thái và response thật của mã đó.</p>
+<div class="controls" style="flex-wrap:nowrap">
+  <select class="sc" id="sc" aria-label="Tình huống"></select>
+  <button class="btn ghost" id="again" style="white-space:nowrap">Làm lại</button>
+</div>
+<div class="grid" style="grid-template-columns:1fr 1.3fr">
+  <div class="card">
+    <div class="panel-title">Câu hỏi</div>
+    <div class="path" id="path"></div>
+    <div id="ask"></div>
+  </div>
+  <div class="card">
+    <div class="panel-title">Kết quả</div>
+    <div id="res"><span class="hint">Trả lời hết các câu hỏi để xem mã trạng thái.</span></div>
+  </div>
+</div>
+<script>
+  // cau hoi: [id, cau hoi, nhanh "Khong" -> la/cau, nhanh "Co" -> la/cau]
+  var Q = {
+    route: ['URL có khớp route nào của API không?', 'L404route', 'method'],
+    method: ['Method (GET, POST, PUT, DELETE) có được hỗ trợ ở URL đó không?', 'L405', 'auth'],
+    auth: ['Endpoint có cần đăng nhập không? Nếu cần, request đã gửi token hợp lệ chưa? (Chọn "Có" nếu không cần đăng nhập hoặc đã gửi token hợp lệ.)', 'L401', 'role'],
+    role: ['Tài khoản có đủ quyền cho thao tác này không? (Chọn "Có" nếu endpoint không giới hạn quyền.)', 'L403', 'ctype'],
+    ctype: ['Nếu request có body: có header Content-Type: application/json không? (Chọn "Có" nếu request không có body.)', 'L415', 'valid'],
+    valid: ['Dữ liệu gửi kèm (body, query) có đúng kiểu và đúng luật không?', 'L400', 'exists'],
+    exists: ['Tài nguyên được nhắm tới (theo id trong URL) có tồn tại không? (Chọn "Có" nếu là thao tác tạo mới hoặc lấy danh sách.)', 'L404', 'conflict'],
+    conflict: ['Thao tác có xung đột với dữ liệu đang có không (ví dụ SKU đã tồn tại)?', 'op', 'L409'],
+    op: ['Thao tác thành công là loại nào?', null, null]
+  };
+  var LEAF = {
+    L404route: ['404', 'Not Found', 'Không có route nào khớp: ASP.NET Core trả 404 với body rỗng.', '404route'],
+    L405: ['405', 'Method Not Allowed', 'URL đúng nhưng method sai. Header Allow liệt kê các method hợp lệ.', '405'],
+    L401: ['401', 'Unauthorized', 'Chưa đăng nhập hoặc token hết hạn: client cần đăng nhập lại. Header WWW-Authenticate: Bearer cho biết cần gửi token. Bạn học ở Module 7.', '401'],
+    L403: ['403', 'Forbidden', 'Biết bạn là ai nhưng bạn không có quyền (ví dụ Customer gọi API chỉ dành cho Admin). Đăng nhập lại không giúp gì. Bạn học ở Module 7.', '403'],
+    L415: ['415', 'Unsupported Media Type', 'Gửi body mà thiếu Content-Type: application/json.', '415'],
+    L400: ['400', 'Bad Request', 'Địa chỉ đúng nhưng dữ liệu sai. Body liệt kê lỗi theo từng trường.', '400'],
+    L404: ['404', 'Not Found', 'Route khớp nhưng không có tài nguyên với id đó.', '404'],
+    L409: ['409', 'Conflict', 'Dữ liệu hợp lệ nhưng xung đột với dữ liệu đang có.', '409'],
+    L200: ['200', 'OK', 'Đọc hoặc cập nhật thành công, body là dữ liệu.', '200'],
+    L201: ['201', 'Created', 'Tạo mới thành công, header Location chỉ tới tài nguyên mới.', '201'],
+    L204: ['204', 'No Content', 'Xoá thành công, body rỗng.', '204'],
+    L500: ['500', 'Internal Server Error', 'Code server ném ngoại lệ không ai bắt, ở bất kỳ bước nào. Không phải lỗi của client; người sửa là bạn. Ở Development, body có cả chi tiết ngoại lệ.', '500']
+  };
+  var SC = [
+    ['App gọi GET /api/products/5, sản phẩm 5 đang bán', 'L200'],
+    ['POST /api/products tạo SKU GD-005 lần đầu, dữ liệu hợp lệ', 'L201'],
+    ['POST /api/products tạo lại đúng SKU GD-005', 'L409'],
+    ['POST /api/products với "price": -5000', 'L400'],
+    ['GET /api/products/99, không có sản phẩm 99', 'L404'],
+    ['POST /api/products quên header Content-Type', 'L415'],
+    ['DELETE /api/categories/1 khi địa chỉ đó chỉ có GET', 'L405'],
+    ['Gõ nhầm GET /api/product (thiếu chữ s)', 'L404route'],
+    ['DELETE /api/products/13 thành công', 'L204'],
+    ['Khách chưa đăng nhập gọi API xem đơn hàng của mình (Module 7)', 'L401'],
+    ['Customer gọi API báo cáo doanh thu chỉ dành cho Admin (Module 7)', 'L403'],
+    ['Controller có hai route trùng nhau, GET /api/products/5', 'L500']
+  ];
+  var sc = 0, cur = 'route', hist = [];
+  function pretty(b){ try { return JSON.stringify(JSON.parse(b), null, 2); } catch (e) { return b; } }
+  function respHtml(d){
+    var s = '<span class="h">' + esc(d.req) + (d.reqAuth ? '\nAuthorization: ' + esc(d.reqAuth) : '') + (d.reqCT ? '\nContent-Type: ' + esc(d.reqCT) : '') + (d.reqBody ? '\n' + esc(d.reqBody) : '') + '</span>\n\n';
+    s += '<span class="rl">HTTP/1.1 ' + d.status + ' ' + esc(d.reason) + '</span>';
+    d.headers.forEach(function(h){ s += '\n' + esc(h[0]) + ': ' + esc(h[1]); });
+    s += '\n\n' + (d.body === '' ? '<span class="h">(body rỗng)</span>' : esc(d.body));
+    return s;
+  }
+  function showLeaf(k){
+    var L = LEAF[k], c = L[0], cls = c[0] === '2' ? 'ok' : c[0] === '4' ? 'e4' : 'e5';
+    var want = SC[sc][1], ok = want === k || (LEAF[want][0] === c && LEAF[want][3] === L[3]);
+    var h = '<div class="code-big ' + cls + '">' + c + ' <span style="font-size:16px">' + esc(L[1]) + '</span></div>';
+    h += '<div class="verdict">' + (ok ? '<span class="badge ok">Đúng với tình huống</span> ' : '<span class="badge bad">Chưa khớp</span> Tình huống này đúng ra là <b>' + LEAF[want][0] + ' ' + esc(LEAF[want][1]) + '</b>. Bấm Làm lại để thử lần nữa. ') + esc(L[2]) + '</div>';
+    if (L[3]) h += '<div class="panel-title">Response thật (' + esc(DATA[L[3]].src) + ')</div><pre class="pre">' + respHtml(DATA[L[3]]) + '</pre>';
+    $('res').innerHTML = h;
+  }
+  function render(){
+    $('path').innerHTML = hist.map(function(x){ return '<span>' + esc(x[0]) + ': <b>' + x[1] + '</b></span>'; }).join('');
+    if (cur[0] === 'L') { $('ask').innerHTML = '<div class="hint2">Đã ra mã trạng thái. Chọn tình huống khác hoặc bấm Làm lại.</div>'; showLeaf(cur); return; }
+    var q = Q[cur], h = '<div class="q">' + esc(q[0]) + '</div>';
+    if (cur === 'op') h += '<div class="ans"><button class="btn" data-go="L200">Đọc hoặc cập nhật (GET, PUT)</button><button class="btn" data-go="L201">Tạo mới (POST)</button><button class="btn" data-go="L204">Xoá (DELETE)</button></div>';
+    else h += '<div class="ans"><button class="btn" data-go="' + q[2] + '" data-a="Có">Có</button><button class="btn ghost" data-go="' + q[1] + '" data-a="Không">Không</button></div>';
+    h += '<div class="hint2">Ở bất kỳ bước nào, nếu code server ném ngoại lệ: <button class="tab" data-go="L500" data-a="ngoại lệ">Code ném ngoại lệ</button></div>';
+    $('ask').innerHTML = h;
+    $('res').innerHTML = '<span class="hint">Tình huống: ' + esc(SC[sc][0]) + '. Trả lời hết các câu hỏi để xem mã trạng thái.</span>';
+  }
+  var short = {route: 'Khớp route', method: 'Method hợp lệ', auth: 'Đăng nhập', role: 'Có quyền', ctype: 'Content-Type', valid: 'Dữ liệu hợp lệ', exists: 'Tồn tại', conflict: 'Xung đột', op: 'Thao tác'};
+  $('ask').addEventListener('click', function(e){
+    var b = e.target.closest('[data-go]'); if (!b) return;
+    hist.push([short[cur], b.dataset.a || b.textContent]); cur = b.dataset.go; render();
+  });
+  $('sc').innerHTML = SC.map(function(s, i){ return '<option value="' + i + '">' + esc(s[0]) + '</option>'; }).join('');
+  $('sc').onchange = function(){ sc = +this.value; cur = 'route'; hist = []; render(); };
+  $('again').onclick = function(){ cur = 'route'; hist = []; render(); };
+  render();
+</script>

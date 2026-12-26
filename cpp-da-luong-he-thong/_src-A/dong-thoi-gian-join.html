@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="460">
+<title>Mô phỏng dòng thời gian: tạo luồng và join</title>
+<style>
+/*ENGINE_CSS*/
+svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+</style></head><body><div class="wrap">
+<p class="lead">Bấm <b>Bước tiếp</b> (hoặc phím mũi tên phải) để chạy từng dòng của <span class="mono">main</span>. Quan sát <span class="mono">main</span> đứng chờ ở mỗi <span class="mono">join</span>. Thời gian chạy của mỗi luồng là mô hình đơn giản hoá.</p>
+<div class="controls">
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="grid2">
+<div><div class="pane-title">Code của main</div><div class="code-box" id="code"></div></div>
+<div><div class="pane-title">Dòng thời gian</div><div class="card" style="padding:6px"><svg id="tl" viewBox="0 0 400 210"></svg>
+<div class="legend"><span><i style="background:var(--accent)"></i>đang chạy</span><span><i style="background:var(--warn)"></i>main chờ join</span><span><i style="background:var(--ok)"></i>luồng đã xong</span></div></div></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const code=['int main() {','  std::thread t0(work, 0);','  std::thread t1(work, 1);','  std::thread t2(work, 2);','  t0.join();','  t1.join();','  t2.join();','  std::cout << "Xong\\n";','}'];
+// luồng: bắt đầu, kết thúc (đơn vị thời gian mô hình)
+const TH=[{n:'t0',s:1,e:5},{n:'t1',s:2,e:8},{n:'t2',s:3,e:5}];
+// trạng thái: dòng đang ở, thời điểm now, số luồng đã tạo, đoạn chờ của main [[a,b]], đã join
+const S=[
+ {line:1,now:0,made:0,waits:[],joined:[],msg:'Chương trình bắt đầu: chỉ có luồng chính chạy <span class="mono">main</span>.'},
+ {line:2,now:1,made:1,waits:[],joined:[],msg:'<span class="mono">t0</span> được tạo và <b>bắt đầu chạy ngay</b>, song song với main. Main không chờ, đi tiếp sang dòng sau.'},
+ {line:3,now:2,made:2,waits:[],joined:[],msg:'<span class="mono">t1</span> được tạo. Giờ có ba luồng cùng chạy: main, t0, t1.'},
+ {line:4,now:3,made:3,waits:[],joined:[],msg:'<span class="mono">t2</span> được tạo. Bốn luồng cùng chạy; thứ tự thực sự trên CPU do bộ lập lịch quyết định.'},
+ {line:5,now:5,made:3,waits:[[3,5]],joined:['t0'],msg:'<span class="mono">t0.join()</span>: main <b>đứng chờ</b> từ thời điểm 3 tới 5, khi t0 chạy xong. Trong lúc đó t2 cũng vừa xong, nhưng main chưa biết vì đang chờ t0.',kind:'warn'},
+ {line:6,now:8,made:3,waits:[[3,5],[5,8]],joined:['t0','t1'],msg:'<span class="mono">t1.join()</span>: t1 chạy lâu nhất, main chờ thêm từ 5 tới 8.',kind:'warn'},
+ {line:7,now:8,made:3,waits:[[3,5],[5,8]],joined:['t0','t1','t2'],msg:'<span class="mono">t2.join()</span>: t2 đã xong từ thời điểm 5, nên join <b>trả về ngay</b>, main không phải chờ.',kind:'ok'},
+ {line:8,now:9,made:3,waits:[[3,5],[5,8]],joined:['t0','t1','t2'],msg:'Cả ba luồng đã join, main in kết quả. Mọi thứ các luồng đã ghi đều nhìn thấy được ở main. Không thread nào còn joinable, nên khi ra khỏi main không có <span class="mono">std::terminate</span>.',kind:'ok'}
+];
+const X0=46,U=34,LY=[30,75,120,165];
+function draw(s){
+  renderCode(document.getElementById('code'),code,[s.line-1],[]);
+  const g=[];
+  const lanes=['main','t0','t1','t2'];
+  lanes.forEach((n,i)=>g.push(`<text x="4" y="${LY[i]+5}" font-size="12" font-family="ui-monospace,Menlo,monospace" fill="currentColor">${n}</text><line x1="${X0}" y1="${LY[i]}" x2="${X0+10*U}" y2="${LY[i]}" stroke="var(--line)" stroke-width="1"/>`));
+  // main: chạy trừ đoạn chờ
+  let segs=[],t=0; for(const [a,b] of s.waits){ if(a>t) segs.push([t,a,'run']); segs.push([a,Math.min(b,s.now),'wait']); t=b; } if(s.now>t) segs.push([t,s.now,'run']);
+  for(const [a,b,k] of segs) if(b>a) g.push(`<rect x="${X0+a*U}" y="${LY[0]-8}" width="${(b-a)*U}" height="16" rx="3" fill="${k==='run'?'var(--accent)':'var(--warn)'}"/>`);
+  TH.forEach((th,i)=>{ if(i>=s.made) return; const end=Math.min(th.e,s.now); if(end>th.s){
+      g.push(`<rect x="${X0+th.s*U}" y="${LY[i+1]-8}" width="${(end-th.s)*U}" height="16" rx="3" fill="var(--accent)"/>`);
+      if(s.now>=th.e) g.push(`<rect x="${X0+th.s*U}" y="${LY[i+1]-8}" width="${(th.e-th.s)*U}" height="16" rx="3" fill="var(--ok)"/><text x="${X0+th.e*U+4}" y="${LY[i+1]+4}" font-size="11" fill="var(--muted)">xong</text>`);
+    }
+    // mũi tên tạo luồng
+    g.push(`<path d="M${X0+th.s*U} ${LY[0]+8} L${X0+th.s*U} ${LY[i+1]-9}" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="3 2"/>`);
+    if(s.joined.includes(th.n)){ const jt=Math.max(th.e, [3,5,8][i]); g.push(`<path d="M${X0+th.e*U} ${LY[i+1]-9} L${X0+jt*U} ${LY[0]+9}" stroke="var(--ok)" stroke-width="1.6"/><circle cx="${X0+jt*U}" cy="${LY[0]+9}" r="2.5" fill="var(--ok)"/>`); }
+  });
+  g.push(`<line x1="${X0+s.now*U}" y1="14" x2="${X0+s.now*U}" y2="180" stroke="var(--err)" stroke-width="1.5"/><text x="${X0+s.now*U}" y="198" font-size="11" text-anchor="middle" fill="var(--err)">t = ${s.now}</text>`);
+  for(let k=0;k<=10;k+=2) if(k!==s.now) g.push(`<text x="${X0+k*U}" y="198" font-size="10" text-anchor="middle" fill="var(--muted)">${k}</text>`);
+  document.getElementById('tl').innerHTML=g.join('');
+  setStatus(document.getElementById('st'),s.msg,s.kind||'');
+}
+Stepper(S,draw,{prev:document.getElementById('prev'),next:document.getElementById('next'),all:document.getElementById('all'),reset:document.getElementById('reset'),lbl:document.getElementById('lbl')});
+</script></body></html>

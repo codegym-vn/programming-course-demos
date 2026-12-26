@@ -1,0 +1,179 @@
+<!--meta {"out": "module-2-mau-cau-truc/2-6-so-sanh-mau-cau-truc/chon-mau-cau-truc/index.html", "title": "Chọn mẫu cấu trúc theo ý định", "height": 480}-->
+<!--css-->
+[hidden]{display:none!important}
+.code{min-height:96px}
+.sit{font-size:13.5px;margin:0 0 6px}
+.qtext{font-size:13px;margin:0 0 6px}
+.score{font-size:12.5px;color:var(--muted)}
+.fb{border-radius:8px;padding:6px 10px;font-size:13px;margin-top:6px}
+.fb:empty{display:none}
+.fb.ok{background:var(--ok-soft);border-left:4px solid var(--ok)}
+.fb.bad{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.chip.right{background:var(--ok);border-color:var(--ok);color:#fff}
+.chip.wrong{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.mini svg{display:block;width:100%;height:auto}
+.mini text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:var(--text)}
+.mini .lbl{font-family:system-ui,sans-serif;fill:var(--muted)}
+.mini .box{fill:var(--node);stroke:var(--node-line);stroke-width:1.5}
+.mini .wr{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+.mini .ar{stroke:var(--arrow);stroke-width:1.6;fill:none}
+.mini .ah{fill:var(--arrow)}
+.mini .q{fill:var(--muted);font-family:system-ui,sans-serif;font-weight:700}
+.tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.tally div{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:12px;text-align:center}
+.tally b{display:block;font-size:15px}
+<!--body-->
+<p class="lead">Mỗi tình huống dưới đây cần <b>bọc</b> một hay nhiều đối tượng. Đọc ý định rồi chọn mẫu phù hợp; chọn đúng sẽ thấy sơ đồ ai bọc ai.</p>
+<p class="qtext"><b id="qno"></b> <span class="score" id="score"></span></p>
+<div class="opts" id="ans" style="margin-bottom:8px"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Tình huống</p><p class="sit" id="sit"></p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Ai bọc ai <span id="intf"></span></p><div class="heap mini" id="mini"></div>
+      <div class="fb" id="fb" aria-live="polite"></div>
+      <div class="tally" id="tally" hidden></div></div>
+    <div class="btns"><button class="btn" id="nextq">Tình huống tiếp</button><button class="btn ghost" id="again">Làm lại từ đầu</button></div>
+  </div>
+</div>
+<!--js-->
+var PAT = {
+  ada: {ten: 'Adapter', hoi: 'Interface có sẵn không khớp interface cần dùng', intf: 'khác lớp được bọc'},
+  dec: {ten: 'Decorator', hoi: 'Thêm tính năng, kết hợp tuỳ ý lúc chạy', intf: 'giống lớp được bọc'},
+  pro: {ten: 'Proxy', hoi: 'Chặn, hoãn hoặc lưu đệm lời gọi', intf: 'giống lớp được bọc'},
+  fac: {ten: 'Facade', hoi: 'Client phải gọi quá nhiều lớp theo một quy trình', intf: 'mới, gọn hơn'}
+};
+var ORDER = ['ada', 'dec', 'pro', 'fac'];
+// w: lớp bọc (mảng nếu lồng nhiều lớp), t: đối tượng được bọc (mảng nếu nhiều).
+var QS = [
+  {p: 'ada', sit: 'Quán mua máy quét mã vạch mới. Thư viện của hãng báo mã qua <code>onScan(String hex)</code>, còn cả ứng dụng đang gọi <code>DauDocMa.doc()</code> trả về <code>MaVach</code>.',
+   code: '// Code của quán (không muốn sửa)\ninterface DauDocMa { MaVach doc(); }\n\n// Thư viện của hãng (không sửa được)\nclass ScannerX {\n  void onScan(String hex) { ... }\n}',
+   w: ['MayQuetAdapter'], t: ['ScannerX'], c: 'DauDocMa',
+   why: 'Hai interface lệch nhau và lớp của hãng không sửa được. <code>MayQuetAdapter</code> cài <code>DauDocMa</code>, bên trong nhận chuỗi hex từ <code>ScannerX</code> rồi đổi thành <code>MaVach</code>.'},
+  {p: 'pro', sit: 'Kết nối tới máy in nhiệt mất khoảng 5 giây để khởi động. Quán muốn chỉ mở kết nối khi có hoá đơn đầu tiên trong ngày; code bán hàng vẫn gọi <code>MayInHoaDon.in(...)</code> như cũ.',
+   code: 'interface MayInHoaDon {\n  void in(String noiDung);\n}\nclass MayInNhiet implements MayInHoaDon {\n  MayInNhiet() { /* mở cổng, chờ 5 giây */ }\n  public void in(String nd) { ... }\n}',
+   w: ['MayInProxy'], t: ['MayInNhiet'], c: 'MayInHoaDon',
+   why: 'Hoãn việc tạo đối tượng thật tốn kém cho tới lần gọi <code>in()</code> đầu tiên: Virtual Proxy. <code>MayInProxy</code> cùng interface, không thêm gì vào kết quả.'},
+  {p: 'dec', sit: 'Khi đơn sẵn sàng, quán báo cho khách. Mỗi chi nhánh tự bật các kênh: chỉ màn hình, màn hình + loa gọi số, hoặc màn hình + loa + tin nhắn Zalo.',
+   code: 'interface BaoKhach {\n  void bao(String maDon);\n}\nclass ManHinh implements BaoKhach { ... }\n\n// Muốn ghép thêm: Loa, Zalo (tuỳ chi nhánh)',
+   w: ['KemZalo', 'KemLoa'], t: ['ManHinh'], c: 'BaoKhach',
+   why: 'Mỗi kênh <b>thêm</b> một việc rồi gọi tiếp lớp bên trong; các kênh lồng nhau theo cấu hình lúc chạy. Cùng interface <code>BaoKhach</code>: Decorator.'},
+  {p: 'fac', sit: 'Để đặt bàn online, mỗi màn hình đang phải tự gọi <code>LichBan</code>, <code>GiuCho</code>, <code>CongThanhToan</code> (cọc), <code>GuiXacNhan</code> đúng thứ tự.',
+   code: '// Hiện tại, ở mỗi màn hình:\nlichBan.timBanTrong(gio, soNguoi);\ngiuCho.giu(ban, 15);\ncong.thuCoc(khach, 100000);\nguiXacNhan.gui(khach, ban);',
+   w: ['DatBanFacade'], t: ['LichBan', 'GiuCho', 'CongThanhToan', 'GuiXacNhan'], c: 'datBan(...)',
+   why: 'Gói cả quy trình nhiều hệ thống con vào một lời gọi <code>datBan(...)</code>: Facade. Interface mới, gọn hơn; các lớp con vẫn dùng trực tiếp được khi cần.'},
+  {p: 'pro', sit: 'API tích điểm của đối tác tính phí theo số lần gọi. Quán muốn mỗi tài khoản gọi <code>congDiem()</code> tối đa 5 lần mỗi phút, quá thì từ chối mà không gọi đối tác.',
+   code: 'interface TichDiem {\n  void congDiem(String sdt, int diem);\n}\nclass TichDiemDoiTac implements TichDiem {\n  ... // mỗi lần gọi mất phí\n}',
+   w: ['GioiHanProxy'], t: ['TichDiemDoiTac'], c: 'TichDiem',
+   why: 'Lớp bọc <b>quyết định có gọi xuống hay không</b>; nếu cho qua thì kết quả không đổi. Kiểm soát truy cập: Proxy.'},
+  {p: 'ada', sit: 'Hệ thống cũ đọc thực đơn từ Excel, trả về <code>String[][]</code>. Phần mới của ứng dụng chỉ làm việc với <code>NguonThucDon.layMon()</code> trả về <code>List&lt;Mon&gt;</code>.',
+   code: 'interface NguonThucDon {\n  List<Mon> layMon();\n}\n\nclass ExcelMenuReader {   // có sẵn\n  String[][] readAll() { ... }\n}',
+   w: ['ExcelThucDonAdapter'], t: ['ExcelMenuReader'], c: 'NguonThucDon',
+   why: 'Không thêm tính năng nào, chỉ đổi <code>String[][]</code> thành <code>List&lt;Mon&gt;</code> để khớp interface mới: Adapter.'},
+  {p: 'dec', sit: 'Giá một ly cần áp thêm: phụ thu size L, giảm 10% giờ vàng, phụ thu ngày lễ. Ly nào áp gì, áp mấy cái, là tuỳ đơn.',
+   code: 'interface GiaLy { long tinh(); }\nclass GiaGoc implements GiaLy { ... }\n\n// Ví dụ một đơn:\n// ngày lễ( giờ vàng( size L( gốc )))',
+   w: ['NgayLe', 'GioVang', 'SizeL'], t: ['GiaGoc'], c: 'GiaLy',
+   why: 'Mỗi lớp bọc lấy giá của lớp bên trong rồi <b>cộng/trừ thêm</b>; xếp chồng bao nhiêu tuỳ đơn. Cùng interface <code>GiaLy</code>: Decorator.'},
+  {p: 'fac', sit: 'Trang tổng quan của chủ quán phải lấy số đơn từ <code>DonHangRepo</code>, tồn kho từ <code>KhoRepo</code>, ca làm từ <code>NhanSuService</code> rồi ghép lại. Ba trang khác cũng làm đúng như vậy.',
+   code: '// Lặp lại ở 4 trang:\nint don = donRepo.demHomNay();\nint thieu = khoRepo.sapHet().size();\nint ca = nhanSu.dangLam();\n... ghép thành báo cáo ...',
+   w: ['TongQuanFacade'], t: ['DonHangRepo', 'KhoRepo', 'NhanSuService'], c: 'homNay()',
+   why: 'Nhiều trang lặp lại cùng một chuỗi gọi tới nhiều lớp: gom vào <code>TongQuanFacade.homNay()</code>. Facade.'}
+];
+var $ = function(id){ return document.getElementById(id); };
+function box(x, y, w, h, t, cls){
+  return '<rect class="' + (cls || 'box') + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="5"/>' +
+    '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 4) + '" text-anchor="middle" font-size="' + (t.length > 16 ? 10 : 11.5) + '" font-weight="700">' + DP.esc(t) + '</text>';
+}
+function arrow(x1, y1, x2, y2){
+  var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy), ux = dx / L, uy = dy / L;
+  var bx = x2 - ux * 8, by = y2 - uy * 8;
+  return '<line class="ar" x1="' + x1 + '" y1="' + y1 + '" x2="' + bx + '" y2="' + by + '"/>' +
+    '<path class="ah" d="M' + x2 + ',' + y2 + ' L' + (bx - uy * 4.5) + ',' + (by + ux * 4.5) + ' L' + (bx + uy * 4.5) + ',' + (by - ux * 4.5) + ' z"/>';
+}
+// Client ở trái, lớp bọc ở giữa, đối tượng được bọc ở phải.
+function mini(q, solved){
+  var W = 340, s = '', H;
+  s += box(6, 0, 64, 30, 'Client');
+  if (!solved) {
+    H = 70;
+    s += '<line class="ar" x1="70" y1="15" x2="150" y2="15" stroke-dasharray="2 5"/>';
+    s += '<text class="q" x="160" y="21" font-size="18">?</text>';
+    s += '<text class="lbl" x="6" y="56" font-size="11">Chọn mẫu để xem lớp nào bọc lớp nào.</text>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Chưa chọn mẫu">' + s + '</svg>';
+  }
+  var ws = q.w, ts = q.t, bw = 128;
+  if (ts.length === 1) {
+    // các lớp bọc lồng nhau xếp dọc ở giữa, đối tượng thật ở cuối
+    var y = 0, x = 96;
+    s += arrow(70, 15, x, 15);
+    ws.forEach(function(w, i){
+      s += box(x, y, bw, 30, w, 'wr');
+      if (i < ws.length - 1) s += arrow(x + bw / 2, y + 30, x + bw / 2, y + 44);
+      y += 44;
+    });
+    var ly = y - 44;
+    s += arrow(x + bw, ly + 15, 236, ly + 15);
+    s += box(236, ly, 98, 30, ts[0]);
+    H = ly + 40;
+    s += '<text class="lbl" x="6" y="' + (H + 6) + '" font-size="11">Client chỉ gọi qua: ' + DP.esc(q.c) + '</text>';
+    H += 12;
+  } else {
+    var n = ts.length, gap = 36, top = 0, mid = (n - 1) * gap / 2;
+    s = box(6, mid, 64, 30, 'Client');
+    s += arrow(70, mid + 15, 96, mid + 15);
+    s += box(96, mid, 116, 30, ws[0], 'wr');
+    ts.forEach(function(t, i){
+      var yy = top + i * gap;
+      s += arrow(212, mid + 15, 226, yy + 15);
+      s += box(226, yy, 108, 30, t);
+    });
+    H = (n - 1) * gap + 40;
+    s += '<text class="lbl" x="6" y="' + (H + 6) + '" font-size="11">Client chỉ gọi: ' + DP.esc(q.c) + '</text>';
+    H += 12;
+  }
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Sơ đồ ' + PAT[q.p].ten + '">' + s + '</svg>';
+}
+var qi = 0, score = 0, tries = 0, done = false, wrongBy = {};
+$('ans').innerHTML = ORDER.map(function(k){ return '<button class="chip" data-k="' + k + '">' + PAT[k].ten + '</button>'; }).join('');
+function ask(){
+  var q = QS[qi]; done = false; tries = 0;
+  $('qno').textContent = 'Tình huống ' + (qi + 1) + '/' + QS.length + '.';
+  $('score').textContent = 'Đúng ngay lần đầu: ' + score;
+  [].forEach.call($('ans').children, function(b){ b.className = 'chip'; b.disabled = false; });
+  $('sit').innerHTML = q.sit;
+  $('code').innerHTML = q.code.split('\n').map(function(l, i){ return '<div class="ln"><span class="no">' + (i + 1) + '</span><span>' + DP.hl(l) + '</span></div>'; }).join('');
+  $('mini').innerHTML = mini(q, false); $('intf').textContent = '';
+  $('fb').className = 'fb'; $('fb').innerHTML = ''; $('tally').hidden = true;
+  $('nextq').disabled = true; $('nextq').textContent = qi === QS.length - 1 ? 'Xem kết quả' : 'Tình huống tiếp';
+}
+var HINT = {
+  ada: 'Adapter chỉ đổi interface, không thêm việc và không chặn lời gọi. Ở đây interface có lệch nhau không?',
+  dec: 'Decorator thêm việc và cho lồng nhiều lớp. Ở đây có cần ghép tuỳ ý nhiều phần thêm không?',
+  pro: 'Proxy quyết định có gọi đối tượng thật hay không (chặn, hoãn, lưu đệm). Ở đây có việc đó không?',
+  fac: 'Facade gói nhiều hệ thống con. Ở đây client có đang gọi nhiều lớp theo quy trình không?'
+};
+$('ans').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b || done) return;
+  var q = QS[qi], k = b.dataset.k;
+  if (k === q.p) {
+    if (tries === 0) score++;
+    done = true; b.className = 'chip right';
+    $('mini').innerHTML = mini(q, true);
+    $('intf').textContent = 'interface ' + PAT[k].intf;
+    $('fb').className = 'fb ok'; $('fb').innerHTML = '<b>Đúng: ' + PAT[k].ten + '.</b> ' + q.why;
+    $('score').textContent = 'Đúng ngay lần đầu: ' + score;
+    $('nextq').disabled = false;
+  } else {
+    tries++; wrongBy[q.p] = (wrongBy[q.p] || 0) + 1;
+    b.className = 'chip wrong'; b.disabled = true;
+    $('fb').className = 'fb bad'; $('fb').innerHTML = '<b>Chưa phải ' + PAT[k].ten + '.</b> ' + HINT[k];
+  }
+});
+$('nextq').addEventListener('click', function(){
+  if (qi < QS.length - 1) { qi++; ask(); return; }
+  $('fb').className = 'fb ok';
+  $('fb').innerHTML = '<b>Xong ' + QS.length + ' tình huống.</b> Đúng ngay lần đầu ' + score + '/' + QS.length + '. Số lần chọn nhầm theo mẫu đúng:';
+  $('tally').innerHTML = ORDER.map(function(k){ return '<div>' + PAT[k].ten + '<b>' + (wrongBy[k] || 0) + '</b></div>'; }).join('');
+  $('tally').hidden = false; $('nextq').disabled = true;
+});
+$('again').addEventListener('click', function(){ qi = 0; score = 0; wrongBy = {}; ask(); });
+ask();

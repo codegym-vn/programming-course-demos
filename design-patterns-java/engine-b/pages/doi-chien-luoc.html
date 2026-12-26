@@ -1,0 +1,161 @@
+<!-- out: module-3-mau-hanh-vi-1/3-2-strategy/doi-chien-luoc | title: Strategy: đổi cách tính phí lúc chạy | height: 640 -->
+<style>
+  .heap .obj{min-width:150px}
+</style>
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>) để chạy <code>main</code>; chạy xong, gọi thêm lệnh hoặc đổi số km.</p>
+<div id="ctrl"></div>
+<div class="ops"><span class="lbl">Gọi thêm:</span>
+  <button class="btn op" data-op="TieuChuan">don.doiCach(new PhiTieuChuan())</button>
+  <button class="btn op" data-op="HoaToc">don.doiCach(new PhiHoaToc())</button>
+  <button class="btn op" data-op="lam0">don.doiCach(km -&gt; 0)</button>
+  <button class="btn op" data-op="phi">println(don.phi())</button>
+  <label class="hint" style="display:inline">km: <input type="number" id="km" min="0" max="50" value="4"></label>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="mem host" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+document.getElementById('ctrl').outerHTML = CTRL;
+var HEAD = [
+'interface CachTinhPhi {',
+'  long tinh(int km);',
+'}',
+'',
+'class PhiTieuChuan',
+'    implements CachTinhPhi {',
+'  public long tinh(int km) {',
+'    return 15000 + 3000L * km;',
+'  }',
+'}',
+'',
+'class PhiHoaToc',
+'    implements CachTinhPhi {',
+'  public long tinh(int km) {',
+'    return 30000 + 5000L * km;',
+'  }',
+'}',
+'',
+'class DonGiao {',
+'  private final int km;',
+'  private CachTinhPhi cach =',
+'      new PhiTieuChuan();',
+'',
+'  DonGiao(int km) { this.km = km; }',
+'',
+'  void doiCach(CachTinhPhi c) {',
+'    cach = c;',
+'  }',
+'',
+'  long phi() { return cach.tinh(km); }',
+'}',
+'',
+'public class Main {',
+'  public static void main(',
+'      String[] args) {'];
+var NAME = {TieuChuan: 'PhiTieuChuan', HoaToc: 'PhiHoaToc', lam0: 'λ km -> 0'};
+function initial(km){
+  return [{t:'new', km:km}, {t:'phi'}, {t:'doi', c:'HoaToc', pre:['']}, {t:'phi'}, {t:'doi', c:'lam0', pre:['', '    // Chien luoc moi bang lambda']}, {t:'phi'}];
+}
+function opLines(o){
+  if (o.t === 'new') return ['    DonGiao don = new DonGiao(' + o.km + ');'];
+  if (o.t === 'phi') return ['    System.out.println(don.phi());'];
+  if (o.c === 'lam0') return ['    don.doiCach(km -> 0);'];
+  return ['    don.doiCach(new Phi' + o.c + '());'];
+}
+function build(ops){
+  var p = Prog(); p.add(HEAD);
+  var L = {
+    tcTinh: p.find('return 15000'), htTinh: p.find('return 30000'),
+    fld: [p.find('private CachTinhPhi cach'), p.find('new PhiTieuChuan();')],
+    ctor: p.find('DonGiao(int km) {'), doi: p.find('cach = c;'), phi: p.find('long phi()')
+  };
+  var at = ops.map(function(o, i){ if (o.pre) p.add(o.pre, o.user ? 'user' : ''); return p.add(opLines(o), o.user ? 'user' : '', o.user ? 'bạn thêm' : ''); });
+  p.add(['  }', '}']);
+  var S = [], out = [], objs = [], nid = 0, don = null, nOut = 0, hiObj = null, hiFld = false, chg = false;
+  function snap(op, ln, title, body){
+    S.push({op: op, ln: ln, title: title, body: body, out: out.slice(), nOut: nOut,
+      objs: objs.map(function(o){ return Object.assign({}, o); }), don: don, hiObj: hiObj, hiFld: hiFld, chg: chg});
+    nOut = 0; hiObj = null; hiFld = false; chg = false;
+  }
+  function mk(c){ var o = {id: 'o' + (++nid), c: c, old: false}; objs.push(o); return o; }
+  function strat(){ return objs.filter(function(o){ return o.id === dg().cach; })[0]; }
+  function dg(){ return objs.filter(function(o){ return o.c === 'DonGiao'; })[0]; }
+  function gc(){ objs = objs.filter(function(o){ return !o.old; }); }
+  snap(-1, null, 'Bắt đầu', 'Bộ nhớ còn trống. <code>main</code> sắp tạo một đơn giao.');
+  ops.forEach(function(o, i){
+    var ln = at[i]; gc();
+    if (o.t === 'new') {
+      var d = mk('DonGiao'); d.km = '?'; d.cach = null;
+      hiObj = d.id; snap(i, ln, 'new DonGiao(' + o.km + ')', 'Tạo đối tượng <code>DonGiao</code>. Trước khi chạy constructor, Java chạy phần khởi tạo trường.');
+      var s = mk('TieuChuan'); d.cach = s.id;
+      hiObj = s.id; hiFld = true; snap(i, L.fld, 'Chiến lược mặc định', 'Trường <code>cach</code> được gán một <code>PhiTieuChuan</code>: đơn mới luôn có sẵn một cách tính phí.');
+      d.km = o.km; hiObj = d.id; snap(i, L.ctor, 'Constructor', 'Constructor gán <code>this.km = ' + o.km + '</code>.');
+      don = d.id; chg = true; snap(i, ln, 'Biến don', 'Biến <code>don</code> trỏ tới đối tượng vừa tạo.');
+    } else if (o.t === 'phi') {
+      var d2 = dg(), st = strat(), km = d2.km, v;
+      snap(i, ln, 'Gọi don.phi()', '<code>main</code> chỉ hỏi phí, không biết đơn đang dùng cách tính nào.');
+      hiFld = true; hiObj = st.id;
+      snap(i, L.phi, 'Uỷ quyền', '<code>phi()</code> gọi <code>cach.tinh(' + km + ')</code>. Lúc này <code>cach</code> trỏ tới <b>' + esc(NAME[st.c]) + '</b>, nên phương thức của đối tượng đó chạy.');
+      if (st.c === 'TieuChuan') { v = 15000 + 3000 * km; hiObj = st.id; snap(i, L.tcTinh, 'PhiTieuChuan.tinh(' + km + ')', '15000 + 3000 × ' + km + ' = <b>' + v + '</b>'); }
+      else if (st.c === 'HoaToc') { v = 30000 + 5000 * km; hiObj = st.id; snap(i, L.htTinh, 'PhiHoaToc.tinh(' + km + ')', '30000 + 5000 × ' + km + ' = <b>' + v + '</b>'); }
+      else { v = 0; hiObj = st.id; var li = -1; ops.forEach(function(x, j){ if (x.c === 'lam0' && j <= i && li < 0) li = at[j][1]; });
+        snap(i, li, 'Thân lambda', 'Chiến lược là lambda <code>km -&gt; 0</code>: thân của nó nằm ngay trong <code>main</code>, trả về <b>0</b>.'); }
+      out.push(String(v)); nOut = 1;
+      snap(i, ln, 'In ' + v, 'Kết quả quay về <code>main</code> và được in ra.');
+    } else {
+      var d3 = dg(), oldS = strat(), ns = mk(o.c);
+      hiObj = ns.id;
+      snap(i, ln, o.c === 'lam0' ? 'Tạo chiến lược bằng lambda' : 'new Phi' + o.c + '()', o.c === 'lam0' ? 'Lambda <code>km -&gt; 0</code> tạo một đối tượng hiện thực <code>CachTinhPhi</code>, không cần viết lớp.' : 'Tạo một đối tượng chiến lược mới, chưa gắn vào đơn.');
+      d3.cach = ns.id; oldS.old = true; hiFld = true; hiObj = ns.id;
+      snap(i, L.doi, 'doiCach(...)', '<code>cach = c;</code> Mũi tên <code>cach</code> chuyển sang <b>' + esc(NAME[o.c]) + '</b>. Đối tượng cũ không còn ai trỏ tới (mờ) và sẽ bị bộ dọn rác thu hồi. Lớp <code>DonGiao</code> không đổi một dòng.');
+    }
+  });
+  gc();
+  snap(ops.length - 1, null, 'Kết thúc main', 'Chương trình chạy xong. Vẫn là một đối tượng <code>don</code>, nhưng chiến lược tính phí đã đổi lúc chạy. Bấm các lệnh ở hàng trên để thử tiếp.');
+  return {snaps: S, p: p};
+}
+function objHtml(o, sn){
+  var cls = 'obj' + (o.c === 'lam0' ? ' lam' : '') + (sn.hiObj === o.id ? ' hi' : '') + (o.old ? ' old' : '');
+  if (o.c === 'DonGiao') {
+    return '<div class="' + cls + '" id="' + o.id + '" data-k="' + o.id + '"><div class="oh">DonGiao</div>' +
+      '<div class="fld"><span>km</span><span class="fv">' + o.km + '</span></div>' +
+      '<div class="fld' + (sn.hiFld ? ' hi' : '') + '" id="' + o.id + 'c"><span>cach</span><span class="dot"></span></div></div>';
+  }
+  var head = o.c === 'lam0' ? 'λ km -&gt; 0<small>CachTinhPhi</small>' : 'Phi' + o.c + '<small>CachTinhPhi</small>';
+  var body = o.c === 'TieuChuan' ? 'tinh: 15000+3000·km' : o.c === 'HoaToc' ? 'tinh: 30000+5000·km' : 'tinh: trả 0';
+  return '<div class="' + cls + '" id="' + o.id + '" data-k="' + o.id + '"><div class="oh">' + head + '</div><div class="hint">' + body + '</div></div>';
+}
+var CFG = {
+  initial: initial(4), build: build,
+  render: function(sn, m){
+    $('code').innerHTML = codeHtml(m.p, sn.ln); scrollToCur($('code'));
+    var mem = $('mem');
+    flip(mem, function(){
+      mem.innerHTML = '<div class="vars"><span class="memlbl">Biến</span>' + (sn.don ? '<div class="var' + (sn.chg ? ' chg' : '') + '" id="vdon"><span class="vt">DonGiao</span> don <span class="dot"></span></div>' : '<span class="hint">(chưa có)</span>') + '</div>' +
+        '<div class="heap"><span class="memlbl">Đối tượng</span>' + sn.objs.map(function(o){ return objHtml(o, sn); }).join('') + '</div>';
+    });
+    var A = [];
+    if (sn.don) A.push({from: 'vdon', to: sn.don, fromDot: true, out: 'r', side: 'l'});
+    sn.objs.forEach(function(o){ if (o.c === 'DonGiao' && o.cach) A.push({from: o.id + 'c', to: o.cach, fromDot: true, out: 'r', side: 'r', cls: sn.hiFld ? 'hi' : 'acc'}); });
+    arrows(mem, A);
+    $('con').innerHTML = conHtml(sn.out, sn.nOut); scrollCon($('con'));
+  }
+};
+var stp = Stepper(CFG);
+document.querySelectorAll('[data-op]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var k = b.dataset.op;
+    stp.doOp(k === 'phi' ? {t:'phi', user:true} : {t:'doi', c:k, user:true});
+  });
+});
+$('km').addEventListener('change', function(){
+  var v = parseInt($('km').value, 10); if (isNaN(v) || v < 0) v = 0; if (v > 50) v = 50; $('km').value = v;
+  CFG.initial = initial(v); stp.rerun(CFG.initial);
+});
+stp.reset();
+</script>

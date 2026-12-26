@@ -1,0 +1,133 @@
+<!--meta {"out": "module-2-mau-cau-truc/2-1-adapter/chuyen-doi-sms-adapter/index.html", "title": "Adapter: chuyển lời gọi gui() thành send() của SmsCu", "height": 640}-->
+<!--css-->
+.code{height:384px}
+@media (max-width:640px){.code{height:280px}}
+.xf{font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code-bg);border-radius:8px;padding:6px 8px;min-height:84px}
+.xf div{white-space:pre-wrap;word-break:break-all}
+.xf .k{color:var(--muted);font-family:system-ui,sans-serif;font-size:11.5px}
+.xf .cur{background:var(--cur);border-radius:4px}
+<!--body-->
+<p class="lead">Nhập số điện thoại và mã đơn, rồi bấm <b>Bước tiếp</b> (<kbd>→</kbd>): <code>SmsAdapter</code> nhận lời gọi kiểu mới, đổi dữ liệu, rồi gọi lớp cũ.</p>
+<div class="controls">
+  <div class="opts">
+    <label>sdt <input type="text" id="sdt" value="0912345678" maxlength="10"></label>
+    <label>mã đơn <input type="text" id="ma" value="D01" maxlength="8" style="width:70px"></label>
+    <span class="warn" id="warn"></span>
+  </div>
+  {{BTNS}}
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title"><span id="codefile">Main.java</span></p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="heap" id="heap"></div></div>
+    <div class="card"><p class="panel-title">Dữ liệu được chuyển đổi</p><div class="xf" id="xf"></div></div>
+    <div class="card"><p class="panel-title">Console</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<!--js-->
+var sdt = '0912345678', ma = 'D01';
+function code(){
+  return `public class Main {
+  public static void main(
+      String[] args) {
+    ThongBao tb = new SmsAdapter(      //@m1
+        new SmsCu());
+    DichVuDonHang dv =                 //@m2
+        new DichVuDonHang(tb);
+    dv.xacNhan("` + sdt + `", "` + ma + `");      //@m3
+  }
+}
+
+// Target: interface he thong mong doi
+interface ThongBao {
+  void gui(String sdt, String nd);
+}
+
+// Client: chi biet ThongBao
+class DichVuDonHang {
+  private final ThongBao tb;
+
+  DichVuDonHang(ThongBao tb) {
+    this.tb = tb;
+  }
+
+  void xacNhan(String sdt, String m) { //@xn
+    tb.gui(sdt,                        //@call
+        "Don " + m + " da xac nhan");
+  }
+}
+
+// Adaptee: lop cu, khong sua duoc
+class SmsCu {
+  void send(String msg, long phone) {  //@send
+    System.out.println("SMS toi "      //@print
+        + phone + ": " + msg);
+  }
+}
+
+// Adapter: cai Target, boc Adaptee
+class SmsAdapter implements ThongBao {
+  private final SmsCu sms;
+
+  SmsAdapter(SmsCu sms) {
+    this.sms = sms;
+  }
+
+  public void gui(String sdt,          //@gui
+      String nd) {
+    long so = Long.parseLong(          //@conv
+        "84" + sdt.substring(1));
+    sms.send(nd, so);                  //@fwd
+  }
+}`;
+}
+function build(R){
+  var nd = 'Don ' + ma + ' da xac nhan', sub = sdt.substring(1), so = '84' + sub;
+  var made = 0;
+  function heap(o){
+    o = o || {}; var it = [];
+    if (made >= 1) {
+      it.push({t: 'obj', id: 'cu', x: 210, y: 92, w: 124, title: 'SmsCu', sub: '@1', cls: o.hi === 'cu' ? 'hi' : 'amb'});
+      it.push({t: 'obj', id: 'ad', x: 210, y: 8, w: 124, title: 'SmsAdapter', sub: '@2', cls: o.hi === 'ad' ? 'hi' : 'pur', fields: [{n: 'sms', ref: 'cu', side: 'top', dir: [0, 1], bend: 20, acls: o.a2 ? 'call' : ''}]});
+      it.push({t: 'var', id: 'tb', x: 26, y: 10, w: 30, n: 'tb', ref: 'ad'});
+    }
+    if (made >= 2) {
+      it.push({t: 'obj', id: 'dv', x: 66, y: 60, w: 126, title: 'DichVuDonHang', sub: '@3', cls: o.hi === 'dv' ? 'hi' : '', fields: [{n: 'tb', ref: 'ad', acls: o.a1 ? 'call' : ''}]});
+      it.push({t: 'var', id: 'dvv', x: 26, y: 64, w: 30, n: 'dv', ref: 'dv'});
+    }
+    if (o.lbl1) it.push({t: 'text', x: 158, y: 52, s: 'gui(...)', size: 10.5, fill: 'var(--accent)', bold: true});
+    if (o.lbl2) it.push({t: 'text', x: 228, y: 78, s: 'send(...)', size: 10.5, fill: 'var(--accent)', bold: true});
+    it.push({t: 'text', x: 8, y: 138, s: 'Client chỉ biết ThongBao; SmsCu không bị sửa.', size: 10.5});
+    return {w: 340, h: 146, items: it};
+  }
+  function xf(rows){ return rows; }
+  var X = [];
+  function step(o, rows){ o.xf = rows || []; R.step(o); }
+  made = 1;
+  step({line: 'm1', title: 'Bọc lớp cũ', body: 'Tạo <code>SmsCu</code> (lớp cũ) rồi đưa vào <code>SmsAdapter</code>. Biến <code>tb</code> có kiểu <code>ThongBao</code>.', heap: heap(), stack: ['main']});
+  made = 2;
+  step({line: 'm2', title: 'Client nhận Adapter', body: '<code>DichVuDonHang</code> nhận một <code>ThongBao</code>; nó không hề biết bên trong là SMS cũ.', heap: heap(), stack: ['main']});
+  step({line: ['m3', 'xn'], title: 'dv.xacNhan(...)', body: 'Client làm việc của nó: tạo nội dung thông báo.', heap: heap({hi: 'dv'}), stack: ['main', 'xacNhan()']},
+    [['sdt', '"' + sdt + '"'], ['m', '"' + ma + '"']]);
+  step({line: 'call', title: 'tb.gui(sdt, nd)', body: 'Gọi theo interface <code>ThongBao</code>. Đối tượng thật là <code>SmsAdapter</code>, nên <code>SmsAdapter.gui</code> chạy.', heap: heap({hi: 'ad', a1: true, lbl1: true}), stack: ['main', 'xacNhan()']},
+    [['sdt', '"' + sdt + '"'], ['nd', '"' + nd + '"', 1]]);
+  step({line: ['gui', 'conv'], title: 'Chuyển đổi số điện thoại', body: '<code>sdt.substring(1)</code> bỏ số 0 đầu, nối <code>"84"</code> phía trước, rồi <code>Long.parseLong</code> đổi chuỗi thành số <code>long</code>.', heap: heap({hi: 'ad'}), stack: ['main', 'xacNhan()', 'gui()']},
+    [['sdt.substring(1)', '"' + sub + '"'], ['"84" + ...', '"' + so + '"'], ['so (long)', so, 1]]);
+  step({line: ['fwd', 'send'], title: 'sms.send(nd, so)', body: 'Đổi thứ tự tham số: lớp cũ nhận <b>nội dung trước, số sau</b>. Adapter uỷ quyền cho <code>SmsCu</code>.', heap: heap({hi: 'cu', a2: true, lbl2: true}), stack: ['main', 'xacNhan()', 'gui()', 'send()']},
+    [['msg', '"' + nd + '"'], ['phone', so, 1]]);
+  step({line: 'print', title: 'Lớp cũ in ra', body: 'Thông báo đã gửi qua lớp cũ mà cả <code>DichVuDonHang</code> lẫn <code>SmsCu</code> đều không phải sửa.', print: 'SMS toi ' + so + ': ' + nd, heap: heap({hi: 'cu'}), stack: ['main', 'xacNhan()', 'gui()', 'send()']},
+    [['msg', '"' + nd + '"'], ['phone', so]]);
+}
+var app = DP.run({codes: {main: code()}, build: build, after: function(sn){
+  var x = document.getElementById('xf');
+  x.innerHTML = sn.xf && sn.xf.length ? sn.xf.map(function(r){ return '<div' + (r[2] ? ' class="cur"' : '') + '><span class="k">' + DP.esc(r[0]) + ' = </span>' + DP.esc(r[1]) + '</div>'; }).join('') : '<div class="k">Chưa có dữ liệu đi qua Adapter.</div>';
+}});
+function upd(){
+  var s = document.getElementById('sdt').value.trim(), m = document.getElementById('ma').value.trim(), w = document.getElementById('warn');
+  if (!/^0\d{9}$/.test(s)) { w.textContent = 'sdt: 10 chữ số, bắt đầu bằng 0'; return; }
+  if (!/^[A-Za-z0-9]{1,8}$/.test(m)) { w.textContent = 'mã đơn: 1–8 chữ hoặc số'; return; }
+  w.textContent = ''; sdt = s; ma = m; app.recode(code());
+}
+document.getElementById('sdt').addEventListener('change', upd);
+document.getElementById('ma').addEventListener('change', upd);

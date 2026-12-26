@@ -1,0 +1,115 @@
+<!-- out: module-1-clean-code/1-4-command-query-separation/query-co-tac-dung-phu | title: Query thuần và Query có tác dụng phụ ẩn | height: 640 -->
+<style>
+  .grid{grid-template-columns:1.1fr 1fr}
+  .code{max-height:408px}
+  .memh{display:grid;grid-template-columns:auto 1fr;gap:10px 34px;align-items:center;padding:6px 4px;min-height:96px}
+  .refs{display:flex;flex-direction:column;gap:10px}
+  .ref{font:700 12.5px ui-monospace,Menlo,Consolas,monospace;border:1.5px solid var(--node-line);border-radius:7px;padding:3px 8px;background:var(--node);white-space:nowrap}
+  .ref small{font:600 10.5px system-ui,sans-serif;color:var(--muted);display:block}
+  .ref .dot{margin-left:6px}
+  .lst{border:1.5px solid var(--node-line);border-radius:8px;background:var(--node);padding:5px 7px}
+  .lst .oh{font:700 11.5px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);margin-bottom:3px}
+  .cells{display:flex;flex-wrap:wrap;gap:3px}
+  .cell{min-width:40px;text-align:center;border:1.5px solid var(--node-line);border-radius:5px;padding:2px 4px;font:600 12.5px ui-monospace,Menlo,Consolas,monospace}
+  .cell.new{border-color:var(--false);background:var(--false-soft);color:var(--false)}
+  .cell.hit{border-color:var(--cur-bar);background:var(--cur)}
+  .sum{font:600 12.5px ui-monospace,Menlo,Consolas,monospace;margin-top:4px;color:var(--muted)}
+</style>
+<p class="lead">Chọn phiên bản <code>tinhTong</code>, bấm <b>Bước tiếp</b> (<kbd>→</kbd>) và xem danh sách trong bộ nhớ sau mỗi lần gọi.</p>
+<div id="ctrl"></div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title">Main.java</p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Bộ nhớ</p><div class="memh host" id="mem"></div></div>
+    <div class="card"><p class="panel-title">Output</p><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+$('ctrl').outerHTML = CTRL;
+document.querySelector('.controls').insertAdjacentHTML('beforeend', '<span id="vdbox"></span>');
+var BASE = [
+'import java.util.*;',
+'',
+'public class Main {',
+'  // Query: chi tinh, khong sua gi',
+'  static int tinhTong(',
+'      List<Integer> giaMon) {',
+'@',
+'    int tong = 0;',
+'    for (int gia : giaMon) {',
+'      tong += gia;',
+'    }',
+'    return tong;',
+'  }',
+'',
+'  // Command: chi in, khong tra ve',
+'  static void inTong(int tong) {',
+'    System.out.println(',
+'        "Tong: " + tong);',
+'  }',
+'',
+'  public static void main(',
+'      String[] args) {',
+'    List<Integer> gio =',
+'        new ArrayList<>(',
+'            List.of(100, 200));',
+'    inTong(tinhTong(gio));',
+'    inTong(tinhTong(gio));',
+'  }',
+'}'];
+var vd = qs('vd') === 'phu' ? 'phu' : 'thuan';
+function prog(){
+  var L = [], cls = {}, tags = {}, idx = {};
+  BASE.forEach(function(l){
+    if (l === '@') { if (vd === 'phu') { cls[L.length] = 'edit'; tags[L.length] = 'tác dụng phụ'; idx.add = L.length; L.push('    giaMon.add(30);'); } return; }
+    L.push(l);
+  });
+  function f(t){ for (var i = 0; i < L.length; i++) if (L[i].indexOf(t) >= 0) return i; }
+  idx.tong0 = f('int tong = 0'); idx.loop = f('tong += gia'); idx.ret = f('return tong'); idx.pr = f('"Tong: "');
+  idx.mk = f('List<Integer> gio'); idx.c1 = f('inTong(tinhTong(gio))'); idx.c2 = idx.c1 + 1; idx.end = idx.c2 + 1;
+  return {L: L, cls: cls, tags: tags, idx: idx};
+}
+var P;
+function sim(){
+  P = prog(); var I = P.idx, S = [], out = [], lst = [], nNew = 0, refs = ['gio'], fr = 'main', hit = -1, nw = -1, sum = '';
+  function snap(ln, title, body){ S.push({ln: ln, title: title, body: body, lst: lst.slice(), refs: refs.slice(), fr: fr, hit: hit, nw: nw, sum: sum, out: out.slice(), nNew: nNew}); nNew = 0; hit = -1; }
+  lst = [100, 200];
+  snap([I.mk, I.mk + 2], 'Tạo giỏ hàng', 'Một đối tượng <code>ArrayList</code> chứa <code>[100, 200]</code>; biến <code>gio</code> trỏ tới nó.');
+  [I.c1, I.c2].forEach(function(cl, k){
+    var lan = k === 0 ? 'lần 1' : 'lần 2';
+    snap(cl, 'Gọi tinhTong ' + lan, 'Truyền <code>gio</code> vào: Java chép <b>địa chỉ</b>, không chép danh sách.');
+    fr = 'tinhTong'; refs = ['gio', 'giaMon'];
+    snap(4, 'Vào tinhTong', '<code>giaMon</code> và <code>gio</code> cùng trỏ tới <b>một</b> danh sách. Sửa qua <code>giaMon</code> là sửa luôn danh sách của <code>main</code>.');
+    if (vd === 'phu') {
+      lst.push(30); nw = lst.length - 1;
+      snap(I.add, 'Tác dụng phụ ẩn!', 'Tên hàm hứa "chỉ tính", nhưng dòng này thêm <code>30</code> vào danh sách của người gọi. Giờ danh sách có ' + lst.length + ' phần tử.');
+    }
+    var t = 0; sum = 'tong = 0';
+    snap(I.tong0, 'Bắt đầu cộng', 'Biến cục bộ <code>tong</code> bắt đầu từ 0.');
+    lst.forEach(function(g, i){ t += g; hit = i; sum = 'tong = ' + t; snap(I.loop, 'tong += ' + g, 'Cộng phần tử thứ ' + i + ': <code>tong</code> = ' + t + '.'); });
+    snap(I.ret, 'Trả về ' + t, 'Query trả về <code>' + t + '</code>.');
+    fr = 'inTong'; refs = ['gio']; sum = '';
+    out.push('Tong: ' + t); nNew = 1;
+    snap(I.pr, 'In kết quả ' + lan, 'Command <code>inTong</code> chỉ in, không trả về gì.');
+    fr = 'main';
+  });
+  var same = vd !== 'phu';
+  snap(I.end, same ? 'Hai lần gọi, cùng kết quả' : 'Hai lần gọi, hai kết quả', same ? 'Query thuần không đổi trạng thái: gọi bao nhiêu lần cũng ra <code>300</code>, danh sách vẫn <code>[100, 200]</code>. Bấm phiên bản "có tác dụng phụ" để so sánh.' : 'Cùng một lời gọi mà in <code>330</code> rồi <code>360</code>, và danh sách của <code>main</code> bị sửa thành <code>' + esc('[' + lst.join(', ') + ']') + '</code>. Người đọc <code>main</code> không thể đoán được điều này.');
+  return S;
+}
+$('vdbox').innerHTML = seg('vd', [['thuan', 'Query thuần'], ['phu', 'Có giaMon.add(30)']], vd);
+var stp = Stepper({
+  build: function(){ return sim(); },
+  render: function(sn){
+    $('code').innerHTML = codeHtml(P.L, {cur: sn.ln, cls: P.cls, tags: P.tags}); scrollToCur($('code'));
+    var h = '<div class="refs">' + sn.refs.map(function(r){ return '<div class="ref" id="r-' + r + '"><small>' + (r === 'gio' ? 'main' : 'tinhTong') + '</small>' + r + '<span class="dot"></span></div>'; }).join('') + '</div>';
+    h += '<div><div class="lst" id="lst"><div class="oh">ArrayList&lt;Integer&gt;</div><div class="cells">' + sn.lst.map(function(v, i){ return '<span class="cell' + (i === sn.nw && i >= 2 ? ' new' : (i >= 2 && vd === 'phu' ? ' new' : '')) + (i === sn.hit ? ' hit' : '') + '">' + v + '</span>'; }).join('') + '</div></div>' + (sn.sum ? '<div class="sum">' + esc(sn.sum) + '</div>' : '') + '</div>';
+    $('mem').innerHTML = h;
+    arrows($('mem'), sn.refs.map(function(r){ return {from: 'r-' + r, to: 'lst', out: 'r', side: 'l', cls: r === 'giaMon' ? 'acc' : ''}; }));
+    $('con').innerHTML = conNew(sn.out, sn.nNew);
+  }
+});
+onSeg('vd', function(v){ vd = v; stp.reset(); });
+stp.reset();
+</script>

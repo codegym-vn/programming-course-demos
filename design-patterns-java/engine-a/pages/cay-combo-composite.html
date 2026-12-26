@@ -1,0 +1,192 @@
+<!--meta {"out": "module-2-mau-cau-truc/2-4-composite/cay-combo-composite/index.html", "title": "Composite: in và tính giá trên cây combo", "height": 640}-->
+<!--css-->
+.code{height:346px}
+@media (max-width:640px){.code{height:280px}}
+<!--body-->
+<p class="lead">Bấm <b>Bước tiếp</b> (<kbd>→</kbd>): Combo chuyển lời gọi xuống từng con. Để ý <code>nhom</code> chứa <b>hai lần cùng một</b> <code>sang</code>.</p>
+<div class="controls">
+  <div class="opts">
+    <label>Chạy <select id="mode"><option value="gia">tạo cây rồi gia()</option><option value="in">tạo cây rồi in("")</option></select></label>
+    <label><input type="checkbox" id="tiec"> thêm combo <code>tiec</code> (một tầng nữa)</label>
+  </div>
+  {{BTNS}}
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><p class="panel-title"><span id="codefile">Main.java</span></p><div class="code" id="code"></div></div>
+  <div class="col">
+    <div class="card"><p class="panel-title">Cây đối tượng</p><div class="heap" id="heap"></div></div>
+    <div class="duo">
+      <div class="card"><p class="panel-title">Call stack</p><div class="stack" id="stack"></div></div>
+      <div class="card"><p class="panel-title">Console</p><div class="console" id="con" style="height:96px"></div></div>
+    </div>
+  </div>
+</div>
+<!--js-->
+var mode = 'gia', tiec = false;
+function code(){
+  var root = tiec ? 'tiec' : 'nhom';
+  return `import java.util.ArrayList;
+import java.util.List;
+
+public class Main {
+  public static void main(
+      String[] args) {
+    // Gia tinh bang nghin dong
+    Combo sang = new Combo("Sang");          //@b1
+    sang.them(new Mon("Banh mi", 20));       //@b2
+    sang.them(new Mon("Bac xiu", 30));       //@b3
+
+    Combo nhom = new Combo("Nhom");          //@b4
+    nhom.them(sang);                         //@b5
+    nhom.them(sang);                         //@b6
+    nhom.them(new Mon("Tra dao", 35));       //@b7
+` + (tiec ? `
+    Combo tiec = new Combo("Tiec");          //@b8
+    tiec.them(nhom);                         //@b9
+    tiec.them(new Mon("Banh flan", 15));     //@b10
+` : '') + `
+    ` + root + `.in("");                             //@pin
+    System.out.println("Tong: "              //@pgia
+        + ` + root + `.gia());
+  }
+}
+
+// Component
+interface MucMenu {
+  long gia();
+  void in(String le);
+}
+
+// Leaf
+class Mon implements MucMenu {
+  private final String ten;
+  private final long gia;
+
+  Mon(String ten, long gia) {
+    this.ten = ten;
+    this.gia = gia;
+  }
+  public long gia() {
+    return gia;                              //@mGia
+  }
+  public void in(String le) {
+    System.out.println(le + ten              //@mIn
+        + " " + gia);
+  }
+}
+
+// Composite
+class Combo implements MucMenu {
+  private final String ten;
+  private final List<MucMenu> con =
+      new ArrayList<>();
+
+  Combo(String ten) {
+    this.ten = ten;
+  }
+  void them(MucMenu m) {
+    con.add(m);
+  }
+  public long gia() {
+    long tong = 0;                           //@cG0
+    for (MucMenu m : con) {
+      tong += m.gia();                       //@cG1
+    }
+    return tong;                             //@cG2
+  }
+  public void in(String le) {
+    System.out.println(le + ten);            //@cI0
+    for (MucMenu m : con) {
+      m.in(le + "  ");                       //@cI1
+    }
+  }
+}`;
+}
+function build(R){
+  var N = {}, order = [], vars = {};
+  function mk(id, kind, ten, gia){ N[id] = {id: id, kind: kind, ten: ten, gia: gia, con: []}; order.push(id); }
+  var off = tiec ? 96 : 0;
+  var POS = {
+    tiec: [74, 4], nhom: [74, 4 + off], sang: [74, 128 + off],
+    flan: [222, 4], trad: [222, 30 + off], bm: [222, 116 + off], bx: [222, 184 + off]
+  };
+  function heap(o){
+    o = o || {}; var it = [];
+    order.forEach(function(id){
+      var n = N[id], p = POS[id], cls = o.hi === id ? 'hi' : (o.nw === id ? 'new' : (n.kind === 'combo' ? 'pur' : ''));
+      if (n.kind === 'combo') {
+        var f = [{n: 'ten', v: '"' + n.ten + '"'}].concat(n.con.map(function(c, i){ return {n: 'con[' + i + ']', ref: c, hi: o.edge === id + ':' + i, acls: o.edge === id + ':' + i ? 'call' : ''}; }));
+        it.push({t: 'obj', id: id, x: p[0], y: p[1], w: 104, title: 'Combo', sub: o.val && o.val[id] != null ? 'tong ' + o.val[id] : '', cls: cls, fields: f});
+      } else {
+        it.push({t: 'obj', id: id, x: p[0], y: p[1], w: 114, title: 'Mon "' + n.ten + '"', cls: cls, fields: [{n: 'gia', v: String(n.gia)}].concat(o.val && o.val[id] != null ? [{n: 'trả về', v: String(o.val[id]), hi: o.hi === id}] : [])});
+      }
+    });
+    Object.keys(vars).forEach(function(v){ it.push({t: 'var', id: 'v' + v, x: 40, y: POS[v][1] + 2, w: 22, n: v, ref: v}); });
+    return {w: 340, h: 248 + off, items: it};
+  }
+  // dựng cây
+  mk('sang', 'combo', 'Sang'); vars.sang = 1;
+  R.step({line: 'b1', title: 'Tạo combo Sang', body: 'Một <code>Combo</code> rỗng.', heap: heap({nw: 'sang'}), stack: ['main']});
+  mk('bm', 'mon', 'Banh mi', 20); N.sang.con.push('bm'); mk('bx', 'mon', 'Bac xiu', 30); N.sang.con.push('bx');
+  R.step({line: ['b2', 'b3'], title: 'Thêm 2 món lẻ', body: 'Mỗi <code>Mon</code> là một nút lá (Leaf).', heap: heap({nw: 'bx'}), stack: ['main']});
+  mk('nhom', 'combo', 'Nhom'); vars.nhom = 1;
+  R.step({line: 'b4', title: 'Tạo combo Nhom', body: 'Combo thứ hai, sẽ chứa cả combo lẫn món lẻ.', heap: heap({nw: 'nhom'}), stack: ['main']});
+  N.nhom.con.push('sang'); N.nhom.con.push('sang');
+  R.step({line: ['b5', 'b6'], title: 'Thêm sang hai lần', body: '<code>con[0]</code> và <code>con[1]</code> cùng trỏ vào <b>một</b> đối tượng <code>sang</code>: không có bản sao nào được tạo.', heap: heap({hi: 'sang'}), stack: ['main']});
+  mk('trad', 'mon', 'Tra dao', 35); N.nhom.con.push('trad');
+  R.step({line: 'b7', title: 'Thêm Tra dao', body: '<code>them</code> nhận một <code>MucMenu</code>: món lẻ hay combo đều được.', heap: heap({nw: 'trad'}), stack: ['main']});
+  if (tiec) {
+    mk('tiec', 'combo', 'Tiec'); vars.tiec = 1; N.tiec.con.push('nhom'); mk('flan', 'mon', 'Banh flan', 15); N.tiec.con.push('flan');
+    R.step({line: ['b8', 'b9', 'b10'], title: 'Thêm một tầng: tiec', body: '<code>tiec</code> chứa <code>nhom</code> và một món lẻ. Lớp <code>Combo</code> không phải sửa gì.', heap: heap({nw: 'tiec'}), stack: ['main']});
+  }
+  var root = tiec ? 'tiec' : 'nhom';
+  function name(id){ return (N[id].kind === 'combo' ? 'Combo ' : 'Mon ') + N[id].ten; }
+  if (mode === 'in') {
+    var st = ['main'];
+    (function rin(id, le, parent, idx){
+      var n = N[id]; st.push({n: n.ten + '.in()'});
+      if (n.kind === 'combo') {
+        R.step({line: idx == null ? ['pin', 'cI0'] : 'cI0', title: name(id) + '.in("' + le + '")', body: 'Combo in tên mình với lề hiện tại, rồi gọi <code>in</code> cho từng con với lề dài thêm 2 dấu cách.', print: le + n.ten, heap: heap({hi: id, edge: parent != null ? parent + ':' + idx : null}), stack: st.slice()});
+        n.con.forEach(function(c, i){ rin(c, le + '  ', id, i); });
+      } else {
+        R.step({line: 'mIn', title: name(id) + '.in(...)', body: 'Món lẻ in tên và giá, không gọi tiếp ai.', print: le + n.ten + ' ' + n.gia, heap: heap({hi: id, edge: parent + ':' + idx}), stack: st.slice()});
+      }
+      st.pop();
+    })(root, '', null, null);
+    R.step({line: 'pgia', title: 'Dòng tổng', body: 'Chọn "gia()" ở trên để xem phép tính tổng đi qua cây.', print: 'Tong: ' + total(root), heap: heap({}), stack: ['main']});
+  } else {
+    var lines = [];
+    (function li(id, le){ var n = N[id]; if (n.kind === 'mon') { lines.push(le + n.ten + ' ' + n.gia); return; } lines.push(le + n.ten); n.con.forEach(function(c){ li(c, le + '  '); }); })(root, '');
+    R.step({line: 'pin', title: root + '.in("") (chạy gộp)', body: 'Cả cây được in ra một lượt (chọn "in" ở trên để xem từng bước). Tiếp theo là <code>gia()</code>.', print: lines, heap: heap({}), stack: ['main']});
+    var st2 = ['main'], val = {};
+    (function rg(id, parent, idx){
+      var n = N[id];
+      if (n.kind === 'mon') {
+        val[id] = n.gia;
+        st2.push({n: n.ten + '.gia()'});
+        R.step({line: 'mGia', title: name(id) + ' trả ' + n.gia, body: 'Nút lá trả giá của nó.', heap: heap({hi: id, edge: parent + ':' + idx, val: copy(val)}), stack: st2.slice()});
+        st2.pop(); return n.gia;
+      }
+      var tong = 0; val[id] = 0;
+      st2.push({n: n.ten + '.gia()', note: 'tong=0'});
+      R.step({line: parent == null ? ['pgia', 'cG0'] : 'cG0', title: name(id) + '.gia()', body: 'Combo bắt đầu với <code>tong = 0</code> rồi hỏi giá từng con.' + (id === 'sang' && valSeen.sang ? ' Đây là <b>lần thứ hai</b> gặp đúng đối tượng <code>sang</code>: nó được tính lại từ đầu.' : ''), heap: heap({hi: id, edge: parent != null ? parent + ':' + idx : null, val: copy(val)}), stack: st2.slice()});
+      if (id === 'sang') valSeen.sang = true;
+      n.con.forEach(function(c, i){
+        var g = rg(c, id, i); tong += g; val[id] = tong;
+        st2[st2.length - 1] = {n: n.ten + '.gia()', note: 'tong=' + tong};
+        R.step({line: 'cG1', title: name(id) + ': tong += ' + g, body: 'Con thứ ' + (i + 1) + ' trả <b>' + g + '</b>; <code>tong</code> của ' + n.ten + ' giờ là <b>' + tong + '</b>.', heap: heap({hi: id, val: copy(val)}), stack: st2.slice()});
+      });
+      R.step({line: 'cG2', title: name(id) + ' trả ' + tong, body: 'Hết danh sách con: trả tổng ra cho nơi gọi.', heap: heap({hi: id, val: copy(val)}), stack: st2.slice()});
+      st2.pop(); return tong;
+    })(root, null, null);
+    R.step({line: 'pgia', title: 'In tổng', body: 'Cây sâu bao nhiêu tầng thì <code>gia()</code> của <code>Combo</code> vẫn không đổi một dòng.', print: 'Tong: ' + total(root), heap: heap({val: copy(val)}), stack: ['main']});
+  }
+  function total(id){ var n = N[id]; return n.kind === 'mon' ? n.gia : n.con.reduce(function(s, c){ return s + total(c); }, 0); }
+}
+var valSeen = {};
+function copy(o){ var r = {}; for (var k in o) r[k] = o[k]; return r; }
+var cfg = {codes: {main: code()}, build: function(R){ valSeen = {}; build(R); }};
+var app = DP.run(cfg);
+document.getElementById('mode').onchange = function(e){ mode = e.target.value; app.rebuild(); };
+document.getElementById('tiec').onchange = function(e){ tiec = e.target.checked; app.recode(code()); };

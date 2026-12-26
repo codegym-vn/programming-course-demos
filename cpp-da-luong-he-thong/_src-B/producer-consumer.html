@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="480">
+<title>Mô phỏng producer-consumer với hàng đợi có giới hạn</title>
+<style>
+/*ENGINE_CSS*/
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sl{display:flex;flex-direction:column;font-size:12.5px;min-width:150px;flex:1}
+.sl input{width:100%}
+.lane{display:grid;grid-template-columns:120px 1fr 120px;gap:10px;align-items:center;margin-top:10px}
+@media (max-width:560px){.lane{grid-template-columns:1fr}}
+.actor{border:2px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--card);font-weight:700}
+.actor small{display:block;font-weight:600;font-size:12px;margin-top:3px}
+.actor.wait{border-color:var(--warn);background:var(--warn-soft)}
+.actor.busy{border-color:var(--accent);background:var(--accent-soft)}
+.q{display:flex;gap:4px;padding:8px;border:2px solid var(--accent);border-radius:10px;min-height:52px;flex-wrap:wrap;background:var(--card)}
+.slot{width:38px;height:34px;border-radius:6px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px}
+.slot.full{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:8px}
+.stats b{font-family:var(--mono)}
+</style></head><body><div class="wrap">
+<p class="lead">Một producer đẩy dòng log vào <span class="mono">BoundedQueue</span>, hai consumer lấy ra xử lý. Chỉnh tốc độ và sức chứa rồi bấm <b>Chạy</b>. Mô hình đơn giản hoá: mỗi nhịp là một đơn vị thời gian.</p>
+<div class="row">
+<label class="sl">Producer: 1 dòng mỗi <span id="lp"></span> nhịp<input type="range" id="sp" min="1" max="6" value="1"></label>
+<label class="sl">Mỗi consumer: 1 dòng mỗi <span id="lc"></span> nhịp<input type="range" id="sc" min="1" max="8" value="4"></label>
+<label class="sl">Sức chứa hàng đợi: <span id="lq"></span><input type="range" id="cap" min="1" max="8" value="4"></label>
+</div>
+<div class="controls" style="margin-top:8px">
+<button class="btn primary" id="run">Chạy</button><button class="btn" id="step">Một nhịp</button><button class="btn" id="close">close()</button><button class="btn" id="reset">Làm lại</button>
+</div>
+<div class="lane">
+<div class="actor" id="prod">Producer<small id="ps"></small></div>
+<div class="q" id="q"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div class="actor" id="c0">Consumer 1<small></small></div><div class="actor" id="c1">Consumer 2<small></small></div></div>
+</div>
+<div class="stats"><span>Nhịp: <b id="t">0</b></span><span>Đã đẩy: <b id="np">0</b></span><span>Đã xử lý: <b id="nc">0</b></span><span>Producer chờ vì đầy: <b id="wp">0</b> nhịp</span><span>Consumer chờ vì rỗng: <b id="wc">0</b> nhịp</span></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const $=id=>document.getElementById(id);
+let S, timer=null;
+function init(){ S={t:0,q:[],next:1,pt:0,cs:[{job:null,left:0},{job:null,left:0}],np:0,nc:0,wp:0,wc:0,closed:false,pWait:false,done:false}; stop(); draw('Bấm <b>Chạy</b> hoặc <b>Một nhịp</b>.'); }
+function cfg(){ return {p:+$('sp').value,c:+$('sc').value,cap:+$('cap').value}; }
+function tick(){
+  if(S.done) return;
+  const k=cfg(); S.t++;
+  // consumer
+  S.cs.forEach(c=>{ if(c.job){ c.left--; if(c.left<=0){ c.job=null; S.nc++; } } });
+  S.cs.forEach(c=>{ if(!c.job){ if(S.q.length){ c.job=S.q.shift(); c.left=k.c; } else if(!S.closed) S.wc++; } });
+  // producer
+  S.pWait=false;
+  if(!S.closed){ S.pt++; if(S.pt>=k.p){ if(S.q.length<k.cap){ S.q.push(S.next++); S.np++; S.pt=0; } else { S.pWait=true; S.wp++; S.pt=k.p; } } }
+  if(S.closed && !S.q.length && S.cs.every(c=>!c.job)){ S.done=true; stop(); }
+  let msg;
+  if(S.done) msg='Hàng đợi đã đóng và rỗng: <span class="mono">pop()</span> trả <span class="mono">std::nullopt</span>, hai consumer thoát vòng lặp, main join được. Không dòng nào bị mất: đã đẩy '+S.np+', đã xử lý '+S.nc+'.';
+  else if(S.pWait) msg='Hàng đợi <b>đầy</b> ('+S.q.length+'/'+k.cap+'): producer ngủ trong <span class="mono">push()</span> trên <span class="mono">not_full_</span>. Đây là <b>áp lực ngược</b> (back-pressure): bộ nhớ không phình ra dù producer nhanh hơn.';
+  else if(S.cs.some(c=>!c.job)&&!S.q.length&&!S.closed) msg='Hàng đợi <b>rỗng</b>: consumer rảnh ngủ trong <span class="mono">pop()</span> trên <span class="mono">not_empty_</span>, không tốn CPU.';
+  else msg='Producer đẩy, consumer lấy. Mỗi push và pop là một lần khoá mutex ngắn.';
+  draw(msg, S.pWait||(!S.done&&S.cs.some(c=>!c.job)&&!S.q.length)?'warn':(S.done?'ok':''));
+}
+function draw(msg,kind){
+  const k=cfg(); $('lp').textContent=k.p; $('lc').textContent=k.c; $('lq').textContent=k.cap;
+  const q=$('q'); q.innerHTML='';
+  for(let i=0;i<k.cap;i++){ const v=S.q[i]; q.append(el('div',{class:'slot'+(v!=null?' full':'')},v!=null?('#'+v):'')); }
+  if(S.q.length>k.cap) q.append(el('span',{class:'note'},'(+'+(S.q.length-k.cap)+' từ trước khi giảm sức chứa)'));
+  const p=$('prod'); p.className='actor'+(S.closed?'':(S.pWait?' wait':' busy')); $('ps').textContent=S.closed?'đã close()':(S.pWait?'chờ: hàng đầy':'đang đẩy');
+  S.cs.forEach((c,i)=>{ const n=$('c'+i); n.className='actor'+(c.job?' busy':(S.done?'':' wait')); n.querySelector('small').textContent=c.job?('xử lý #'+c.job):(S.done?'đã thoát':'chờ: hàng rỗng'); });
+  $('t').textContent=S.t; $('np').textContent=S.np; $('nc').textContent=S.nc; $('wp').textContent=S.wp; $('wc').textContent=S.wc;
+  setStatus($('st'),msg,kind||'');
+}
+function stop(){ if(timer){ clearInterval(timer); timer=null; } $('run').textContent='Chạy'; }
+$('run').onclick=()=>{ if(timer) stop(); else { timer=setInterval(tick,450); $('run').textContent='Tạm dừng'; } };
+$('step').onclick=()=>{ stop(); tick(); };
+$('close').onclick=()=>{ S.closed=true; S.pWait=false; draw('<span class="mono">close()</span>: không nhận thêm dòng nào; consumer vẫn lấy nốt phần còn trong hàng rồi mới thoát. Bấm Chạy để xem tiếp.'); };
+$('reset').onclick=init;
+['sp','sc','cap'].forEach(id=>$(id).oninput=()=>draw($('st').innerHTML));
+init();
+</script></body></html>

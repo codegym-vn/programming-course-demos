@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="480">
+<title>Mô phỏng producer-consumer với hàng đợi có giới hạn</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+  --err:#dc2626; --err-soft:#fef2f2; --pur:#7c3aed; --pur-soft:#f5f3ff;
+  --teal:#0d9488; --teal-soft:#f0fdfa;
+  --code-bg:#f1f5f9; --cur:#fef08a; --cur-border:#eab308;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --accent:#3b82f6; --accent-soft:#172554;
+    --ok:#22c55e; --ok-soft:#052e16; --warn:#f59e0b; --warn-soft:#3b2405;
+    --err:#f87171; --err-soft:#3f0d0d; --pur:#a78bfa; --pur-soft:#2e1065;
+    --teal:#2dd4bf; --teal-soft:#042f2e;
+    --code-bg:#0b1220; --cur:#422006; --cur-border:#f59e0b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.step-lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px}
+.code-box{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;overflow-x:auto;padding:6px 0}
+.code-line{display:flex;padding:1px 8px;border-left:3px solid transparent}
+.code-line.active{background:var(--cur);border-left-color:var(--cur-border)}
+.code-line.done{color:var(--muted)}
+.ln{width:20px;color:var(--muted);user-select:none;font-size:11px;text-align:right;margin-right:8px;flex:none}
+.code-txt{white-space:pre}
+.status{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:40px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;border:1px solid}
+.grid2>div{min-width:0}
+
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sl{display:flex;flex-direction:column;font-size:12.5px;min-width:150px;flex:1}
+.sl input{width:100%}
+.lane{display:grid;grid-template-columns:120px 1fr 120px;gap:10px;align-items:center;margin-top:10px}
+@media (max-width:560px){.lane{grid-template-columns:1fr}}
+.actor{border:2px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--card);font-weight:700}
+.actor small{display:block;font-weight:600;font-size:12px;margin-top:3px}
+.actor.wait{border-color:var(--warn);background:var(--warn-soft)}
+.actor.busy{border-color:var(--accent);background:var(--accent-soft)}
+.q{display:flex;gap:4px;padding:8px;border:2px solid var(--accent);border-radius:10px;min-height:52px;flex-wrap:wrap;background:var(--card)}
+.slot{width:38px;height:34px;border-radius:6px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px}
+.slot.full{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:8px}
+.stats b{font-family:var(--mono)}
+</style></head><body><div class="wrap">
+<p class="lead">Một producer đẩy dòng log vào <span class="mono">BoundedQueue</span>, hai consumer lấy ra xử lý. Chỉnh tốc độ và sức chứa rồi bấm <b>Chạy</b>. Mô hình đơn giản hoá: mỗi nhịp là một đơn vị thời gian.</p>
+<div class="row">
+<label class="sl">Producer: 1 dòng mỗi <span id="lp"></span> nhịp<input type="range" id="sp" min="1" max="6" value="1"></label>
+<label class="sl">Mỗi consumer: 1 dòng mỗi <span id="lc"></span> nhịp<input type="range" id="sc" min="1" max="8" value="4"></label>
+<label class="sl">Sức chứa hàng đợi: <span id="lq"></span><input type="range" id="cap" min="1" max="8" value="4"></label>
+</div>
+<div class="controls" style="margin-top:8px">
+<button class="btn primary" id="run">Chạy</button><button class="btn" id="step">Một nhịp</button><button class="btn" id="close">close()</button><button class="btn" id="reset">Làm lại</button>
+</div>
+<div class="lane">
+<div class="actor" id="prod">Producer<small id="ps"></small></div>
+<div class="q" id="q"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div class="actor" id="c0">Consumer 1<small></small></div><div class="actor" id="c1">Consumer 2<small></small></div></div>
+</div>
+<div class="stats"><span>Nhịp: <b id="t">0</b></span><span>Đã đẩy: <b id="np">0</b></span><span>Đã xử lý: <b id="nc">0</b></span><span>Producer chờ vì đầy: <b id="wp">0</b> nhịp</span><span>Consumer chờ vì rỗng: <b id="wc">0</b> nhịp</span></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+// Engine B: tiện ích chung cho trang mô phỏng khoá C++ đa luồng (tự chứa, không gọi mạng)
+function el(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.startsWith('on')) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); }
+  for(const c of kids){ if(c==null) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+function renderCode(box, lines, active, done){
+  box.innerHTML='';
+  lines.forEach((t,i)=>{
+    const cls='code-line'+(active&&active.includes(i)?' active':'')+(done&&done.includes(i)?' done':'');
+    box.append(el('div',{class:cls},el('span',{class:'ln'},i+1),el('span',{class:'code-txt'},t)));
+  });
+}
+function setStatus(node, text, kind){ node.className='status'+(kind?' '+kind:''); node.innerHTML=text; }
+// Bộ điều khiển bước: states là mảng trạng thái tính trước; render(state, idx)
+function Stepper(states, render, ui){
+  let i=0;
+  const upd=()=>{ render(states[i], i); if(ui.prev) ui.prev.disabled=i===0; if(ui.next) ui.next.disabled=i===states.length-1; if(ui.all) ui.all.disabled=i===states.length-1; if(ui.lbl) ui.lbl.textContent='Bước '+i+'/'+(states.length-1); };
+  if(ui.next) ui.next.onclick=()=>{ if(i<states.length-1){i++;upd();} };
+  if(ui.prev) ui.prev.onclick=()=>{ if(i>0){i--;upd();} };
+  if(ui.all) ui.all.onclick=()=>{ i=states.length-1; upd(); };
+  if(ui.reset) ui.reset.onclick=()=>{ i=0; upd(); };
+  if(!window.__stepKeys){ window.__stepKeys=true; document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'&&ui.next) ui.next.click(); if(e.key==='ArrowLeft'&&ui.prev) ui.prev.click(); }); }
+  const q=new URLSearchParams(location.search).get('buoc'); if(q) i=Math.max(0,Math.min(states.length-1,+q||0));
+  upd();
+  return {go:k=>{i=k;upd();}, get:()=>i};
+}
+
+const $=id=>document.getElementById(id);
+let S, timer=null;
+function init(){ S={t:0,q:[],next:1,pt:0,cs:[{job:null,left:0},{job:null,left:0}],np:0,nc:0,wp:0,wc:0,closed:false,pWait:false,done:false}; stop(); draw('Bấm <b>Chạy</b> hoặc <b>Một nhịp</b>.'); }
+function cfg(){ return {p:+$('sp').value,c:+$('sc').value,cap:+$('cap').value}; }
+function tick(){
+  if(S.done) return;
+  const k=cfg(); S.t++;
+  // consumer
+  S.cs.forEach(c=>{ if(c.job){ c.left--; if(c.left<=0){ c.job=null; S.nc++; } } });
+  S.cs.forEach(c=>{ if(!c.job){ if(S.q.length){ c.job=S.q.shift(); c.left=k.c; } else if(!S.closed) S.wc++; } });
+  // producer
+  S.pWait=false;
+  if(!S.closed){ S.pt++; if(S.pt>=k.p){ if(S.q.length<k.cap){ S.q.push(S.next++); S.np++; S.pt=0; } else { S.pWait=true; S.wp++; S.pt=k.p; } } }
+  if(S.closed && !S.q.length && S.cs.every(c=>!c.job)){ S.done=true; stop(); }
+  let msg;
+  if(S.done) msg='Hàng đợi đã đóng và rỗng: <span class="mono">pop()</span> trả <span class="mono">std::nullopt</span>, hai consumer thoát vòng lặp, main join được. Không dòng nào bị mất: đã đẩy '+S.np+', đã xử lý '+S.nc+'.';
+  else if(S.pWait) msg='Hàng đợi <b>đầy</b> ('+S.q.length+'/'+k.cap+'): producer ngủ trong <span class="mono">push()</span> trên <span class="mono">not_full_</span>. Đây là <b>áp lực ngược</b> (back-pressure): bộ nhớ không phình ra dù producer nhanh hơn.';
+  else if(S.cs.some(c=>!c.job)&&!S.q.length&&!S.closed) msg='Hàng đợi <b>rỗng</b>: consumer rảnh ngủ trong <span class="mono">pop()</span> trên <span class="mono">not_empty_</span>, không tốn CPU.';
+  else msg='Producer đẩy, consumer lấy. Mỗi push và pop là một lần khoá mutex ngắn.';
+  draw(msg, S.pWait||(!S.done&&S.cs.some(c=>!c.job)&&!S.q.length)?'warn':(S.done?'ok':''));
+}
+function draw(msg,kind){
+  const k=cfg(); $('lp').textContent=k.p; $('lc').textContent=k.c; $('lq').textContent=k.cap;
+  const q=$('q'); q.innerHTML='';
+  for(let i=0;i<k.cap;i++){ const v=S.q[i]; q.append(el('div',{class:'slot'+(v!=null?' full':'')},v!=null?('#'+v):'')); }
+  if(S.q.length>k.cap) q.append(el('span',{class:'note'},'(+'+(S.q.length-k.cap)+' từ trước khi giảm sức chứa)'));
+  const p=$('prod'); p.className='actor'+(S.closed?'':(S.pWait?' wait':' busy')); $('ps').textContent=S.closed?'đã close()':(S.pWait?'chờ: hàng đầy':'đang đẩy');
+  S.cs.forEach((c,i)=>{ const n=$('c'+i); n.className='actor'+(c.job?' busy':(S.done?'':' wait')); n.querySelector('small').textContent=c.job?('xử lý #'+c.job):(S.done?'đã thoát':'chờ: hàng rỗng'); });
+  $('t').textContent=S.t; $('np').textContent=S.np; $('nc').textContent=S.nc; $('wp').textContent=S.wp; $('wc').textContent=S.wc;
+  setStatus($('st'),msg,kind||'');
+}
+function stop(){ if(timer){ clearInterval(timer); timer=null; } $('run').textContent='Chạy'; }
+$('run').onclick=()=>{ if(timer) stop(); else { timer=setInterval(tick,450); $('run').textContent='Tạm dừng'; } };
+$('step').onclick=()=>{ stop(); tick(); };
+$('close').onclick=()=>{ S.closed=true; S.pWait=false; draw('<span class="mono">close()</span>: không nhận thêm dòng nào; consumer vẫn lấy nốt phần còn trong hàng rồi mới thoát. Bấm Chạy để xem tiếp.'); };
+$('reset').onclick=init;
+['sp','sc','cap'].forEach(id=>$(id).oninput=()=>draw($('st').innerHTML));
+init();
+</script></body></html>

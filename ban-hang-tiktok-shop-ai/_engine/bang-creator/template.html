@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Engine bang-creator (Agent B, khoá TTS): xếp hạng 40 nhà sáng tạo theo trọng số, bấm xem thư mời -->
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<style>/*CSS*/
+.ws{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 12px;margin-bottom:6px}
+.ws label{font-size:12.5px;color:var(--muted);display:block}.ws input{width:100%}.ws b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bar2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.main{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.tw{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--soft);font-size:12px;color:var(--muted);font-weight:600}
+tr{cursor:pointer}tr:hover td{background:var(--tq-s)}tr.sel td{background:var(--acc-s)}
+.rk{font-weight:700;text-align:center}.mv{font-size:11px}.mv.up{color:var(--g)}.mv.dn{color:var(--r)}
+.letter{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13.5px;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.chips span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+@media (max-width:620px){.main{grid-template-columns:1fr}.ws{grid-template-columns:1fr 1fr}.hide-s{display:none}.tw{max-height:260px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="ws" id="ws"></div>
+<div class="bar2"><button id="byf">Xếp theo người theo dõi</button><button id="rs">Trọng số mặc định</button><span class="warn" id="sum"></span></div>
+<div class="main"><div class="tw"><table><thead><tr><th>Hạng</th><th>Kênh</th><th class="num">Theo dõi</th><th class="num">Đơn</th><th class="num">Điểm</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="card" id="cd"></div></div>
+<script>
+var D=/*DATA*/,W=D.weights.map(function(x){return x.v}),byF=false,sel=null,base={};
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function f0(n){return Math.round(n).toLocaleString('vi-VN')}
+var wsE=document.getElementById('ws');D.weights.forEach(function(w,k){var d=document.createElement('div');d.innerHTML='<label>'+w.name+': <b id="wv'+k+'"></b></label><input type="range" min="0" max="100" step="5" id="w'+k+'" value="'+Math.round(w.v*100)+'">';wsE.appendChild(d);d.querySelector('input').oninput=function(){W[k]=this.value/100;byF=false;render()}});
+var mx={don:0,tt:0,vr:0};D.rows.forEach(function(r){r.vr=r.xem/r.theo_doi;mx.don=Math.max(mx.don,r.don);mx.tt=Math.max(mx.tt,r.tt);mx.vr=Math.max(mx.vr,r.vr)});
+function score(r){var s=W[0]+W[1]+W[2]+W[3]||1;return (W[0]*r.don/mx.don+W[1]*r.ngach_diem+W[2]*r.tt/mx.tt+W[3]*r.vr/mx.vr)/s}
+function ranked(){var a=D.rows.slice();a.forEach(function(r){r.sc=score(r)});a.sort(byF?function(x,y){return y.theo_doi-x.theo_doi}:function(x,y){return y.sc-x.sc});return a}
+(function(){ranked().forEach(function(r,k){base[r.ma]=k+1})})();
+function render(){var s=W[0]+W[1]+W[2]+W[3];W.forEach(function(w,k){document.getElementById('wv'+k).textContent=Math.round(w*100)+'%';document.getElementById('w'+k).value=Math.round(w*100)});
+ document.getElementById('sum').textContent=byF?'Đang xếp theo người theo dõi (không dùng trọng số).':(Math.round(s*100)==100?'Tổng trọng số 100%.':'Tổng trọng số '+Math.round(s*100)+'%: trang tự chia lại cho đủ 100%.');
+ document.getElementById('byf').className=byF?'on':'';
+ var a=ranked(),h='';a.forEach(function(r,k){var d=base[r.ma]-(k+1),mv=d?'<span class="mv '+(d>0?'up':'dn')+'">'+(d>0?'▲':'▼')+Math.abs(d)+'</span>':'';
+  h+='<tr data-m="'+r.ma+'" class="'+(sel==r.ma?'sel':'')+'"><td class="rk">'+(k+1)+' '+mv+'</td><td>'+esc(r.kenh)+'</td><td class="num">'+(r.theo_doi/1000).toLocaleString('vi-VN',{maximumFractionDigits:1})+'k</td><td class="num">'+r.don+'</td><td class="num">'+(byF?'–':r.sc.toFixed(2).replace('.',','))+'</td></tr>'});
+ var tb=document.getElementById('tb');tb.innerHTML=h;[].forEach.call(tb.children,function(tr){tr.onclick=function(){sel=tr.getAttribute('data-m');render()}});
+ if(!sel)sel=a[0].ma;var r=D.rows.filter(function(x){return x.ma==sel})[0],k=a.indexOf(r)+1,over=r.hh>D.tran;
+ document.getElementById('cd').innerHTML='<b>'+esc(r.kenh)+'</b> <span class="warn">'+r.ma+' · hạng '+k+'</span>'+
+ '<div class="chips"><span>'+esc(r.ngach)+'</span><span>'+f0(r.theo_doi)+' theo dõi</span><span>'+r.don+' đơn/30 ngày</span><span>tương tác '+String(r.tt).replace('.',',')+'%</span><span>xem TB '+f0(r.xem)+'</span></div>'+
+ '<div class="chips"><span>Đề nghị: hoa hồng '+r.hh+'%'+(r.phi?' + phí cố định '+f0(r.phi)+' đồng':'')+'</span>'+(over?'<span class="pill pr">vượt trần '+String(D.tran).replace('.',',')+'%</span>':'<span class="pill pg">trong trần '+String(D.tran).replace('.',',')+'%</span>')+'</div>'+
+ '<div class="lbl">Thư mời AI soạn (người đọc lại, sửa rồi mới gửi)</div><div class="letter">'+esc(letter(r,over))+'</div>'}
+function letter(r,over){return 'Chào '+r.kenh+',\nMình là Linh, chủ shop gia dụng CodeGym Home trên TikTok Shop. Mình xem các video '+r.ngach.toLowerCase()+' của bạn: '+r.don+' đơn qua liên kết trong 30 ngày, người xem tương tác '+String(r.tt).replace('.',',')+'%.\nShop muốn mời bạn giới thiệu bình giữ nhiệt CG-Thermo 500 (500 ml, giữ nóng 12 giờ, nắp khoá gạt lật ngược không rỉ). Shop gửi mẫu hàng để bạn quay trình diễn thật.\n'+(over?'Bạn đề nghị hoa hồng '+r.hh+'%, cao hơn mức shop giữ được lãi; shop đề xuất [mức trong trần, theo bảng tính lãi] và thưởng thêm theo số đơn. Mình trao đổi thêm nha.':'Hoa hồng '+r.hh+'% mỗi đơn như bạn đề nghị.')+'\nKèm thư là bản giao việc: thông số, điểm bán, danh sách câu cấm, mẫu hàng, hạn đăng. Bạn phản hồi giúp mình trước [ngày] nha. Cảm ơn bạn!'}
+document.getElementById('byf').onclick=function(){byF=!byF;render()};
+document.getElementById('rs').onclick=function(){W=D.weights.map(function(x){return x.v});byF=false;render()};
+render();
+</script></body></html>

@@ -1,0 +1,60 @@
+<!-- out: module-1-csharp-hien-dai/client-va-api | title: Ai gọi CodeGym Mart API | height: 620 -->
+<style>
+  .clients{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+  .cl{border:2px solid var(--node-line);background:var(--card);border-radius:10px;padding:7px 9px;cursor:pointer;text-align:left;font:inherit;color:var(--text)}
+  .cl b{display:block;font-size:13.5px}
+  .cl small{color:var(--muted);font-size:12px}
+  .cl[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .flow{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .flow .node{border:1.5px solid var(--node-line);border-radius:8px;padding:2px 9px;background:var(--node);color:var(--text);font-weight:600}
+  .flow .node.api{border-color:var(--accent);color:var(--accent)}
+  .pre{background:var(--code-bg);border-radius:8px;padding:7px 10px;white-space:pre-wrap;word-break:break-word;margin:0;
+    font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:250px;overflow:auto}
+  .pre .rl{font-weight:700} .pre .h{color:var(--muted)}
+  .mods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+  @media (max-width:600px){.clients{grid-template-columns:1fr}.cl{padding:5px 9px}}
+</style>
+<p class="lead">Ba loại client cùng gọi một CodeGym Mart API qua HTTP. Chọn một client, rồi chọn một request để xem request mẫu, response thật và module của khoá dạy bạn viết phần đó.</p>
+<div class="clients" id="clients"></div>
+<div class="flow"><span class="node" id="fromNode"></span><span>request HTTP →</span><span class="node api">CodeGym Mart API</span><span>→ response JSON</span></div>
+<div class="tabs" id="reqTabs" style="margin-bottom:8px"></div>
+<div class="status" id="status"></div>
+<div class="grid">
+  <div class="card"><div class="panel-title">Request</div><pre class="pre" id="req"></pre></div>
+  <div class="card"><div class="panel-title" id="respTitle">Response thật</div><pre class="pre" id="resp"></pre></div>
+</div>
+<script>
+  var CL = [
+    {id: 'web', name: 'Trang web cửa hàng', who: 'Khách duyệt và tìm sản phẩm', reqs: [
+      {k: 'web1', label: 'Lọc sản phẩm', note: 'Trang web lọc thực phẩm giá tối đa 200.000 đồng. Lọc bằng query string.', mods: ['Module 2: endpoint GET, query string', 'Module 3: lớp tham số [FromQuery]']},
+      {k: 'web2', label: 'Chi tiết sản phẩm', note: 'Khách bấm vào một sản phẩm, trang web lấy chi tiết theo id.', mods: ['Module 2: route {id:int}', 'Module 3: DTO ẩn giá vốn']}]},
+    {id: 'app', name: 'App di động', who: 'Chị Hà viết, khách đặt hàng', reqs: [
+      {k: 'app1', label: 'Đăng nhập', note: 'App gửi email và mật khẩu, nhận JWT để gửi kèm các request sau.', mods: ['Module 7: băm mật khẩu, JWT']},
+      {k: 'app2', label: 'Đặt hàng', note: 'App gửi giỏ hàng kèm token. API kiểm kho, tạo đơn, trừ kho trong một transaction, trả 201.', mods: ['Module 6: đơn hàng, transaction', 'Module 7: [Authorize]']}]},
+    {id: 'par', name: 'Hệ thống quản trị, đối tác', who: 'Kế toán, kho, giao hàng', reqs: [
+      {k: 'par1', label: 'Báo cáo doanh thu', note: 'Phần mềm kế toán lấy doanh thu theo danh mục (chỉ tính đơn Paid và Shipped). Chỉ tài khoản Admin được gọi.', mods: ['Module 6: truy vấn tổng hợp', 'Module 7: phân quyền Admin']},
+      {k: 'par2', label: 'Đổi trạng thái đơn', note: 'Hệ thống quản trị chuyển đơn 7 sang Paid khi nhận tiền.', mods: ['Module 6: API đơn hàng', 'Module 7: phân quyền Admin']}]}
+  ];
+  var ci = 0, ri = 0;
+  function render(){
+    var c = CL[ci], r = c.reqs[ri], d = DATA[r.k];
+    $('clients').querySelectorAll('.cl').forEach(function(b, i){ b.setAttribute('aria-pressed', i === ci); });
+    $('fromNode').textContent = c.name;
+    $('reqTabs').innerHTML = c.reqs.map(function(x, i){ return '<button class="tab" data-i="' + i + '" aria-selected="' + (i === ri) + '">' + esc(x.label) + '</button>'; }).join('');
+    $('status').innerHTML = '<b>' + esc(c.name) + ': ' + esc(r.label) + '</b>' + esc(r.note) + '<div class="mods">' + r.mods.map(function(m){ return '<span class="badge n">' + esc(m) + '</span>'; }).join('') + '</div>';
+    var q = '<span class="rl">' + esc(d.req) + '</span>';
+    if (d.auth) q += '\nAuthorization: ' + esc(d.auth);
+    if (d.ct) q += '\nContent-Type: ' + esc(d.ct);
+    if (d.reqBody) q += '\n\n' + esc(d.reqBody);
+    $('req').innerHTML = q;
+    var s = '<span class="rl">HTTP/1.1 ' + d.status + ' ' + esc(d.reason) + '</span>';
+    d.headers.forEach(function(h){ s += '\n' + esc(h[0]) + ': ' + esc(h[1]); });
+    s += '\n\n' + esc(d.body);
+    $('resp').innerHTML = s;
+    $('respTitle').textContent = 'Response thật (' + d.src + ')';
+  }
+  $('clients').innerHTML = CL.map(function(c, i){ return '<button class="cl" data-i="' + i + '"><b>' + esc(c.name) + '</b><small>' + esc(c.who) + '</small></button>'; }).join('');
+  $('clients').addEventListener('click', function(e){ var b = e.target.closest('.cl'); if (b) { ci = +b.dataset.i; ri = 0; render(); } });
+  $('reqTabs').addEventListener('click', function(e){ var b = e.target.closest('.tab'); if (b) { ri = +b.dataset.i; render(); } });
+  render();
+</script>
