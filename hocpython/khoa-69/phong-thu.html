@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Phòng thử NumPy</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--nen:#fff;--o:#f7f9fb;--chu:#1c2430;--mo:#4d5a69;--vien:#7b8794;--nut:#1f5fbf;--loi:#a3211b;--nenloi:#fdefee}
+@media(prefers-color-scheme:dark){:root{--nen:#161b22;--o:#0f1319;--chu:#e6edf3;--mo:#a9b4c0;--vien:#6b7785;--nut:#2a68c8;--loi:#ffaba3;--nenloi:#3a1d1d}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;padding:10px;max-width:960px;height:100vh;height:100dvh;min-height:480px;display:flex;flex-direction:column;gap:8px;font:15px/1.45 system-ui,sans-serif;background:var(--nen);color:var(--chu)}
+h1{margin:0;font-size:15px;font-weight:600}
+p{margin:0}
+.nho{font-size:13px;color:var(--mo)}
+#khung{flex:3 1 0;min-height:130px;display:flex;border:1px solid var(--vien);border-radius:6px;overflow:hidden;background:var(--o)}
+#khung:focus-within{outline:2px solid var(--nut);outline-offset:1px}
+#so,#ma,#kq{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:4}
+#so{margin:0;padding:8px 6px 8px 8px;min-width:32px;text-align:right;color:var(--mo);overflow:hidden;user-select:none;-webkit-user-select:none}
+#ma{flex:1;min-width:0;margin:0;padding:8px 8px 8px 4px;border:0;border-radius:0;outline:0;resize:none;background:transparent;color:inherit;white-space:pre;overflow:auto}
+#kq{flex:2 1 0;min-height:100px;margin:0;padding:8px;border:1px solid var(--vien);border-radius:6px;background:var(--o);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.hang{display:flex;gap:6px;flex-wrap:wrap}
+.nut{padding:7px 12px;border:1px solid var(--vien);border-radius:6px;background:transparent;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+.nut:hover:not(:disabled){border-color:var(--nut)}
+.nut:focus-visible,#kq:focus-visible{outline:2px solid var(--nut);outline-offset:2px}
+#chay{background:var(--nut);border-color:var(--nut);color:#fff;font-weight:600}
+.nut:disabled{opacity:.5;cursor:default}
+#loi{padding:7px 10px;border-left:4px solid var(--loi);background:var(--nenloi);color:var(--loi);overflow-wrap:anywhere}
+/* iPhone tự phóng to trang khi chữ trong ô nhập nhỏ hơn 16 px */
+@media(pointer:coarse){#so,#ma{font-size:16px}}
+@media(hover:none){#phim{display:none}}
+@media(max-width:420px){body{padding:6px;gap:6px}.nut{padding:6px 9px;font-size:14px}}
+</style>
+</head>
+<body>
+<h1><label for="ma" id="nhan">Mã Python</label></h1>
+<div id="khung">
+<pre id="so" aria-hidden="true">1</pre>
+<textarea id="ma" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="phim"></textarea>
+</div>
+<p id="phim" class="nho">Tab để thụt lề. Muốn ra khỏi ô mã: nhấn Esc rồi Tab. Ctrl+Enter để chạy.</p>
+<div class="hang">
+<button class="nut" id="chay" type="button">Chạy</button>
+<button class="nut" id="dung" type="button" disabled>Dừng</button>
+<button class="nut" id="dat" type="button">Đặt lại</button>
+<button class="nut" id="chep" type="button">Chép kết quả</button>
+<a class="nut" id="rieng" title="Mở ở thẻ mới, mang theo mã đang sửa. Tải bai-lam.md ở đó." target="_blank" rel="noopener" hidden>Mở trang riêng</a>
+<button class="nut" id="tai" type="button" hidden>Tải bai-lam.md</button>
+</div>
+<p><span id="tt" role="status">Bấm Chạy để bắt đầu. Lần đầu cần tải khoảng 9 MB.</span> <span id="giay" aria-hidden="true"></span></p>
+<div id="loi" role="alert" hidden></div>
+<pre id="kq" tabindex="0" role="region" aria-label="Kết quả"></pre>
+<noscript>Phòng thử cần JavaScript. Bạn vẫn xem được mã và kết quả mẫu trong bài học.</noscript>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TOI_DA = 30; // giây cho một lần chạy, không tính thời gian tải
+const TRONG_KHUNG = window.self !== window.top;
+const XEM_MAU = TRONG_KHUNG
+  ? "Bạn vẫn học tiếp được: xem mã và kết quả mẫu ngay dưới khung này."
+  : "Bạn vẫn học tiếp được: xem mã và kết quả mẫu trong bài học.";
+const MAU_TRONG = `import numpy as np
+
+SEED = 2026
+rng = np.random.default_rng(SEED)
+
+# Viết mã của bạn từ đây. Ví dụ:
+x = np.array([12, 15, 11, 40, 13])
+print("Trung bình:", x.mean())
+print("Trung vị:", np.median(x))
+`;
+const thamSo = new URLSearchParams(location.search).get("bai");
+const bai = thamSo && /^[0-9a-z.-]{1,40}$/.test(thamSo) ? thamSo : null;
+let goc = MAU_TRONG;   // mã ban đầu, dùng cho Đặt lại
+let maCu = null;       // mã vừa bị Đặt lại, để lấy lại được
+let maDaChay = null;   // mã sinh ra kết quả đang hiện
+let ban = null;        // phiên bản Python, NumPy
+let tho = null, sanSang = false, dangChay = false, hen, nhip, t0;
+
+/* ---------- Ô soạn mã ---------- */
+function laySo() {
+  const n = $("ma").value.split("\n").length;
+  if ($("so").dataset.n != n) {
+    $("so").dataset.n = n;
+    $("so").textContent = Array.from({length: n}, (_, i) => i + 1).join("\n");
+  }
+  $("so").scrollTop = $("ma").scrollTop;
+}
+function diaChiRieng() {
+  // Mã nằm sau dấu #: trình duyệt không gửi phần này lên máy chủ nào.
+  const u = new URL(location.href); u.search = bai ? "?bai=" + bai : "";
+  u.hash = "ma=" + encodeURIComponent($("ma").value);
+  return u.href;
+}
+let henLuu;
+function luu() { // ở trang riêng, tải lại trang không mất chữ
+  clearTimeout(henLuu);
+  if (!TRONG_KHUNG && $("ma").value !== goc) try { history.replaceState(null, "", diaChiRieng()); } catch {}
+}
+function doiMa() {
+  laySo();
+  if (TRONG_KHUNG) $("rieng").href = diaChiRieng();
+  else { clearTimeout(henLuu); henLuu = setTimeout(luu, 800); }
+}
+function datMa(s) { $("ma").value = s; $("ma").scrollTop = 0; doiMa(); }
+function chen(s) { // giữ được Ctrl+Z
+  if (!document.execCommand("insertText", false, s)) {
+    const o = $("ma"); o.setRangeText(s, o.selectionStart, o.selectionEnd, "end"); doiMa();
+  }
+}
+function thutLe(bot) {
+  const o = $("ma"), v = o.value, a = o.selectionStart, b = o.selectionEnd;
+  if (!bot && a === b) {
+    const cot = a - (v.lastIndexOf("\n", a - 1) + 1);
+    return chen(" ".repeat(4 - cot % 4));
+  }
+  const dau = v.lastIndexOf("\n", a - 1) + 1;
+  let cuoi = v.indexOf("\n", b > a && v[b - 1] === "\n" ? b - 1 : b); if (cuoi < 0) cuoi = v.length;
+  const cu = v.slice(dau, cuoi);
+  const moi = cu.split("\n").map(d => bot ? d.replace(/^( {1,4}|\t)/, "") : d && "    " + d).join("\n");
+  if (moi === cu) return;
+  o.setSelectionRange(dau, cuoi);
+  if (moi) chen(moi); else document.execCommand("delete");
+  if (a === b) { const c = Math.max(dau, a + moi.length - cu.length); o.setSelectionRange(c, c); }
+  else o.setSelectionRange(dau, dau + moi.length);
+}
+let choRa = false; // vừa nhấn Esc: Tab kế tiếp chuyển sang nút
+$("ma").addEventListener("keydown", e => {
+  if (e.isComposing || e.keyCode === 229) return; // đang gõ dấu tiếng Việt
+  if (e.key === "Escape") { choRa = true; return; }
+  if (e.key === "Tab" && !choRa && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); thutLe(e.shiftKey); }
+  else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); chay(); }
+  else if (e.key === "Enter" && !e.shiftKey) {
+    const o = $("ma"), dong = o.value.slice(0, o.selectionStart).split("\n").pop();
+    const le = dong.match(/^[ \t]*/)[0] + (/:\s*(#.*)?$/.test(dong) ? "    " : "");
+    if (le) { e.preventDefault(); chen("\n" + le); }
+  }
+  if (e.key !== "Shift") choRa = false;
+});
+$("ma").addEventListener("blur", () => { choRa = false; });
+$("ma").addEventListener("scroll", laySo);
+$("ma").addEventListener("input", () => {
+  if (maCu !== null) { maCu = null; $("dat").textContent = "Đặt lại"; }
+  doiMa();
+});
+
+/* ---------- Chạy ---------- */
+function baoLoi(s) { $("loi").textContent = s; $("loi").hidden = !s; }
+function dongHo(dangTai) {
+  clearInterval(nhip); const d = performance.now();
+  nhip = setInterval(() => {
+    const s = Math.round((performance.now() - d) / 1000);
+    $("giay").textContent = s + " giây";
+    if (dangTai && s === 45) $("tt").textContent = "Mạng đang chậm, vẫn đang tải. Bạn có thể chờ, hoặc xem kết quả mẫu trong bài.";
+  }, 1000);
+}
+function ket(s) {
+  clearTimeout(hen); clearInterval(nhip); $("giay").textContent = "";
+  const oDung = document.activeElement === $("dung"); // giữ chỗ cho người dùng bàn phím
+  dangChay = false; $("tt").textContent = s; $("dung").disabled = true;
+  $("chay").disabled = false; if (oDung && document.hasFocus()) $("chay").focus({preventScroll: true});
+}
+function boTho() { if (tho) tho.terminate(); tho = null; sanSang = false; }
+function hongMang(chiTiet) {
+  boTho(); ket("Chưa chạy được.");
+  baoLoi((navigator.onLine === false ? "Máy đang mất mạng nên chưa tải được NumPy. " :
+    "Không tải được NumPy từ cdn.jsdelivr.net. Có thể mạng yếu hoặc mạng nơi bạn dùng chặn trang này. ") +
+    "Hãy kiểm tra mạng rồi bấm Chạy lại. " + XEM_MAU);
+  $("kq").textContent = chiTiet ? "Chi tiết: " + chiTiet : "";
+}
+const GOI_Y = [
+  [/ModuleNotFoundError/, "Phòng thử chỉ có NumPy và thư viện chuẩn của Python. Cần thư viện khác thì dùng Google Colab hoặc máy của bạn."],
+  [/FileNotFoundError/, "Không có file này trong Phòng thử. Kiểm tra lại tên file, viết đúng từng chữ."],
+  [/EOFError/, "Phòng thử không nhận input(). Hãy gán giá trị thẳng vào biến."],
+  [/truth value of an array/, "Với mảng, dùng & và | thay cho and, or; đặt mỗi điều kiện trong ngoặc tròn."],
+  [/could not be broadcast/, "Hai mảng có kích thước không khớp nhau."],
+  [/IndentationError|TabError/, "Thụt lề chưa đúng. Các dòng cùng một khối phải thụt vào bằng nhau."],
+  [/SyntaxError/, "Python chưa hiểu dòng này. Kiểm tra dấu ngoặc, dấu nháy, dấu hai chấm ở dòng này và dòng ngay trên."],
+  [/NameError/, "Có tên chưa được tạo. Kiểm tra chính tả, và đã viết import numpy as np chưa."],
+  [/MemoryError|array is too big/, "Mảng quá lớn so với bộ nhớ của trình duyệt. Hãy giảm số lần lặp hoặc cỡ mảng."],
+  [/SystemExit/, "Mã đã gọi lệnh thoát. Bỏ lệnh đó đi nếu muốn chạy tiếp."],
+  [/ZeroDivisionError/, "Có phép chia cho 0. Kiểm tra mẫu số."],
+  [/IndexError/, "Vị trí cần lấy nằm ngoài mảng hoặc danh sách."],
+];
+function docLoi(l) {
+  const dong = [...l.chu.matchAll(/File "bai\.py", line (\d+)/g)].pop();
+  const cuoi = l.chu.split("\n").pop();
+  const g = GOI_Y.find(([m]) => m.test(l.ten) || m.test(cuoi));
+  baoLoi((dong ? "Lỗi ở dòng " + dong[1] + ". " : "Mã có lỗi. ") +
+    (g ? g[1] : "Đọc dòng cuối của thông báo bên dưới để biết lí do."));
+}
+function taoTho() {
+  sanSang = false;
+  const w = tho = new Worker("tho-chay.js", {type: "module"});
+  w.onmessage = ({data}) => {
+    if (w !== tho) return;
+    if (data.loai === "buoc") $("tt").textContent = data.s + " (lần đầu, khoảng 9 MB)...";
+    if (data.loai === "san") { sanSang = true; ban = data; }
+    if (data.loai === "bat-dau") {
+      $("tt").textContent = "Đang chạy..."; $("giay").textContent = ""; dongHo(false); t0 = performance.now();
+      hen = setTimeout(() => { boTho(); ket("Đã tự dừng.");
+        baoLoi("Mã chạy quá " + TOI_DA + " giây nên Phòng thử tự dừng. Kiểm tra vòng lặp có điểm dừng không, hoặc giảm số lần lặp."); }, TOI_DA * 1000);
+    }
+    if (data.loai === "in") $("kq").textContent += data.s;
+    if (data.loai === "thieu-tep") $("kq").textContent += "[Không tải được file " + data.ten + ". Kiểm tra mạng rồi chạy lại.]\n";
+    if (data.loai === "xong") {
+      ket((data.loi ? "Dừng vì lỗi" : "Xong") + " sau " + ((performance.now() - t0) / 1000).toFixed(1).replace(".", ",") + " giây.");
+      if (data.loi) { $("kq").textContent += data.loi.chu + "\n"; docLoi(data.loi); }
+      else if (!$("kq").textContent) $("tt").textContent += " Mã không in gì. Dùng print(...) để xem giá trị.";
+      if (data.chet) boTho();
+    }
+    if (data.loai === "hong") hongMang(data.s);
+  };
+  w.onerror = e => { e.preventDefault(); if (w === tho) hongMang(e.message || "không tạo được môi trường chạy"); };
+}
+function chay() {
+  if (dangChay || $("chay").disabled) return;
+  dangChay = true; $("dung").disabled = false;
+  const giuCho = document.activeElement === $("chay");
+  $("chay").disabled = true; if (giuCho) $("dung").focus({preventScroll: true});
+  $("kq").textContent = ""; baoLoi(""); maDaChay = $("ma").value;
+  try {
+    if (!tho) { $("tt").textContent = "Đang tải Python và NumPy (lần đầu, khoảng 9 MB)..."; dongHo(true); taoTho(); }
+    else $("tt").textContent = "Đang chạy...";
+    tho.postMessage({ma: maDaChay});
+  } catch (e) { hongMang(e.message); }
+}
+$("chay").onclick = chay;
+$("dung").onclick = () => { boTho(); ket("Đã dừng. Kết quả bên dưới chỉ là phần đã in ra."); };
+$("dat").onclick = () => {
+  if (maCu !== null) { datMa(maCu); maCu = null; $("dat").textContent = "Đặt lại"; $("tt").textContent = "Đã lấy lại mã bạn sửa."; luu(); return; }
+  if ($("ma").value === goc) { $("tt").textContent = "Mã đang là bản ban đầu."; return; }
+  maCu = $("ma").value; datMa(goc); $("dat").textContent = "Lấy lại mã đã sửa"; $("tt").textContent = "Đã đặt lại mã ban đầu.";
+  if (!TRONG_KHUNG) try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+};
+$("chep").onclick = async () => {
+  const s = $("kq").textContent;
+  if (!s) { $("tt").textContent = "Chưa có kết quả để chép."; return; }
+  try { await navigator.clipboard.writeText(s); }
+  catch {
+    getSelection().selectAllChildren($("kq"));
+    if (!document.execCommand("copy")) { $("tt").textContent = "Trình duyệt không cho chép. Kết quả đã được bôi đen, hãy nhấn Ctrl+C."; return; }
+  }
+  $("tt").textContent = "Đã chép kết quả.";
+};
+function rao(s, ngon) { // hàng rào dài hơn mọi dãy ` có trong nội dung
+  const n = Math.max(3, ...(s.match(/`+/g) || []).map(x => x.length + 1));
+  return "`".repeat(n) + ngon + "\n" + s.trimEnd() + "\n" + "`".repeat(n);
+}
+$("tai").onclick = () => {
+  const ma = $("ma").value, khop = maDaChay === ma && !dangChay && $("kq").textContent;
+  const loi = khop && !$("loi").hidden ? "\n\n" + $("loi").textContent : "";
+  const nd = "# Bài làm\n\n- Nơi chạy: Phòng thử NumPy" + (ban ? ` (Python ${ban.python}, NumPy ${ban.numpy})` : "") +
+    (bai ? "\n- Mã ban đầu: bài " + bai : "") + "\n\n## Mã\n\n" + rao(ma, "python") + "\n\n## Kết quả\n\n" +
+    (khop ? rao($("kq").textContent, "text") + loi : "Chưa có kết quả của đúng đoạn mã này. Hãy chạy lại rồi tải file mới.") +
+    "\n\n## Phần tôi viết\n\nViết câu trả lời và kết luận của bạn ở đây.\n";
+  const a = document.createElement("a"), u = URL.createObjectURL(new Blob([nd], {type: "text/markdown;charset=utf-8"}));
+  a.href = u; a.download = "bai-lam.md"; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+  $("tt").textContent = khop ? "Đã tải bai-lam.md. Mở file, viết phần kết luận rồi nộp." : "File vừa tải chưa có kết quả, vì mã này chưa được chạy. Hãy bấm Chạy rồi tải lại.";
+};
+
+/* ---------- Mở trang ---------- */
+$("rieng").hidden = !TRONG_KHUNG; $("tai").hidden = TRONG_KHUNG;
+if (!TRONG_KHUNG) addEventListener("pagehide", luu);
+(async () => {
+  let mangTheo = null;
+  if (location.hash.startsWith("#ma=")) try { mangTheo = decodeURIComponent(location.hash.slice(4)); } catch {}
+  if (bai) {
+    $("nhan").textContent = "Mã Python, bài " + bai; document.title = "Phòng thử NumPy, bài " + bai;
+    const chayDuoc = mangTheo !== null;
+    if (chayDuoc) datMa(mangTheo); else { $("ma").placeholder = "Đang lấy mã của bài..."; $("chay").disabled = true; }
+    try {
+      const r = await fetch("bai/" + bai + ".py", {cache: "no-cache"});
+      if (!r.ok) throw r.status;
+      goc = (await r.text()).replace(/\r\n?/g, "\n");
+    } catch (e) {
+      baoLoi((e === 404 ? "Chưa có mã cho bài " + bai + ". " : "Không lấy được mã của bài, có thể do mạng. ") +
+        "Hãy chép mã mẫu trong bài học vào ô trên rồi bấm Chạy.");
+      goc = "";
+    }
+    $("ma").placeholder = "";
+    if (!chayDuoc) { if (!$("ma").value) datMa(goc); $("chay").disabled = false; }
+  } else {
+    datMa(mangTheo ?? goc);
+    if (thamSo) baoLoi("Mã bài trên đường dẫn không hợp lệ, nên Phòng thử mở mã trống.");
+  }
+})();
+</script>
+</body>
+</html>

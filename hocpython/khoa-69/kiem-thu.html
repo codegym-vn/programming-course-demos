@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kiểm tra Phòng thử NumPy</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:12px;max-width:760px;font:16px/1.45 system-ui,sans-serif;background:#fff;color:#1c2430}
+h1{font-size:20px;margin:0 0 4px}p{margin:6px 0}
+#tong{padding:12px;border-radius:6px;font-size:20px;font-weight:700;background:#e7ebf0}
+#tong.dat{background:#11663a;color:#fff}#tong.hong{background:#a3211b;color:#fff}
+ol{padding:0;margin:10px 0;list-style:none}
+li{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #c9d1db}
+li b{flex:0 0 104px}li span{min-width:0;overflow-wrap:anywhere}
+.dat b{color:#11663a}.hong b{color:#a3211b}
+small{display:block;color:#4d5a69}
+#may{font-size:14px;overflow-wrap:anywhere}
+button,a.nut{display:inline-block;padding:9px 14px;border:1px solid #7b8794;border-radius:6px;background:#fff;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+iframe{display:block;border:1px solid #7b8794;max-width:100%}
+</style>
+</head>
+<body>
+<h1>Kiểm tra Phòng thử NumPy</h1>
+<p id="tong" role="status">Đang kiểm...</p>
+<p id="may"></p>
+<ol id="ds"></ol>
+<p>Trang tự chạy, mất khoảng 10 đến 60 giây và tải khoảng 9 MB. Khi dòng trên cùng đổi màu, hãy <strong>chụp màn hình cả trang</strong> rồi gửi lại.</p>
+<p><button id="lai" type="button">Kiểm lại</button> <a class="nut" href="phong-thu.html" target="_blank" rel="noopener">Mở Phòng thử</a></p>
+<p>Thử tay thêm hai việc: ở Phòng thử, gõ một dòng tiếng Việt có dấu; bấm Chạy rồi Tải bai-lam.md và xem file có mở được không.</p>
+<p>Khung nhúng rộng 300 px dùng cho phép kiểm cuối:</p>
+<div id="cho"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const phay = (x, n = 1) => x.toFixed(n).replace(".", ",");
+function trinhDuyet() {
+  const u = navigator.userAgent, m = r => (u.match(r) || [])[1];
+  const he = /iPhone|iPad/.test(u) || /Mac/.test(u) && navigator.maxTouchPoints > 1 ? "iPhone hoặc iPad" : /Android/.test(u) ? "Android" :
+    /Windows/.test(u) ? "Windows" : /CrOS/.test(u) ? "ChromeOS" : /Mac/.test(u) ? "macOS" : /Linux/.test(u) ? "Linux" : "hệ khác";
+  const ten = [["Zalo", /Zalo\S*?\/([\d.]+)/i], ["Facebook", /FBAV\/([\d.]+)/], ["Cốc Cốc", /coc_coc_browser\/([\d.]+)/], ["Samsung Internet", /SamsungBrowser\/([\d.]+)/],
+    ["Edge", /Edg\w*\/([\d.]+)/], ["Opera", /OPR\/([\d.]+)/], ["Firefox", /(?:Firefox|FxiOS)\/([\d.]+)/], ["Chrome", /(?:Chrome|CriOS)\/([\d.]+)/], ["Safari", /Version\/([\d.]+)/]]
+    .find(([, r]) => r.test(u));
+  return (ten ? ten[0] + " " + m(ten[1]) : "Trình duyệt lạ") + " trên " + he;
+}
+$("may").textContent = trinhDuyet() + " | màn hình " + screen.width + " × " + screen.height + ", cửa sổ " + innerWidth + " px | " +
+  new Date().toLocaleString("vi-VN") + " | " + navigator.userAgent;
+
+let w = null, nghe = null;
+function mo() {
+  w = new Worker("tho-chay.js", {type: "module"});
+  w.onmessage = e => nghe && nghe(e.data);
+  w.onerror = e => { e.preventDefault(); nghe && nghe({loai: "hong", s: e.message || "Worker lỗi"}); };
+}
+function dong() { if (w) w.terminate(); w = null; }
+function cho(xong, giay) {
+  return new Promise((ok, no) => {
+    let chu = "";
+    const h = setTimeout(() => { nghe = null; no(new Error("quá " + giay + " giây không trả lời")); }, giay * 1000);
+    nghe = d => {
+      if (d.loai === "in") chu += d.s;
+      if (d.loai === "hong") { clearTimeout(h); nghe = null; no(new Error(d.s)); }
+      if (d.loai === xong) { clearTimeout(h); nghe = null; ok({...d, chu}); }
+    };
+  });
+}
+const chay = (ma, giay = 60) => { const k = cho("xong", giay); w.postMessage({ma}); return k; };
+function dung(dk, s) { if (!dk) throw new Error(s); }
+async function chayDung(ma, giay) {
+  const t = performance.now(), k = await chay(ma, giay);
+  dung(!k.loi, k.loi && k.loi.chu);
+  return [k.chu.trim(), (performance.now() - t) / 1000];
+}
+const PHEP = [
+  ["Tạo Web Worker", async () => { dung(window.Worker, "trình duyệt không có Worker"); mo(); return "được"; }],
+  ["Tải Python và NumPy", async () => {
+    const t = performance.now(), k = await cho("san", 180);
+    dung(k.numpy === "2.4.6", "bản NumPy là " + k.numpy + ", cần 2.4.6");
+    return "Python " + k.python + ", NumPy " + k.numpy + ", mất " + phay((performance.now() - t) / 1000) + " giây";
+  }],
+  ["Tính bằng NumPy, in tiếng Việt", async () => {
+    const [s] = await chayDung('import numpy as np\nx = np.array([1, 5, 9, 25])\nprint("Trung bình:", x.mean(), "Trung vị:", np.median(x), end="")');
+    dung(s === "Trung bình: 10.0 Trung vị: 7.0", "nhận được: " + s); return s;
+  }],
+  ["Cùng seed ra cùng số", async () => {
+    const [s] = await chayDung('import numpy as np\nr = np.random.default_rng(2027)\nprint(r.integers(0, 100, 5).tolist(), r.permutation(6).tolist())');
+    dung(s === "[63, 0, 14, 38, 28] [2, 4, 5, 3, 0, 1]", "nhận được: " + s); return s;
+  }],
+  ["Đọc file CSV", async () => {
+    const [s] = await chayDung('import numpy as np\nd = np.genfromtxt("don_giao.csv", delimiter=",", names=True, dtype=None, encoding="utf-8")\ng = d["gia_tri"]\nprint(d.size, round(float(g.mean()), 1), float(np.median(g)), int((d["khu_vuc"] == "Ngoại ô").sum()))');
+    dung(s === "1200 160.1 119.0 97", "nhận được: " + s); return "1.200 đơn, trung bình 160,1, trung vị 119";
+  }],
+  ["Bootstrap 10.000 lần", async () => {
+    const [s, t] = await chayDung('import numpy as np\nd = np.genfromtxt("don_giao.csv", delimiter=",", names=True, dtype=None, encoding="utf-8")\ng = d["gia_tri"]\nr = np.random.default_rng(1)\nb = np.array([np.median(r.choice(g, g.size)) for _ in range(10_000)])\nprint(*np.percentile(b, [2.5, 97.5]))');
+    const [a, b] = s.split(" ").map(Number);
+    dung(a >= 115 && a <= 117 && b >= 121 && b <= 123, "khoảng nhận được: " + s);
+    dung(t < 25, "đúng nhưng quá chậm: " + phay(t) + " giây"); return "khoảng " + a + " đến " + b + ", mất " + phay(t) + " giây";
+  }],
+  ["Báo lỗi Python, chạy tiếp được", async () => {
+    const k = await chay('print("trước")\nprint(1 / 0)');
+    dung(k.loi && k.loi.ten === "ZeroDivisionError" && /line 2/.test(k.loi.chu), "không nhận đúng lỗi");
+    const [s] = await chayDung('print("sống")'); dung(s === "sống", s); return "được";
+  }],
+  ["Dừng vòng lặp vô hạn, chạy lại", async () => {
+    const k = cho("xong", 3).then(() => "lạ", () => "treo");
+    w.postMessage({ma: "while True:\n    pass"});
+    dung(await k === "treo", "vòng lặp không chạy mãi như mong đợi");
+    dong(); mo(); const t = performance.now(); await cho("san", 180);
+    const [s] = await chayDung('print("sống lại")'); dung(s === "sống lại", s);
+    return "được, mở lại mất " + phay((performance.now() - t) / 1000) + " giây";
+  }],
+  ["Khung nhúng rộng 300 px", async () => {
+    dong();
+    const f = document.createElement("iframe");
+    f.title = "Phòng thử NumPy trong khung 300 px"; f.style.cssText = "width:300px;height:620px";
+    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation");
+    f.src = "phong-thu.html"; $("cho").replaceChildren(f);
+    await new Promise(r => { f.onload = r; });
+    const d = f.contentDocument, q = i => d.getElementById(i);
+    dung(d.documentElement.scrollWidth <= f.contentWindow.innerWidth, "tràn ngang");
+    const cao = d.documentElement.scrollHeight - f.contentWindow.innerHeight;
+    dung(!q("rieng").hidden && decodeURIComponent(q("rieng").hash).includes("default_rng"), "nút Mở trang riêng không mang theo mã");
+    q("chay").click();
+    for (let i = 0; i < 1800 && q("chay").disabled; i++) await new Promise(r => setTimeout(r, 100));
+    dung(q("kq").textContent.includes("Trung vị: 13.0"), "kết quả: " + q("kq").textContent + q("loi").textContent);
+    dung(d.documentElement.scrollWidth <= f.contentWindow.innerWidth, "tràn ngang sau khi chạy");
+    return "chạy được, không tràn ngang" + (cao > 0 ? ", phải cuộn dọc " + cao + " px" : "");
+  }],
+];
+async function tatCa() {
+  $("lai").disabled = true; $("ds").replaceChildren(); $("tong").className = ""; dong();
+  let dat = 0, boQua = false;
+  for (const [ten, f] of PHEP) {
+    const li = document.createElement("li"), b = document.createElement("b"), s = document.createElement("span"), n = document.createElement("small");
+    b.textContent = "..."; s.textContent = ten; s.append(n); li.append(b, s); $("ds").append(li);
+    $("tong").textContent = "Đang kiểm " + (dat + 1) + " / " + PHEP.length + "...";
+    if (boQua) { li.className = "hong"; b.textContent = "KHÔNG ĐẠT"; n.textContent = "không kiểm được vì Python chưa tải xong"; continue; }
+    try { n.textContent = await f(); li.className = "dat"; b.textContent = "ĐẠT"; dat++; }
+    catch (e) { li.className = "hong"; b.textContent = "KHÔNG ĐẠT"; n.textContent = String(e.message || e).slice(0, 400); if (dat < 2) boQua = true; }
+  }
+  dong();
+  const het = dat === PHEP.length;
+  $("tong").className = het ? "dat" : "hong";
+  $("tong").textContent = (het ? "ĐẠT TẤT CẢ" : "KHÔNG ĐẠT") + ": " + dat + "/" + PHEP.length + " phép kiểm. " + trinhDuyet();
+  $("lai").disabled = false;
+}
+$("lai").onclick = tatCa;
+tatCa();
+</script>
+</body>
+</html>
