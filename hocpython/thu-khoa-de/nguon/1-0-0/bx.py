@@ -19,7 +19,7 @@ WINDOWS = os.name == "nt"
 AF = GOC / ".venv-airflow"
 RANG_BUOC = ("https://raw.githubusercontent.com/apache/airflow/"
              "constraints-3.4.1/constraints-3.12.txt")
-DAI_NHAT = 60      # ket-qua.md chỉ giữ chừng này dòng cho mỗi lệnh
+DAI_NHAT = 40      # ket-qua.md chỉ giữ chừng này dòng cho mỗi lệnh
 
 
 def moi_truong():
@@ -41,15 +41,26 @@ def tim(lenh):
 
 
 def gon(dong):
-    """Nhật ký Airflow rất dài: bỏ dòng nội bộ, rút ngắn dòng kết thúc."""
-    ra = []
+    """Người chấm chỉ đọc 12.000 kí tự đầu: giữ kết quả, bỏ nhật ký nội bộ."""
+    ra, trong_loi = [], False
     for d in dong:
-        if "[airflow.api_fastapi" in d or "::group::" in d or "::endgroup::" in d:
-            continue
+        if d.startswith("Traceback "):
+            trong_loi = True
+        if trong_loi and (d.startswith((" ", "Traceback ")) or not d.strip()):
+            continue                      # chỉ giữ dòng cuối của lỗi Python
+        trong_loi = False
+        viec = re.search(r"\[DAG TEST\] starting task_id=(\S+)", d)
         ket = re.search(r"DagRun Finished: (dag_id=\S+ logical_date=.*?,).*?(state=\w+)", d)
-        if ket:
+        if viec:
+            d = f"-- việc {viec[1]}"
+        elif ket:
             d = f"DagRun Finished: {ket[1]} {ket[2]}"
-        ra.append(d if len(d) <= 160 else d[:157] + "...")
+        elif re.search(r"\[(info|debug|warning) +\]", d):
+            continue                      # nhật ký của chính Airflow
+        d = re.sub(r"^\d\d:\d\d:\d\d *", "", d)      # giờ đầu dòng của dbt
+        if not d.strip() or re.search(r"\bSTART\b.*\[RUN\]|^Registered adapter|^Concurrency:", d):
+            continue
+        ra.append(d if len(d) <= 140 else d[:137] + "...")
     return ra
 
 

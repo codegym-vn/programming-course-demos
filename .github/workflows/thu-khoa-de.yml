@@ -58,6 +58,27 @@ jobs:
           $mb = [int]((Get-ChildItem .venv -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
           "DO .venv: $mb MB"
           exit 0
+      - name: Bảng mã cũ của Windows, khoá kho, giờ có múi giờ
+        run: |
+          Set-Location (Get-ChildItem "$env:USERPROFILE\Desktop\Hoc Python*\ben-xanh")
+          foreach ($ma in 437, 1258) {
+            [Console]::OutputEncoding = [Text.Encoding]::GetEncoding($ma)
+            "bang ma $([Console]::OutputEncoding.CodePage)"
+            Remove-Item ket-qua.md -ErrorAction SilentlyContinue
+            uv run bx.py ghi nap.py 2026-11-05 | Out-Null; if ($LASTEXITCODE) { exit 1 }
+            uv run bx.py ghi dbt build | Out-Null; if ($LASTEXITCODE) { exit 1 }
+            uv run hoi.py "select 'Cần Thơ' as noi" | Out-Null; if ($LASTEXITCODE) { exit 1 }
+            uv run nap.py 2026-11-05 > "ps51-$ma.md"
+            $chu = [IO.File]::ReadAllText("$PWD\ket-qua.md", [Text.Encoding]::UTF8)
+            if (-not $chu.Contains("996 d" + [char]0x00f2 + "ng")) { "VO TIENG VIET trong ket-qua.md"; exit 1 }
+            "ket-qua.md dung tieng Viet"
+            $chu = [IO.File]::ReadAllText("$PWD\ps51-$ma.md")
+            "chuyen huong bang dau > co dung tieng Viet khong: " + $chu.Contains("d" + [char]0x00f2 + "ng")
+          }
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          uv run lab/5-2-4-khoa-kho.py
+          uv run python -c "import duckdb; print(duckdb.sql('select now()').fetchone())"
+          exit $LASTEXITCODE
       - name: Mọi lab chương 1, 2, 3, 4, 6
         run: |
           uv run --no-project --python 3.12 python "$env:GOI\lab\kiem_lab.py" --so-lieu "$env:GOI\so-lieu-lab.md" --lam-viec "$env:RUNNER_TEMP\kl"
