@@ -1,0 +1,140 @@
+name: Thử lab khoá Data Engineering
+on:
+  push:
+    branches: [thu-khoa-de]
+permissions:
+  contents: read
+concurrency:
+  group: thu-khoa-de
+  cancel-in-progress: true
+env:
+  GOI: ${{ github.workspace }}/hocpython/thu-khoa-de
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+      - name: Máy
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          [Console]::OutputEncoding.WebName
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, TotalVisibleMemorySize | Format-List
+      - name: Cài uv như học viên
+        run: |
+          $t = Measure-Command { powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex" | Out-Default }
+          "DO cai uv: $([int]$t.TotalSeconds) giay"
+          "$env:USERPROFILE\.local\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Đi tay bằng PowerShell 5.1, thư mục có dấu và dấu cách
+        run: |
+          $noi = "$env:USERPROFILE\Desktop\Hoc Python " + [char]0x0111 + [char]0x1ec1
+          New-Item -ItemType Directory -Force $noi | Out-Null
+          Expand-Archive "$env:GOI\phat-hanh\khoa-71\moc-chuong-5.zip" $noi
+          Set-Location "$noi\ben-xanh"
+          (Get-Location).Path
+          $t = Measure-Command { uv run bx.py may | Out-Default }
+          "DO dung moi truong dbt lan dau: $([int]$t.TotalSeconds) giay"
+          uv run sinh_du_lieu.py; if ($LASTEXITCODE) { exit 1 }
+          uv run nap.py 2026-11-01 2026-11-14; if ($LASTEXITCODE) { exit 1 }
+          $t = Measure-Command { uv run dbt build | Out-Default }
+          "DO dbt build: $([int]$t.TotalSeconds) giay"
+          uv run hoi.py "select count(*) as n from main_bao_cao.bao_cao_ngay"
+          uv run hoi.py lab/4-1-1-bao-cao.sql
+          uv run bx.py ghi dbt test; if ($LASTEXITCODE) { exit 1 }
+          uv run bx.py ghi phat_hanh.py 2026-11-05
+          uv run hoi.py lab/4-1-1-bao-cao.sql > ps51.md
+          Copy-Item README.md bai-lam.md
+          uv run dong_goi.py; if ($LASTEXITCODE) { exit 1 }
+          Get-Content ket-qua.md -Encoding utf8 | Select-Object -Last 12
+          uv run bx.py cai-airflow
+          "ma thoat cai-airflow tren Windows: $LASTEXITCODE (cho 1)"
+          uv run dong_goi.py --mang-di
+          $mb = [int]((Get-ChildItem .venv -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          "DO .venv: $mb MB"
+          exit 0
+      - name: Mọi lab chương 1, 2, 3, 4, 6
+        run: |
+          uv run --no-project --python 3.12 python "$env:GOI\lab\kiem_lab.py" --so-lieu "$env:GOI\so-lieu-lab.md" --lam-viec "$env:RUNNER_TEMP\kl"
+
+  ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cài uv như học viên
+        run: |
+          grep PRETTY /etc/os-release; nproc; free -m | head -2
+          time (curl -LsSf https://astral.sh/uv/install.sh | sh)
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Đo cài đặt và bộ nhớ
+        run: |
+          mkdir -p ~/do && cd ~/do && unzip -q "$GOI/phat-hanh/khoa-71/moc-chuong-6.zip" && cd ben-xanh
+          giay() { local t=$SECONDS; "$@" > /tmp/ra 2>&1 || { tail -50 /tmp/ra; exit 1; }; echo "DO $* : $((SECONDS - t)) giay"; }
+          giay uv run bx.py may
+          giay uv run bx.py cai-airflow
+          du -sm .venv .venv-airflow
+          uv run sinh_du_lieu.py && uv run nap.py 2026-11-01 2026-11-03
+          (while sleep 0.3; do ps -eo rss,args | awk '/ben-xanh|airflow|dbt/ && !/awk/ {s+=$1} END {print int(s/1024)}' >> /tmp/rss; done) &
+          DEM=$!
+          giay uv run bx.py airflow dags test ben_xanh 2026-11-05T06:00:00+07:00
+          kill $DEM
+          echo "DO dinh RSS ca cay khi dags test: $(sort -n /tmp/rss | tail -1) MB"
+          cat bao-cao/2026-11-04.md
+      - name: Mọi lab, cả giao diện Airflow
+        run: uv run --no-project --python 3.12 python "$GOI/lab/kiem_lab.py" --giao-dien --so-lieu "$GOI/so-lieu-lab.md" --lam-viec "$RUNNER_TEMP/kl"
+      - name: Nhật ký giao diện khi hỏng
+        if: failure()
+        run: tail -80 "$RUNNER_TEMP/kl/chuong-5/ben-xanh/standalone.log" || true
+
+  wsl:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    defaults:
+      run:
+        shell: powershell
+    env:
+      WSL_UTF8: 1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cài Ubuntu trong WSL2
+        run: |
+          wsl --version
+          $t = Measure-Command { wsl --install -d Ubuntu-24.04 --no-launch | Out-Default }
+          "DO wsl --install: $([int]$t.TotalSeconds) giay, ma $LASTEXITCODE"
+          wsl --list --verbose
+          wsl -d Ubuntu-24.04 -u root -- uname -a
+          if ($LASTEXITCODE) { ubuntu2404.exe install --root; wsl -d Ubuntu-24.04 -u root -- uname -a }
+          wsl --list --verbose
+          exit $LASTEXITCODE
+      - name: Chương 5 trong WSL2
+        run: |
+          $lenh = @'
+          set -e
+          export HOME=/root
+          free -m | head -2
+          which curl unzip || (apt-get update -q && apt-get install -yq curl unzip) > /dev/null
+          SECONDS=0
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH=/root/.local/bin:$PATH
+          mkdir -p ~/w && cd ~/w && unzip -q "$1/phat-hanh/khoa-71/moc-chuong-6.zip" && cd ben-xanh
+          uv run bx.py may
+          echo "DO uv va moi truong dbt trong WSL2: $SECONDS giay"
+          SECONDS=0; uv run bx.py cai-airflow > /tmp/af 2>&1 || (tail -40 /tmp/af; exit 1)
+          echo "DO cai Airflow trong WSL2: $SECONDS giay"
+          uv run sinh_du_lieu.py; uv run nap.py 2026-11-01 2026-11-03
+          SECONDS=0; uv run bx.py airflow dags test ben_xanh 2026-11-05T06:00:00+07:00 > /tmp/dt 2>&1 || (tail -60 /tmp/dt; exit 1)
+          echo "DO dags test trong WSL2: $SECONDS giay"
+          cat bao-cao/2026-11-04.md
+          uv run --no-project --python 3.12 python "$1/lab/kiem_lab.py" --chuong 5 --so-lieu "$1/so-lieu-lab.md"
+          '@
+          $tep = "$env:RUNNER_TEMP\wsl.sh"
+          [IO.File]::WriteAllText($tep, ($lenh -replace "`r", ""))
+          $duong = (wsl -d Ubuntu-24.04 -u root -- wslpath -a ($tep -replace '\\', '/')).Trim()
+          $goi = (wsl -d Ubuntu-24.04 -u root -- wslpath -a ($env:GOI -replace '\\', '/')).Trim()
+          wsl -d Ubuntu-24.04 -u root -- bash $duong $goi
+          exit $LASTEXITCODE
