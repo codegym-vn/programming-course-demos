@@ -13,7 +13,7 @@ def ca(ten, dung_, them=""):
 def py(tm, *lenh, **mt):
     # -X utf8=0 và PYTHONIOENCODING: giả làm cửa sổ lệnh Windows không dùng UTF-8
     r = subprocess.run([sys.executable, "-B", "-X", "utf8=0", *lenh], cwd=tm, capture_output=True,
-                       env=os.environ | {"PYTHONIOENCODING": "cp1252:strict", "LC_ALL": "C"} | mt)
+                       env=os.environ | {"PYTHONIOENCODING": "cp1252:strict", "LC_ALL": "C.UTF-8" if sys.platform == "linux" else "C"} | mt)
     return r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace")
 
 def bang(tep, dong, kieu="utf-8-sig", tach=","):
