@@ -2,6 +2,7 @@
 import re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 G = Path(__file__).resolve().parents[1] / "khoa-76"
+sys.stdout.reconfigure(encoding="utf-8")
 hong = 0
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
     o = Path(t) / "Luận văn thạc sĩ tháng mười hai"; o.mkdir()
