@@ -118,9 +118,10 @@ def soi_bang(tep, canh_bao):
         if gon(d["loai"]) not in LOAI:
             loai_la.append(so)
         khoa = tuple(gon(d[c]) for c in ("ma", "ngay", "nhom", "dieu_kien"))
-        if khoa in da_co:
-            lap.append(so)
-        da_co.add(khoa)
+        if d["so"] is not None:      # dòng đã xoá trống vì gõ nhầm thì không tính là trùng
+            if khoa in da_co:
+                lap.append(so)
+            da_co.add(khoa)
         ra.append(d)
     for ds, chu in ((trong, "ket_qua trống hoặc không phải số, không được tính"),
                     (ngay_la, "ngay không có dạng 2027-07-15"),

@@ -80,7 +80,7 @@ def main():
         cot, bang = so_lieu.tom_tat(dong)
         print(so_lieu.bang_md(cot, bang))
         if len({so_lieu.gon(d["nhom"]) for d in dong}) < 2:
-            canh_bao.append("mới có một nhóm, chưa có gì để so")
+            canh_bao.append("mới có một nhóm. Nếu em so với mức đạt đã chốt trong kế hoạch thì không sao, còn không thì chưa có gì để so")
     for c in dict.fromkeys(canh_bao):
         print("CẦN XEM:", c)
 

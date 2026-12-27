@@ -94,6 +94,12 @@ def main():
         viet(c3 / "tom-tat.md", "chữ " * 301); ma, ra = py(c3, "dong_goi.py"); ca("tóm tắt 301 chữ thì báo", "301 chữ, quá 300" in ra, ra)
         viet(c3 / "tom-tat.md", "chữ " * 300); ma, ra = py(c3, "dong_goi.py"); ca("tóm tắt 300 chữ thì không báo", "quá 300" not in ra, ra)
 
+        # sửa số gõ nhầm: xoá trống dòng cũ, thêm dòng đúng thì không bị nhắc trùng; trùng thật thì vẫn nhắc
+        _, c2, _ = moi(); do_tay(c2); nham = [["C1", "2027-07-15", "mới", "", "", "TV1", "giả lập", "gõ nhầm 16"], ["C1", "2027-07-15", "mới", "61", "", "TV1", "giả lập", ""]]
+        bang(c2 / "so-do/so-do.csv", nham); _, ra = py(c2, "chang_2.py")
+        ca("sửa gõ nhầm đúng cách thì không bị nhắc trùng mã", "trùng mã" not in ra and "mức đạt đã chốt" in ra, ra)
+        bang(c2 / "so-do/so-do.csv", nham + [nham[1]]); _, ra = py(c2, "chang_2.py"); ca("hai dòng trùng thật thì vẫn nhắc", "trùng mã" in ra, ra)
+
         # thông tin cá nhân
         _, c2, _ = moi(); do_tay(c2); bang(c2 / "so-do/so-do.csv", dong)
         for ghi, chan in (("bạn B1: an.nguyen@gmail.com", 1), ("gọi 0912 345 678", 1), ("gọi 0912.345.678", 1), ("+84 912345678", 1), ("0243-825-1234", 1), ("024 3825 1234", 1),
