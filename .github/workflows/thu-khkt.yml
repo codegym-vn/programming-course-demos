@@ -1,0 +1,47 @@
+name: Thử khoá Dự án khoa học kĩ thuật
+on:
+  push:
+    branches: [thu-khkt]
+permissions:
+  contents: read
+concurrency:
+  group: thu-khkt
+  cancel-in-progress: true
+jobs:
+  goi:
+    name: ${{ matrix.may }}, Python ${{ matrix.ban }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [windows-latest, ubuntu-latest]
+        ban: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            hocpython/thu-khkt
+            hocpython/khoa-75
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.ban }}
+      - name: Thử khung như một học viên
+        run: python hocpython/thu-khkt/nen/kiem_khung.py
+      - name: Giải nén bằng Windows vào thư mục có dấu, chạy bằng PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $o = Join-Path $env:RUNNER_TEMP "Du an cua em $([char]0x0111)"
+          Get-ChildItem hocpython\khoa-75\*.zip | ForEach-Object { Expand-Archive $_.FullName $o }
+          Set-Location "$o\du-an-chang-1"
+          python kiem_tra_may.py
+          if ($LASTEXITCODE) { exit 1 }
+          python dong_goi.py
+          if (-not (Test-Path bai-nop.zip)) { exit 1 }
+          Set-Location "$o\du-an-chang-2"
+          python chep_bai_cu.py
+          if ($LASTEXITCODE) { exit 1 }
+          python chang_2.py
+          exit 0
