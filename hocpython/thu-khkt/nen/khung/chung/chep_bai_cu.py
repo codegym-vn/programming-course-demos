@@ -25,6 +25,16 @@ def con_trong(tep):
     return tep.name == "cong_cu.py" and "def " not in doc_chu(tep).split("if __name__")[0]
 
 
+def tim_chang_truoc(ten):
+    """Tìm ở cạnh thư mục này. Extract All của Windows hay tạo hai lớp thư mục trùng tên, nên tìm thêm một lớp."""
+    for cho in (GOC.parent, GOC.parent.parent):
+        cu = tim_tep(cho, ten)
+        if cu is not None and cu.is_dir():
+            trong = tim_tep(cu, ten)
+            return trong if trong is not None and trong.is_dir() else cu
+    return None
+
+
 def main():
     for ong in (sys.stdout, sys.stderr):
         ong.reconfigure(encoding="utf-8")
@@ -32,7 +42,7 @@ def main():
         cu = Path(sys.argv[1]).expanduser().resolve()
     else:
         ten = next((v for k, v in TRUOC.items() if GOC.name.startswith(k)), "")
-        cu = tim_tep(GOC.parent, ten) if ten else None
+        cu = tim_chang_truoc(ten) if ten else None
     if cu is None or not cu.is_dir():
         sys.exit("Không thấy thư mục chặng trước. Gõ: python chep_bai_cu.py \"đường dẫn tới thư mục đó\"")
     if cu == GOC:

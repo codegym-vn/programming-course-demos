@@ -13,9 +13,14 @@ Trên macOS gõ `python3` thay cho `python`.
 
 Ghi mỗi lần đo một dòng trong `so-do/so-do.csv`, mở bằng VS Code hoặc Excel. Ý nghĩa từng cột ở đầu tệp `so_lieu.py`.
 
+- Một dòng mẫu, đủ tám cột: `C1,2027-07-15,cách mới,2.1,trong nhà,TV1,đo thật,`
+- Số lẻ gõ dấu chấm: `2.1`. Mở bằng Excel thì gõ theo kiểu máy em đang dùng, máy đọc được cả hai.
+- Dự án chỉ so với mức đạt: mọi dòng cùng một `nhom`, đạt ghi 1, không đạt ghi 0.
 - Đo hỏng, số lạ: giữ dòng, ghi lí do ở `ghi_chu`. Không xoá.
 - Cột `loai` ghi `đo thật` hoặc `giả lập`. Số giả lập chỉ để thử chương trình hoặc ước cỡ mẫu.
-- Cùng một vật hay một câu thử cả hai cách thì dùng cùng một `ma`.
+- Cùng một vật hay một câu thử cả hai cách thì dùng cùng một `ma`. Hai vật đã ghép cặp từ trước khi đo (cùng lô, cùng lúc, cùng chỗ) cũng dùng chung một `ma`.
+- Gõ nhầm số: xoá trống ô `ket_qua`, chép số nhầm và lí do sang `ghi_chu`, rồi thêm một dòng đúng.
+- Cột `nguoi` là mã người đo: TV1, TV2.
 - Đo xong rồi mới làm sạch thì ghi ra tệp khác, giữ nguyên tệp gốc.
 
 Chương trình do em viết thì để tệp `.py` ngay trong thư mục này, `dong_goi.py` sẽ gom vào.

@@ -37,8 +37,9 @@ Lối làm bài:
 
 > Có mời ai tham gia không? Nếu có: những ai phải xem và đồng ý, theo thứ tự nào, trước ngày nào?
 > Em thu thông tin gì về họ, cất ở đâu, ai được xem, khi nào xoá? Bạn muốn rút thì sao?
-> Nếu không có ai tham gia: vì sao em chắc là không cần xin phép?
-> Có việc gì có thể gây nguy hiểm không, và ai trông?
+> Nếu không có ai tham gia: vì sao em chắc là không cần phiếu đồng ý của ai?
+> Có lửa, nước sôi, điện, hoá chất, vi sinh vật, động vật hay chỗ cao không? Em đã hỏi ai trước khi làm, và ai đứng trông?
+> Định đem dự thi thì ai ở trường sẽ duyệt kế hoạch này, trước ngày nào?
 
 ## Lịch làm
 

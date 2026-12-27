@@ -53,6 +53,14 @@ def main():
         viet(c2 / "ke-hoach.md", "SỬA Ở CHẶNG 2"); py(c2, "chep_bai_cu.py")
         ca("chép lần hai không đè bản đã sửa", (c2 / "ke-hoach.md").read_text("utf-8") == "SỬA Ở CHẶNG 2")
 
+        # Extract All của Windows: thư mục trùng tên lồng nhau
+        for ca_ten, noi_1, noi_2 in (("cả hai gói lồng hai lớp", "du-an-chang-1/du-an-chang-1", "du-an-chang-2/du-an-chang-2"),
+                                     ("chỉ gói trước lồng", "du-an-chang-1/du-an-chang-1", "du-an-chang-2"), ("chỉ gói sau lồng", "du-an-chang-1", "du-an-chang-2/du-an-chang-2")):
+            a1, a2, _ = moi(); g = t / f"Lồng {so[0]}"
+            for a, noi in ((a1, noi_1), (a2, noi_2)): (g / noi).parent.mkdir(parents=True, exist_ok=True); a.rename(g / noi)
+            viet(g / noi_1 / "ke-hoach.md", "BÀI CHẶNG 1"); ma, ra = py(g / noi_2, "chep_bai_cu.py")
+            ca("chép bài cũ khi " + ca_ten, ma == 0 and (g / noi_2 / "ke-hoach.md").exists() and (g / noi_2 / "ke-hoach.md").read_text("utf-8") == "BÀI CHẶNG 1", ra)
+
         # lối đo bằng tay, hai nhóm, Excel kiểu Việt Nam: chấm phẩy, dấu phẩy thập phân
         may = random.Random(5)
         dong = [[f"C{i:02d}", f"2027-07-{3 + i // 4:02d}", "nước máy" if i % 2 else "nước gạo", f"{(12 if i % 2 else 13) + may.random():.1f}".replace(".", ","),
@@ -70,6 +78,10 @@ def main():
         s = (c3 / "do_an.py").read_text("utf-8")
         viet(c3 / "do_an.py", s.replace('CU = "đối chứng"', 'CU = "nước máy"').replace('MOI = "cách mới"', 'MOI = "nước gạo"').replace('KIEU = "cap" ', 'KIEU = "nhom" '))
         ma, ra = py(c3, "do_an.py"); ca("đồ án hai nhóm: dùng phép trộn nhãn có sẵn khi em chưa chép hàm", ma == 0 and "bản có sẵn" in ra and "trộn nhãn" in ra, ra)
+        giu = (c3 / "do_an.py").read_text("utf-8")
+        viet(c3 / "do_an.py", s.replace('MOI = "cách mới"', 'MOI = "nước gạo"').replace('KIEU = "cap" ', 'KIEU = "muc-dat" '))
+        ma, muc = py(c3, "do_an.py"); ca("đồ án so với mức đạt: chỉ cần một nhóm, không tính p", ma == 0 and "nước gạo: 10 số đo" in muc and "không tính p" in muc, muc)
+        viet(c3 / "do_an.py", giu)
         dau = "| Tên | Số trong bài | Cách tính | Tệp | Nhóm | Điều kiện | Ghi chú |\n|---|---|---|---|---|---|---|\n"
         import re
         tb = {n: v for n, v in re.findall(r"(nước \w+): \d+ số đo, trung bình (\d+(?:,\d+)?)", ra)}

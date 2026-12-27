@@ -10,4 +10,4 @@ Trên macOS gõ `python3` thay cho `python`.
 
 **Đừng giải nén gói này lần thứ hai vào cùng chỗ**, bản trống sẽ đè lên bài của em. Cần lại một tệp phát sẵn thì giải nén ra chỗ khác rồi chép riêng tệp đó.
 
-Không ghi tên thật, trường, ảnh, số điện thoại, email của ai. Dùng mã: B1, B2.
+Không ghi tên thật, trường, ảnh, số điện thoại, email của ai. Dùng mã: thành viên nhóm là TV1, TV2; người tham gia thử nghiệm là B1, B2. Bản nhật kí để dự thi thì ghi tên và phần việc từng thành viên theo yêu cầu của trường, không nộp bản đó lên khoá.
