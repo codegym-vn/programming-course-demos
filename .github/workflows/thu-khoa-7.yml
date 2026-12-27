@@ -1,0 +1,145 @@
+name: Thử khoá Python cho người đã biết lập trình
+on:
+  push:
+    branches: [thu-khoa-7]
+permissions:
+  contents: read
+concurrency:
+  group: thu-khoa-7
+  cancel-in-progress: true
+env:
+  NEN: ${{ github.workspace }}/hocpython/thu-khoa-7/nen
+
+jobs:
+  goi:
+    name: ${{ matrix.may }}, Python ${{ matrix.ban }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [windows-latest, ubuntu-latest]
+        ban: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: hocpython/thu-khoa-7   # kho demos có đường dẫn quá dài với Windows
+
+      - name: Cài uv như học viên, Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+          "$env:USERPROFILE\.local\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Cài uv như học viên, Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Tải hai bản Python
+        run: uv python install 3.11 3.14
+
+      - name: Gói phát, mọi lệnh trong README, cổng giả, dong_goi.py (Windows, PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          uv run --no-project --python 3.14 "$env:NEN\kiem_goi.py" --ban ${{ matrix.ban }} --in
+          exit $LASTEXITCODE
+      - name: Gói phát, mọi lệnh trong README, cổng giả, dong_goi.py (Ubuntu)
+        if: runner.os == 'Linux'
+        run: uv run --no-project --python 3.14 "$NEN/kiem_goi.py" --ban ${{ matrix.ban }} --in
+
+      - name: Múi giờ trên Windows, có và không có tzdata
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          UV_PYTHON: ${{ matrix.ban }}
+        run: |
+          foreach ($n in 1, 2) {
+            Expand-Archive "$env:NEN\..\phat-hanh\khoa-7\xong-chuong-$n.zip" "$env:RUNNER_TEMP\x$n"
+            Set-Location "$env:RUNNER_TEMP\x$n\doisoat"
+            "== moc $n"
+            uv run python -c "import zoneinfo; print(zoneinfo.ZoneInfo('Asia/Ho_Chi_Minh'))"
+            "ma thoat: $LASTEXITCODE"
+          }
+          exit $LASTEXITCODE
+
+      - name: In tiếng Việt qua ống, không đặt PYTHONUTF8
+        continue-on-error: true
+        shell: pwsh
+        env:
+          UV_PYTHON: ${{ matrix.ban }}
+        run: |
+          Expand-Archive "$env:NEN/../phat-hanh/khoa-7/xong-chuong-1.zip" "$env:RUNNER_TEMP/ong"
+          Set-Location "$env:RUNNER_TEMP/ong/doisoat"
+          uv run doisoat
+          "ma thoat: $LASTEXITCODE"
+          exit 0
+
+      - name: Lời giải, chỉ ở kho riêng tư
+        if: hashFiles('hocpython/thu-khoa-7/nen/kiem_doisoat.py') != ''
+        shell: pwsh
+        run: |
+          $hong = 0
+          uv run --no-project --python 3.14 "$env:NEN/kiem_doisoat.py" --ban ${{ matrix.ban }}
+          if ($LASTEXITCODE) { $hong++ }
+          uv run --no-project --python 3.14 "$env:NEN/bai-code/kiem.py" --ban ${{ matrix.ban }}
+          if ($LASTEXITCODE) { $hong++ }
+          uv run --no-project --python 3.14 "$env:NEN/doan-ket-qua/chay.py"
+          if ($LASTEXITCODE) { $hong++ }
+          uv run --no-project --python 3.14 "$env:NEN/tim-loi/chung_minh.py"
+          if ($LASTEXITCODE) { $hong++ }
+          "So phan hong: $hong"
+          exit $hong
+
+  csharp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: hocpython/thu-khoa-7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Chạy và so với mong đợi
+        run: |
+          cd "$NEN/ci/doi-chieu/csharp"
+          dotnet --version
+          dotnet build --output "$RUNNER_TEMP/cs" DoiChieu.csproj
+          dotnet "$RUNNER_TEMP/cs/DoiChieu.dll" | tee "$RUNNER_TEMP/cs.txt"
+          diff "$RUNNER_TEMP/cs.txt" mong-doi.txt
+      - name: Mặc định là danh sách mới thì không biên dịch được
+        run: |
+          cd "$NEN/ci/doi-chieu/csharp-khong-bien-dich"
+          if dotnet build > "$RUNNER_TEMP/hong.txt" 2>&1; then echo "Biên dịch được, khác dự đoán"; exit 1; fi
+          grep -m1 CS1736 "$RUNNER_TEMP/hong.txt"
+
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: hocpython/thu-khoa-7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - name: Chạy và so với mong đợi
+        run: |
+          cd "$NEN/ci/doi-chieu/go"
+          go version
+          go run . | tee "$RUNNER_TEMP/go.txt"
+          diff "$RUNNER_TEMP/go.txt" mong-doi.txt
+      - name: Hai hàm cùng tên thì không biên dịch được
+        run: |
+          cd "$NEN/ci/doi-chieu/go-khong-bien-dich"
+          if go build -o /dev/null . > "$RUNNER_TEMP/hong.txt" 2>&1; then echo "Biên dịch được, khác dự đoán"; exit 1; fi
+          grep -m1 redeclared "$RUNNER_TEMP/hong.txt"
