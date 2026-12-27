@@ -8,7 +8,12 @@ Tạp hoá Góc Phố là cửa hàng giả lập. Mọi số bán, giá, thời
 | [khung-chang-2.zip](https://codegym-vn.github.io/programming-course-demos/hocpython/khoa-74/khung-chang-2.zip) | Chặng 2 |
 | [khung-do-an.zip](https://codegym-vn.github.io/programming-course-demos/hocpython/khoa-74/khung-do-an.zip) | Đồ án |
 
-Cả ba gói đều giải nén ra thư mục `cua-hang`. Gói sau giải nén đè lên thư mục cũ, bài của bạn còn nguyên. Đừng giải nén lại **cùng một gói** khi đã viết bài, vì bản trống sẽ đè lên bài đã viết. Cần làm vậy thì chép bài ra chỗ khác trước.
+Cả ba gói đều giải nén ra thư mục `cua-hang`. Thêm gói sau vào thư mục đang có thì làm như sau:
+
+1. Giải nén gói ra chỗ khác, ví dụ Downloads.
+2. Mở thư mục `cua-hang` vừa giải nén, chọn **tất cả tệp bên trong**, chép vào thư mục `cua-hang` cũ, đồng ý thay tệp trùng tên.
+
+Đừng kéo cả thư mục đè lên: trên macOS làm vậy sẽ mất bài cũ. Cũng đừng chép lại **cùng một gói** khi đã viết bài, vì bản trống sẽ đè lên bài đã viết.
 
 ## Cài máy (Windows)
 
@@ -35,4 +40,4 @@ Dòng cuối là `Máy đã sẵn sàng.` thì học tiếp được. Trên macO
 | `can't open file` | Terminal đang ở thư mục khác. Mở lại đúng thư mục `cua-hang` |
 | `Chưa có hàm ...` hoặc `còn thiếu ... hàm` | Chép hàm đó từ bài code vào `cong_cu.py`. Xem còn thiếu gì: `python ghep.py` |
 | `Không ghi được ... đang mở trong Excel` | Đóng tệp đó trong Excel rồi chạy lại |
-| `không còn như bản phát` | Excel đã đổi tệp dữ liệu khi lưu. Lấy lại thư mục `du_lieu` từ gói .zip. Muốn xem CSV thì mở bằng VS Code |
+| `không còn như bản phát` | Excel đã đổi tệp dữ liệu khi lưu. Mở lại gói .zip, chỉ chép thư mục `du_lieu` vào `cua-hang`. Đừng chép các tệp .py, vì bản trống sẽ đè lên bài của bạn. Muốn xem CSV thì mở bằng VS Code |
