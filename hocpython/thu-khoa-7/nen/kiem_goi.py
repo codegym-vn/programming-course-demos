@@ -1,6 +1,6 @@
 """Kiểm gói phát như một học viên: giải nén vào thư mục trống rồi chạy mọi lệnh trong README và HUONG-DAN.
 
-    uv run --no-project nen/kiem_goi.py                       gói phat-hanh/khoa-7, Python 3.14
+    uv run --no-project nen/kiem_goi.py                       gói phat-hanh/khoa-72, Python 3.14
     uv run --no-project nen/kiem_goi.py --goi THƯ_MỤC --ban 3.11 --in
 
 Kiểm thêm: SHA256, dong_goi.py với bài quá lớn, cổng giả từ chối đúng và chạy lại ra cùng kết quả.
@@ -196,7 +196,7 @@ def kiem_lo(goi):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser()
-    p.add_argument("--goi", type=Path, default=NEN.parent / "phat-hanh/khoa-7")
+    p.add_argument("--goi", type=Path, default=NEN.parent / "phat-hanh/khoa-72")
     p.add_argument("--ban", default="3.14")
     p.add_argument("--in", dest="in_ra", action="store_true")
     a = p.parse_args()
@@ -206,7 +206,9 @@ def main():
     kiem_sha(a.goi)
     if (NEN / "doisoat/lop/5").exists():
         kiem_lo(a.goi)
-    with tempfile.TemporaryDirectory(prefix="Học Python ", ignore_cleanup_errors=True) as t:
+    # Python 3.11 trên Windows không mở được dự án trong thư mục có dấu tiếng Việt (tệp .pth đọc theo bảng mã máy)
+    ten = "hoc python " if os.name == "nt" and a.ban == "3.11" else "Học Python "
+    with tempfile.TemporaryDirectory(prefix=ten, ignore_cleanup_errors=True) as t:
         t = Path(t).resolve()
         for z in sorted(a.goi.glob("*.zip")):
             zipfile.ZipFile(z).extractall(t / z.stem)

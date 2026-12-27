@@ -71,7 +71,7 @@ uv run do_cpu.py
 
 | Bài | Tải về | Bắt đầu |
 |---|---|---|
-| Chặng 1: viết lại mã giọng Java | [khung-chang-1.zip](khung-chang-1.zip) | Thư mục mới `chang-1` |
+| Chặng 1: viết lại báo cáo cũ | [khung-chang-1.zip](khung-chang-1.zip) | Thư mục mới `chang-1` |
 | Chặng 2: gói có kiểu và test | [khung-chang-2.zip](khung-chang-2.zip) | Thư mục mới `doisoat`, đã có sẵn mốc chương 4 |
 | Đồ án | [khung-do-an.zip](khung-do-an.zip) | Giải nén đè lên `doisoat` của chặng 2 |
 
@@ -85,6 +85,7 @@ Mỗi khung có `HUONG-DAN.md`. Trước khi nộp, `uv run dong_goi.py` chọn 
 | `No solution found` hoặc `requires-python` | Đang ở nhầm thư mục, hoặc `uv` quá cũ. Chạy `uv self update`, hoặc `brew upgrade uv` nếu cài bằng Homebrew |
 | Chữ tiếng Việt vỡ trong tệp tạo bằng dấu `>` trên Windows | Đừng dùng `>`. Dùng `uv run dong_goi.py ghi LỆNH` |
 | `Address already in use` khi bật cổng giả | Cổng giả đang chạy ở cửa sổ khác. Tắt nó, hoặc thêm `--cong 8766` |
+| `Failed to import the site module` trên Windows | Dự án đang dùng Python 3.11 trong thư mục có dấu tiếng Việt. Dùng Python 3.14: `uv python pin 3.14` |
 | `ZoneInfoNotFoundError` trên Windows | Thiếu gói `tzdata`. Các mốc từ chương 2 đã khai báo sẵn |
 
 Bản đã thử: Python 3.11.18 và 3.14.11, uv 0.14.0, pytest 9.2.0, ruff 0.17.8, mypy 2.5.0. Mã SHA256 của các tệp zip: [SHA256.txt](SHA256.txt).
