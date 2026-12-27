@@ -1,6 +1,6 @@
 # Tệp thực hành: Python cho kế toán
 
-Mọi tên công ty, mã số thuế, số tiền trong các gói đều bịa. Bảng cấu hình chỉ để học, không phải lời tư vấn thuế.
+Mọi tên công ty, mã số thuế, số tiền trong các gói đều bịa. Hoá đơn mẫu chỉ có hoá đơn GTGT và đã rút gọn, tệp thật nhiều thẻ hơn. Bảng cấu hình chỉ để học, không phải lời tư vấn thuế.
 
 | Gói | Dùng ở |
 |---|---|
@@ -12,7 +12,9 @@ Cả ba gói đều giải nén ra thư mục `khoa-so`. Gói sau giải nén đ
 
 ## Cài máy (Windows)
 
-1. Tải Python ở [python.org](https://www.python.org/downloads/), bản 3.11 trở lên. Khi cài, tick ô **Add python.exe to PATH**.
+1. Cài Python:
+   - Mở [python.org/downloads](https://www.python.org/downloads/). Dưới nút lớn có dòng chữ nhỏ **Or get the standalone installer for Python 3...** Bấm vào số phiên bản ở dòng đó. Nút lớn tải một công cụ khác, khoá này không dùng.
+   - Mở tệp vừa tải. Ở cửa sổ đầu tiên, tick ô **Add python.exe to PATH**, rồi mới bấm **Install Now**.
 2. Cài VS Code và extension **Python** của Microsoft.
 3. Tải `khung-chang-1.zip`. Bấm chuột phải, chọn **Extract All**. Đừng mở tệp ngay trong cửa sổ .zip.
 4. Trong VS Code chọn File, Open Folder, mở thư mục `khoa-so`.
