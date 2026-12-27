@@ -1,0 +1,77 @@
+name: Thử khoá Python cho kế toán
+on:
+  push:
+    branches: [thu-ke-toan]
+permissions:
+  contents: read
+concurrency:
+  group: thu-ke-toan
+  cancel-in-progress: true
+env:
+  NEN: ${{ github.workspace }}/hocpython/thu-ke-toan/nen
+
+jobs:
+  goi:
+    name: ${{ matrix.may }}, Python ${{ matrix.ban }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [windows-latest, ubuntu-latest]
+        ban: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: hocpython/thu-ke-toan   # kho demos có đường dẫn quá dài với Windows
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.ban }}
+      - name: Cài openpyxl như học viên
+        run: python -m pip install openpyxl
+
+      - name: Gói phát trong thư mục có dấu, đóng gói, tệp Excel đang mở (Windows, PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          python "$env:NEN\kiem_goi.py" --in
+          exit $LASTEXITCODE
+      - name: Gói phát trong thư mục có dấu, đóng gói (Ubuntu)
+        if: runner.os == 'Linux'
+        run: python "$NEN/kiem_goi.py" --in
+
+      - name: Giải nén bằng Windows vào thư mục có dấu rồi chạy
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $o = Join-Path $env:RUNNER_TEMP "Sổ sách tháng mười hai"
+          Expand-Archive (Get-ChildItem "$env:NEN\..\phat-hanh\*\khung-chang-1.zip").FullName $o
+          Set-Location "$o\khoa-so"
+          python kiem_tra_may.py
+          if ($LASTEXITCODE) { exit 1 }
+          python bang_ke.py > ra.txt 2>&1
+          Get-Content ra.txt
+          exit 0
+
+      - name: Lời giải và đáp án, chỉ ở kho riêng tư
+        if: hashFiles('hocpython/thu-ke-toan/nen/dung_bai_nop.py') != ''
+        shell: pwsh
+        run: |
+          python -m pip install uv
+          uv python install 3.11 3.14
+          $hong = 0
+          python "$env:NEN/du-lieu/sinh_du_lieu.py" --kiem
+          if ($LASTEXITCODE) { $hong++ }
+          python "$env:NEN/du-lieu/kiem_dap_an.py"
+          if ($LASTEXITCODE) { $hong++ }
+          python "$env:NEN/dung_bai_nop.py"
+          if ($LASTEXITCODE) { $hong++ }
+          python "$env:NEN/bai-code/kiem.py" --ban ${{ matrix.ban }}
+          if ($LASTEXITCODE) { $hong++ }
+          python "$env:NEN/doan-ket-qua/chay.py"
+          if ($LASTEXITCODE) { $hong++ }
+          python "$env:NEN/tim-loi/chung_minh.py"
+          if ($LASTEXITCODE) { $hong++ }
+          "So phan hong: $hong"
+          exit $hong
