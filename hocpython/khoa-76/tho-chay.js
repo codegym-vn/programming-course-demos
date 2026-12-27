@@ -84,13 +84,16 @@ def _chuan_bi():
     if "matplotlib" in sys.modules:
         import matplotlib.pyplot as plt
         plt.close("all")
+        plt.rcParams["figure.figsize"] = (4.8, 3.6)   # nhỏ hơn mặc định để chữ còn đọc được khi hình bị thu
         plt.show = lambda *a, **k: _ve()
 
 def _xong(gia_tri):
     sys.stdout.flush()
     pd = sys.modules.get("pandas")
     if pd and isinstance(gia_tri, (pd.DataFrame, pd.Series)):
-        b = gia_tri.to_frame() if isinstance(gia_tri, pd.Series) else gia_tri
+        b = gia_tri
+        if isinstance(b, pd.Series):             # Series không tên thì để trống tiêu đề, không hiện số 0
+            b = b.to_frame("" if b.name is None else b.name)
         viet = lambda v: "" if v is None or v != v else (so(v) if isinstance(v, float) else str(v))
         # số rất nhỏ viết dạng 2.3e-04, không để p hiện thành 0
         so = lambda v: f"{v:.1e}" if v and abs(v) < 0.0005 else f"{v:.3f}".rstrip("0").rstrip(".")
