@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng: Canvas Scaler Scale With Screen Size và thanh trượt Match</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--code-bg:#f3f5f8;--warn:#b45309;--warn-soft:#fef3c7;
+--phone:#1f2937;--screen:#eef1f5;--bar:#16a34a;--bar-soft:#dcfce7;--btn:#2563eb;--btn-soft:#dbeafe;--ctr:#d97706;--ctr-soft:#fef3c7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--code-bg:#11151c;--warn:#fbbf24;--warn-soft:#3a2e10;
+--phone:#000;--screen:#232936;--bar:#4ade80;--bar-soft:#173a25;--btn:#6ea0ff;--btn-soft:#1e2a44;--ctr:#fbbf24;--ctr-soft:#3a2e10}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:12px 12px 16px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}.grid>*{min-width:0}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+@media (max-width:420px){.calc{font-size:11.5px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+.row{margin-bottom:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:13.5px system-ui,sans-serif}
+.tab small{color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.tab[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab[aria-pressed="true"] small{color:#e6edff}
+.slider{display:flex;align-items:center;gap:8px}
+.slider span{font-size:13px;color:var(--muted);white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--accent);min-width:80px}
+.mval{font:700 15px ui-monospace,Menlo,Consolas,monospace;min-width:92px;text-align:right}
+.calc{background:var(--code-bg);border-radius:8px;padding:8px 10px;font:13px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre}
+.calc b{color:var(--accent)}
+.calc .m{color:var(--muted)}
+.res{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.kpi{flex:1;min-width:120px;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.kpi small{display:block;color:var(--muted);font-size:12px}
+.kpi strong{font:700 18px ui-monospace,Menlo,Consolas,monospace}
+.note{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 11px;margin-top:10px;font-size:13.5px;min-height:44px}
+.note.warn{border-color:var(--warn);background:var(--warn-soft)}
+.note.good{border-color:var(--ok);background:var(--ok-soft)}
+.stage{display:flex;justify-content:center;align-items:center;height:340px}
+.phone{background:var(--phone);border-radius:18px;padding:9px;position:relative}
+.screen{position:relative;background:var(--screen);overflow:hidden;border-radius:9px}
+.el{position:absolute;border:2px solid;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;overflow:hidden;white-space:nowrap}
+.el.bar{border-color:var(--bar);background:var(--bar-soft);color:var(--bar)}
+.el.btn{border-color:var(--btn);background:var(--btn-soft);color:var(--btn)}
+.el.ctr{border-color:var(--ctr);background:var(--ctr-soft);color:var(--ctr)}
+.ref{position:absolute;border:2px dashed var(--muted);opacity:.7;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted);margin-top:6px;justify-content:center}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;border:2px solid;vertical-align:-1px;margin-right:4px}
+.cap{font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);text-align:center;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn độ phân giải tham chiếu và màn hình thật, rồi kéo thanh Match: xem hệ số tỉ lệ (scale factor) được tính ra sao và giao diện mẫu co giãn thế nào.</p>
+<div class="grid">
+ <div class="card">
+  <div class="row"><p class="pt">Reference Resolution</p>
+   <div class="tabs" id="refTabs">
+    <button class="tab" data-ref="doc" aria-pressed="true">Game dọc <small>1080 × 1920</small></button>
+    <button class="tab" data-ref="ngang" aria-pressed="false">Game ngang <small>1920 × 1080</small></button>
+   </div></div>
+  <div class="row"><p class="pt">Màn hình thật</p>
+   <div class="tabs" id="scrTabs"></div></div>
+  <div class="row"><p class="pt">Match (Match Width Or Height)</p>
+   <div class="slider"><span>Width 0</span><input id="match" type="range" min="0" max="1" step="0.05" value="0" aria-label="Match"><span>1 Height</span><span class="mval" id="mval">0.00</span></div></div>
+  <div class="calc" id="calc"></div>
+  <div class="res">
+   <div class="kpi"><small>Scale factor</small><strong id="kScale">1.000</strong></div>
+   <div class="kpi"><small>Canvas ảo (đơn vị UI)</small><strong id="kCanvas">1080 × 1920</strong></div>
+  </div>
+ </div>
+ <div class="card">
+  <p class="pt">Giao diện mẫu trên màn hình đã chọn</p>
+  <div class="stage"><div class="phone" id="phone"><div class="screen" id="screen">
+   <div class="ref" id="ref"></div>
+   <div class="el bar" id="bar">Thanh máu</div>
+   <div class="el ctr" id="ctr">Neo tâm</div>
+   <div class="el btn" id="btn">Neo góc</div>
+  </div></div></div>
+  <div class="cap" id="cap"></div>
+  <div class="legend"><span><i class="sw" style="border-color:var(--muted);border-style:dashed"></i>khung tham chiếu</span><span><i class="sw" style="border-color:var(--bar)"></i>kéo giãn mép trên</span><span><i class="sw" style="border-color:var(--btn)"></i>neo góc dưới phải</span><span><i class="sw" style="border-color:var(--ctr)"></i>neo tâm</span></div>
+  <div class="note" id="note"></div>
+ </div>
+</div>
+</div>
+<script>
+const REF={doc:[1080,1920],ngang:[1920,1080]};
+const SCR=[{id:'169',name:'16:9',p:[1080,1920]},{id:'195',name:'19,5:9',p:[1080,2340]},{id:'20',name:'20:9',p:[1080,2400]},{id:'43',name:'4:3 máy tính bảng',p:[1536,2048]}];
+// Kích thước phần tử mẫu theo đơn vị UI (thiết kế trên khung tham chiếu)
+const UI={doc:{bar:[20,20,110],btn:[320,140,40],ctr:{x:340,w:360,h:140,y:-300}},
+          ngang:{bar:[20,20,100],btn:[320,140,40],ctr:{x:760,w:360,h:140,y:-180}}};
+const q=new URLSearchParams(location.search);
+let st={ref:q.get('ref')==='ngang'?'ngang':'doc',scr:SCR.some(s=>s.id===q.get('man'))?q.get('man'):'20',match:Math.min(1,Math.max(0,parseFloat(q.get('match'))||0))};
+st.match=Math.round(st.match*20)/20;
+const $=id=>document.getElementById(id);
+function screenSize(){const s=SCR.find(s=>s.id===st.scr).p;return st.ref==='doc'?[s[0],s[1]]:[s[1],s[0]];}
+// Công thức của CanvasScaler (Match Width Or Height): trung bình theo log2
+function scaleFactor(w,h,rw,rh,m){const lw=Math.log2(w/rw),lh=Math.log2(h/rh);const avg=lw+(lh-lw)*m;return {lw,lh,avg,s:Math.pow(2,avg)};}
+const f3=x=>(Math.abs(x)<0.0005?0:x).toFixed(3);
+function renderTabs(){
+ const t=$('scrTabs');t.innerHTML='';
+ SCR.forEach(s=>{const [w,h]=st.ref==='doc'?s.p:[s.p[1],s.p[0]];const b=document.createElement('button');b.className='tab';b.dataset.scr=s.id;
+  b.setAttribute('aria-pressed',s.id===st.scr);b.innerHTML=`${s.name} <small>${w} × ${h}</small>`;b.onclick=()=>{st.scr=s.id;update();};t.appendChild(b);});
+ document.querySelectorAll('#refTabs .tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ref===st.ref));
+}
+function update(){
+ renderTabs();
+ const [rw,rh]=REF[st.ref],[w,h]=screenSize(),m=st.match;
+ const r=scaleFactor(w,h,rw,rh,m);const s=r.s;
+ const cw=w/s,ch=h/s;
+ $('match').value=m;$('mval').textContent='Match = '+m.toFixed(2);
+ $('calc').innerHTML=
+  `logW = log2(${w} / ${rw}) = log2(${f3(w/rw)}) = ${f3(r.lw)}\n`+
+  `logH = log2(${h} / ${rh}) = log2(${f3(h/rh)}) = ${f3(r.lh)}\n`+
+  `avg  = lerp(logW, logH, ${m.toFixed(2)}) = ${f3(r.avg)}\n`+
+  `<b>scale = 2^${f3(r.avg)} = ${f3(s)}</b>\n`+
+  `<span class="m">(trung bình cộng sẽ ra ${f3((w/rw)*(1-m)+(h/rh)*m)})</span>`;
+ $('kScale').textContent=f3(s);
+ $('kCanvas').textContent=Math.round(cw)+' × '+Math.round(ch);
+ // vẽ
+ const maxW=Math.min(300,$('phone').parentElement.clientWidth-30),maxH=320;
+ const d=Math.min(maxW/w,maxH/h);const sw=w*d,sh=h*d;
+ const sc=$('screen');sc.style.width=sw+'px';sc.style.height=sh+'px';
+ const u=s*d; // px hiển thị cho mỗi đơn vị UI
+ const U=UI[st.ref];
+ const place=(el,x,y,ww,hh)=>{el.style.left=x+'px';el.style.top=y+'px';el.style.width=ww+'px';el.style.height=hh+'px';};
+ // khung tham chiếu: rw x rh đơn vị, đặt giữa
+ place($('ref'),(sw-rw*u)/2,(sh-rh*u)/2,rw*u,rh*u);
+ const [bl,br,bhh]=U.bar;place($('bar'),bl*u,20*u,sw-(bl+br)*u,bhh*u);
+ const [bw,bh,mg]=U.btn;place($('btn'),sw-(mg+bw)*u,sh-(mg+bh)*u,bw*u,bh*u);
+ const c=U.ctr;place($('ctr'),sw/2+(c.x-c.w/2)*u,sh/2-(c.y+c.h/2)*u,c.w*u,c.h*u);
+ $('cap').textContent=`màn ${w} × ${h} px · canvas ảo ${Math.round(cw)} × ${Math.round(ch)}`;
+ // nhận xét
+ const right=c.x+c.w/2,half=cw/2,over=right-half;
+ const dw=Math.round(cw-rw),dh=Math.round(ch-rh);
+ const part=v=>v>0?`dư ${v}`:v<0?`hụt ${-v}`:'vừa khít';
+ let txt=`So với khung ${rw} × ${rh} (đơn vị UI): chiều rộng ${part(dw)}, chiều cao ${part(dh)}. `;
+ const n=$('note');
+ if(over>0.5){n.className='note warn';txt+=`Nút neo tâm có mép phải cách tâm ${right} đơn vị nhưng canvas chỉ rộng ${Math.round(half)} mỗi bên, nên bị cắt ${Math.round(over)} đơn vị. Nút neo góc vẫn ở đúng chỗ.`;}
+ else if(dw<0||dh<0){n.className='note';txt+='Phần tử nằm sát mép có thể bị đẩy ra ngoài; nút neo góc vẫn bám góc.';}
+ else {n.className='note good';txt+='Mọi phần tử mẫu đều nằm trong màn hình; phần dư cần được lấp bằng anchor đúng.';}
+ n.textContent=txt;
+ const qs=`?ref=${st.ref}&man=${st.scr}&match=${m}`;try{history.replaceState(null,'',qs);}catch(e){}
+}
+document.querySelectorAll('#refTabs .tab').forEach(b=>b.onclick=()=>{st.ref=b.dataset.ref;update();});
+$('match').addEventListener('input',e=>{st.match=parseFloat(e.target.value);update();});
+addEventListener('resize',update);
+update();
+</script>
+</body>
+</html>
