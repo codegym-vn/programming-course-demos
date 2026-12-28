@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="780">
+<title>Mô phỏng: nội suy mốc trạng thái với renderTime = now - Delay</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fef3c7;--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;
+--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;--ty:#0e7490;--node:#fff;--node-line:#c9ced8;--cli:#2563eb;--srv:#7c3aed}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2e10;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;
+--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b95a5;--ty:#67e8f9;--node:#1d222c;--node-line:#3a4250;--cli:#6ea0ff;--srv:#b794ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:12px 12px 18px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.btns{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:9px 13px;margin-bottom:12px;min-height:62px}
+.status>b:first-child{display:block;font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.status.err{border-color:var(--bad);background:var(--bad-soft)}.status.err>b:first-child{color:var(--bad)}
+.status.good{border-color:var(--ok);background:var(--ok-soft)}.status.good>b:first-child{color:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+.code{background:var(--code-bg);border-radius:8px;padding:6px 0;overflow-x:auto;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ln{display:flex;white-space:pre;padding-right:12px;border-left:3px solid transparent}
+.ln .no{width:28px;flex:none;text-align:right;padding-right:8px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}.ty{color:var(--ty)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{background:var(--code-bg);padding:0 4px;border-radius:4px;font-size:.92em}
+.muted{color:var(--muted);font-size:13px}
+label.ctl{display:flex;align-items:center;gap:8px;font-size:14px}
+input[type=range]{accent-color:var(--accent);width:160px}
+
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+.btns{margin-left:auto}
+canvas{display:block;width:100%}
+.info{display:flex;flex-wrap:wrap;gap:6px 18px;font:13px ui-monospace,Menlo,monospace;margin-top:8px}
+.info span b{font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+@media (max-width:640px){.btns{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Server gửi mốc 30 lần/giây, mỗi gói đến trễ thêm ngẫu nhiên 0–60 ms. Kéo Delay xuống thấp (hoặc tăng mất gói) và xem con trỏ <code>renderTime</code> vượt qua mốc cuối: nhân vật nội suy đứng hình rồi giật.</p>
+<div class="row">
+  <label class="ctl">Delay <input type="range" id="delay" min="0" max="250" step="10" value="100"> <b class="mono" id="delayv">100 ms</b></label>
+  <label class="ctl">Mất gói <input type="range" id="loss" min="0" max="40" step="5" value="5"> <b class="mono" id="lossv">5%</b></label>
+  <div class="btns" style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="bPlay">Tạm dừng</button>
+    <button class="btn ghost" id="bSlow">Chậm ×0,25</button>
+    <button class="btn ghost" id="bReset">Làm lại</button>
+  </div>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="card"><canvas id="cv" height="430"></canvas>
+<div class="info" id="info"></div>
+<div class="legend"><span><i style="background:var(--cli)"></i>mốc trong bộ đệm</span><span><i style="border:2px dashed var(--muted);width:8px;height:8px"></i>đang trên đường</span><span><i style="background:var(--bad);border-radius:2px"></i>mất gói</span><span><i style="background:var(--ok)"></i>nội suy tại renderTime</span><span><i style="background:var(--warn)"></i>áp ngay gói mới nhất</span></div>
+</div>
+</div>
+<script>
+const TICK=1/30, JIT=0.060, PERIOD=2.4;
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function rnd(i,s){let x=(i*2654435761+s*40503)>>>0;x^=x>>>15;x=Math.imul(x,2246822519)>>>0;x^=x>>>13;x=Math.imul(x,3266489917)>>>0;x^=x>>>16;return (x>>>0)/4294967296;}
+const trueX=T=>0.5+0.42*Math.sin(2*Math.PI*T/PERIOD);
+let now,snaps,buf,lastArr,disp,latest,hist,playing=true,slow=false,frozen=false,freezeStart=null;
+function reset(){now=0.5;snaps=[];buf=[];lastArr=0;disp=trueX(0);latest=null;hist=[];frozen=false;ensure();}
+function ensure(){ // sinh mốc tới thời điểm now
+  while(snaps.length*TICK<=now+0.001){const i=snaps.length,T=i*TICK;
+    const A=Math.max(lastArr+0.001,T+rnd(i,1)*JIT);lastArr=A;
+    snaps.push({i,T,A,pos:trueX(T),lost:rnd(i,2)<(+$("loss").value)/100,added:false,gone:false});}
+}
+function delay(){return (+$("delay").value)/1000;}
+function step(dt){
+  now+=dt;ensure();
+  for(const s of snaps){if(!s.added&&!s.lost&&s.A<=now){s.added=true;buf.push(s);latest=s;}}
+  // SnapshotBuffer.Sample
+  const renderTime=now-delay();
+  while(buf.length>=2&&buf[1].T<=renderTime){buf[0].gone=true;buf.shift();}
+  let ok=false,a=null,b=null,t=0;
+  if(buf.length>=2){a=buf[0];b=buf[1];t=Math.min(1,Math.max(0,(renderTime-a.T)/(b.T-a.T)));disp=a.pos+(b.pos-a.pos)*t;ok=true;}
+  frozen=!ok;
+  hist.push({n:now,x:disp,ideal:trueX(renderTime),fr:!ok,lat:latest?latest.pos:disp});
+  while(hist.length&&hist[0].n<now-3)hist.shift();
+  return {renderTime,a,b,t,ok};
+}
+let cur=null;
+function draw(){
+  const cv=$("cv"),W=cv.clientWidth,H=430,dpr=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  cv.style.height=H+"px";
+  const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const C={tx:css("--text"),mu:css("--muted"),ln:css("--line"),cli:css("--cli"),ok:css("--ok"),bad:css("--bad"),warn:css("--warn"),card:css("--card")};
+  const font=(s,w)=>`${w||400} ${s}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;
+  // --- A. Trục thời gian
+  const L=12,R=W-34,span=0.42,t0=now-span+0.02,X=T=>L+(R-L)*(T-t0)/span,yA=66;
+  g.font=font(13,700);g.fillStyle=C.mu;g.fillText("Trục thời gian (thời điểm server tạo mốc)",L,16);
+  g.strokeStyle=C.ln;g.lineWidth=3;g.beginPath();g.moveTo(L,yA);g.lineTo(R,yA);g.stroke();
+  g.font=font(11.5);g.fillStyle=C.mu;g.textAlign="center";
+  for(let k=Math.ceil(t0*10);k/10<=now;k++){const x=X(k/10);g.fillRect(x-0.75,yA+6,1.5,6);g.fillText((-Math.round((now-k/10)*1000))+" ms",x,yA+42);}
+  const {renderTime,a,b,t,ok}=cur;
+  for(const s of snaps){if(s.T<t0-0.05||s.T>now)continue;const x=X(s.T);
+    if(s.lost){g.strokeStyle=C.bad;g.lineWidth=2.5;g.beginPath();g.moveTo(x-5,yA-5);g.lineTo(x+5,yA+5);g.moveTo(x+5,yA-5);g.lineTo(x-5,yA+5);g.stroke();continue;}
+    g.beginPath();g.arc(x,yA,6,0,7);
+    if(!s.added){g.setLineDash([3,3]);g.strokeStyle=C.mu;g.lineWidth=2;g.stroke();g.setLineDash([]);}
+    else if(s.gone){g.globalAlpha=.3;g.fillStyle=C.cli;g.fill();g.globalAlpha=1;}
+    else{g.fillStyle=C.cli;g.fill();}
+  }
+  g.textAlign="center";g.font=font(13,700);
+  if(a){g.fillStyle=C.cli;g.fillText("a",X(a.T),yA+25);}
+  if(b){g.fillStyle=C.cli;g.fillText("b",X(b.T),yA+25);}
+  // now & renderTime
+  const xN=X(now),xR=X(renderTime);
+  g.strokeStyle=C.mu;g.lineWidth=2;g.beginPath();g.moveTo(xN,yA-28);g.lineTo(xN,yA+12);g.stroke();
+  g.fillStyle=C.mu;g.textAlign="left";g.fillText("now",xN+3,yA-30);
+  const rc=ok?C.ok:C.bad;
+  if(xR>=L){g.strokeStyle=rc;g.lineWidth=3;g.beginPath();g.moveTo(xR,yA-28);g.lineTo(xR,yA+12);g.stroke();
+    g.fillStyle=rc;g.textAlign="right";g.fillText(ok?"renderTime":"renderTime: hết mốc",xR-4,yA-30);
+    if(ok){g.beginPath();g.arc(xR,yA,5,0,7);g.fillStyle=C.ok;g.fill();}
+    // delay bracket
+    g.strokeStyle=C.mu;g.lineWidth=1.5;g.beginPath();g.moveTo(xR,yA+52);g.lineTo(xN,yA+52);g.stroke();
+    g.font=font(12);g.fillStyle=C.mu;g.textAlign="center";if(xN-xR>60)g.fillText("Delay "+Math.round(delay()*1000)+" ms",(xR+xN)/2,yA+66);}
+  // --- B. Đường chạy
+  const yB=166,TL=L+150,TR=W-26,PX=v=>TL+(TR-TL)*v;
+  g.font=font(13,700);g.fillStyle=C.mu;g.textAlign="left";g.fillText("Vị trí nhân vật",L,yB-14);
+  const lanes=[["server (thật, lúc now)",trueX(now),C.mu,"hollow"],["áp ngay gói mới nhất",latest?latest.pos:disp,C.warn,"fill"],["nội suy (renderTime)",disp,ok?C.ok:C.bad,"fig"]];
+  lanes.forEach(([lb,v,c,k],j)=>{const y=yB+14+j*36;
+    g.strokeStyle=C.ln;g.lineWidth=2;g.beginPath();g.moveTo(TL,y);g.lineTo(TR,y);g.stroke();
+    g.font=font(12.5,600);g.fillStyle=c;g.textAlign="left";g.fillText(lb,L,y+4);
+    g.beginPath();g.arc(PX(v),y,9,0,7);
+    if(k==="hollow"){g.strokeStyle=c;g.lineWidth=2.5;g.stroke();}else{g.fillStyle=c;g.fill();}
+  });
+  // --- C. Đồ thị 3 s
+  const yC=306,hC=110,GL=L,GR=W-12,GX=n=>GL+(GR-GL)*(n-(now-3))/3,GY=v=>yC+hC-v*hC;
+  g.font=font(13,700);g.fillStyle=C.mu;g.textAlign="left";g.fillText("Vị trí hiển thị trong 3 giây gần nhất",L,yC-12);
+  g.strokeStyle=C.ln;g.lineWidth=1;g.strokeRect(GL,yC,GR-GL,hC);
+  const line=(key,col,w,dash)=>{g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();hist.forEach((h,i)=>{const x=GX(h.n),y=GY(h[key]);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();g.setLineDash([]);};
+  line("ideal",C.mu,2,[5,4]);line("lat",C.warn,1.5);line("x",C.ok,3);
+  g.fillStyle=C.bad;for(const h of hist)if(h.fr)g.fillRect(GX(h.n)-1,yC+hC-6,2.5,6);
+  // info
+  const frac=hist.length?hist.filter(h=>h.fr).length/hist.length:0;
+  $("info").innerHTML=`<span>renderTime = now − ${Math.round(delay()*1000)} ms</span><span>bộ đệm: <b>${buf.length}</b> mốc</span>`+(ok?`<span>t = <b>${t.toFixed(2)}</b></span>`:`<span style="color:var(--bad)"><b>Sample trả false</b></span>`)+`<span>đứng hình: <b>${Math.round(frac*100)}%</b> thời gian (3 s gần nhất)</span>`;
+  const st=$("status");
+  if(frac>0.02){st.className="status err";st.innerHTML=`<b>Giật</b>renderTime thường vượt qua mốc mới nhất đã nhận: <code>Sample</code> trả false, nhân vật đứng yên rồi nhảy tới khi gói sau đến (vạch đỏ dưới đồ thị). Tăng Delay để luôn có mốc b sau renderTime.`;}
+  else if(delay()>0.18){st.className="status";st.innerHTML=`<b>Mượt nhưng trễ</b>Luôn có hai mốc bao quanh renderTime, nhưng nhân vật hiển thị chậm hơn thực tế ${Math.round(delay()*1000)} ms (đường xanh lệch phải so với vòng tròn xám ở trên).`;}
+  else{st.className="status good";st.innerHTML=`<b>Mượt</b>Hầu như luôn có mốc a trước và mốc b sau renderTime, nên đường xanh trơn dù gói đến lệch nhịp (đường cam là áp ngay gói mới nhất, bị bậc thang).`;}
+}
+let lastTs=null;
+function loop(ts){if(lastTs===null)lastTs=ts;let dt=Math.min(0.05,(ts-lastTs)/1000);lastTs=ts;
+  if(playing){dt*=slow?0.25:1;const n=Math.max(1,Math.ceil(dt/(1/120)));for(let i=0;i<n;i++)cur=step(dt/n);}
+  draw();requestAnimationFrame(loop);}
+$("delay").oninput=()=>{$("delayv").textContent=$("delay").value+" ms";};
+$("loss").oninput=()=>{$("lossv").textContent=$("loss").value+"%";};
+$("bPlay").onclick=()=>{playing=!playing;$("bPlay").textContent=playing?"Tạm dừng":"Chạy tiếp";};
+$("bSlow").onclick=()=>{slow=!slow;$("bSlow").textContent=slow?"Tốc độ ×1":"Chậm ×0,25";};
+$("bReset").onclick=()=>{reset();cur=step(0);};
+const P=new URLSearchParams(location.search);
+if(P.get("delay")){$("delay").value=P.get("delay");$("delay").oninput();}
+if(P.get("mat")){$("loss").value=P.get("mat");$("loss").oninput();}
+reset();cur=step(0);
+if(P.get("t")){const T=+P.get("t");while(now<T)cur=step(1/120);}
+if(P.get("dung")==="1"){playing=false;$("bPlay").textContent="Chạy tiếp";}
+window.addEventListener("resize",draw);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

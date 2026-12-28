@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng: gộp 4 cờ PlayerFlags vào một byte</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fef3c7;--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;
+--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;--ty:#0e7490;--node:#fff;--node-line:#c9ced8;--cli:#2563eb;--srv:#7c3aed}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2e10;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;
+--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b95a5;--ty:#67e8f9;--node:#1d222c;--node-line:#3a4250;--cli:#6ea0ff;--srv:#b794ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:12px 12px 18px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.btns{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:9px 13px;margin-bottom:12px;min-height:62px}
+.status>b:first-child{display:block;font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.status.err{border-color:var(--bad);background:var(--bad-soft)}.status.err>b:first-child{color:var(--bad)}
+.status.good{border-color:var(--ok);background:var(--ok-soft)}.status.good>b:first-child{color:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+.code{background:var(--code-bg);border-radius:8px;padding:6px 0;overflow-x:auto;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ln{display:flex;white-space:pre;padding-right:12px;border-left:3px solid transparent}
+.ln .no{width:28px;flex:none;text-align:right;padding-right:8px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}.ty{color:var(--ty)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{background:var(--code-bg);padding:0 4px;border-radius:4px;font-size:.92em}
+.muted{color:var(--muted);font-size:13px}
+label.ctl{display:flex;align-items:center;gap:8px;font-size:14px}
+input[type=range]{accent-color:var(--accent);width:160px}
+
+.bits{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:12px}
+.bit{border:2px solid var(--node-line);background:var(--node);border-radius:10px;padding:6px 2px 8px;text-align:center;cursor:pointer;color:var(--text);font:inherit;min-width:0}
+.bit:disabled{cursor:not-allowed;opacity:.55;border-style:dashed}
+.bit .ix{display:block;font:11.5px ui-monospace,Menlo,monospace;color:var(--muted)}
+.bit .v{display:block;font:700 26px/1.2 ui-monospace,Menlo,monospace}
+.bit .nm{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.bit .pw{display:block;font:11px ui-monospace,Menlo,monospace;color:var(--muted)}
+.bit.on{border-color:var(--ok);background:var(--ok-soft)}
+.bit.on .v{color:var(--ok)}
+.bit.last{box-shadow:0 0 0 3px var(--cur-bar)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid>*{min-width:0}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.bits{grid-template-columns:repeat(4,1fr)}}
+.vals{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font:14px ui-monospace,Menlo,monospace;align-items:baseline}
+.vals .k{font:600 12.5px system-ui,sans-serif;color:var(--muted)}
+.vals b{font-size:17px}
+.calc{background:var(--code-bg);border-radius:8px;padding:8px 10px;font:13.5px/1.6 ui-monospace,Menlo,monospace;white-space:pre;overflow-x:auto}
+.calc .cm{color:var(--cm)}
+.calc .res{font-weight:700;color:var(--ok)}
+.tbl{width:100%;border-collapse:collapse;font:13px ui-monospace,Menlo,monospace}
+.tbl td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.t{color:var(--ok);font-weight:700}.f{color:var(--bad);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm vào ô của từng cờ để bật hoặc tắt; quan sát giá trị byte <code>flags</code> (thập phân, nhị phân, hex) và phép toán bit tương ứng.</p>
+<div class="bits" id="bits"></div>
+<div class="grid">
+  <div class="card">
+    <p class="pt">Giá trị của flags (1 byte)</p>
+    <div class="vals" id="vals"></div>
+  </div>
+  <div class="card">
+    <p class="pt">Phép toán vừa làm</p>
+    <div class="calc" id="calc"></div>
+  </div>
+</div>
+<div class="grid" style="margin-top:12px">
+  <div class="card"><p class="pt">FlagBits.Has(flags, ...)</p><table class="tbl" id="has"></table></div>
+  <div class="card"><p class="pt">Kích thước khi gửi</p><div id="size"></div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="bReset">Làm lại</button></div></div>
+</div>
+</div>
+<script>
+const FL=[{n:"Grounded",b:0},{n:"Firing",b:1},{n:"Reloading",b:2},{n:"Crouching",b:3}];
+const NAME=i=>{const f=FL.find(x=>x.b===i);return f?f.n:null;};
+let flags=1,last=null; // mặc định: Grounded
+const $=id=>document.getElementById(id);
+const bin=v=>{const s=(v&255).toString(2).padStart(8,"0");return s.slice(0,4)+" "+s.slice(4);};
+const hex=v=>"0x"+(v&255).toString(16).toUpperCase().padStart(2,"0");
+function toStr(v){if(v===0)return"None";return FL.filter(f=>v&(1<<f.b)).map(f=>f.n).join(", ");}
+function render(){
+  let h="";
+  for(let i=7;i>=0;i--){const n=NAME(i),on=(flags>>i)&1;
+    h+=`<button class="bit${on?" on":""}${last&&last.b===i?" last":""}" data-b="${i}" ${n?"":"disabled"} aria-pressed="${!!on}" title="${n?"PlayerFlags."+n:"bit chưa dùng"}">
+      <span class="ix">bit ${i}</span><span class="v">${on}</span><span class="nm">${n||"(trống)"}</span><span class="pw">1&lt;&lt;${i} = ${1<<i}</span></button>`;}
+  $("bits").innerHTML=h;
+  document.querySelectorAll(".bit[data-b]").forEach(b=>b.onclick=()=>toggle(+b.dataset.b));
+  $("vals").innerHTML=`<span class="k">thập phân</span><b>${flags}</b>
+    <span class="k">nhị phân</span><b>${bin(flags)}</b>
+    <span class="k">hex</span><b>${hex(flags)}</b>
+    <span class="k">ToString()</span><span>"${toStr(flags)}"</span>`;
+  if(!last){$("calc").innerHTML=`<span class="cm">// Ban đầu</span>\nPlayerFlags flags = PlayerFlags.Grounded;\n<span class="cm">// Bấm một ô cờ để xem phép |= hoặc &amp;= ~</span>`;}
+  else{const n=last.n,m=1<<last.b,before=last.before;
+    if(last.on){
+      $("calc").innerHTML=`<span class="cm">// FlagBits.Set(flags, PlayerFlags.${n}, true)</span>\nflags |= PlayerFlags.${n};\n\n   ${bin(before)}  <span class="cm">flags (${before})</span>\n | ${bin(m)}  <span class="cm">${n} (${m})</span>\n = <span class="res">${bin(flags)}</span>  <span class="cm">→ ${flags}</span>`;
+    }else{
+      $("calc").innerHTML=`<span class="cm">// FlagBits.Set(flags, PlayerFlags.${n}, false)</span>\nflags &amp;= ~PlayerFlags.${n};\n\n ~ ${bin(m)}  <span class="cm">${n} (${m})</span>\n = ${bin(~m)}  <span class="cm">mặt nạ (${(~m)&255})</span>\n\n   ${bin(before)}  <span class="cm">flags (${before})</span>\n &amp; ${bin(~m)}\n = <span class="res">${bin(flags)}</span>  <span class="cm">→ ${flags}</span>`;
+    }}
+  $("has").innerHTML=FL.map(f=>{const r=flags&(1<<f.b);return `<tr><td>${f.n}</td><td>(flags &amp; ${1<<f.b}) = ${r}</td><td class="${r?"t":"f"}">${r?"true":"false"}</td></tr>`;}).join("");
+  const nOn=FL.filter(f=>flags&(1<<f.b)).length;
+  $("size").innerHTML=`<div>4 biến <code>bool</code> riêng: <b>4 byte</b></div><div>Gộp vào <code>PlayerFlags : byte</code>: <b>1 byte</b> (đang bật ${nOn}/4 cờ, còn 4 bit trống cho cờ sau này)</div>`;
+}
+function toggle(b){const before=flags,m=1<<b,on=!(flags&m);
+  flags=on?(flags|m):(flags&~m)&255;last={b,n:NAME(b),on,before};render();}
+$("bReset").onclick=()=>{flags=1;last=null;render();};
+const P=new URLSearchParams(location.search);
+if(P.get("thu")){P.get("thu").split(",").forEach(x=>{const f=FL.find(f=>f.n===x);if(f)toggle(f.b);});}
+render();
+</script>
+</body>
+</html>
