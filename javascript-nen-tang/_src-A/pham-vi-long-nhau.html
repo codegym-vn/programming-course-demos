@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Mô phỏng phạm vi biến lồng nhau</title>
+<style>
+/*ENGINE_CSS*/
+.scope{border:2px solid var(--line);border-radius:10px;padding:6px 8px 8px;margin-top:4px;background:var(--card)}
+.scope>.sh{font-size:11.5px;font-weight:800;margin-bottom:4px;display:flex;justify-content:space-between}
+.scope.g{border-color:var(--accent)} .scope.g>.sh{color:var(--accent)}
+.scope.f{border-color:var(--pur);background:var(--pur-soft)} .scope.f>.sh{color:var(--pur)}
+.scope.b{border-color:var(--teal);background:var(--teal-soft)} .scope.b>.sh{color:var(--teal)}
+.scope.look{box-shadow:0 0 0 3px var(--warn)}
+.scope.found{box-shadow:0 0 0 3px var(--ok)}
+.vars{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px}
+.v{font-family:var(--mono);font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:2px 7px;background:var(--card)}
+.v.hit{border-color:var(--ok);background:var(--ok-soft);font-weight:700}
+.v.new{border-color:var(--warn);background:var(--warn-soft)}
+.v.dim{opacity:.55;font-style:italic}
+.search{font-size:12.5px;margin-top:6px;font-family:var(--mono);color:var(--muted);min-height:18px}
+.console{background:#0f172a;color:#e2e8f0;font-family:var(--mono);font-size:13px;border-radius:8px;padding:8px 10px;min-height:50px;white-space:pre}
+</style></head><body><div class="wrap">
+<p class="lead">Bấm <b>Bước tiếp</b> (phím →). Mỗi hộp là một <b>phạm vi</b>: hộp xanh toàn cục, hộp tím của hàm (chỉ có khi hàm đang chạy), hộp xanh lục của khối <span class="mono">if</span>. Viền vàng: nơi JavaScript đang tìm biến; viền xanh: nơi tìm thấy.</p>
+<div class="controls">
+<button class="btn" id="prev">◀ Lùi lại</button>
+<button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button>
+<button class="btn" id="reset">Làm lại</button>
+<span class="step-lbl" id="lbl"></span>
+</div>
+<div class="grid2">
+<div><div class="pane-title">Code</div><div class="code-box" id="code"></div>
+<div class="pane-title" style="margin-top:8px">Output</div><div class="console" id="out"></div></div>
+<div><div class="pane-title">Các phạm vi đang tồn tại</div><div id="scopes"></div><div class="search" id="search"></div></div>
+</div>
+<div class="status" id="st"></div>
+<p class="note">Mô hình đơn giản hoá của cách JavaScript quản lý phạm vi; kết quả in ra khớp Node.js thật.</p>
+</div>
+<script>
+//ENGINE_JS
+const CODE=['const tenShop = "CodeGym Shop";','let tong = 0;','','function themVaoGio(gia) {','  const phi = 30000;','  tong = tong + gia;','  if (tong >= 300000) {','    const loiNhan = "Mien phi";','    console.log(loiNhan);','  }','  console.log(`${tenShop}: ${tong}`);','}','','themVaoGio(350000);','console.log(typeof phi);'];
+// trạng thái: g,f,b là danh sách biến [ten, giatri]; look: phạm vi đang tìm; found; hit: tên biến
+const S=[];
+let g=[['themVaoGio','ƒ (hàm)']], f=null, b=null, out=[];
+const cp=a=>a?a.map(x=>x.slice()):null;
+function P(line,msg,o){ o=o||{}; S.push({line,msg,g:cp(g),f:cp(f),b:cp(b),out:out.slice(),look:o.look||[],found:o.found||'',hit:o.hit||'',nw:o.nw||'',search:o.search||'',kind:o.kind||''}); }
+P(-1,'Trước khi chạy, JavaScript đã biết hàm <span class="mono">themVaoGio</span> (hàm khai báo bằng <span class="mono">function</span> được <b>hoisting</b>). Bấm <b>Bước tiếp</b>.',{nw:'themVaoGio'});
+g.push(['tenShop','"CodeGym Shop"']); P(0,'Tạo hằng <span class="mono">tenShop</span> trong phạm vi <b>toàn cục</b>.',{nw:'tenShop'});
+g.push(['tong','0']); P(1,'Tạo biến <span class="mono">tong</span> trong phạm vi toàn cục.',{nw:'tong'});
+f=[['gia','350000']]; P(13,'Gọi hàm: một hộp phạm vi <b>mới</b> của hàm được tạo, chứa tham số <span class="mono">gia = 350000</span>.',{nw:'gia'});
+f.push(['phi','30000']); P(4,'<span class="mono">phi</span> thuộc phạm vi hàm: chỉ dùng được bên trong hàm.',{nw:'phi'});
+P(5,'Cần đọc <span class="mono">tong</span>: tìm trong hộp hàm trước, không có, nên tìm ra hộp ngoài.',{look:['f'],search:'tìm tong: hàm ✗ → ...'});
+g[2][1]='350000'; P(5,'Tìm thấy <span class="mono">tong</span> ở phạm vi toàn cục. Hàm <b>sửa</b> biến toàn cục: <span class="mono">tong = 0 + 350000</span>.',{look:['f'],found:'g',hit:'tong',search:'tìm tong: hàm ✗ → toàn cục ✓'});
+b=[]; P(6,'<span class="mono">350000 >= 300000</span> đúng: vào khối <span class="mono">if</span>, một hộp phạm vi khối được tạo bên trong hộp hàm.',{found:'g',hit:'tong',search:'tìm tong: hàm ✗ → toàn cục ✓'});
+b.push(['loiNhan','"Mien phi"']); P(7,'<span class="mono">loiNhan</span> khai báo bằng <span class="mono">const</span> trong khối: phạm vi <b>khối</b>.',{nw:'loiNhan'});
+out.push('Mien phi'); P(8,'Tìm <span class="mono">loiNhan</span>: thấy ngay trong hộp khối. In ra.',{found:'b',hit:'loiNhan',search:'tìm loiNhan: khối ✓'});
+b=null; P(9,'Ra khỏi khối: hộp khối biến mất cùng <span class="mono">loiNhan</span>. Sau dòng này không dùng được <span class="mono">loiNhan</span> nữa.');
+out.push('CodeGym Shop: 350000'); P(10,'Tìm <span class="mono">tenShop</span> và <span class="mono">tong</span>: hàm không có, tìm ra toàn cục, thấy. Tìm từ <b>trong ra ngoài</b>.',{look:['f'],found:'g',hit:'tenShop',search:'tìm tenShop: hàm ✗ → toàn cục ✓'});
+f=null; P(11,'Hàm chạy xong: hộp phạm vi hàm biến mất, <span class="mono">gia</span> và <span class="mono">phi</span> không còn.');
+out.push('undefined'); P(14,'Tìm <span class="mono">phi</span> ở toàn cục: không có (phạm vi ngoài không nhìn vào trong hàm). <span class="mono">typeof</span> tên không tồn tại cho <span class="mono">"undefined"</span>; nếu viết <span class="mono">console.log(phi)</span> sẽ báo <span class="mono">ReferenceError</span>.',{look:['g'],search:'tìm phi: toàn cục ✗ → không thấy',kind:'warn'});
+const $=id=>document.getElementById(id);
+function box(cls,title,vars,s,key){
+  const d=el('div',{class:'scope '+cls+(s.look.includes(key)?' look':'')+(s.found===key?' found':'')},el('div',{class:'sh'},el('span',null,title)));
+  const vs=el('div',{class:'vars'});
+  if(!vars.length) vs.append(el('span',{class:'v dim'},'(chưa có biến)'));
+  vars.forEach(([n,v])=>vs.append(el('span',{class:'v'+(s.hit===n?' hit':'')+(s.nw===n?' new':'')},n+' = '+v)));
+  d.append(vs); return d;
+}
+function render(s){
+  renderCode($('code'),CODE,s.line>=0?[s.line]:[],[]);
+  const root=box('g','Toàn cục',s.g,s,'g');
+  if(s.f){ const fb=box('f','Hàm themVaoGio',s.f,s,'f'); if(s.b) fb.append(box('b','Khối if',s.b,s,'b')); root.append(fb); }
+  const c=$('scopes'); c.innerHTML=''; c.append(root);
+  $('search').textContent=s.search;
+  $('out').textContent=s.out.join('\n');
+  setStatus($('st'),(s.line>=0?'<b>Dòng '+(s.line+1)+':</b> ':'')+s.msg,s.kind);
+}
+Stepper(S,render,{prev:$('prev'),next:$('next'),all:$('all'),reset:$('reset'),lbl:$('lbl')});
+</script>
+</body></html>
