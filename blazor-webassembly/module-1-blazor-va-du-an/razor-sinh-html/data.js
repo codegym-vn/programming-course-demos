@@ -1,0 +1,11 @@
+// Du lieu that: GioiThieu.razor va innerHTML cua <main> sau 0..3 lan bam, 28/12/2026.
+// Ngay 28/12/2026 la ngay tren may soan bai.
+window.BLZ_DATA = {
+ "razor": "@page \"/gioi-thieu\"\n\n<PageTitle>Giới thiệu CodeGym Mart</PageTitle>\n\n<h1>Giới thiệu @shopName</h1>\n\n<p>Hôm nay là @DateTime.Today.ToString(\"dd/MM/yyyy\").</p>\n<p>Cửa hàng có @(foodCount + officeCount) sản phẩm thực phẩm\n    và văn phòng phẩm.</p>\n\n<button class=\"btn btn-primary\" @onclick=\"Interested\">\n    Quan tâm\n</button>\n<p>Đã có @interestCount lượt quan tâm.</p>\n\n@code {\n    private string shopName = \"CodeGym Mart\";\n    private int foodCount = 4;\n    private int officeCount = 4;\n    private int interestCount = 0;\n\n    private void Interested()\n    {\n        interestCount++;\n    }\n}\n",
+ "html": [
+  "<!--!--><!--!--><!--!--><!--!-->\n\n<h1 tabindex=\"-1\"><!--!-->Giới thiệu CodeGym Mart</h1><!--!-->\n\n<p><!--!-->Hôm nay là 28/12/2026.</p><!--!-->\n<p><!--!-->Cửa hàng có 8<!--!--> sản phẩm thực phẩm\n    và văn phòng phẩm.</p><!--!-->\n\n<button class=\"btn btn-primary\"><!--!-->\n    Quan tâm\n</button><!--!-->\n<p><!--!-->Đã có 0<!--!--> lượt quan tâm.</p>",
+  "<!--!--><!--!--><!--!--><!--!-->\n\n<h1 tabindex=\"-1\"><!--!-->Giới thiệu CodeGym Mart</h1><!--!-->\n\n<p><!--!-->Hôm nay là 28/12/2026.</p><!--!-->\n<p><!--!-->Cửa hàng có 8<!--!--> sản phẩm thực phẩm\n    và văn phòng phẩm.</p><!--!-->\n\n<button class=\"btn btn-primary\"><!--!-->\n    Quan tâm\n</button><!--!-->\n<p><!--!-->Đã có 1<!--!--> lượt quan tâm.</p>",
+  "<!--!--><!--!--><!--!--><!--!-->\n\n<h1 tabindex=\"-1\"><!--!-->Giới thiệu CodeGym Mart</h1><!--!-->\n\n<p><!--!-->Hôm nay là 28/12/2026.</p><!--!-->\n<p><!--!-->Cửa hàng có 8<!--!--> sản phẩm thực phẩm\n    và văn phòng phẩm.</p><!--!-->\n\n<button class=\"btn btn-primary\"><!--!-->\n    Quan tâm\n</button><!--!-->\n<p><!--!-->Đã có 2<!--!--> lượt quan tâm.</p>",
+  "<!--!--><!--!--><!--!--><!--!-->\n\n<h1 tabindex=\"-1\"><!--!-->Giới thiệu CodeGym Mart</h1><!--!-->\n\n<p><!--!-->Hôm nay là 28/12/2026.</p><!--!-->\n<p><!--!-->Cửa hàng có 8<!--!--> sản phẩm thực phẩm\n    và văn phòng phẩm.</p><!--!-->\n\n<button class=\"btn btn-primary\"><!--!-->\n    Quan tâm\n</button><!--!-->\n<p><!--!-->Đã có 3<!--!--> lượt quan tâm.</p>"
+ ]
+};

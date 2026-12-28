@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>CodeGym Mart fullstack: một request đi từ trình duyệt tới API</title>
+<link rel="stylesheet" href="../../_engine-A/base.css">
+<style>
+.dia{display:grid;grid-template-columns:1fr 70px 1fr;gap:6px;align-items:stretch}
+.mid{display:flex;flex-direction:column;justify-content:center}
+@media (max-width:640px){.dia{grid-template-columns:1fr}.mid{flex-direction:row;justify-content:center;gap:12px}}
+.shown{margin-top:6px}
+</style></head><body><div class="wrap">
+<p class="lead">Bấm từng bước để theo một request của CodeGym Mart Web: trình duyệt tải ứng dụng, component gọi API, API đọc SQLite rồi trả JSON.</p>
+<div class="steps" id="steps"></div>
+<div class="status" id="status"></div>
+<div class="dia">
+ <div class="node" id="nBrowser"><h3>Trình duyệt · http://localhost:5173</h3>
+  <ul id="lBrowser"><li data-k="index">index.html + _framework</li><li data-k="runtime">.NET runtime (WebAssembly)</li><li data-k="comp">Component Razor</li><li data-k="http">HttpClient → fetch</li></ul>
+  <div class="shown card" id="shown" hidden></div>
+ </div>
+ <div class="mid"><div class="arrow" id="aGo">request →</div><div class="arrow" id="aBack">← JSON</div></div>
+ <div class="node" id="nApi"><h3>CodeGym Mart API · http://localhost:5080</h3>
+  <ul id="lApi"><li data-k="cors">UseCors("Frontend")</li><li data-k="ctrl">ProductsController</li><li data-k="ef">EF Core</li><li data-k="db">SQLite mart.db</li></ul>
+ </div>
+</div>
+<div class="card" style="margin-top:8px"><div class="pt">Chi tiết bước</div><pre class="kv" id="detail"></pre></div>
+<div class="btns"><button class="btn ghost" id="prev">Lùi</button><button class="btn" id="next">Bước tiếp</button></div>
+</div>
+<script src="data.js"></script>
+<script>
+(function(){
+const D=window.BLZ_DATA,$=id=>document.getElementById(id);
+const S=[
+ {t:"1. Tải ứng dụng",b:["index"],a:[],go:0,back:1,s:"Bạn mở http://localhost:5173. Máy chủ phát triển chỉ gửi tệp tĩnh: index.html và thư mục _framework.",d:"Một số tệp trong _framework:\n"+D.framework.join("\n")+"\n\nBản publish: "+D.publishSize+"."},
+ {t:"2. Chạy C# trong tab",b:["runtime","comp"],a:[],s:"Runtime .NET (dotnet.native.wasm) chạy trong tab. Component App và trang Home được vẽ ngay trong trình duyệt, không cần máy chủ.",d:"Từ đây mỗi cú bấm chạy C# tại chỗ.\nChỉ khi cần dữ liệu, trang mới gọi API."},
+ {t:"3. Gọi API",b:["comp","http"],a:[],go:1,s:"Component gọi HttpClient. Trong WebAssembly, HttpClient chuyển request sang fetch của trình duyệt, và trình duyệt tự gắn header Origin.",d:D.request},
+ {t:"4. API xử lý",b:[],a:["cors","ctrl","ef","db"],s:"API kiểm Origin có trong Cors:AllowedOrigins, controller hỏi EF Core, EF Core đọc SQLite.",d:"Cors:AllowedOrigins = [\"http://localhost:5173\"]\n→ cho phép, thêm header Access-Control-Allow-Origin\n→ ProductsController → EF Core → SQLite"},
+ {t:"5. Trả JSON",b:["http"],a:[],back:1,s:"API trả 200 kèm Access-Control-Allow-Origin. Trình duyệt thấy header khớp nên đưa response cho code của bạn.",d:D.responseHead+"\n\n"+D.responseBody},
+ {t:"6. Vẽ lại",b:["comp"],a:[],show:1,s:"Blazor đọc JSON thành ProductDto và vẽ lại phần trang thay đổi. Giá in theo vi-VN.",d:"totalCount: 12, trang này lấy 2 sản phẩm.\nTrình duyệt không tải lại trang."}
+];
+let i=0;
+$("steps").innerHTML=S.map((s,k)=>'<button class="step" data-i="'+k+'">'+s.t+'</button>').join("");
+$("steps").querySelectorAll("button").forEach(b=>b.onclick=()=>{i=+b.dataset.i;r();});
+function r(){const s=S[i];
+ $("steps").querySelectorAll("button").forEach((b,k)=>b.setAttribute("aria-current",k===i));
+ $("status").textContent=s.s; $("detail").textContent=s.d;
+ $("nBrowser").classList.toggle("on",s.b.length>0); $("nApi").classList.toggle("on",s.a.length>0);
+ $("lBrowser").querySelectorAll("li").forEach(l=>l.classList.toggle("on",s.b.includes(l.dataset.k)));
+ $("lApi").querySelectorAll("li").forEach(l=>l.classList.toggle("on",s.a.includes(l.dataset.k)));
+ $("aGo").classList.toggle("on",!!s.go); $("aBack").classList.toggle("on",!!s.back);
+ const sh=$("shown"); sh.hidden=!s.show; sh.innerHTML='<div class="pt">Trang hiện</div><ul class="plist">'+D.shown.map(p=>'<li><span>'+p[0]+'</span><b>'+p[1]+'</b></li>').join("")+'</ul>';
+ $("prev").disabled=i===0; $("next").disabled=i===S.length-1;}
+$("prev").onclick=()=>{if(i>0){i--;r();}}; $("next").onclick=()=>{if(i<S.length-1){i++;r();}};
+r();})();
+</script></body></html>

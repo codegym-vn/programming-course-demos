@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Vòng đời component ProductDetail</title>
+<link rel="stylesheet" href="../../_engine-A/base.css">
+<style>
+.meth{list-style:none;margin:0;padding:0;font:12.5px ui-monospace,Menlo,monospace}
+.meth li{border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}
+.meth li.on{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.meth li .n{color:var(--muted);font-weight:400}
+.page{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:64px;font-size:13.5px}
+.url{font:12px ui-monospace,Menlo,monospace;background:var(--code-bg);border-radius:6px;padding:3px 8px;margin-bottom:6px}
+</style></head><body><div class="wrap">
+<p class="lead">Bấm lần lượt ba thao tác trên trang chi tiết sản phẩm. Mỗi lần bấm, xem phương thức vòng đời nào chạy và đúng dòng log thật trong Console.</p>
+<div class="btns"><button class="btn" id="b1">1. Mở /products/2</button><button class="btn" id="b2" disabled>2. Bấm sang Bình giữ nhiệt</button><button class="btn" id="b3" disabled>3. Bấm Về danh sách</button><button class="btn ghost" id="reset">Làm lại</button></div>
+<div class="status" id="status">Chưa mở trang nào.</div>
+<div class="grid">
+ <div class="card"><div class="pt">Phương thức đã chạy (số lần)</div><ul class="meth" id="meth"></ul></div>
+ <div class="card"><div class="pt">Trình duyệt</div><div class="url" id="url">about:blank</div><div class="page" id="page"></div>
+  <div class="pt" style="margin-top:8px">Console</div><div class="con" id="con"></div></div>
+</div>
+</div>
+<script src="data.js"></script>
+<script>
+(function(){
+const D=window.BLZ_DATA,$=id=>document.getElementById(id);
+const M=["OnInitialized","OnInitializedAsync","OnParametersSet","OnAfterRender","Dispose"];
+let cnt,timer;
+function init(){clearTimeout(timer);cnt={};M.forEach(m=>cnt[m]=0);$("con").innerHTML="";$("url").textContent="about:blank";$("page").textContent="";draw([]);
+ $("b1").disabled=false;$("b2").disabled=true;$("b3").disabled=true;$("status").textContent="Chưa mở trang nào.";}
+function draw(on){$("meth").innerHTML=M.map(m=>'<li class="'+(on.includes(m)?'on':'')+'"><span>'+m+'</span><span class="n">'+cnt[m]+'</span></li>').join("");}
+function play(lines,done){let k=0;const step=()=>{if(k>=lines.length){done&&done();return;}const l=lines[k++];const m=l.split(" ")[0];
+ if(!(l.includes("xong"))) cnt[m]++; draw([m]); const c=$("con"); c.innerHTML+=l+"\n"; c.scrollTop=c.scrollHeight;
+ if(l==="OnAfterRender firstRender=True"&&!$("page").dataset.full){$("page").innerHTML='<i>Lần vẽ đầu: dữ liệu có thể chưa có</i>';}
+ timer=setTimeout(step,650);}; step();}
+$("b1").onclick=()=>{$("b1").disabled=true;$("url").textContent="http://localhost:5173/products/2";$("page").dataset.full="";
+ $("status").innerHTML='Component được tạo: <code>OnInitialized</code> rồi <code>OnInitializedAsync</code>. Gặp <code>await</code>, Blazor vẽ ngay một lần (<code>firstRender=True</code>) trước khi <code>OnInitializedAsync</code> xong.';
+ play(D.open2,()=>{$("page").dataset.full="1";$("page").innerHTML="<b>"+D.titles["2"]+"</b><br>Cùng danh mục: Bình giữ nhiệt 500ml, …";$("b2").disabled=false;});};
+$("b2").onclick=()=>{$("b2").disabled=true;$("url").textContent="http://localhost:5173/products/1";
+ $("status").innerHTML='Cùng route nên Blazor dùng lại component: chỉ gán <code>Id = 1</code> và gọi <code>OnParametersSet</code>. Không có dòng <code>OnInitialized</code>.';
+ play(D.to1,()=>{$("page").innerHTML="<b>"+D.titles["1"]+"</b><br>Cùng danh mục: Nồi chiên không dầu 5L, …";$("b3").disabled=false;});};
+$("b3").onclick=()=>{$("b3").disabled=true;$("url").textContent="http://localhost:5173/products";
+ $("status").innerHTML='Rời trang: component bị gỡ, <code>Dispose</code> chạy. Đây là chỗ huỷ đăng ký sự kiện và dừng timer.';
+ play(D.leave,()=>{$("page").textContent="Trang danh sách sản phẩm";});};
+$("reset").onclick=init; init();})();
+</script></body></html>
