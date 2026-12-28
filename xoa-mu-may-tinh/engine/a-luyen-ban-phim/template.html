@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Xoá mù máy tính trong 14 ngày – CodeGym (course 199), bài 19134. Trang bắt phím thật bằng keydown. -->
+<style>/*BASE*/
+.kb{display:flex;flex-direction:column;gap:4px;padding:8px;border:2px solid var(--line);border-radius:12px;background:var(--soft);font-size:13px;user-select:none}
+.kr{display:flex;gap:4px}
+.k{flex:1 1 0;min-width:0;height:38px;border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05;padding:0 2px;overflow:hidden;white-space:nowrap}
+.k.w15{flex-grow:1.5}.k.w2{flex-grow:2}.k.w25{flex-grow:2.4}.k.w6{flex-grow:6.5}
+.k.want{border-color:var(--blue);background:var(--blue-s);font-weight:700}
+.k.hit{background:var(--green);color:#fff;border-color:var(--green)}
+.k.wrong{background:var(--red);color:#fff;border-color:var(--red)}
+.ask{font-size:22px;font-weight:700;margin:8px 0 2px}
+.ask kbd{font-size:20px}
+.focus-pad{border:2px dashed var(--blue);border-radius:12px;padding:10px;text-align:center;margin:6px 0;cursor:pointer;font-size:17px}
+.focus-pad.live{border-style:solid;border-color:var(--green);background:var(--green-s)}
+.target{font:700 22px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;margin:4px 0}
+.target .g{color:var(--green)}.target .r{color:var(--red);text-decoration:underline}.target .n{color:var(--muted)}
+.ip{font:600 20px ui-monospace,Menlo,Consolas,monospace!important;letter-spacing:1px}
+.tip2{font-size:16px}
+@media (max-width:520px){.k{height:30px;font-size:10px;border-radius:5px}.kb{gap:3px;padding:5px}.kr{gap:3px}.ask{font-size:19px}.target{font-size:18px}}
+</style></head><body>
+<p class="hint">Dùng bàn phím thật của bạn. Trang tô màu phím bạn vừa nhấn.<span class="tag">Giao diện mô phỏng</span></p>
+<div class="tabs" id="tabs"><button class="on" data-t="0">1. Tìm phím</button><button data-t="1">2. Gõ địa chỉ</button><button data-t="2">3. Thử phím tắt</button></div>
+<div id="v0">
+ <div class="focus-pad" id="pad" tabindex="0">Nhấp chuột vào khung này trước, rồi nhấn phím trên bàn phím thật.</div>
+ <div class="ask" id="ask"></div><div class="tip2 muted" id="tip"></div>
+</div>
+<div id="v1" hidden>
+ <div class="muted tip2" id="who"></div>
+ <div class="target" id="tg"></div>
+ <input type="text" class="ip" id="ip" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ô gõ thử">
+ <div class="tip2 muted" style="margin-top:4px">Gõ <kbd>@</kbd>: giữ <kbd>Shift</kbd> rồi nhấn phím số <kbd>2</kbd>. Gõ <kbd>_</kbd>: giữ <kbd>Shift</kbd> rồi nhấn phím <kbd>-</kbd>. Nếu đang bật gõ tiếng Việt, hãy tắt (chuyển sang ENG) trước khi gõ địa chỉ.</div>
+</div>
+<div id="v2" hidden>
+ <div class="tip2">Làm lần lượt: (1) nhấp vào ô trên, nhấn <kbd>Ctrl</kbd> + <kbd>A</kbd> để chọn hết chữ; (2) nhấn <kbd>Ctrl</kbd> + <kbd>C</kbd> để sao chép; (3) nhấp vào ô dưới, nhấn <kbd>Ctrl</kbd> + <kbd>V</kbd> để dán; (4) nhấn <kbd>Ctrl</kbd> + <kbd>Z</kbd> để hoàn tác (bỏ việc vừa dán).</div>
+ <textarea id="src" rows="2" aria-label="Ô có chữ để sao chép">Phiếu nhập kho ngày 28/12: 40 thùng nước, 25 bao gạo.</textarea>
+ <textarea id="dst" rows="2" aria-label="Ô để dán" placeholder="Dán vào đây" style="margin-top:6px"></textarea>
+ <ul class="tasks" id="tl"></ul>
+</div>
+<div class="kb" id="kb" aria-hidden="true"></div>
+<div class="fb" id="fb"></div>
+<div class="btns"><button id="rs">Làm lại</button><button id="skip">Bỏ qua phím này</button><span class="st" id="st"></span></div>
+<script>/*TASK*/</script>
+<script>
+var D=/*DATA*/;function $(i){return document.getElementById(i)}
+var ROWS=[
+ [['Escape','Esc'],['Digit1','1'],['Digit2','2 @'],['Digit3','3'],['Digit4','4'],['Digit5','5'],['Digit6','6'],['Digit7','7'],['Digit8','8'],['Digit9','9'],['Digit0','0'],['Minus','- _'],['Backspace','⌫ Backspace','w2']],
+ [['Tab','Tab ⇆','w15'],['KeyQ','Q'],['KeyW','W'],['KeyE','E'],['KeyR','R'],['KeyT','T'],['KeyY','Y'],['KeyU','U'],['KeyI','I'],['KeyO','O'],['KeyP','P'],['Delete','Del','w15']],
+ [['CapsLock','Caps','w2'],['KeyA','A'],['KeyS','S'],['KeyD','D'],['KeyF','F'],['KeyG','G'],['KeyH','H'],['KeyJ','J'],['KeyK','K'],['KeyL','L'],['Enter','Enter ↵','w2']],
+ [['ShiftLeft','⇧ Shift','w25'],['KeyZ','Z'],['KeyX','X'],['KeyC','C'],['KeyV','V'],['KeyB','B'],['KeyN','N'],['KeyM','M'],['Period','.'],['Slash','/'],['ShiftRight','⇧ Shift','w25']],
+ [['ControlLeft','Ctrl','w15'],['MetaLeft','Win','w15'],['AltLeft','Alt','w15'],['Space','dấu cách (Space)','w6'],['AltRight','Alt','w15'],['ArrowLeft','←'],['ArrowUp','↑'],['ArrowDown','↓'],['ArrowRight','→']]
+];
+$('kb').innerHTML=ROWS.map(function(r){return '<div class="kr">'+r.map(function(k){return '<div class="k '+(k[2]||'')+'" data-c="'+k[0]+'">'+k[1]+'</div>'}).join('')+'</div>'}).join('');
+function keyEl(c){var map={NumpadEnter:'Enter',Numpad5:'Digit5',ControlRight:'ControlLeft',MetaRight:'MetaLeft'};return document.querySelector('.k[data-c="'+(map[c]||c)+'"]')}
+function flash(c,cls){var el=keyEl(c);if(!el)return;el.classList.add(cls);setTimeout(function(){el.classList.remove(cls)},350)}
+function say(m,k){$('fb').innerHTML=m?'<div class="'+(k||'rev')+'" role="status">'+m+'</div>':''}
+var tab=0,ki=0,score=0,ti=0;
+function want(){Array.prototype.forEach.call(document.querySelectorAll('.k.want'),function(e){e.classList.remove('want')});
+ if(tab!==0)return;if(ki>=D.keys.length){$('ask').innerHTML='Xong cả '+D.keys.length+' phím!';$('tip').textContent='';$('st').textContent=D.keys.length+'/'+D.keys.length;return}
+ var k=D.keys[ki];$('ask').innerHTML='Nhấn phím <kbd>'+k.name+'</kbd>';$('tip').textContent='';$('st').textContent='Phím '+(ki+1)+'/'+D.keys.length;
+ var el=keyEl(k.codes[0]);if(el&&ki<3)el.classList.add('want')}
+var miss=0;
+document.addEventListener('keydown',function(e){
+ if(tab===0){ if(['Tab','Space','ArrowUp','ArrowDown','Backspace'].indexOf(e.code)>=0||e.code==='Enter')e.preventDefault();
+  if(ki>=D.keys.length){flash(e.code,'hit');return}
+  var k=D.keys[ki];
+  if(k.codes.indexOf(e.code)>=0){flash(e.code,'hit');ki++;miss=0;say('Đúng rồi, đó là phím '+k.name+'.','rev');want();if(ki>=D.keys.length)say('Bạn đã tìm đúng cả '+D.keys.length+' phím. Sang mục "2. Gõ địa chỉ".','rev')}
+  else{flash(e.code,'wrong');miss++;var tip=k.tip;if(miss>=2){var el=keyEl(k.codes[0]);if(el)el.classList.add('want')}
+   say('Đó là phím khác. Gợi ý: '+tip+(miss>=2?' Phím cần nhấn đang được tô xanh.':''),'warn')}
+  return}
+ flash(e.code,'hit');
+ if(tab===1&&e.getModifierState&&e.getModifierState('CapsLock'))say('Đèn Caps Lock đang bật: chữ sẽ thành CHỮ HOA. Nhấn phím Caps Lock một lần để tắt.','warn');
+ if(tab===2&&(e.ctrlKey||e.metaKey)){var c=e.key.toLowerCase();
+  if(c==='a'&&document.activeElement===$('src'))setTimeout(function(){var s=$('src');if(s.selectionEnd-s.selectionStart>=s.value.length-1)T.done('a','Đã chọn hết chữ (chữ được tô màu).')},0);
+  if(c==='c'&&T.isDone('a'))T.done('c','Đã sao chép. Chữ nằm trong bộ nhớ tạm, chưa thấy gì trên màn hình là bình thường.');
+  if(c==='z'&&T.isDone('v')&&document.activeElement===$('dst'))setTimeout(function(){T.done('z','Hoàn tác xong: việc dán vừa rồi được bỏ đi.')},0);
+ }
+});
+$('pad').addEventListener('focus',function(){this.classList.add('live');this.textContent='Đang nghe bàn phím. Nhấn phím được yêu cầu.'});
+$('pad').addEventListener('blur',function(){this.classList.remove('live');this.textContent='Nhấp chuột vào khung này trước, rồi nhấn phím trên bàn phím thật.'});
+// Gõ địa chỉ
+function showT(){var t=D.type[ti].text,v=$('ip').value,h='';
+ for(var i=0;i<t.length;i++){var ch=t[i]==' '?'␣':t[i];if(i<v.length)h+='<span class="'+(v[i]===t[i]?'g':'r')+'">'+ch+'</span>';else h+='<span class="n">'+ch+'</span>'}
+ $('tg').innerHTML=h;$('who').textContent='Gõ lại đúng từng ký tự ('+(ti+1)+'/'+D.type.length+'): '+D.type[ti].who;$('st').textContent='Địa chỉ '+(ti+1)+'/'+D.type.length;
+ if(v===t){if(ti<D.type.length-1){say('Đúng từng ký tự! Gõ địa chỉ tiếp theo.','rev');ti++;$('ip').value='';setTimeout(showT,0)}else say('Bạn đã gõ đúng cả '+D.type.length+' địa chỉ. Sang mục "3. Thử phím tắt".','rev')}
+ else{var bad=-1;for(var j=0;j<v.length;j++)if(v[j]!==t[j]){bad=j;break}
+  if(bad>=0)say('Ký tự thứ '+(bad+1)+' chưa đúng (tô đỏ). Nhấn Backspace để xoá rồi gõ lại.'+(v[bad]&&v[bad].toLowerCase()===t[bad].toLowerCase()?' Chỉ sai chữ hoa/thường: kiểm Caps Lock hoặc Shift.':'')+(/[^\x00-\x7f]/.test(v)?' Có chữ có dấu: hãy tắt gõ tiếng Việt (chuyển sang ENG).':''),'bad');else say('')}}
+$('ip').addEventListener('input',showT);
+// Phím tắt
+var T=Tasks($('tl'),$('fb'),null,[{id:'a',text:'Ctrl + A trong ô trên: chọn hết'},{id:'c',text:'Ctrl + C: sao chép'},{id:'v',text:'Ctrl + V trong ô dưới: dán'},{id:'z',text:'Ctrl + Z: hoàn tác'}],{onDone:function(){say('Bạn đã dùng được 4 tổ hợp phím: chọn hết, sao chép, dán, hoàn tác. Ctrl + X (cắt) và Ctrl + S (lưu) dùng giống vậy.','rev')}});
+$('dst').addEventListener('input',function(){var s=$('src').value;if(!T.isDone('v')&&this.value.indexOf(s)>=0){if(T.isDone('c'))T.done('v','Dán xong! Giờ nhấn Ctrl + Z để hoàn tác.');}});
+function show(t){tab=t;[0,1,2].forEach(function(i){$('v'+i).hidden=i!==t});Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.classList.toggle('on',+b.getAttribute('data-t')===t)});
+ $('skip').hidden=t!==0;say('');if(t===0){want();$('pad').focus()}if(t===1){showT();$('ip').focus()}if(t===2){$('st').textContent='';want()}}
+Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){show(+b.getAttribute('data-t'))}});
+$('skip').onclick=function(){if(ki<D.keys.length){ki++;miss=0;want();say('Đã bỏ qua. Bạn có thể quay lại sau bằng nút "Làm lại".','warn')}};
+$('rs').onclick=function(){if(tab===0){ki=0;miss=0;want()}if(tab===1){ti=0;$('ip').value='';showT()}if(tab===2){T.reset();$('dst').value='';$('src').value='Phiếu nhập kho ngày 28/12: 40 thùng nước, 25 bao gạo.'}say('')};
+var q=new URLSearchParams(location.search);show(Math.max(0,Math.min(2,(+q.get('muc')||1)-1)));
+</script></body></html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Xoá mù máy tính trong 14 ngày – CodeGym (course 199), bài 19135. Bộ chuyển Telex viết bằng JS (engine/telex.js), có kiểm thử ở engine/tests/telex.test.js. -->
+<style>/*BASE*/
+.mode{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+.mode .ind{font:700 16px ui-monospace,Menlo,Consolas,monospace;border:2px solid var(--line);border-radius:8px;padding:4px 10px}
+.mode .ind.vie{border-color:var(--green);color:var(--green)}
+textarea.tx,input.tx{font-size:20px!important}
+.rules{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:6px 0}
+.rules button{padding:4px 2px;min-height:48px;line-height:1.15;font-size:15px}
+.rules button b{display:block;font:700 16px ui-monospace,Menlo,Consolas,monospace}
+.demo{font-size:17px;min-height:2.2em;border:1px dashed var(--line);border-radius:10px;padding:6px 10px;margin:4px 0}
+.demo .st2{display:inline-block;margin:2px 6px 2px 0;border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:var(--soft)}
+.demo .st2 kbd{font-size:14px;padding:0 5px;margin-right:4px}
+.tg{font-size:22px;font-weight:700;margin:4px 0}
+.tg .bad{background:var(--red-s);border-radius:4px;padding:0 3px;border-left:0;margin:0}
+details{margin-top:6px}summary{cursor:pointer;font-size:16px;color:var(--blue);min-height:32px}
+.sec{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
+@media (max-width:620px){.rules{grid-template-columns:repeat(4,1fr)}.tg{font-size:20px}}
+</style></head><body>
+<p class="hint">Trang có sẵn bộ gõ Telex để bạn tập, chưa cần cài gì vào máy.<span class="tag">Giao diện mô phỏng</span></p>
+<div class="tabs" id="tabs"><button class="on" data-t="0">1. Gõ thử và bảng quy tắc</button><button data-t="1">2. Luyện 5 câu</button></div>
+<div class="mode"><span>Bộ gõ của trang:</span><span class="ind vie" id="ind">VIE</span><button id="tog">Tắt tiếng Việt (chuyển ENG)</button></div>
+<div id="v0">
+ <textarea class="tx" id="free" rows="2" placeholder="Gõ thử ở đây, ví dụ: Vieetj Nam" aria-label="Ô gõ thử Telex" spellcheck="false" autocomplete="off"></textarea>
+ <div class="small muted" style="margin:6px 0 2px">Bảng quy tắc: bấm vào một ô để xem gõ từng phím ra chữ gì.</div>
+ <div class="rules" id="rules"></div>
+ <div class="demo" id="demo" aria-live="polite">Gõ dấu ở cuối từ cũng được: <b>nhaapj</b> hay <b>nhaajp</b> đều ra "nhập".</div>
+</div>
+<div id="v1" hidden>
+ <div class="muted small" id="who"></div>
+ <div class="tg" id="tg"></div>
+ <input type="text" class="tx" id="pr" aria-label="Ô gõ câu luyện" spellcheck="false" autocomplete="off">
+ <details id="hintd"><summary>Xem gợi ý cách gõ</summary><div id="hint2" style="font:600 17px ui-monospace,Menlo,Consolas,monospace;margin-top:4px"></div></details>
+ <div class="btns"><button class="pri" id="chk">Kiểm tra</button><button id="nx">Câu tiếp ▶</button><span class="st" id="st"></span></div>
+</div>
+<div class="fb" id="fb"></div>
+<div class="btns"><button id="rs">Làm lại</button></div>
+<p class="foot">Nếu máy bạn đã bật bộ gõ tiếng Việt (bàn phím Vietnamese Telex của Windows, UniKey, EVKey…), hãy bấm "Tắt tiếng Việt" ở trên để chữ không bị thêm dấu hai lần.</p>
+<script>/*TELEX*/</script>
+<script>
+var D=/*DATA*/;function $(i){return document.getElementById(i)}
+var VIE=true,pi=0,okc=0,done={};
+function say(m,k){$('fb').innerHTML=m?'<div class="'+(k||'rev')+'" role="status">'+m+'</div>':''}
+function setMode(v){VIE=v;$('ind').textContent=v?'VIE':'ENG';$('ind').classList.toggle('vie',v);$('tog').textContent=v?'Tắt tiếng Việt (chuyển ENG)':'Bật tiếng Việt (chuyển VIE)'}
+$('tog').onclick=function(){setMode(!VIE)};
+// Bộ gõ: chặn ký tự chữ cái, ghép với từ đứng trước con trỏ
+function attach(el){
+ el.addEventListener('beforeinput',function(e){
+  if(!VIE||e.isComposing||e.inputType!=='insertText'||!e.data||e.data.length!==1||!/[a-zA-Z]/.test(e.data))return;
+  var s=el.selectionStart,en=el.selectionEnd;if(s!==en)return;
+  var v=el.value,i=s;while(i>0&&Telex.isLetter(v[i-1]))i--;
+  var w=v.slice(i,s),nw=Telex.key(w,e.data);e.preventDefault();
+  el.value=v.slice(0,i)+nw+v.slice(s);var p=i+nw.length;el.setSelectionRange(p,p);
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+ });
+}
+attach($('free'));attach($('pr'));
+// Bảng quy tắc bấm được
+$('rules').innerHTML=D.rules.map(function(r,i){return '<button data-i="'+i+'"><b>'+r.k+'</b>'+r.r+'</button>'}).join('');
+Array.prototype.forEach.call(document.querySelectorAll('#rules button'),function(b){b.onclick=function(){var r=D.rules[+b.getAttribute('data-i')],w='',h='';
+ for(var j=0;j<r.ex.length;j++){w=Telex.key(w,r.ex[j]);h+='<span class="st2"><kbd>'+r.ex[j]+'</kbd>'+w+'</span>'}
+ $('demo').innerHTML='Gõ <b>'+r.ex+'</b> → '+h+' Kết quả: <b>'+w+'</b>'}});
+// Luyện câu
+function norm(s){return s.normalize('NFC').replace(/\s+/g,' ').trim()}
+function showP(){var p=D.practice[pi];$('who').textContent='Câu '+(pi+1)+'/'+D.practice.length+': '+p.who;$('tg').textContent=p.text;$('pr').value='';$('hint2').textContent=p.telex;$('hintd').open=false;$('st').textContent='Đúng '+okc+'/'+D.practice.length;say('')}
+$('chk').onclick=function(){var p=D.practice[pi],v=norm($('pr').value),t=norm(p.text);
+ if(!v){say('Ô còn trống. Nhấp vào ô rồi gõ câu ở trên.','warn');return}
+ if(v===t){if(!done[pi]){done[pi]=1;okc++}$('st').textContent='Đúng '+okc+'/'+D.practice.length;say(okc===D.practice.length?'Đúng! Bạn đã gõ đúng cả 5 câu. Giờ thử gõ trên máy thật bằng Notepad.':'Đúng từng chữ, từng dấu! Bấm "Câu tiếp".','rev');return}
+ var a=v.split(' '),b=t.split(' '),h=[],bad=[];
+ for(var i=0;i<b.length;i++){if(a[i]!==b[i]){bad.push(b[i]);h.push('<span class="bad">'+b[i]+'</span>')}else h.push(b[i])}
+ $('tg').innerHTML=h.join(' ');
+ var tip='';if(/[^\x00-\x7f]/.test(v)===false)tip=VIE?' Chữ chưa có dấu: gõ thêm phím dấu sau mỗi chữ, ví dụ chusc thành chúc.':' Bộ gõ đang ở ENG: bấm "Bật tiếng Việt" rồi gõ lại.';else if(v.toLowerCase()===t.toLowerCase())tip=' Chỉ sai chữ hoa/thường: giữ Shift khi gõ chữ đầu câu và tên riêng.';
+ say('Chưa đúng ở: <b>'+bad.join(', ')+'</b> (tô đỏ).'+tip+' Mở "Xem gợi ý cách gõ" nếu cần.','bad')};
+$('pr').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('chk').click()}});
+$('nx').onclick=function(){pi=(pi+1)%D.practice.length;showP();$('pr').focus()};
+function show(t){[0,1].forEach(function(i){$('v'+i).hidden=i!==t});Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.classList.toggle('on',+b.getAttribute('data-t')===t)});say('');if(t===1){showP()}}
+Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){show(+b.getAttribute('data-t'))}});
+$('rs').onclick=function(){$('free').value='';pi=0;okc=0;done={};setMode(true);showP();$('demo').innerHTML='Gõ dấu ở cuối từ cũng được: <b>nhaapj</b> hay <b>nhaajp</b> đều ra "nhập".';say('')};
+var q=new URLSearchParams(location.search);show((+q.get('muc')||1)===2?1:0);
+</script></body></html>

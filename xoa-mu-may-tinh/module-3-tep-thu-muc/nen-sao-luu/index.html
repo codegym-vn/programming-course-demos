@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="1060"><title>Nén tệp và sao lưu lên đám mây: xem trạng thái đồng bộ</title>
+<!-- Khoá Xoá mù máy tính trong 14 ngày – CodeGym (course 199), bài 19149 (agent B). Nén zip và sao lưu đám mây, vẽ lại trung tính. -->
+<style>/* Khoá "Xoá mù máy tính trong 14 ngày" (CodeGym Learn, course 199). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) cho học viên lớn tuổi. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+
+/* b-explorer.css (chép sẵn để build.py của A dựng được) */
+/* b-explorer.css (agent B, khoá MTW): cửa sổ File Explorer vẽ lại trung tính, dùng cho các trang Module 3. */
+.fx{border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;color:#1f2937;font-size:16px;position:relative}
+.fx .tt{display:flex;align-items:center;gap:8px;background:#e9edf2;padding:6px 10px;font-weight:600}
+.fx .tt .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx .tt .wm{font-size:13px;font-weight:400;color:#5b6472;border:1px solid #c8d0da;border-radius:99px;padding:0 8px;background:#fff}
+.fx .tool{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;border-bottom:1px solid #d5dbe3;background:#f7f9fb;align-items:center}
+.fx .tool button{min-height:40px;padding:4px 12px;font-size:16px;background:#fff;color:#1f2937;border-color:#c8d0da}
+.fx .tool button.on{background:#dbeafe;border-color:#1d4ed8;color:#1d4ed8}
+.fx .addr{display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid #d5dbe3}
+.fx .addr .bk{min-height:40px;min-width:44px;padding:0;background:#fff;color:#1f2937;border-color:#c8d0da}
+.fx .crumb{flex:1;border:2px solid #c8d0da;border-radius:8px;padding:6px 10px;font-size:16px;white-space:nowrap;overflow:auto;background:#fff}
+.fx .crumb a{color:#1d4ed8;cursor:pointer;text-decoration:none}.fx .crumb a:hover{text-decoration:underline}
+.fx .bd{display:grid;grid-template-columns:170px 1fr;min-height:var(--fh,300px)}
+.fx .nav{border-right:1px solid #d5dbe3;background:#f7f9fb;padding:6px}
+.fx .nav button{display:block;width:100%;text-align:left;border:0;background:transparent;min-height:40px;padding:6px 8px;font-size:16px;border-radius:8px;color:#1f2937}
+.fx .nav button:hover{background:#e3e8ee}.fx .nav button.cur{background:#dbeafe;font-weight:600}
+.fx .main{padding:8px;overflow:auto;position:relative}
+.fx .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.fx .it{border:2px solid transparent;border-radius:8px;padding:6px 4px;text-align:center;cursor:pointer;font-size:15px;line-height:1.25;word-break:break-word;background:transparent;color:#1f2937;min-height:44px}
+.fx .it:hover{background:#eef3fa}.fx .it.sel{background:#dbeafe;border-color:#93c5fd}
+.fx .ic{width:46px;height:40px;margin:0 auto 4px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff}
+.fx .ic.fd{background:#f2c14e;color:#7a5200;border-radius:4px 10px 6px 6px}
+.fx table{border-collapse:collapse;width:100%;font-size:15px}
+.fx th,.fx td{padding:6px 8px;border-bottom:1px solid #e5e9ef;text-align:left;white-space:nowrap}
+.fx th{font-weight:600;color:#475569;cursor:pointer;background:#f7f9fb}.fx th:hover{color:#1d4ed8}
+.fx tr.row{cursor:pointer}.fx tr.row:hover{background:#eef3fa}.fx tr.sel{background:#dbeafe}
+.fx td .ic{display:inline-flex;width:26px;height:22px;font-size:10px;margin:0 6px 0 0;vertical-align:middle}
+.fx .menu{position:absolute;z-index:40;background:#fff;border:1px solid #b9c3cf;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);padding:4px;min-width:220px}
+.fx .menu button{display:flex;justify-content:space-between;width:100%;text-align:left;border:0;background:transparent;min-height:40px;padding:6px 10px;font-size:16px;border-radius:6px;color:#1f2937}
+.fx .menu button:hover{background:#e3e8ee}.fx .menu .sep{border-top:1px solid #e5e9ef;margin:4px 0}
+.fx .status{padding:4px 10px;font-size:14px;color:#5b6472;border-top:1px solid #d5dbe3;background:#f7f9fb}
+.c-x{background:#15803d}.c-w{background:#1d4ed8}.c-p{background:#b91c1c}.c-i{background:#7c3aed}.c-z{background:#a16207}.c-e{background:#111827}.c-t{background:#475569}.c-v{background:#0f766e}
+@media (max-width:520px){.fx .bd{grid-template-columns:1fr}.fx .nav{display:flex;flex-wrap:wrap;gap:4px;border-right:0;border-bottom:1px solid #d5dbe3}.fx .nav button{display:inline-block;width:auto;padding:6px 10px}.fx table .hide-s{display:none}.fx th,.fx td{white-space:normal;word-break:break-word}.fx .main{overflow-x:hidden}}
+
+.zone{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.box{border:2px dashed var(--line);border-radius:12px;padding:10px;min-height:150px;background:var(--soft)}
+.box h4{margin:0 0 6px;font-size:16px}
+.box.over{border-color:var(--blue);background:var(--blue-s)}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 8px;margin:4px 0;font-size:16px;width:100%;text-align:left;min-height:44px;cursor:grab}
+.chip.sel{border-color:var(--blue);background:var(--blue-s)}
+.chip .ic{width:34px;height:28px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex:0 0 34px}
+.chip .s{margin-left:auto;font-size:15px;white-space:nowrap}
+.spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.leg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}
+.leg button{text-align:left}
+@media (max-width:520px){.zone{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint">Khánh cần gửi cô Tâm 4 ảnh bài làm và cất một bản lên đám mây. Bấm (hoặc kéo) tệp vào đúng hộp.<span class="tag">Giao diện mô phỏng</span></p>
+<div class="zone">
+ <div class="box" id="files"><h4>Thư mục Thuc-hanh (trong máy)</h4><div id="fl"></div></div>
+ <div class="box" id="env"><h4>Phong bì nén (.zip)</h4><div id="el"></div><div class="btns"><button id="bZip" class="pri">Nén thành tệp .zip</button></div></div>
+ <div class="box" id="cloud" style="grid-column:1/-1"><h4>OneDrive (đám mây) <span class="muted small">· kéo tệp .zip vào đây để sao lưu</span></h4><div id="cl"></div></div>
+</div>
+<div class="card" id="q" style="display:none;margin-top:8px"><b>Câu hỏi: biểu tượng nào nghĩa là "tệp chỉ có trên mạng, cần Internet mới mở được"?</b><div class="leg" id="qp"></div></div>
+<ul class="tasks" id="tl"></ul><div id="bar"></div>
+<div class="fb" id="fb"></div>
+<div class="btns"><button id="rs">Làm lại</button></div>
+<p class="foot">Trên máy thật: chuột phải › Hiển thị thêm tùy chọn › Gửi tới › Thư mục nén; giải nén: chuột phải › Trích xuất Tất cả. Biểu tượng vẽ lại, có thể khác một chút trên máy bạn.</p>
+<script>/* task.js: danh sách nhiệm vụ dùng chung (agent A, khoá MTW).
+   var T = Tasks(listEl, fbEl, barEl, [{id:'a', text:'...'}], {inOrder:true, onDone:fn});
+   T.done(id[, msg])  đánh dấu xong (nếu inOrder thì chỉ nhận nhiệm vụ đang làm; trả true/false)
+   T.cur()            id nhiệm vụ đang làm
+   T.say(msg, kind)   kind: 'rev' (đúng), 'warn' (gợi ý), 'bad' (chưa đúng)
+   T.reset()          làm lại từ đầu
+   T.count()          số nhiệm vụ đã xong */
+function Tasks(list, fb, bar, items, opt){
+  opt = opt || {}; var done = {}, n = 0;
+  function cur(){ for (var i = 0; i < items.length; i++) if (!done[items[i].id]) return items[i].id; return null; }
+  function draw(){
+    var c = cur();
+    list.innerHTML = items.map(function(t, i){
+      var cls = done[t.id] ? 'done' : (t.id === c ? 'cur' : '');
+      return '<li class="' + cls + '"><span class="ck">' + (done[t.id] ? '✓' : (i + 1)) + '</span><span class="tx">' + t.text + '</span></li>';
+    }).join('');
+    if (bar) bar.innerHTML = '<div class="bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="' + items.length + '" aria-valuenow="' + n + '"><i style="width:' + (100 * n / items.length) + '%"></i></div><div class="st" style="margin:4px 0 0">Đã xong ' + n + '/' + items.length + ' nhiệm vụ</div>';
+  }
+  function say(m, k){ if (fb) fb.innerHTML = m ? '<div class="' + (k || 'rev') + '" role="status">' + m + '</div>' : ''; }
+  var T = {
+    done: function(id, msg){
+      if (done[id]) return false;
+      if (opt.inOrder !== false && cur() !== id) return false;
+      done[id] = 1; n++; draw();
+      if (n === items.length){ say((msg ? msg + ' ' : '') + (opt.allMsg || 'Bạn đã làm xong tất cả nhiệm vụ. Giỏi lắm!'), 'rev'); if (opt.onDone) opt.onDone(); }
+      else say(msg || 'Đúng rồi! Sang nhiệm vụ tiếp theo.', 'rev');
+      return true;
+    },
+    isDone: function(id){ return !!done[id]; },
+    cur: cur, say: say, count: function(){ return n; },
+    reset: function(){ done = {}; n = 0; draw(); say(''); }
+  };
+  draw(); return T;
+}
+if (typeof module !== 'undefined') module.exports = { Tasks: Tasks };
+</script>
+<script>
+var D={"title": "Nén tệp và sao lưu lên đám mây: xem trạng thái đồng bộ", "height": 1060, "files": ["bai-lam-trang-1.jpg", "bai-lam-trang-2.jpg", "bai-lam-trang-3.jpg", "bai-lam-trang-4.jpg"], "kb": 850, "zip": "Khanh-10A-bai-lam.zip", "icons": ["✓ Dấu tích xanh, nền trắng", "☁ Đám mây viền xanh", "⟳ Hai mũi tên xoay vòng", "✕ Dấu X đỏ"], "right": 1, "tasks": [{"id": "pick", "text": "Bỏ cả <b>4 ảnh bài làm<\/b> vào hộp <b>Phong bì nén<\/b> (bấm vào từng ảnh hoặc kéo thả)."}, {"id": "zip", "text": "Bấm <b>Nén thành tệp .zip<\/b>."}, {"id": "unzip", "text": "Thử mở phong bì: bấm <b>Trích xuất Tất cả<\/b> cạnh tệp .zip."}, {"id": "cloud", "text": "Sao lưu: kéo tệp <b>.zip<\/b> xuống hộp <b>OneDrive<\/b> (hoặc bấm tệp .zip rồi bấm vào hộp OneDrive), chờ dấu tích xanh."}, {"id": "icon", "text": "Trả lời câu hỏi về biểu tượng trạng thái đồng bộ."}]};
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var CL={jpg:['c-i','IMG'],zip:['c-z','ZIP'],fold:['c-z','▬']};
+var S,T,timer;
+function init(){clearTimeout(timer);S={files:D.files.map(function(f){return {name:f,kb:D.kb}}),env:[],cloud:[],sel:null};$('q').style.display='none';draw()}
+function chip(f,where){var e=f.folder?'fold':(f.name.match(/\.([a-z]+)$/)||[])[1],c=CL[e]||['c-t','?'];var st='';
+ if(where==='cloud')st=f.st==='sync'?'<span class="s"><span class="spin">⟳</span> Đang đồng bộ</span>':'<span class="s ok">✓ Đã sao lưu</span>';
+ else if(f.name.slice(-4)==='.zip'&&where==='files')st='<span class="s"><button class="ex" data-n="'+esc(f.name)+'" style="min-height:36px;padding:2px 10px;font-size:15px">Trích xuất Tất cả</button></span>';
+ else st='<span class="s muted">'+(f.folder?f.kb:f.kb+' KB')+'</span>';
+ return '<div class="chip'+(S.sel===f.name?' sel':'')+'" draggable="true" data-w="'+where+'" data-n="'+esc(f.name)+'" role="button" tabindex="0"><span class="ic '+c[0]+'">'+c[1]+'</span>'+esc(f.name)+st+'</div>'}
+function draw(){$('fl').innerHTML=S.files.map(function(f){return chip(f,'files')}).join('')||'<p class="muted small">Trống.</p>';
+ $('el').innerHTML=S.env.map(function(f){return chip(f,'env')}).join('')||'<p class="muted small">Bấm vào ảnh bên trái (hoặc kéo thả) để bỏ vào phong bì.</p>';
+ $('cl').innerHTML=S.cloud.map(function(f){return chip(f,'cloud')}).join('')||'<p class="muted small">Chưa có tệp nào.</p>'}
+function take(arr,n){var f=arr.filter(function(x){return x.name===n})[0];if(f)arr.splice(arr.indexOf(f),1);return f}
+function toEnv(n){var f=S.files.filter(function(x){return x.name===n})[0];if(!f)return;if(f.name.slice(-4)!=='.jpg'){T.say('Chỉ bỏ ảnh bài làm (.jpg) vào phong bì.','warn');return}take(S.files,n);S.env.push(f);draw();if(S.env.length===D.files.length)T.done('pick','Đủ 4 ảnh trong phong bì. Giờ bấm "Nén thành tệp .zip".')}
+function toCloud(n,from){var arr=from==='env'?S.env:S.files,f=arr.filter(function(x){return x.name===n})[0];if(!f)return;
+ if(f.name!==D.zip){T.say('Hãy sao lưu tệp '+D.zip+' (một tệp gọn thay cho nhiều ảnh).','warn');return}
+ if(S.cloud.some(function(x){return x.name===f.name})){T.say('Tệp này đã có trên OneDrive rồi.','warn');return}
+ var c={name:f.name,kb:f.kb,st:'sync'};S.cloud.push(c);draw();T.say('Hai mũi tên xoay: đang tải lên…','warn');
+ timer=setTimeout(function(){c.st='ok';draw();if(T.done('cloud','Dấu tích xanh: tệp đã nằm an toàn trên OneDrive. Máy hỏng vẫn còn bản này.'))$('q').style.display='block'},1600)}
+$('bZip').onclick=function(){if(S.env.length<D.files.length){T.say('Bỏ đủ '+D.files.length+' ảnh bài làm vào phong bì trước ('+S.env.length+'/'+D.files.length+').','warn');return}
+ var tot=S.env.reduce(function(a,f){return a+f.kb},0);S.files.push({name:D.zip,kb:Math.round(tot*0.8),inner:S.env.map(function(f){return f.name})});S.env=[];draw();
+ T.done('zip','Đã có một tệp '+D.zip+' (biểu tượng bìa kéo khoá). Gửi qua email chỉ cần đính kèm 1 tệp.')};
+document.addEventListener('click',function(e){var ex=e.target.closest('.ex');if(ex){var z=S.files.filter(function(x){return x.name===ex.getAttribute('data-n')})[0];
+  if(!T.isDone('zip')){return}var nm=z.name.replace(/\.zip$/,'');if(S.files.some(function(x){return x.name===nm})){T.say('Đã giải nén rồi: thư mục "'+nm+'" đang ở đây.','warn');return}
+  S.files.push({name:nm,folder:true,kb:z.inner.length+' tệp'});draw();T.done('unzip','Đã giải nén: thư mục "'+nm+'" chứa đủ '+z.inner.length+' ảnh. Luôn trích xuất trước khi sửa tệp bên trong.');return}
+ var c=e.target.closest('.chip');if(!c)return;var w=c.getAttribute('data-w'),n=c.getAttribute('data-n');
+ if(w==='files'){if(n===D.zip){S.sel=n;draw();T.say('Đã chọn tệp .zip. Kéo nó xuống hộp OneDrive, hoặc bấm vào hộp OneDrive.','warn');return}toEnv(n)}
+ else if(w==='env'){take(S.env,n);S.files.push({name:n,kb:D.kb});draw()}});
+$('cloud').addEventListener('click',function(e){if(e.target.closest('.chip'))return;if(S.sel)toCloud(S.sel,'files');S.sel=null});
+var drag=null;
+document.addEventListener('dragstart',function(e){var c=e.target.closest('.chip');if(!c)return;drag={n:c.getAttribute('data-n'),w:c.getAttribute('data-w')};e.dataTransfer.setData('text/plain',drag.n)});
+['env','cloud'].forEach(function(id){var b=$(id);b.addEventListener('dragover',function(e){if(drag){e.preventDefault();b.classList.add('over')}});b.addEventListener('dragleave',function(){b.classList.remove('over')});
+ b.addEventListener('drop',function(e){e.preventDefault();b.classList.remove('over');if(!drag)return;if(id==='env'&&drag.w==='files')toEnv(drag.n);if(id==='cloud')toCloud(drag.n,drag.w);drag=null})});
+$('qp').innerHTML=D.icons.map(function(x,i){return '<button data-i="'+i+'">'+x+'</button>'}).join('');
+$('qp').onclick=function(e){var b=e.target.closest('button');if(!b)return;if(+b.getAttribute('data-i')===D.right)T.done('icon','Đúng: đám mây viền xanh = chỉ có trên mạng. Dấu tích xanh = đã có trên máy, mở được khi mất mạng.');else T.say('Chưa đúng. Biểu tượng này nghĩa khác; xem lại bảng biểu tượng trong bài.','bad')};
+T=Tasks($('tl'),$('fb'),$('bar'),D.tasks,{allMsg:'Xong! Bạn đã nén, giải nén và sao lưu. Giờ làm lại trên máy thật với thư mục Thuc-hanh.'});
+init();$('rs').onclick=function(){T.reset();init()};
+</script></body></html>

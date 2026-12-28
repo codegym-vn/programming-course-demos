@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Xoá mù máy tính trong 14 ngày – CodeGym (course 199), bài 19170. Engine c-bang-tinh (agent C). Giá là ví dụ, tên người là giả định. -->
+<style>/*BASE*/
+.xl{border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;color:#1f2937}
+.fx{display:flex;gap:6px;align-items:center;padding:6px 8px;background:#f8fafc;border-bottom:1px solid #c8d0da;flex-wrap:wrap}
+.fx .nm{min-width:54px;border:1px solid #c8d0da;border-radius:6px;padding:6px 8px;font-weight:700;text-align:center;background:#fff}
+.fx input{flex:1;min-width:150px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;color:#1f2937;background:#fff}
+.fx button{background:#fff;color:#1f2937;border-color:#c8d0da}
+.grid{overflow:auto;max-height:290px}
+table.g{border-collapse:collapse;font-size:16px;min-width:560px;width:100%}
+table.g th,table.g td{border:1px solid #d5dbe3;padding:4px 6px;height:30px;white-space:nowrap}
+table.g thead th{background:#eef1f5;font-weight:600;text-align:center;position:sticky;top:0;z-index:2}
+table.g td.rh{background:#eef1f5;text-align:center;width:34px;color:#475569}
+table.g td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.g td.hd{font-weight:700;background:#f8fafc}
+table.g td.cell{cursor:cell;position:relative}
+table.g td.on{outline:3px solid #15803d;outline-offset:-3px}
+table.g td.fill{background:#ecfdf5}
+table.g td.txt{color:#b91c1c}
+.hdl{position:absolute;right:-5px;bottom:-5px;width:11px;height:11px;background:#15803d;border:2px solid #fff;cursor:crosshair;z-index:3;touch-action:none}
+.st2{font-size:16px;color:var(--muted);margin-top:6px}
+</style></head><body>
+<p class="hint">Bấm vào ô để chọn, gõ vào thanh công thức rồi nhấn Enter. Làm lần lượt các nhiệm vụ.<span class="tag">Giao diện mô phỏng</span></p>
+<ul class="tasks" id="tasks"></ul>
+<div class="xl">
+ <div class="fx"><span class="nm" id="nm">F2</span><input type="text" id="in" aria-label="Thanh công thức" autocomplete="off" spellcheck="false"><button id="enter">Enter</button><button id="sum" title="AutoSum (Alt + =)">Σ AutoSum</button></div>
+ <div class="grid"><table class="g" id="g"></table></div>
+</div>
+<div class="st2" id="hint2"></div>
+<div class="fb" id="fb" aria-live="polite"></div>
+<div id="bar"></div>
+<div class="btns"><button id="copydown" title="Dùng khi khó kéo bằng chuột">Chép công thức F2 xuống F11</button><button id="reset">Làm lại</button></div>
+<script>/*TASK*/
+var D=/*DATA*/;var COLS=['A','B','C','D','E','F'];var N=D.items.length;var LAST=N+1,TOT=N+2;
+var raw,cur,T,dragging=false,dragTo=0;
+function el(i){return document.getElementById(i)}
+function fmt(v){return typeof v==='number'?v.toLocaleString('vi-VN'):v}
+function init(){raw={};
+  COLS.forEach(function(c,i){raw[c+'1']=D.headers[i]});
+  D.items.forEach(function(it,k){var r=k+2;raw['A'+r]=String(k+1);raw['B'+r]=it[0];raw['C'+r]=it[1];raw['D'+r]=String(it[2]);raw['E'+r]=String(it[3]);raw['F'+r]=''});
+  raw['E'+TOT]='Tổng cộng';raw['F'+TOT]='';cur='F2';}
+function val(ref,seen){seen=seen||{};if(seen[ref])return NaN;seen[ref]=1;var s=raw[ref];if(s===undefined||s==='')return 0;
+  if(s[0]==='=')return evalF(s.slice(1),seen);var n=Number(s);return isNaN(n)?s:n}
+function evalF(src,seen){var s=src.toUpperCase().replace(/\s+/g,''),i=0;
+  function num(v){return typeof v==='number'?v:NaN}
+  function prim(){var m;
+    if((m=/^SUM\(([A-F])(\d+):([A-F])(\d+)\)/.exec(s.slice(i)))){i+=m[0].length;var t=0;
+      for(var c=COLS.indexOf(m[1]);c<=COLS.indexOf(m[3]);c++)for(var r=+m[2];r<=+m[4];r++){var v=val(COLS[c]+r,Object.assign({},seen));if(typeof v==='number')t+=v;}return t;}
+    if((m=/^([A-F])(\d+)/.exec(s.slice(i)))){i+=m[0].length;return num(val(m[1]+m[2],Object.assign({},seen)))}
+    if((m=/^\d+(\.\d+)?/.exec(s.slice(i)))){i+=m[0].length;return +m[0]}
+    if(s[i]==='('){i++;var v=add();if(s[i]!==')')throw 0;i++;return v}
+    throw 0}
+  function mul(){var v=prim();while(s[i]==='*'||s[i]==='/'){var o=s[i++],w=prim();v=o==='*'?v*w:v/w}return v}
+  function add(){var v=mul();while(s[i]==='+'||s[i]==='-'){var o=s[i++],w=mul();v=o==='+'?v+w:v-w}return v}
+  try{var r=add();if(i!==s.length)return '#NAME?';return isNaN(r)?'#VALUE!':r}catch(e){return '#NAME?'}}
+function draw(){var h='<thead><tr><th></th>'+COLS.map(function(c){return '<th>'+c+'</th>'}).join('')+'</tr></thead><tbody>';
+  for(var r=1;r<=TOT;r++){h+='<tr><td class="rh">'+r+'</td>';COLS.forEach(function(c){var ref=c+r,v=r===1?raw[ref]:val(ref),s=raw[ref]||'';
+    var cls='cell'+(r===1?' hd':'')+(typeof v==='number'?' n':'')+(ref===cur?' on':'')+(dragging&&c==='F'&&r>2&&r<=dragTo?' fill':'')+(r>1&&c==='F'&&s&&s[0]!=='='&&isNaN(Number(s))?' txt':'')+(r===TOT&&c==='E'?' hd':'');
+    h+='<td class="'+cls+'" data-r="'+ref+'">'+(v===''||v===undefined?'':fmt(v))+(ref===cur&&c==='F'&&raw[ref]&&raw[ref][0]==='='&&r>=2&&r<=LAST?'<span class="hdl" id="hdl" title="Nút kéo"></span>':'')+'</td>'});h+='</tr>'}
+  el('g').innerHTML=h+'</tbody>';el('nm').textContent=cur;el('in').value=raw[cur]||'';
+  var t=val('F'+TOT);el('hint2').textContent=typeof t==='number'&&t>0?'Ô F'+TOT+' (Tổng cộng) = '+fmt(t):'';}
+function sel(ref){cur=ref;draw();}
+el('g').addEventListener('click',function(e){var td=e.target.closest('td.cell');if(td&&!e.target.classList.contains('hdl'))sel(td.dataset.r)});
+function okRow(r){var s=(raw['F'+r]||'').toUpperCase().replace(/\s/g,'');return s==='=D'+r+'*E'+r||s==='=E'+r+'*D'+r}
+function allRows(){for(var r=2;r<=LAST;r++)if(!okRow(r))return false;return true}
+function commit(){var s=el('in').value.trim();var r=+cur.slice(1),c=cur[0];
+  if(r===1||c==='A'){T.say('Ô tiêu đề và cột STT để nguyên. Bấm vào ô theo nhiệm vụ đang làm.','warn');draw();return}
+  if(c==='D'&&!/^\d+$/.test(s)){T.say('Số lượng chỉ gõ số, không kèm chữ hay dấu chấm.','bad');draw();return}
+  raw[cur]=s;
+  if(c==='F'&&s&&s[0]!=='='&&/[A-F]\d/i.test(s))T.say('Thiếu dấu = ở đầu, nên máy hiểu là chữ. Gõ lại: =D'+r+'*E'+r,'bad');
+  else if(c==='F'&&/[.,]\d{3}/.test(s))T.say('Đừng tự gõ kết quả. Gõ công thức để máy tự tính.','warn');
+  check();draw();}
+function check(){var k=T.cur();
+  if(k==='f2'&&okRow(2))T.done('f2','Đúng! F2 = 8 × 150.000 = 1.200.000. Giờ bấm lại vào ô F2, rồi kéo nút kéo nhỏ màu xanh ở góc dưới bên phải ô xuống đến F11.');
+  else if(k==='f2'&&raw.F2&&raw.F2[0]==='=')T.say('Công thức chưa đúng. Thành tiền hàng 2 = Số lượng (D2) × Đơn giá (E2): =D2*E2','warn');
+  if(T.cur()==='drag'&&allRows())T.done('drag','Máy tự đổi công thức cho từng hàng: F3 thành =D3*E3, F4 thành =D4*E4... Giờ bấm ô F'+TOT+' và bấm Σ AutoSum.');
+  if(T.cur()==='sum'){var s=(raw['F'+TOT]||'').toUpperCase().replace(/\s/g,'');if(s==='=SUM(F2:F'+LAST+')'&&allRows())T.done('sum','Tổng cộng '+fmt(val('F'+TOT))+' đồng. Cuối cùng: sửa số lượng gạo (ô D2) từ 8 thành 10.');
+    else if(s.indexOf('SUM')>=0)T.say('Vùng cộng phải từ F2 đến F'+LAST+': =SUM(F2:F'+LAST+')','warn');}
+  if(T.cur()==='edit'&&raw.D2==='10'&&allRows()&&val('F'+TOT)===D.total_after)T.done('edit','Thành tiền gạo và tổng cộng tự đổi theo (tổng mới '+fmt(D.total_after)+'). Đó là lý do lập bảng tính!');}
+el('enter').onclick=commit;
+el('in').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();commit();var r=+cur.slice(1);if(r<TOT)sel(cur[0]+(r+1));}});
+function doSum(){if(cur!=='F'+TOT){T.say('Bấm vào ô F'+TOT+' (ngay dưới cột Thành tiền) trước, rồi mới bấm Σ.','warn');return}
+  raw[cur]='=SUM(F2:F'+LAST+')';check();draw();}
+el('sum').onclick=doSum;
+document.addEventListener('keydown',function(e){if(e.altKey&&(e.key==='='||e.code==='Equal')){e.preventDefault();doSum();}});
+function fillDown(){if(!okRow(2)){T.say('Làm F2 trước: gõ =D2*E2 vào ô F2.','warn');return}for(var r=3;r<=LAST;r++)raw['F'+r]='=D'+r+'*E'+r;check();draw();}
+el('copydown').onclick=function(){fillDown()};
+el('g').addEventListener('pointerdown',function(e){if(!e.target.classList.contains('hdl'))return;e.preventDefault();dragging=true;dragTo=2;e.target.setPointerCapture&&e.target.setPointerCapture(e.pointerId)});
+document.addEventListener('pointermove',function(e){if(!dragging)return;var gr=document.querySelector('.grid'),rc=gr.getBoundingClientRect(),y=e.clientY;if(y>rc.bottom-24){gr.scrollTop+=30;y=rc.bottom-12}var x=document.elementFromPoint(Math.min(Math.max(e.clientX,rc.left+2),rc.right-4),y);var td=x&&x.closest&&x.closest('td.cell');if(td){var r=+td.dataset.r.slice(1);if(r!==dragTo&&r<=LAST){dragTo=r;draw()}}});
+document.addEventListener('pointerup',function(){if(!dragging)return;dragging=false;var src=(raw[cur]||'');var r0=+cur.slice(1);
+  if(dragTo>r0){for(var r=r0+1;r<=dragTo;r++)raw['F'+r]=src.replace(/([A-F])(\d+)/gi,function(m,c,n){return c.toUpperCase()+(+n+r-r0)});
+    if(dragTo<LAST)T.say('Mới kéo đến F'+dragTo+'. Kéo tiếp đến F'+LAST+' (hàng mặt hàng cuối cùng).','warn');}
+  check();draw();});
+T=Tasks(el('tasks'),el('fb'),el('bar'),D.tasks,{inOrder:true,allMsg:'Bạn đã lập xong bảng có thành tiền và tổng. Giờ làm lại trên Excel hoặc Google Sheets thật nhé!'});
+el('reset').onclick=function(){init();T.reset();draw()};
+init();draw();
+if(typeof module!=='undefined')module.exports={evalF:evalF};
+</script></body></html>
