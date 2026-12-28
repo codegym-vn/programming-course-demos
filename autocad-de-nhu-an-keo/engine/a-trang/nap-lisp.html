@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="640"><title>Nạp tệp DEMCUA.lsp và chạy lệnh DEMCUA</title>
+<!-- Khoá AutoCAD dễ như ăn kẹo với AI – CodeGym (course 206), bài 19678. Engine cad-sim. Bản vẽ Nhà phố CodeGym là giả định. -->
+<style>/*@base.css*/
+/*@cad-sim.css*/</style></head><body>
+<p class="hint">Bản vẽ đang mở, tệp <b>DEMCUA.lsp</b> do AI viết đã lưu trong thư mục dự án. Làm theo nút gợi ý (sáng viền xanh) hoặc tự gõ lệnh: thử <b>DEMCUA</b> khi chưa nạp, rồi <b>APPLOAD</b>, rồi <b>DEMCUA</b> lần nữa.</p>
+<div id="cad"></div>
+<p class="foot">Màn hình vẽ lại để minh hoạ; AutoCAD của bạn có thể khác về màu và vị trí nút. Số liệu lấy từ bộ bản vẽ mẫu (giả định).</p>
+<script>/*@cad-sim.js*/
+/*@tang1.svg*/
+var TOAN = [['D1', 8], ['D2', 3], ['DC', 1], ['S1', 5], ['S2', 2]];
+function demcua(cad) {
+  cad.ask('Chọn vùng cần đếm cửa <Enter = cả bản vẽ>:', ['Chọn khung tầng 1', 'Enter'], function (a) {
+    var bl = cad.blocks().filter(function (b) { return /^(D1|D2|DC|S1|S2)$/.test(b.getAttribute('data-block')); });
+    if (a === 'Enter') {
+      cad.hl(bl);
+      cad.print('Kết quả đếm cửa (cả bản vẽ, gồm tầng 2, 3 ngoài khung nhìn):', 'ok');
+      TOAN.forEach(function (r) { cad.print('  ' + r[0] + ': ' + r[1], 'ok'); });
+      cad.print('  Tổng: 19', 'ok');
+      cad.table(['Block', 'Số lượng'], TOAN.concat([['Tổng', 19]]));
+      cad.status('Cả bản vẽ: 19 cửa'); cad.state.done = 1;
+      return;
+    }
+    var c = {}, order = [];
+    bl.forEach(function (b) { var n = b.getAttribute('data-block'); if (!c[n]) { c[n] = 0; order.push(n); } c[n]++; });
+    cad.print('Đã chọn ' + bl.length + ' đối tượng.', 'dim');
+    var fns = bl.map(function (b) { return function () { cad.hl(b); }; });
+    cad.seq(fns, 300, function () {
+      cad.print('Kết quả đếm cửa:', 'ok');
+      order.sort().forEach(function (n) { cad.print('  ' + n + ': ' + c[n], 'ok'); });
+      cad.print('  Tổng: ' + bl.length, 'ok');
+      cad.table(['Block', 'Số lượng'], order.map(function (n) { return [n, c[n]]; }).concat([['Tổng', bl.length]]));
+      cad.status('Tầng 1: ' + bl.length + ' cửa');
+      cad.state.done = 1;
+    });
+  });
+}
+CadSim.mount('#cad', {
+  file: 'nha-pho-codegym.dwg',
+  intro: ['Đã mở bản vẽ nha-pho-codegym.dwg (đang nhìn tầng 1).'],
+  commands: {
+    APPLOAD: function (cad) {
+      cad.print('Hộp thoại Load/Unload Applications: chọn tệp trong thư mục dự án.', 'dim');
+      cad.ask('Tệp cần nạp:', ['DEMCUA.lsp'], function () {
+        cad.ask('Cảnh báo bảo mật: tệp nằm ngoài đường dẫn tin cậy. Nạp?', ['Nạp một lần', 'Không nạp'], function (b) {
+          if (b === 'Không nạp') { cad.print('Không nạp tệp. Lệnh DEMCUA chưa dùng được.', 'err'); return; }
+          cad.print('DEMCUA.lsp đã nạp thành công.', 'ok');
+          cad.print('Gõ DEMCUA để đếm cửa.', 'dim');
+          cad.state.loaded = 1;
+          cad.define('DEMCUA', demcua);
+        });
+      });
+    },
+    AP: function (cad) { cad.run('APPLOAD'); }
+  },
+  hints: function (cad) {
+    if (cad.state.done) return ['UNDO', 'DEMCUA'];
+    if (cad.state.loaded) return ['DEMCUA'];
+    if (cad.state.tried) return ['APPLOAD', 'DEMCUA'];
+    return ['DEMCUA', 'APPLOAD'];
+  },
+  raw: function (cad, line) {
+    if (/^DEMCUA$/i.test(line) && !cad.state.loaded) { cad.state.tried = 1; }
+    if (/^\(load/i.test(line)) {
+      cad.print('Lệnh: ' + line, 'u');
+      cad.print('Cách này cũng nạp được nếu tệp nằm trong đường dẫn tìm kiếm. Trong trang này, dùng APPLOAD.', 'dim');
+      return true;
+    }
+    return false;
+  }
+});
+</script></body></html>

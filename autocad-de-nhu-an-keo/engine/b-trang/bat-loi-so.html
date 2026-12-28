@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="560"><title>Bắt lỗi số: 6 bảng khối lượng có lỗi cài sẵn</title>
+<!-- Khoá AutoCAD dễ như ăn kẹo với AI – CodeGym (course 206), bài 19693. Số liệu bộ bản vẽ mẫu Nhà phố CodeGym (giả định). -->
+<style>/*@base.css*/
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.prog{font-size:13px;color:var(--muted)}
+.dots{display:flex;gap:5px}.dots span{width:12px;height:12px;border-radius:50%;border:1px solid var(--line);background:var(--soft);cursor:pointer}
+.dots span.cur{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-s)}.dots span.done{background:var(--green);border-color:var(--green)}
+.ctx{font-size:14px;margin:4px 0 8px}
+table.t tr.pick{cursor:pointer}table.t tr.pick:hover td{background:var(--blue-s)}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.t tr.right td{background:var(--green-s)}table.t tr.wrong td{background:var(--red-s)}
+.q{font-weight:600;font-size:14px;margin:8px 0 4px}
+</style></head><body>
+<span class="simlbl">Giao diện mô phỏng</span>
+<p class="hint">Mỗi bảng có <b>một</b> dòng sai. Bấm vào dòng bạn nghi ngờ, rồi đọc giải thích. Tìm đủ 6 lỗi.</p>
+<div class="top"><div class="dots" id="dots"></div><span class="prog" id="prog"></span></div>
+<div class="card" id="card"></div>
+<div class="btns"><button type="button" id="prev">← Bảng trước</button><button type="button" id="next">Bảng sau →</button><button type="button" id="reset">Làm lại</button></div>
+<p class="foot">Số liệu từ bộ bản vẽ mẫu Nhà phố CodeGym (giả định), cao tầng 3,6 m.</p>
+<script>
+var T=[
+ {t:'Bảng 1. Chiều dài tim tường 110 theo tầng (m), từ lệnh DODAI',h:['Tầng','Layer','ChieuDai_m'],r:[['Tầng 1','KT-TIMTUONG-110','21,50'],['Tầng 2','KT-TIMTUONG-110','19,50'],['Tầng 3','KT-TIMTUONG-110','16,50']],a:0,
+  e:'Tầng 1 và tầng 3 có cùng bố cục tường 110 (16,50 m) nhưng tầng 1 thừa đúng 5,00 m: một đoạn tường ngang nhà vẽ hai lần. Chạy OVERKILL rồi đo lại ra 16,50 m.',hint:'So các tầng có bố cục giống nhau. Phần chênh có bằng một đoạn tường không?'},
+ {t:'Bảng 2. Diện tích lát nền theo tầng, từ lệnh DIENTICH',h:['Tầng','Số phòng','DienTich'],r:[['Tầng 1','5','92,49 m²'],['Tầng 2','5','92494000 m²'],['Tầng 3','5','92,49 m²']],a:1,
+  e:'92494000 là diện tích còn ở đơn vị mm². Đổi sang m² phải chia 1.000.000: 92,49 m². Một tầng nhà phố 5 × 20 m không thể có 92 triệu m².',hint:'Xem độ lớn: sàn mỗi tầng chỉ khoảng 100 m².'},
+ {t:'Bảng 3. Diện tích phòng tầng 3 (m²)',h:['Phòng','DienTich_m2'],r:[['PHÒNG NGỦ 3','32,67'],['SINH HOẠT CHUNG','23,37'],['THANG + HÀNH LANG','16,12'],['WC 3','4,39'],['Tổng tầng 3','76,55']],a:4,
+  e:'Tầng 3 có 5 phòng nhưng bảng chỉ có 4: thiếu SÂN PHƠI (15,94 m²) vì polyline hở và lệnh chỉ lấy polyline kín. Tổng đúng là 92,49 m², không phải 76,55 m² (chỉ 77% diện tích sàn).',hint:'Đếm số phòng của tầng, rồi so tổng với diện tích sàn 100 m².'},
+ {t:'Bảng 4. Thống kê block toàn nhà, từ lệnh đếm chọn cả bản vẽ',h:['KyHieu','SoLuong'],r:[['D1','8'],['D2','3'],['KHUNG-TEN','6'],['S1','5'],['S2','2']],a:2,
+  e:'KHUNG-TEN không phải cửa: lệnh dùng chọn toàn bản vẽ nên đếm cả 6 block khung tên trong 6 layout. Dặn AI bỏ qua tên KHUNG* hoặc chỉ đếm trong Model.',hint:'Dòng nào không phải cửa hay thiết bị?'},
+ {t:'Bảng 5. Khối lượng xây tường (m²)',h:['Hạng mục','Cách tính','KhoiLuong'],r:[['Xây tường 220','150 × 3,6 − cửa trên tường 220','540,00'],['Xây tường 110','52,5 × 3,6 − cửa trên tường 110','168,75'],['Trát 2 mặt','(tường 220 + tường 110) × 2','1.371,42']],a:0,
+  e:'150 × 3,6 = 540,00: công thức quên trừ cửa (DC, S1, S2 = 23,04 m²). Đúng là 516,96 m². Dòng trát vẫn đúng vì được tính từ số đúng 516,96 + 168,75.',hint:'Kiểm xem số có đúng bằng chiều dài × 3,6 không, tức là chưa trừ gì.'},
+ {t:'Bảng 6. Số cửa D1 theo tầng, lệnh lọc theo layer cửa',h:['Tầng','Đếm theo layer cửa','Đếm theo tên block'],r:[['Tầng 1','2','2'],['Tầng 2','2','3'],['Tầng 3','3','3']],a:1,
+  e:'Tầng 2 lệch 1 cửa: một cửa D1 nằm trên layer 0 nên lệnh lọc theo layer cửa không thấy. Đếm theo tên block ra 3. Toàn nhà D1 = 8, không phải 7.',hint:'Hai cách đếm phải cho cùng một số. Tầng nào lệch?'}];
+var cur=0,done={},tries={};
+function $(i){return document.getElementById(i)}
+function draw(){var d=T[cur],c=$('card'),s='<div class="q">'+d.t+'</div><table class="t"><tr>'+d.h.map(function(x){return '<th>'+x+'</th>'}).join('')+'</tr>';
+ d.r.forEach(function(r,i){var cls=done[cur]&&i===d.a?'right':(tries[cur]&&tries[cur].indexOf(i)>=0?'wrong':'');
+  s+='<tr class="pick '+cls+'" data-i="'+i+'" tabindex="0">'+r.map(function(x,j){return '<td'+(j===r.length-1?' class="n"':'')+'>'+x+'</td>'}).join('')+'</tr>'});
+ s+='</table><div id="fb">'+(done[cur]?'<div class="rev"><b>Đúng.</b> '+d.e+'</div>':(tries[cur]&&tries[cur].length?'<div class="warn">Chưa phải dòng này. Gợi ý: '+d.hint+'</div>':''))+'</div>';
+ if(done[cur]===undefined&&tries[cur]&&tries[cur].length>=2)s+='<div class="btns"><button type="button" id="show">Xem đáp án</button></div>';
+ c.innerHTML=s;
+ Array.prototype.forEach.call(c.querySelectorAll('tr.pick'),function(tr){tr.onclick=function(){pick(+tr.getAttribute('data-i'))};tr.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(+tr.getAttribute('data-i'))}}});
+ var sh=$('show');if(sh)sh.onclick=function(){done[cur]=true;draw()};
+ var n=Object.keys(done).length;$('prog').textContent='Đã tìm '+n+'/6 lỗi'+(n===6?' — xong! Bạn đã gặp đủ 5 cách kiểm.':'');
+ $('dots').innerHTML=T.map(function(_,i){return '<span title="Bảng '+(i+1)+'" class="'+(i===cur?'cur ':'')+(done[i]?'done':'')+'" data-i="'+i+'"></span>'}).join('');
+ Array.prototype.forEach.call($('dots').children,function(sp){sp.onclick=function(){cur=+sp.getAttribute('data-i');draw()}});
+ $('prev').disabled=cur===0;$('next').disabled=cur===T.length-1;}
+function pick(i){if(done[cur])return;if(i===T[cur].a){done[cur]=true}else{tries[cur]=tries[cur]||[];if(tries[cur].indexOf(i)<0)tries[cur].push(i)}draw()}
+$('prev').onclick=function(){if(cur>0){cur--;draw()}};$('next').onclick=function(){if(cur<T.length-1){cur++;draw()}};
+$('reset').onclick=function(){cur=0;done={};tries={};draw()};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='TR')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
+draw();
+</script></body></html>

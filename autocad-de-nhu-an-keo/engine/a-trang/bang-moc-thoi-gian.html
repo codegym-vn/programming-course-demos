@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="680"><title>Bảng mốc thời gian 5 việc lặp trước khi tự động hoá</title>
+<!-- Khoá AutoCAD dễ như ăn kẹo với AI – CodeGym (course 206), bài 19675. Ví dụ giả định. -->
+<style>/*@base.css*/
+table.t input,table.t select{padding:3px 4px;font-size:13px}
+table.t td.sc{font-weight:700;text-align:center}
+tr.top td{background:var(--green-s)}
+.clock{font:600 28px ui-monospace,Menlo,Consolas,monospace;margin:4px 0}
+.wrap{overflow-x:auto}
+</style></head><body>
+<p class="hint"><span class="simlbl">Giao diện mô phỏng</span> Ghi việc lặp của bạn, chấm 1–5 điểm cho <b>tần suất</b>, <b>thời gian</b>, <b>mức lặp</b>. Ba việc điểm cao nhất được tô xanh. Bấm giờ khi làm tay và ghi số phút.</p>
+<div class="wrap"><table class="t" id="tb"></table></div>
+<div class="btns"><button id="add">Thêm dòng</button><button id="ex">Xuất bảng</button><button id="rs">Làm lại</button><span class="st" id="sv"></span></div>
+<div class="card" style="margin-top:8px"><b>Đồng hồ bấm giờ</b> <span class="small muted">(chọn việc rồi bấm Bắt đầu)</span>
+<div class="btns"><select id="pick" style="width:auto;max-width:100%"></select></div>
+<div class="clock" id="clk">00:00</div>
+<div class="btns"><button class="on" id="go">Bắt đầu</button><button id="stop">Dừng và ghi</button></div></div>
+<pre class="out" id="out" hidden></pre>
+<p class="foot">Dữ liệu chỉ lưu trên trình duyệt của bạn. Dòng mẫu là ví dụ giả định; sửa thành việc của bạn.</p>
+<script>
+var K='cad206-moc-thoi-gian',D0=[
+['Đếm cửa tầng 1 trên bộ bản vẽ mẫu',4,3,5,''],
+['Đo tổng chiều dài tim tường 220',3,4,5,''],
+['Đổi layer bản vẽ nhận từ đối tác',3,3,4,''],
+['Điền khung tên cả bộ bản vẽ',2,3,5,''],
+['In bộ bản vẽ ra PDF',4,3,4,'']],D,t0=0,tm=null;
+function $(i){return document.getElementById(i)}
+function load(){try{D=JSON.parse(localStorage.getItem(K))}catch(e){D=null}if(!D)D=JSON.parse(JSON.stringify(D0))}
+function save(){try{localStorage.setItem(K,JSON.stringify(D));$('sv').textContent='Đã lưu trên trình duyệt'}catch(e){$('sv').textContent='Trình duyệt không cho lưu'}}
+function sc(r){return (+r[1]||0)*(+r[2]||0)*(+r[3]||0)}
+function sel(v,i,j){var h='<select data-i="'+i+'" data-j="'+j+'">';for(var k=1;k<=5;k++)h+='<option'+(k==v?' selected':'')+'>'+k+'</option>';return h+'</select>'}
+function draw(){
+ var top=D.map(function(r,i){return [sc(r),i]}).sort(function(a,b){return b[0]-a[0]}).slice(0,3).map(function(x){return x[1]});
+ $('tb').innerHTML='<tr><th>Việc lặp</th><th>Tần suất</th><th>Thời gian</th><th>Mức lặp</th><th>Điểm</th><th>Phút làm tay</th></tr>'+D.map(function(r,i){
+  return '<tr class="'+(top.indexOf(i)>=0?'top':'')+'"><td><input type="text" data-i="'+i+'" data-j="0" value="'+r[0].replace(/"/g,'&quot;')+'"></td><td>'+sel(r[1],i,1)+'</td><td>'+sel(r[2],i,2)+'</td><td>'+sel(r[3],i,3)+'</td><td class="sc">'+sc(r)+'</td><td><input type="number" min="0" max="999" step="0.5" data-i="'+i+'" data-j="4" value="'+r[4]+'" style="width:70px"></td></tr>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tb input,#tb select'),function(e){e.onchange=function(){var i=+e.getAttribute('data-i'),j=+e.getAttribute('data-j');
+  D[i][j]=j==0?e.value.slice(0,80):(j==4?(e.value===''?'':Math.max(0,Math.min(999,+e.value))):+e.value);save();draw()}});
+ $('pick').innerHTML=D.map(function(r,i){return '<option value="'+i+'">'+(i+1)+'. '+r[0].replace(/</g,'&lt;')+'</option>'}).join('');
+}
+function fmt(s){var m=Math.floor(s/60),x=Math.floor(s%60);return (m<10?'0':'')+m+':'+(x<10?'0':'')+x}
+$('go').onclick=function(){if(tm)return;t0=Date.now();tm=setInterval(function(){$('clk').textContent=fmt((Date.now()-t0)/1000)},250)};
+$('stop').onclick=function(){if(!tm)return;clearInterval(tm);tm=null;var p=Math.round((Date.now()-t0)/30000)/2;D[+$('pick').value][4]=p;save();draw();$('sv').textContent='Đã ghi '+p+' phút'};
+$('add').onclick=function(){if(D.length>=10){$('sv').textContent='Tối đa 10 dòng';return}D.push(['Việc mới',3,3,3,'']);save();draw()};
+$('ex').onclick=function(){var o=$('out');o.hidden=false;o.textContent='Việc lặp | Tần suất | Thời gian | Mức lặp | Điểm | Phút làm tay\n'+D.map(function(r){return r[0]+' | '+r[1]+' | '+r[2]+' | '+r[3]+' | '+sc(r)+' | '+(r[4]===''?'(chưa đo)':r[4])}).join('\n')+'\n\nChép bảng này vào sổ tay. Dự án cuối khoá sẽ so với thời gian sau khi tự động hoá.'};
+$('rs').onclick=function(){if(tm){clearInterval(tm);tm=null}D=JSON.parse(JSON.stringify(D0));$('clk').textContent='00:00';$('out').hidden=true;save();draw()};
+load();draw();
+</script></body></html>
