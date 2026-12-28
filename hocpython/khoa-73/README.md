@@ -1,14 +1,15 @@
 # Tệp thực hành: Python cho kế toán
 
-Mọi tên công ty, mã số thuế, số tiền trong các gói đều bịa. Hoá đơn mẫu chỉ có hoá đơn GTGT và đã rút gọn, tệp thật nhiều thẻ hơn. Bảng cấu hình chỉ để học, không phải lời tư vấn thuế.
+Mọi tên công ty, mã số thuế, số tiền trong các gói đều bịa. Hoá đơn mẫu chỉ có hoá đơn GTGT và đã rút gọn, tệp thật nhiều thẻ hơn. Bảng cấu hình chỉ để học, không phải lời tư vấn thuế. Hoá đơn mô phỏng dựng theo bảng định dạng và mô tả của các hãng, chưa so với tệp thật.
 
 | Gói | Dùng ở |
 |---|---|
 | [khung-chang-1.zip](https://codegym-vn.github.io/programming-course-demos/hocpython/khoa-73/khung-chang-1.zip) | Bài cài máy và Chặng 1 |
+| [tep-la.zip](https://codegym-vn.github.io/programming-course-demos/hocpython/khoa-73/tep-la.zip) | Làm thêm sau Chặng 1, không chấm: 20 tệp hoá đơn mô phỏng |
 | [khung-chang-2.zip](https://codegym-vn.github.io/programming-course-demos/hocpython/khoa-73/khung-chang-2.zip) | Chặng 2 |
 | [khung-do-an.zip](https://codegym-vn.github.io/programming-course-demos/hocpython/khoa-73/khung-do-an.zip) | Đồ án |
 
-Cả ba gói đều giải nén ra thư mục `khoa-so`. Gói sau giải nén đè lên thư mục cũ, bài của bạn còn nguyên. Riêng đồ án: khi đã sửa `cau_hinh` thì đừng giải nén lại, vì sẽ mất phần sửa.
+Các gói đều giải nén ra thư mục `khoa-so`. Gói sau giải nén đè lên thư mục cũ, bài của bạn còn nguyên. Riêng đồ án: khi đã sửa `cau_hinh` thì đừng giải nén lại, vì sẽ mất phần sửa.
 
 ## Cài máy (Windows)
 
