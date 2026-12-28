@@ -18,6 +18,6 @@ Tình huống và số liệu trong các trang là giả định (CodeGym là c�
 | Module 3. Bóc khối lượng ra Excel |  | [thong-ke-cua](module-3-boc-khoi-luong/thong-ke-cua/) | Chạy lệnh THONGKECUA: đếm cửa và thiết bị tầng 1 |
 | Module 4. Đánh số, khung tên, in hàng loạt |  | [danh-so-coc](module-4-danh-so-khung-ten-in/danh-so-coc/) | Chạy lệnh DANHSO: đánh số 24 cọc theo quy ước thứ tự |
 | Module 4. Đánh số, khung tên, in hàng loạt |  | [in-hang-loat](module-4-danh-so-khung-ten-in/in-hang-loat/) | Chạy lệnh INPDF: in từng khung tên trong Model ra PDF |
-| 5-1-ve-tu-bang |  | [excel-sang-scr](5-1-ve-tu-bang/excel-sang-scr/) | Bảng Excel sinh script .scr vẽ cọc |
-| 5-1-ve-tu-bang |  | [luoi-truc](5-1-ve-tu-bang/luoi-truc/) | Lệnh LUOITRUC: vẽ lưới trục từ bảng khoảng cách |
-| 6-1-phoi-canh-bang-ai |  | [tao-cau-lenh-phoi-canh](6-1-phoi-canh-bang-ai/tao-cau-lenh-phoi-canh/) | Ghép câu lệnh tạo ảnh phối cảnh giữ đúng hình khối |
+| Module 5. Từ bảng Excel vẽ ra bản vẽ | 5.1 | [excel-sang-scr](module-5-ve-tu-bang/5-1-ve-tu-bang/excel-sang-scr/) | Bảng Excel sinh script .scr vẽ cọc |
+| Module 5. Từ bảng Excel vẽ ra bản vẽ | 5.1 | [luoi-truc](module-5-ve-tu-bang/5-1-ve-tu-bang/luoi-truc/) | Lệnh LUOITRUC: vẽ lưới trục từ bảng khoảng cách |
+| Module 6. Phối cảnh AI và dự án | 6.1 | [tao-cau-lenh-phoi-canh](module-6-phoi-canh-ai/6-1-phoi-canh-bang-ai/tao-cau-lenh-phoi-canh/) | Ghép câu lệnh tạo ảnh phối cảnh giữ đúng hình khối |
