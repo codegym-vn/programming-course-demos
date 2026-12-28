@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng dữ liệu thành giao diện: sửa mảng rồi render</title>
+<!--BASE-CSS-->
+<style>
+.data{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12px;padding:6px 8px}
+.drow{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+.drow:last-child{border-bottom:0}
+.drow code{flex:1;min-width:150px;white-space:pre-wrap}
+.drow.changed code{background:var(--cur);border-radius:4px}
+.mini{padding:2px 6px;font-size:11.5px;border-radius:5px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-family:var(--sans)}
+.mini:hover{border-color:var(--accent)}
+.ui{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card);min-height:120px;position:relative}
+.ui.stale{outline:3px dashed var(--warn);outline-offset:2px}
+.luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.the{border:1px solid var(--line);border-radius:8px;padding:6px;font-size:12.5px}
+.the b{display:block;font-size:12.5px}
+.the .gia{color:var(--err);font-weight:700}
+.the.het{opacity:.5}
+.nhan{font-size:10.5px;background:var(--muted);color:#fff;border-radius:999px;padding:0 6px}
+.rong{color:var(--muted);font-style:italic}
+.flash{animation:fl .6s}
+@keyframes fl{from{background:var(--ok-soft)}to{background:transparent}}
+.add{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bên trái là <b>dữ liệu</b> (mảng danhSach), bên phải là <b>giao diện</b>. Sửa dữ liệu, giao diện chưa đổi cho tới khi bạn bấm <b>render(danhSach)</b>.</p>
+<div class="card">
+  <div class="grid">
+    <div>
+      <div class="pane-title">Dữ liệu: let danhSach = [ ... ]</div>
+      <div class="data" id="data"></div>
+      <div class="add">
+        <select id="chon" class="mini"></select>
+        <button class="mini" id="them">+ Thêm vào mảng</button>
+      </div>
+    </div>
+    <div>
+      <div class="pane-title">Giao diện trên trang</div>
+      <div class="controls"><button class="btn primary" id="render">render(danhSach)</button><span class="step-lbl" id="dem"></span></div>
+      <div class="ui" id="ui"></div>
+    </div>
+  </div>
+  <div class="status" id="st">Giao diện đang khớp với dữ liệu. Thử bấm "tonKho = 0" ở một dòng bên trái.</div>
+</div>
+</div>
+<script>
+const KHO = [
+  { id: 1, ten: "Áo thun CodeGym", gia: 150000, tonKho: 24 },
+  { id: 4, ten: "Cốc sứ Hello World", gia: 90000, tonKho: 40 },
+  { id: 9, ten: "Bàn phím cơ mini", gia: 890000, tonKho: 3 },
+  { id: 6, ten: "Sổ tay Dot Grid", gia: 65000, tonKho: 60 },
+  { id: 12, ten: "Sticker JavaScript", gia: 25000, tonKho: 200 },
+  { id: 8, ten: "Balo laptop 15 inch", gia: 590000, tonKho: 5 },
+];
+let danhSach, changed, stale, renders;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const vnd = (n) => n.toLocaleString("vi-VN");
+function init() { danhSach = KHO.slice(0, 3).map((x) => ({ ...x })); changed = new Set(); stale = false; renders = 0; drawData(); doRender(true); }
+function drawData() {
+  document.getElementById("data").innerHTML = danhSach.length ? danhSach.map((sp, i) =>
+    `<div class="drow${changed.has(sp.id) ? " changed" : ""}"><code>{ id: ${sp.id}, ten: "${esc(sp.ten)}", gia: ${sp.gia}, tonKho: ${sp.tonKho} }</code>` +
+    `<button class="mini" data-act="ton" data-i="${i}">${sp.tonKho === 0 ? "tonKho = 10" : "tonKho = 0"}</button>` +
+    `<button class="mini" data-act="xoa" data-i="${i}">xoá</button></div>`).join("") : '<div class="rong">[] (mảng rỗng)</div>';
+  const con = KHO.filter((k) => !danhSach.some((s) => s.id === k.id));
+  document.getElementById("chon").innerHTML = con.map((k) => `<option value="${k.id}">${esc(k.ten)}</option>`).join("") || "<option>(đã thêm hết)</option>";
+  document.getElementById("them").disabled = !con.length;
+  document.getElementById("ui").classList.toggle("stale", stale);
+}
+function taoHTMLSanPham(sp) {
+  const het = sp.tonKho === 0;
+  return `<div class="the${het ? " het" : ""}"><b>${esc(sp.ten)}</b><span class="gia">${vnd(sp.gia)} đ</span> ${het ? '<span class="nhan">Hết hàng</span>' : ""}</div>`;
+}
+function doRender(first) {
+  const ui = document.getElementById("ui");
+  ui.innerHTML = danhSach.length ? '<div class="luoi">' + danhSach.map(taoHTMLSanPham).join("") + "</div>" : '<p class="rong">Không có sản phẩm</p>';
+  if (!first) { ui.classList.remove("flash"); void ui.offsetWidth; ui.classList.add("flash"); renders++; }
+  changed.clear(); stale = false; drawData();
+  document.getElementById("dem").textContent = `Đang hiện ${danhSach.length} sản phẩm`;
+  if (!first) setSt(`render đã xoá giao diện cũ và vẽ lại ${danhSach.length} thẻ từ dữ liệu (lần thứ ${renders}). Giao diện lại khớp với mảng.` + (danhSach.length ? "" : ' Mảng rỗng nên hiện trạng thái "Không có sản phẩm".'), "ok");
+}
+function setSt(t, c) { const s = document.getElementById("st"); s.className = "status " + (c || ""); s.innerHTML = t; }
+function dirty(msg) { stale = true; drawData(); setSt(msg + " <b>Giao diện chưa đổi</b> (khung có viền cam): dữ liệu và giao diện đang lệch nhau. Bấm render(danhSach).", "warn"); }
+document.getElementById("data").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const i = +b.dataset.i, sp = danhSach[i];
+  if (b.dataset.act === "ton") { sp.tonKho = sp.tonKho === 0 ? 10 : 0; changed.add(sp.id); dirty(`Đã gán danhSach[${i}].tonKho = ${sp.tonKho}.`); }
+  else { danhSach.splice(i, 1); dirty(`Đã xoá "${esc(sp.ten)}" khỏi mảng.`); }
+});
+document.getElementById("them").addEventListener("click", () => {
+  const id = +document.getElementById("chon").value; const k = KHO.find((x) => x.id === id); if (!k) return;
+  danhSach.push({ ...k }); changed.add(id); dirty(`Đã push "${esc(k.ten)}" vào mảng.`);
+});
+document.getElementById("render").addEventListener("click", () => doRender(false));
+init();
+</script>
+</body>
+</html>

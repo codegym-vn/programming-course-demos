@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Mô phỏng mảng: push, pop, shift, unshift, splice</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--code-bg:#f1f5f9;--cur:#fef08a;--cur-border:#eab308;--purple:#7c3aed;--purple-soft:#f5f3ff;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#1e3a8a;--ok:#22c55e;--ok-soft:#14532d;--warn:#f59e0b;--warn-soft:#451a03;--err:#ef4444;--err-soft:#450a0a;--code-bg:#0b1220;--cur:#422006;--cur-border:#f59e0b;--purple:#a78bfa;--purple-soft:#2e1065}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:880px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.note{color:var(--muted);font-size:12px;margin:6px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn code{font-family:var(--mono);font-size:12.5px}
+input[type=text]{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);font-size:13px;font-family:inherit;min-width:0}
+.step-lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin:0 4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px}
+.code-box{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;overflow-x:auto;padding:6px 0}
+.code-line{display:flex;padding:1px 8px;line-height:1.5;border-left:3px solid transparent}
+.code-line.active{background:var(--cur);border-left-color:var(--cur-border)}
+.ln{width:20px;color:var(--muted);user-select:none;font-size:11px;text-align:right;margin-right:8px;flex:none}
+.code-txt{white-space:pre}
+.console{background:#0f172a;color:#e2e8f0;border-radius:8px;font-family:var(--mono);font-size:12.5px;padding:8px 10px;min-height:46px;white-space:pre-wrap}
+.console .dim{color:#94a3b8}
+.status{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13px}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.mono{font-family:var(--mono)}
+</style>
+<style>
+.arr{display:flex;flex-wrap:wrap;gap:6px;min-height:86px;align-items:flex-start;padding:8px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.box{min-width:84px;padding:8px 8px;border:2px solid var(--line);border-radius:8px;background:var(--card);text-align:center;font-family:var(--mono);font-size:12.5px;transition:all .25s}
+.idx{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.cell.new .box{border-color:var(--ok);background:var(--ok-soft)}
+.cell.moved .idx{color:var(--warn);font-weight:700}
+.cell.gone .box{border-color:var(--err);background:var(--err-soft);text-decoration:line-through;opacity:.7}
+.cell.gone .idx{visibility:hidden}
+.empty{color:var(--muted);font-style:italic;padding:16px}
+.meta{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;font-size:13px}
+.meta b{font-family:var(--mono)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:2px solid}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Mảng <span class="mono">gioHang</span> của CodeGym Shop. Gõ tên món (nếu cần) rồi bấm một phương thức; xem ô nào được thêm, bỏ, và chỉ số đánh lại ra sao.</p>
+<div class="card">
+  <div class="controls">
+    <label for="giaTri" class="step-lbl">Giá trị:</label>
+    <input type="text" id="giaTri" value="Sticker" maxlength="14" size="12">
+    <button class="btn" data-op="push"><code>push(x)</code></button>
+    <button class="btn" data-op="pop"><code>pop()</code></button>
+    <button class="btn" data-op="unshift"><code>unshift(x)</code></button>
+    <button class="btn" data-op="shift"><code>shift()</code></button>
+    <button class="btn" data-op="splice11"><code>splice(1, 1)</code></button>
+    <button class="btn" data-op="splice10"><code>splice(1, 0, x)</code></button>
+    <button class="btn" data-op="slice"><code>slice(0, 2)</code></button>
+    <button class="btn" id="reset">Làm lại</button>
+  </div>
+  <div class="pane-title">Mảng gioHang</div>
+  <div class="arr" id="arr"></div>
+  <div class="legend"><span><span class="sw" style="border-color:var(--ok);background:var(--ok-soft)"></span>phần tử mới</span><span><span class="sw" style="border-color:var(--err);background:var(--err-soft)"></span>vừa bị bỏ</span><span><span style="color:var(--warn);font-weight:700" class="mono">2</span> chỉ số vừa đổi</span></div>
+  <div class="meta"><span>length: <b id="len"></b></span><span>gioHang[0]: <b id="first"></b></span><span>gioHang.at(-1): <b id="last"></b></span></div>
+  <div class="pane-title">Lệnh vừa chạy và giá trị trả về</div>
+  <div class="console" id="con"><span class="dim">// Bấm một nút để chạy lệnh</span></div>
+  <div class="status" id="st">Mảng ban đầu có 3 phần tử, chỉ số 0, 1, 2.</div>
+</div>
+</div>
+<script>
+const NAMES = ["Sticker", "Balo", "Bút ký", "Bình nước", "Lót chuột", "Áo polo"];
+let arr, ids, nextId, nameIdx;
+function reset() {
+  arr = ["Áo thun", "Cốc sứ", "Sổ tay"]; ids = [1, 2, 3]; nextId = 4; nameIdx = 0;
+  document.getElementById("giaTri").value = NAMES[0];
+  render([], [], {});
+  document.getElementById("con").innerHTML = '<span class="dim">// Bấm một nút để chạy lệnh</span>';
+  setStatus("Mảng ban đầu có 3 phần tử, chỉ số 0, 1, 2.", "");
+}
+const q = (s) => JSON.stringify(s);
+const fmt = (a) => a.length ? "[ " + a.map((x) => "'" + x + "'").join(", ") + " ]" : "[]";
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function setStatus(t, cls) { const s = document.getElementById("st"); s.className = "status " + (cls || ""); s.innerHTML = t; }
+function render(newIds, gone, oldIndex) {
+  const box = document.getElementById("arr");
+  let html = "";
+  arr.forEach((v, i) => {
+    const id = ids[i];
+    let cls = "cell";
+    if (newIds.includes(id)) cls += " new";
+    else if (oldIndex[id] !== undefined && oldIndex[id] !== i) cls += " moved";
+    html += `<div class="${cls}"><div class="box">${esc(q(v))}</div><div class="idx">[${i}]</div></div>`;
+  });
+  gone.forEach((v) => { html += `<div class="cell gone"><div class="box">${esc(q(v))}</div><div class="idx">-</div></div>`; });
+  if (!arr.length && !gone.length) html = '<div class="empty">Mảng rỗng []</div>';
+  box.innerHTML = html;
+  document.getElementById("len").textContent = arr.length;
+  document.getElementById("first").textContent = arr.length ? q(arr[0]) : "undefined";
+  document.getElementById("last").textContent = arr.length ? q(arr[arr.length - 1]) : "undefined";
+}
+function nextName() { nameIdx = (nameIdx + 1) % NAMES.length; document.getElementById("giaTri").value = NAMES[nameIdx]; }
+function run(op) {
+  const x = (document.getElementById("giaTri").value.trim() || "Món mới").slice(0, 14);
+  const oldIndex = {}; ids.forEach((id, i) => (oldIndex[id] = i));
+  let code, ret, gone = [], newIds = [], msg, cls = "";
+  if ((op === "push" || op === "unshift" || op === "splice10") && arr.length >= 8) { setStatus("Mô phỏng giới hạn 8 phần tử. Hãy bỏ bớt phần tử hoặc bấm Làm lại.", "warn"); return; }
+  if (op === "push") { arr.push(x); ids.push(nextId); newIds = [nextId++]; ret = arr.length; code = `gioHang.push(${q(x)})`; msg = "push thêm vào <b>cuối</b>, các chỉ số cũ giữ nguyên. Giá trị trả về là độ dài mới."; nextName(); }
+  else if (op === "unshift") { arr.unshift(x); ids.unshift(nextId); newIds = [nextId++]; ret = arr.length; code = `gioHang.unshift(${q(x)})`; msg = "unshift thêm vào <b>đầu</b>: mọi phần tử cũ bị đẩy lùi một chỉ số (số màu cam). Trả về độ dài mới."; nextName(); }
+  else if (op === "pop") { code = "gioHang.pop()"; if (!arr.length) { ret = undefined; msg = "Mảng rỗng: pop() trả undefined, không báo lỗi."; cls = "warn"; } else { const v = arr.pop(); ids.pop(); gone = [v]; ret = q(v); msg = "pop bỏ phần tử <b>cuối</b> và trả về chính phần tử đó."; } }
+  else if (op === "shift") { code = "gioHang.shift()"; if (!arr.length) { ret = undefined; msg = "Mảng rỗng: shift() trả undefined."; cls = "warn"; } else { const v = arr.shift(); ids.shift(); gone = [v]; ret = q(v); msg = "shift bỏ phần tử <b>đầu</b>: mọi phần tử còn lại tiến lên một chỉ số."; } }
+  else if (op === "splice11") { code = "gioHang.splice(1, 1)"; const r = arr.splice(1, 1); ids.splice(1, 1); gone = r; ret = fmt(r); msg = r.length ? "splice(1, 1) xoá 1 phần tử tại chỉ số 1, sửa ngay mảng gốc, trả về <b>mảng</b> các phần tử đã xoá." : "Không có phần tử ở chỉ số 1 nên không xoá gì, trả về mảng rỗng."; }
+  else if (op === "splice10") { code = `gioHang.splice(1, 0, ${q(x)})`; const at = Math.min(1, arr.length); arr.splice(1, 0, x); ids.splice(1, 0, nextId); newIds = [nextId++]; ret = "[]"; msg = "splice(1, 0, x) không xoá gì, chèn x vào chỉ số " + at + "; các phần tử phía sau lùi một chỉ số. Trả về mảng rỗng."; nextName(); }
+  else if (op === "slice") { code = "gioHang.slice(0, 2)"; ret = fmt(arr.slice(0, 2)); msg = "slice cắt ra một <b>bản sao</b> từ chỉ số 0 đến trước 2. Mảng gốc không đổi: không ô nào đổi màu."; cls = "ok"; }
+  render(newIds, gone, oldIndex);
+  document.getElementById("con").innerHTML = esc(code) + "\n" + '<span class="dim">// trả về:</span> ' + esc(String(ret)) + "\n" + '<span class="dim">// gioHang:</span> ' + esc(fmt(arr));
+  setStatus(msg, cls);
+}
+document.querySelectorAll("[data-op]").forEach((b) => b.addEventListener("click", () => run(b.dataset.op)));
+document.getElementById("reset").addEventListener("click", reset);
+reset();
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng cây DOM: từ thẻ HTML đến nút trên cây</title>
+<!--BASE-CSS-->
+<style>
+.src{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;padding:6px 0;overflow-x:auto}
+.src .row{padding:1px 8px;white-space:pre;cursor:pointer;border-left:3px solid transparent}
+.src .row:hover{background:var(--accent-soft)}
+.src .row.sel{background:var(--cur);border-left-color:var(--cur-border)}
+.src .row.rel{background:var(--purple-soft)}
+.tree{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12.5px;overflow-x:auto}
+.tnode{display:flex;align-items:center;gap:6px;margin:0;line-height:1.25;white-space:nowrap}
+.tbox{font-family:var(--mono);padding:0 6px;border-radius:6px;border:2px solid var(--line);background:var(--card);cursor:pointer}
+.tbox.text{border-style:dashed;color:var(--muted);font-size:11.5px;cursor:default}
+.tbox.sel{border-color:var(--cur-border);background:var(--cur);font-weight:700}
+.tbox.parent{border-color:var(--accent);background:var(--accent-soft)}
+.tbox.child{border-color:var(--ok);background:var(--ok-soft)}
+.tbox.sib{border-color:var(--purple);background:var(--purple-soft)}
+.guide{color:var(--line);font-family:var(--mono)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid;vertical-align:-2px;margin-right:3px}
+.info{font-family:var(--mono);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm một dòng HTML bên trái (hoặc một nút trên cây bên phải). Nút tương ứng trên cây DOM sáng lên, kèm cha, con và anh em của nó.</p>
+<div class="card">
+  <div class="grid">
+    <div><div class="pane-title">Tệp HTML</div><div class="src" id="src"></div></div>
+    <div><div class="pane-title">Cây DOM trình duyệt dựng ra</div><div class="tree" id="tree"></div>
+      <div class="legend"><span><span class="sw" style="border-color:var(--cur-border);background:var(--cur)"></span>đang chọn</span><span><span class="sw" style="border-color:var(--accent);background:var(--accent-soft)"></span>cha</span><span><span class="sw" style="border-color:var(--ok);background:var(--ok-soft)"></span>con</span><span><span class="sw" style="border-color:var(--purple);background:var(--purple-soft)"></span>anh em</span></div>
+    </div>
+  </div>
+  <div class="status" id="st">Gốc của cây là <b>document</b>. Hãy bấm thử dòng <span class="mono">&lt;h2 id="tieu-de"&gt;</span>.</div>
+</div>
+</div>
+<script>
+// Cay mau (khop voi HTML ben trai). type: el | text
+const T = { id: "doc", tag: "document", kids: [
+  { id: "html", tag: "html", kids: [
+    { id: "head", tag: "head", kids: [ { id: "title", tag: "title", kids: [ { id: "t1", text: "CodeGym Shop" } ] } ] },
+    { id: "body", tag: "body", kids: [
+      { id: "header", tag: "header", kids: [
+        { id: "h2", tag: "h2", attr: '#tieu-de', kids: [ { id: "t2", text: "CodeGym Shop" } ] },
+        { id: "p", tag: "p", kids: [ { id: "t3", text: "Đồ dùng cho lập trình viên" } ] } ] },
+      { id: "ul", tag: "ul", attr: '#ds', kids: [
+        { id: "li1", tag: "li", attr: '.the', kids: [ { id: "t4", text: "Áo thun CodeGym" } ] },
+        { id: "li2", tag: "li", attr: '.the', kids: [ { id: "t5", text: "Cốc sứ Hello World" } ] } ] },
+      { id: "button", tag: "button", kids: [ { id: "t6", text: "Xem giỏ hàng" } ] } ] } ] } ] };
+// Dong HTML: [text, nodeId hoac null]
+const SRC = [
+  ['<!doctype html>', null], ['<html>', 'html'], ['  <head>', 'head'], ['    <title>CodeGym Shop</title>', 'title'], ['  </head>', 'head'],
+  ['  <body>', 'body'], ['    <header>', 'header'], ['      <h2 id="tieu-de">CodeGym Shop</h2>', 'h2'],
+  ['      <p>Đồ dùng cho lập trình viên</p>', 'p'], ['    </header>', 'header'], ['    <ul id="ds">', 'ul'],
+  ['      <li class="the">Áo thun CodeGym</li>', 'li1'], ['      <li class="the">Cốc sứ Hello World</li>', 'li2'],
+  ['    </ul>', 'ul'], ['    <button>Xem giỏ hàng</button>', 'button'], ['  </body>', 'body'], ['</html>', 'html'] ];
+const parentOf = {}, byId = {};
+(function walk(n, p) { byId[n.id] = n; if (p) parentOf[n.id] = p.id; (n.kids || []).forEach((k) => walk(k, n)); })(T, null);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const label = (n) => n.text !== undefined ? '"' + n.text + '"' : n.tag + (n.attr || "");
+let sel = null;
+function rel(id) {
+  if (!sel) return "";
+  if (id === sel) return "sel";
+  if (parentOf[sel] === id) return "parent";
+  if (parentOf[id] === sel) return "child";
+  if (parentOf[id] && parentOf[id] === parentOf[sel]) return "sib";
+  return "";
+}
+function drawTree() {
+  let html = "";
+  (function walk(n, depth) {
+    const pad = depth ? '<span class="guide">' + "│ ".repeat(depth - 1) + "├─</span>" : "";
+    const cls = "tbox" + (n.text !== undefined ? " text" : "") + (rel(n.id) ? " " + rel(n.id) : "");
+    html += `<div class="tnode">${pad}<span class="${cls}" data-id="${n.id}">${esc(label(n))}</span></div>`;
+    (n.kids || []).forEach((k) => walk(k, depth + 1));
+  })(T, 0);
+  document.getElementById("tree").innerHTML = html;
+  document.getElementById("src").innerHTML = SRC.map(([t, id]) => {
+    const r = id ? rel(id) : "";
+    return `<div class="row${r === "sel" ? " sel" : r ? " rel" : ""}" data-id="${id || ""}">${esc(t)}</div>`; }).join("");
+}
+function choose(id) {
+  if (!id || !byId[id] || byId[id].text !== undefined) return;
+  sel = id; drawTree();
+  const n = byId[id], p = parentOf[id] ? byId[parentOf[id]] : null;
+  const kids = (n.kids || []).map(label);
+  const sibs = p ? p.kids.filter((k) => k.id !== id).map(label) : [];
+  document.getElementById("st").innerHTML =
+    `<div class="info">Đang chọn: <b>${esc(label(n))}</b></div>` +
+    `<div class="info">parentElement: ${p ? esc(label(p)) : "null (đây là gốc)"}</div>` +
+    `<div class="info">các con: ${kids.length ? esc(kids.join(", ")) : "(không có)"}</div>` +
+    `<div class="info">anh em: ${sibs.length ? esc(sibs.join(", ")) : "(không có)"}</div>` +
+    (kids.some((k) => k.startsWith('"')) ? '<div class="note">Chữ trong ngoặc kép là nút văn bản (text node), con của thẻ chứa nó.</div>' : "");
+}
+document.getElementById("tree").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) choose(b.dataset.id); });
+document.getElementById("src").addEventListener("click", (e) => { const r = e.target.closest(".row"); if (r) choose(r.dataset.id); });
+const m = location.search.match(/chon=(\w+)/); if (m) choose(m[1]); else drawTree();
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng lan truyền sự kiện và ủy quyền sự kiện</title>
+<!--BASE-CSS-->
+<style>
+.stage{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12.5px}
+.box{border:2px solid var(--line);border-radius:8px;padding:4px 6px 6px;margin-top:4px;background:var(--card);cursor:pointer;position:relative}
+.box>.tag{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+.box .ear{font-family:var(--sans);font-size:11px;font-weight:700;color:var(--accent);white-space:nowrap}
+.box.path{border-color:var(--accent);background:var(--accent-soft)}
+.box.cur{border-color:var(--cur-border);background:var(--cur)}
+.box.tgt{outline:3px dashed var(--err);outline-offset:1px}
+.box.stopped{border-color:var(--err);background:var(--err-soft)}
+.row2{display:flex;gap:6px;flex-wrap:wrap}
+.leaf{flex:1 1 auto}
+.chk{font-size:12.5px;cursor:pointer}.chk input{vertical-align:-2px;margin:0 4px 0 0}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid;vertical-align:-2px;margin-right:3px}
+.code-line.off{opacity:.35}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm vào một phần tử trong khung bên trái để tạo cú click (chữ "Thêm vào giỏ" là chỗ hay bấm nhất). Sau đó bấm <b>Bước tiếp</b> để xem sự kiện nổi bọt từ phần tử được bấm lên từng phần tử cha. Chỉ <span class="mono">ul#ds</span> và <span class="mono">body</span> có listener.</p>
+<div class="card">
+  <div class="controls">
+    <button class="btn primary" id="next" disabled>Bước tiếp ▶</button>
+    <button class="btn" id="all" disabled>Chạy hết</button>
+    <button class="btn" id="reset">Làm lại</button>
+    <label class="chk"><input type="checkbox" id="stop"> Thêm listener gọi <span class="mono">e.stopPropagation()</span> trên mỗi li</label>
+  </div>
+  <div class="grid">
+    <div><div class="pane-title">Trang (bấm để chọn nơi click)</div><div class="stage" id="stage"></div>
+      <div class="legend"><span><span class="sw" style="border-color:var(--err);border-style:dashed"></span>event.target</span><span><span class="sw" style="border-color:var(--cur-border);background:var(--cur)"></span>sự kiện đang ở đây (currentTarget)</span><span><span class="sw" style="border-color:var(--accent);background:var(--accent-soft)"></span>đã đi qua</span></div>
+    </div>
+    <div><div class="pane-title">app.js</div><div class="code-box" id="code"></div>
+      <div class="pane-title" style="margin-top:8px">Console</div><div class="console" id="con"><span class="dim">(chưa có gì)</span></div>
+    </div>
+  </div>
+  <div class="status" id="st">Hãy bấm vào nút <b>Thêm vào giỏ</b> của thẻ Áo thun trong khung bên trái.</div>
+</div>
+</div>
+<script>
+// Cay phan tu: id, nhan hien thi, cha
+const N = {
+  document: { lbl: "document", p: null },
+  body: { lbl: "body", p: "document" },
+  ul: { lbl: 'ul#ds', p: "body" },
+  li1: { lbl: 'li.the[data-id="1"]', p: "ul" },
+  h1: { lbl: "h3", p: "li1", txt: "Áo thun CodeGym" },
+  b1: { lbl: "button.nut-them", p: "li1", txt: "Thêm vào giỏ" },
+  li4: { lbl: 'li.the[data-id="4"]', p: "ul" },
+  h4: { lbl: "h3", p: "li4", txt: "Cốc sứ Hello World" },
+  b4: { lbl: "button.nut-them", p: "li4", txt: "Thêm vào giỏ" },
+  p0: { lbl: "p.ghi-chu", p: "ul", txt: "Giá đã gồm VAT" }
+};
+const CODE = [
+  ['ds.addEventListener("click", (e) => {', "ul"],
+  ['  const the = e.target.closest("[data-id]");', "ul"],
+  ['  if (!the) return; // bấm ra ngoài thẻ', "ul"],
+  ['  console.log("Thêm sản phẩm", the.dataset.id);', "ul"],
+  ['});', "ul"],
+  ['document.body.addEventListener("click", () => {', "body"],
+  ['  console.log("body cũng nhận click");', "body"],
+  ['});', "body"],
+  ['// Chỉ có khi tick ô stopPropagation:', "li"],
+  ['for (const li of ds.children) {', "li"],
+  ['  li.addEventListener("click", (e) => {', "li"],
+  ['    e.stopPropagation();', "li"],
+  ['  });', "li"],
+  ['}', "li"]
+];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let target = null, path = [], idx = -1, stopped = false, out = [], hl = [];
+const $ = (id) => document.getElementById(id);
+const isLi = (id) => id === "li1" || id === "li4";
+function box(id, inner) {
+  const n = N[id];
+  let ear = "";
+  if (id === "ul") ear = "listener click";
+  if (id === "body") ear = "listener click";
+  if (isLi(id) && $("stop").checked) ear = "listener stopPropagation";
+  const seen = idx >= 0 ? path.slice(0, idx) : [];
+  let cls = "box";
+  if (idx >= 0 && path[idx] === id) cls += stopped ? " stopped" : " cur";
+  else if (seen.includes(id)) cls += " path";
+  if (target === id) cls += " tgt";
+  return `<div class="${cls}" data-id="${id}"><div class="tag"><span>&lt;${esc(n.lbl)}&gt;${n.txt ? " " + esc(n.txt) : ""}</span><span class="ear">${ear}</span></div>${inner || ""}</div>`;
+}
+function draw() {
+  const li = (l, h, b) => box(l, `<div class="row2">${box(h)}${box(b)}</div>`);
+  $("stage").innerHTML = box("document", box("body", box("ul", li("li1", "h1", "b1") + li("li4", "h4", "b4") + box("p0"))));
+  const useStop = $("stop").checked;
+  $("code").innerHTML = CODE.map(([t, who], i) => `<div class="code-line${hl.includes(i) ? " active" : ""}${who === "li" && !useStop ? " off" : ""}"><span class="ln">${i + 1}</span><span class="code-txt">${esc(t)}</span></div>`).join("");
+  $("con").innerHTML = out.length ? out.map(esc).join("\n") : '<span class="dim">(chưa có gì)</span>';
+  const done = !target || stopped || idx >= path.length - 1;
+  $("next").disabled = done; $("all").disabled = done;
+}
+function choose(id) {
+  target = id; path = []; let c = id;
+  while (c) { path.push(c); c = N[c].p; }
+  idx = -1; stopped = false; out = []; hl = [];
+  $("st").className = "status";
+  $("st").innerHTML = `Bạn vừa bấm vào <b class="mono">&lt;${esc(N[id].lbl)}&gt;</b>. Đây là <span class="mono">event.target</span> và nó <b>không đổi</b> suốt hành trình. Bấm <b>Bước tiếp</b>: sự kiện bắt đầu ở chính phần tử này rồi nổi lên ${path.length - 1} tầng cha.`;
+  draw();
+}
+function closestData(id) { let c = id; while (c) { if (isLi(c)) return c; c = N[c].p; } return null; }
+function step() {
+  if (!target || stopped || idx >= path.length - 1) return;
+  idx++; hl = [];
+  const cur = path[idx], n = N[cur];
+  let msg = `Sự kiện đang ở <b class="mono">&lt;${esc(n.lbl)}&gt;</b> (currentTarget). event.target vẫn là <b class="mono">&lt;${esc(N[target].lbl)}&gt;</b>. `;
+  let cls = "status";
+  if (cur === "ul") {
+    const li = closestData(target);
+    if (li) { hl = [0, 1, 3]; out.push("Thêm sản phẩm " + (li === "li1" ? "1" : "4"));
+      msg += `Listener của ul chạy: <span class="mono">closest("[data-id]")</span> đi ngược từ target lên và gặp <span class="mono">${esc(N[li].lbl)}</span>, nên biết đúng sản phẩm. Một listener phục vụ mọi thẻ: đây là <b>ủy quyền sự kiện</b>.`; cls = "status ok"; }
+    else { hl = [0, 1, 2]; msg += 'Listener của ul chạy, nhưng <span class="mono">closest("[data-id]")</span> trả <span class="mono">null</span> vì chỗ bấm không nằm trong thẻ sản phẩm nào, nên <span class="mono">return</span> sớm.'; cls = "status warn"; }
+  } else if (cur === "body") {
+    hl = [5, 6]; out.push("body cũng nhận click");
+    msg += "Listener của body cũng chạy, dù bạn không bấm trực tiếp vào body: đó là nổi bọt (bubbling).";
+  } else if (isLi(cur) && $("stop").checked) {
+    hl = [10, 11]; stopped = true;
+    msg += '<span class="mono">e.stopPropagation()</span> chặn sự kiện tại đây. ul#ds và body <b>không</b> nhận được click, nên listener ủy quyền cũng không chạy. Chỉ dùng stopPropagation khi thật cần.'; cls = "status err";
+  } else if (cur === "document") {
+    msg += "Đã lên tới gốc <span class=\"mono\">document</span>, hành trình nổi bọt kết thúc. Bấm phần tử khác để thử lại."; cls = "status ok";
+  } else {
+    msg += "Phần tử này không có listener, sự kiện đi tiếp lên cha.";
+  }
+  $("st").className = cls; $("st").innerHTML = msg;
+  draw();
+}
+$("stage").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) choose(b.dataset.id); });
+$("next").addEventListener("click", step);
+$("all").addEventListener("click", () => { while (!stopped && idx < path.length - 1) step(); });
+$("reset").addEventListener("click", () => { target = null; path = []; idx = -1; stopped = false; out = []; hl = []; $("st").className = "status"; $("st").innerHTML = 'Hãy bấm vào nút <b>Thêm vào giỏ</b> của thẻ Áo thun trong khung bên trái.'; draw(); });
+$("stop").addEventListener("change", () => { if (target) choose(target); else draw(); });
+const q = new URLSearchParams(location.search);
+if (q.get("stop") === "1") $("stop").checked = true;
+if (q.get("chon") && N[q.get("chon")]) { choose(q.get("chon")); for (let i = 0; i < Number(q.get("buoc") || 0); i++) step(); } else draw();
+</script>
+</body>
+</html>
