@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: duyệt mảng class và mảng struct, đếm cache line</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;
+--kw:#7c3aed;--num:#c2410c;--cm:#6b7280;--ty:#0e7490;
+--data:#e0e7ff;--data-b:#a5b4fc;--ref:#fce7f3;--ref-b:#f9a8d4;--load:#2563eb;--loadref:#db2777;--empty:#f8f9fb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;
+--kw:#c4a1ff;--num:#fdba74;--cm:#8b95a5;--ty:#67e8f9;
+--data:#232b4a;--data-b:#4f5ea8;--ref:#3a1e30;--ref-b:#9d4b7a;--load:#4f7ff0;--loadref:#d9468f;--empty:#141820}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 18px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+.tabs{display:flex;gap:6px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 11px;border-radius:8px;cursor:pointer;font:600 13.5px system-ui,sans-serif}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:640px){.btns{margin-left:0}}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:9px 13px;margin-bottom:12px;min-height:66px}
+.status>b:first-child{display:block;font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.status.miss{border-color:var(--bad);background:var(--bad-soft)}.status.miss>b:first-child{color:var(--bad)}
+.status.hit{border-color:var(--ok);background:var(--ok-soft)}.status.hit>b:first-child{color:var(--ok)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid>*{min-width:0}
+@media (max-width:700px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+.ram{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.ln{height:34px;border-radius:5px;background:var(--empty);border:1.5px solid var(--line);position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;font:600 10.5px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);overflow:hidden;white-space:nowrap}
+.ln .no{position:absolute;top:1px;left:3px;font:9.5px system-ui,sans-serif;opacity:.7}
+.ln.data{background:var(--data);border-color:var(--data-b);color:var(--text)}
+.ln.ref{background:var(--ref);border-color:var(--ref-b);color:var(--text)}
+.ln.loaded{background:var(--load);border-color:var(--load);color:#fff}
+.ln.loaded .no{color:#fff}
+.ln.loaded.ref{background:var(--loadref);border-color:var(--loadref)}
+.ln.now{outline:3px solid var(--cur-bar);outline-offset:-1px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:14px;height:12px;border-radius:3px;display:inline-block;border:1.5px solid}
+.code{background:var(--code-bg);border-radius:8px;padding:6px 0;overflow-x:auto;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cl{display:flex;white-space:pre;padding-right:10px;border-left:3px solid transparent}
+.cl .n{width:24px;flex:none;text-align:right;padding-right:8px;color:var(--muted);opacity:.7;user-select:none}
+.cl.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.kw{color:var(--kw);font-weight:600}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}.ty{color:var(--ty)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.stat{background:var(--code-bg);border-radius:8px;padding:5px 9px}
+.stat small{display:block;color:var(--muted);font-size:11.5px}
+.stat strong{font:700 16px ui-monospace,Menlo,Consolas,monospace}
+.cmp{margin-top:8px;font-size:13px}
+.bar{height:16px;border-radius:4px;background:var(--load);display:inline-block;vertical-align:middle;margin-right:6px}
+.bar.c{background:var(--loadref)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn kiểu mảng rồi bấm <b>Bước tiếp</b> (phím →) để duyệt 16 viên đạn; mỗi lần CPU cần một vùng nhớ chưa có trong cache, nó phải nạp cả cache line 64 byte.</p>
+<div class="controls">
+  <div class="tabs" role="tablist">
+    <button class="tab" id="tClass" role="tab">Mảng class</button>
+    <button class="tab" id="tStruct" role="tab">Mảng struct</button>
+  </div>
+  <div class="btns">
+    <button class="btn ghost" id="bBack">&larr; Lùi lại</button>
+    <button class="btn" id="bNext">Bước tiếp &rarr;</button>
+    <button class="btn ghost" id="bAll">Chạy hết</button>
+    <button class="btn ghost" id="bReset">Làm lại</button>
+  </div>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card">
+    <p class="pt">RAM: mỗi ô là một cache line 64 byte</p>
+    <div class="ram" id="ram"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="side">
+    <div class="card"><p class="pt" id="codeTitle"></p><div class="code" id="code"></div></div>
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><small>Đã duyệt</small><strong id="sDone"></strong></div>
+        <div class="stat"><small>Cache line đã nạp</small><strong id="sLines"></strong></div>
+        <div class="stat"><small>Byte kéo về</small><strong id="sBytes"></strong></div>
+        <div class="stat"><small>Byte thật sự dùng</small><strong id="sUsed"></strong></div>
+      </div>
+      <div class="cmp" id="cmp"></div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+const N=16, LINE=64, ELEM=28 /* Vector3 12 + Vector3 12 + float 4 */, HDR=16 /* phần đầu đối tượng trên heap 64-bit */, REF=8;
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function hl(line){
+  let s=esc(line);
+  const ci=s.indexOf('//'); let cm=''; if(ci>=0){cm='<span class="cm">'+s.slice(ci)+'</span>'; s=s.slice(0,ci);}
+  s=s.replace(/\b(public|class|struct|for|int|float|ref|new|var)\b/g,'<span class="kw">$1</span>')
+     .replace(/\b(Vector3|ProjectileData|Projectile)\b/g,'<span class="ty">$1</span>')
+     .replace(/\b(\d+f?)\b/g,'<span class="num">$1</span>');
+  return s+cm;
+}
+const CODE={
+ struct:{title:'Mảng struct (ProjectileManager)', lines:[
+  'ProjectileData[] items = new ProjectileData[1000];',
+  'for (int i = count - 1; i >= 0; i--)',
+  '{',
+  '    ref ProjectileData p = ref items[i];',
+  '    p.position += p.velocity * dt;',
+  '    p.lifeLeft -= dt;',
+  '}'], cur:3},
+ class:{title:'Mảng class (để so sánh)', lines:[
+  'Projectile[] items = new Projectile[1000];',
+  'for (int i = count - 1; i >= 0; i--)',
+  '{',
+  '    Projectile p = items[i]; // đọc tham chiếu',
+  '    p.position += p.velocity * dt;',
+  '    p.lifeLeft -= dt;',
+  '}'], cur:3}
+};
+// Vị trí giả lập: mảng struct liền một khối từ line 40; đối tượng class rải rác.
+const STRUCT_BASE=40, REF_BASE=4;
+const OBJ_LINE=[9,52,17,33,61,22,47,12,38,57,27,7,44,19,63,30];
+const OBJ_OFF =[0,24,8,32,16,0,40,8,24,0,16,32,8,24,0,16];
+function linesOf(start,len){const a=[];for(let L=Math.floor(start/LINE);L<=Math.floor((start+len-1)/LINE);L++)a.push(L);return a;}
+function layout(mode){
+  const map={}; // line -> {kind,label}
+  if(mode==='struct'){
+    for(let i=0;i<N;i++){linesOf(STRUCT_BASE*LINE+i*ELEM,ELEM).forEach(L=>{map[L]=map[L]||{kind:'data',items:[]};map[L].items.push(i);});}
+    Object.values(map).forEach(m=>{const a=m.items;m.label='p'+a[0]+(a.length>1?'–'+a[a.length-1]:'');});
+  }else{
+    for(let i=0;i<N;i++){linesOf(REF_BASE*LINE+i*REF,REF).forEach(L=>{map[L]=map[L]||{kind:'ref',items:[]};map[L].items.push(i);});}
+    Object.values(map).forEach(m=>{const a=m.items;m.label='r'+a[0]+'–'+a[a.length-1];});
+    for(let i=0;i<N;i++){const base=OBJ_LINE[i]*LINE+OBJ_OFF[i];
+      linesOf(base+HDR,ELEM).forEach((L,k)=>{map[L]={kind:'data',label:'p'+i+(k?'›':'')};});}
+  }
+  return map;
+}
+function build(mode){
+  const map=layout(mode), steps=[], loaded=new Set(); let used=0, done=0;
+  const snap=o=>steps.push(Object.assign({loaded:[...loaded],used,done},o));
+  snap({title:'Bắt đầu', cur:-1, now:[], msg: mode==='struct'
+    ? 'Mảng <code>ProjectileData[]</code> chứa thẳng 16 bộ dữ liệu, mỗi bộ 28 byte (hai <code>Vector3</code> 12 byte và một <code>float</code>), nằm liền nhau trong 7 cache line (ô màu nhạt). Cache đang trống.'
+    : 'Mảng <code>Projectile[]</code> chỉ chứa 16 tham chiếu 8 byte (ô hồng, line 4–5). Mỗi đối tượng thật là một lần cấp phát riêng, nằm rải rác trên managed heap: 16 byte phần đầu đối tượng rồi tới 28 byte dữ liệu. Cache đang trống.'});
+  for(let i=N-1;i>=0;i--){
+    let need=[];
+    if(mode==='struct') need=linesOf(STRUCT_BASE*LINE+i*ELEM,ELEM);
+    else need=linesOf(REF_BASE*LINE+i*REF,REF).concat(linesOf(OBJ_LINE[i]*LINE+OBJ_OFF[i]+HDR,ELEM));
+    const miss=need.filter(L=>!loaded.has(L));
+    miss.forEach(L=>loaded.add(L));
+    used+=ELEM+(mode==='class'?REF:0); done++;
+    let msg;
+    const ls=a=>a.map(L=>'#'+L).join(', ');
+    if(mode==='struct'){
+      msg = miss.length? 'Phần tử <code>items['+i+']</code> nằm ở line '+ls(need)+'. Cache chưa có '+ls(miss)+': <b>cache miss</b>, nạp '+miss.length*64+' byte. Line vừa nạp chứa luôn phần tử kế bên.'
+        : 'Phần tử <code>items['+i+']</code> nằm trong line '+ls(need)+' đã có sẵn trong cache (được kéo về cùng phần tử trước): đọc gần như miễn phí.';
+    }else{
+      const r=linesOf(REF_BASE*LINE+i*REF,REF), o=linesOf(OBJ_LINE[i]*LINE+OBJ_OFF[i]+HDR,ELEM);
+      msg = 'Đọc tham chiếu <code>items['+i+']</code> ở line '+ls(r)+(miss.some(L=>r.includes(L))?' (miss)':' (đã có)')+', rồi nhảy tới đối tượng ở line '+ls(o)+(o.length>1?': dữ liệu vắt qua hai line':'')+'. Đối tượng này không nằm cạnh đối tượng nào khác: <b>'+miss.length+' cache miss</b>.';
+    }
+    snap({title:'i = '+i+(miss.length?' · cache miss':' · cache hit'), cls:miss.length?'miss':'hit', cur:3, now:need, msg});
+  }
+  snap({title:'Kết thúc', cur:-1, now:[], final:true, msg: mode==='struct'
+    ? 'Duyệt xong 16 phần tử chỉ với <b>'+loaded.size+' cache line</b>: mọi byte kéo về đều được dùng. Cả mảng là một lần cấp phát. Chuyển sang tab <b>Mảng class</b> để so sánh.'
+    : 'Duyệt xong cần <b>'+loaded.size+' cache line</b>, phần lớn chỉ để lấy một đối tượng. Byte kéo về nhiều gấp mấy lần byte dùng, và có 16 lần cấp phát mà GC phải theo dõi. Chuyển sang tab <b>Mảng struct</b> để so sánh.'});
+  return {map,steps,total:loaded.size};
+}
+const DATA={struct:build('struct'),class:build('class')};
+let mode='class', cur=0;
+const $=id=>document.getElementById(id);
+function render(){
+  const D=DATA[mode], S=D.steps[cur], C=CODE[mode];
+  $('tClass').setAttribute('aria-selected',mode==='class'); $('tStruct').setAttribute('aria-selected',mode==='struct');
+  const st=$('status'); st.className='status'+(S.cls?' '+S.cls:''); st.innerHTML='<b>'+S.title+'</b>'+S.msg;
+  const ram=$('ram'); ram.innerHTML='';
+  const ld=new Set(S.loaded), now=new Set(S.now);
+  for(let L=0;L<64;L++){
+    const m=D.map[L], d=document.createElement('div'); d.className='ln';
+    if(m) d.classList.add(m.kind);
+    if(ld.has(L)) d.classList.add('loaded');
+    if(now.has(L)) d.classList.add('now');
+    d.innerHTML='<span class="no">'+L+'</span>'+(m?m.label:'');
+    ram.appendChild(d);
+  }
+  $('legend').innerHTML='<span><i class="sw" style="background:var(--data);border-color:var(--data-b)"></i>dữ liệu đạn</span>'+
+    (mode==='class'?'<span><i class="sw" style="background:var(--ref);border-color:var(--ref-b)"></i>mảng tham chiếu (r)</span>':'')+
+    '<span><i class="sw" style="background:var(--load);border-color:var(--load)"></i>đã nạp vào cache</span>'+
+    '<span><i class="sw" style="background:transparent;border-color:var(--cur-bar);border-width:3px"></i>bước này cần</span>';
+  $('codeTitle').textContent=C.title;
+  $('code').innerHTML=C.lines.map((l,k)=>'<div class="cl'+(S.cur>=0&&(k===S.cur||k===S.cur+1||k===S.cur+2)?' cur':'')+'"><span class="n">'+(k+1)+'</span><span>'+hl(l)+'</span></div>').join('');
+  $('sDone').textContent=S.done+'/'+N;
+  $('sLines').textContent=S.loaded.length;
+  $('sBytes').textContent=S.loaded.length*64;
+  $('sUsed').textContent=S.used;
+  if(S.final){
+    const a=DATA.struct.total,b=DATA.class.total,mx=Math.max(a,b);
+    $('cmp').innerHTML='<div><span class="bar" style="width:'+(a/mx*55)+'%"></span>struct: '+a+' line</div><div style="margin-top:4px"><span class="bar c" style="width:'+(b/mx*55)+'%"></span>class: '+b+' line</div>';
+  } else $('cmp').innerHTML='<span style="color:var(--muted)">16 viên cho vừa màn hình; bài dùng mảng 1000 phần tử.</span>';
+  $('bBack').disabled=cur===0; const last=D.steps.length-1; $('bNext').disabled=cur===last; $('bAll').disabled=cur===last;
+}
+function go(n){const last=DATA[mode].steps.length-1;cur=Math.max(0,Math.min(last,n));render();}
+function setMode(m){mode=m;cur=0;render();}
+$('tClass').onclick=()=>setMode('class'); $('tStruct').onclick=()=>setMode('struct');
+$('bNext').onclick=()=>go(cur+1); $('bBack').onclick=()=>go(cur-1);
+$('bAll').onclick=()=>go(1e9); $('bReset').onclick=()=>go(0);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);});
+const q=new URLSearchParams(location.search);
+if(q.get('mode')==='struct') mode='struct';
+go(parseInt(q.get('step')||q.get('buoc')||'0',10)||0);
+</script>
+</body>
+</html>

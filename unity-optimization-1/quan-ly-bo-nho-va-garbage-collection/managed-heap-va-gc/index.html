@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="660">
+<title>Mô phỏng: cấp phát trên managed heap và GC của Unity</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;
+--live:#dbeafe;--live-b:#2563eb;--dead:#e5e7eb;--dead-b:#9ca3af;--dead-s:#cfd3da;--free:#fff;--mark:#16a34a;--new:#fde68a;--grow:#fef3c7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;
+--live:#1e3a66;--live-b:#6ea0ff;--dead:#2a2f38;--dead-b:#6b7280;--dead-s:#363c47;--free:#12161d;--mark:#4ade80;--new:#5c4a12;--grow:#2e2a17}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 18px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.stepno{margin-left:auto;color:var(--muted);font-size:13px}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:9px 13px;margin-bottom:12px;min-height:66px}
+.status>b:first-child{display:block;font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.status.gc{border-color:var(--ok);background:var(--ok-soft)}.status.gc>b:first-child{color:var(--ok)}
+.status.warn{border-color:var(--bad);background:var(--bad-soft)}.status.warn>b:first-child{color:var(--bad)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}.grid>*{min-width:0}
+@media (max-width:680px){.grid{grid-template-columns:1fr}}
+.heap{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.cell{position:relative;height:46px;border-radius:7px;border:2px dashed var(--line);background:var(--free);display:flex;align-items:center;justify-content:center;font:600 12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);transition:background .2s}
+.cell .ix{position:absolute;top:1px;left:4px;font:10.5px system-ui,sans-serif;color:var(--muted);opacity:.8}
+.cell.live{border:2px solid var(--live-b);background:var(--live);color:var(--text)}
+.cell.dead{border:2px solid var(--dead-b);background:repeating-linear-gradient(45deg,var(--dead),var(--dead) 6px,var(--dead-s) 6px,var(--dead-s) 12px);color:var(--muted)}
+.cell.marked{box-shadow:0 0 0 3px var(--mark) inset}
+.cell.new{background:var(--new);border-color:var(--cur-bar);border-style:solid;color:var(--text)}
+.cell.grown{border-color:var(--cur-bar)}
+.cell.hole{background:var(--grow)}
+.req{margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:34px}
+.req .chip{border:2px solid var(--cur-bar);background:var(--cur);border-radius:8px;padding:3px 10px;font:600 13px ui-monospace,Menlo,Consolas,monospace}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:16px;height:14px;border-radius:4px;display:inline-block;border:2px solid}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:10px}
+.stat{background:var(--code-bg);border-radius:8px;padding:5px 9px}
+.stat small{display:block;color:var(--muted);font-size:11.5px}
+.stat strong{font:700 16px ui-monospace,Menlo,Consolas,monospace}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font:600 11.5px system-ui,sans-serif;color:var(--muted);text-align:left;padding:3px 5px;border-bottom:1px solid var(--line)}
+.tbl td{padding:3px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td.m{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.tbl tr.hl td{background:var(--cur)}
+.tag{white-space:nowrap;display:inline-block;padding:0 6px;border-radius:6px;font-weight:700;font-size:11.5px}
+.tag.live{background:var(--live);color:var(--live-b)}.tag.dead{background:var(--dead);color:var(--muted)}.tag.gone{background:transparent;color:var(--muted);font-weight:500;text-decoration:line-through}
+.tag.mk{background:var(--ok-soft);color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm <b>Bước tiếp</b> (hoặc phím →) để cấp phát từng đối tượng trên managed heap, xem khi nào GC chạy và khi nào heap phải nới.</p>
+<div class="controls">
+  <button class="btn ghost" id="bBack">&larr; Lùi lại</button>
+  <button class="btn" id="bNext">Bước tiếp &rarr;</button>
+  <button class="btn ghost" id="bAll">Chạy hết</button>
+  <button class="btn ghost" id="bReset">Làm lại</button>
+  <span class="stepno" id="stepno"></span>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card">
+    <p class="pt"><span>Managed heap</span><span id="cap"></span></p>
+    <div class="heap" id="heap"></div>
+    <div class="req" id="req"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--live);border-color:var(--live-b)"></i>còn tham chiếu</span>
+      <span><i class="sw" style="background:var(--dead);border-color:var(--dead-b)"></i>rác (chưa dọn)</span>
+      <span><i class="sw" style="background:var(--free);border-color:var(--line);border-style:dashed"></i>trống</span>
+      <span><i class="sw" style="background:var(--live);border-color:var(--mark);box-shadow:0 0 0 2px var(--mark) inset"></i>GC đánh dấu</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><small>Ô trống</small><strong id="sFree"></strong></div>
+      <div class="stat"><small>Lỗ trống lớn nhất</small><strong id="sHole"></strong></div>
+      <div class="stat"><small>Số lần GC</small><strong id="sGC"></strong></div>
+      <div class="stat"><small>Kích thước heap</small><strong id="sCap"></strong></div>
+    </div>
+    <table class="tbl"><thead><tr><th>Đối tượng</th><th>Ô</th><th>Trạng thái</th></tr></thead><tbody id="objs"></tbody></table>
+  </div>
+</div>
+</div>
+<script>
+// 1 ô = 1 khối nhớ minh hoạ. Cấp phát first-fit. GC Boehm: đánh dấu rồi quét, KHÔNG nén (không dời khối).
+const OPS = [
+ {t:'alloc', id:'s1', name:'"Score: 10"', size:2, live:true, code:'Label = "Score: " + score;', msg:'Nối chuỗi tạo một <code>string</code> mới trên heap: 2 ô.'},
+ {t:'alloc', id:'L', name:'List&lt;Enemy&gt;', size:3, live:true, code:'enemies = new List&lt;Enemy&gt;();', msg:'Danh sách kẻ địch lưu trong field, sống suốt màn chơi.'},
+ {t:'alloc', id:'s2', name:'"Score: 20"', size:2, live:true, kill:['s1'], code:'Label = "Score: " + score;', msg:'Điểm đổi, một chuỗi mới ra đời. Chuỗi <code>"Score: 10"</code> không còn ai giữ nên thành <b>rác</b>, nhưng vẫn chiếm chỗ cho tới khi GC chạy.'},
+ {t:'alloc', id:'E', name:'Enemy', size:2, live:true, code:'enemies.Add(new Enemy());', msg:'Một đối tượng <code>class</code> được danh sách giữ: còn sống.'},
+ {t:'alloc', id:'b', name:'object (boxing)', size:1, live:false, code:'Log(hp); // tham số object', msg:'Truyền <code>int</code> vào tham số <code>object</code>: boxing tạo một đối tượng, dùng xong là thành rác ngay.'},
+ {t:'alloc', id:'v', name:'Vector3[]', size:2, live:false, code:'var vs = mesh.vertices;', msg:'API trả mảng tạo một mảng mới mỗi lần gọi; hết vòng lặp nó thành rác.'},
+ {t:'alloc', id:'cb', name:'lambda', size:1, live:true, code:'onHit = () => hp--;', msg:'Lambda dùng biến bên ngoài (closure), được lưu vào field nên còn sống.'},
+ {t:'alloc', id:'s3', name:'"Score: 30"', size:2, live:true, kill:['s2'], code:'Label = "Score: " + score;', msg:'Lại một chuỗi điểm mới; <code>"Score: 20"</code> thành rác.'},
+ {t:'alloc', id:'w', name:'WaitForSeconds', size:1, live:false, code:'yield return new WaitForSeconds(0.5f);', msg:'Coroutine tạo <code>WaitForSeconds</code> mới mỗi vòng; dùng xong là rác. Heap 16 ô giờ đã kín.'},
+ {t:'request', id:'B', name:'Bullet', size:2, code:'var bullet = new Bullet();', live:true},
+ {t:'alloc', id:'s4', name:'"Score: 40"', size:2, live:true, kill:['s3'], code:'Label = "Score: " + score;', msg:'Chuỗi mới vào lỗ trống đầu tiên đủ 2 ô; <code>"Score: 30"</code> thành rác.'},
+ {t:'request', id:'A', name:'Enemy[4]', size:4, code:'var wave = new Enemy[4];', live:true}
+];
+const START_CAP = 16, GROW = 8;
+
+function clone(s){return JSON.parse(JSON.stringify(s));}
+function firstFit(st,size,from){
+  let run=0;
+  for(let i=from||0;i<st.cap;i++){
+    if(st.cells[i]===null){run++; if(run===size) return i-size+1;} else run=0;
+  }
+  return -1;
+}
+function holes(st){let best=0,run=0,free=0;for(let i=0;i<st.cap;i++){if(st.cells[i]===null){run++;free++;best=Math.max(best,run);}else run=0;}return {best,free};}
+function place(st,op,at){
+  st.objs[op.id]={id:op.id,name:op.name,size:op.size,start:at,state:op.live?'live':'dead'};
+  for(let k=0;k<op.size;k++) st.cells[at+k]=op.id;
+}
+function build(){
+  const steps=[];
+  let st={cap:START_CAP,cells:Array(START_CAP).fill(null),objs:{},gc:0};
+  const snap=(extra)=>steps.push(Object.assign({st:clone(st)},extra));
+  snap({title:'Bắt đầu', msg:'Managed heap có 16 ô trống (mỗi ô là một khối nhớ minh hoạ). Mọi đối tượng <code>class</code>, <code>string</code>, mảng, delegate và giá trị bị boxing đều được cấp phát ở đây; Profiler ghi mỗi lần là một mẫu <code>GC.Alloc</code>.'});
+  for(const op of OPS){
+    if(op.t==='alloc'){
+      (op.kill||[]).forEach(id=>{st.objs[id].state='dead';});
+      const at=firstFit(st,op.size); place(st,op,at);
+      snap({title:'Cấp phát: '+op.name, code:op.code, msg:op.msg, newId:op.id});
+      continue;
+    }
+    // request: try, GC, maybe grow
+    let at=firstFit(st,op.size);
+    snap({title:'Yêu cầu cấp phát '+op.size+' ô', code:op.code, req:op, cls:'warn',
+      msg:'Cần một lỗ trống liền <b>'+op.size+' ô</b> cho <code>'+op.name+'</code>, nhưng '+(holes(st).best?'lỗ trống lớn nhất chỉ có '+holes(st).best+' ô':'heap không còn ô trống nào')+'. Không vừa: Unity cho <b>GC chạy</b>.'});
+    st.gc++;
+    Object.values(st.objs).forEach(o=>{if(o.state==='live') o.marked=true;});
+    snap({title:'GC bước 1: đánh dấu', req:op, cls:'gc', mark:true,
+      msg:'Từ các gốc (biến static, biến cục bộ trên stack), GC lần theo tham chiếu và <b>đánh dấu</b> mọi khối còn sống (viền xanh). GC không phân thế hệ: lần nào cũng duyệt toàn bộ heap.'});
+    let freed=[];
+    Object.values(st.objs).forEach(o=>{ if(o.state==='dead'){ for(let k=0;k<o.size;k++) st.cells[o.start+k]=null; o.state='gone'; freed.push(o.name);} delete o.marked;});
+    const h=holes(st);
+    at=firstFit(st,op.size);
+    snap({title:'GC bước 2: quét dọn', req:op, cls:'gc',
+      msg:'Khối không được đánh dấu thành chỗ trống ('+freed.length+' khối rác). GC <b>không nén</b>: các khối sống đứng yên, nên chỗ trống nằm rải rác. Giờ có '+h.free+' ô trống, lỗ lớn nhất '+h.best+' ô'+(at>=0?': đủ cho yêu cầu.':': vẫn không đủ '+op.size+' ô liền nhau. Đây là <b>phân mảnh</b>.')});
+    Object.keys(st.objs).forEach(k=>{if(st.objs[k].state==='gone') delete st.objs[k];});
+    if(at<0){
+      const old=st.cap; st.cap+=GROW; for(let k=0;k<GROW;k++) st.cells.push(null); st.grownFrom=old;
+      snap({title:'Heap nới rộng', req:op, cls:'warn',
+        msg:'Dọn xong vẫn thiếu, Unity xin thêm một vùng nhớ mới từ hệ điều hành: heap nới từ '+old+' lên '+st.cap+' ô (viền cam). Các lỗ cũ vẫn còn đó vì không có khối nào bị dời.'});
+      at=firstFit(st,op.size,old);
+    }
+    place(st,op,at);
+    const h2=holes(st);
+    snap({title:'Đặt '+op.name+' vào ô '+at+'–'+(at+op.size-1), code:op.code, newId:op.id,
+      msg: st.grownFrom ? 'Mảng nằm ở vùng vừa nới. Heap giờ '+st.cap+' ô và <b>không co lại</b> trong lúc chạy, dù vẫn còn '+h2.free+' ô trống rải rác. Mục tiêu là 0 byte cấp phát mỗi frame: dùng pool, lưu sẵn <code>WaitForSeconds</code>, chỉ tạo chuỗi khi điểm đổi.'
+        : '<code>'+op.name+'</code> vào lỗ trống đầu tiên vừa đủ (ô '+at+'–'+(at+op.size-1)+'). Mỗi lần GC chạy là một khoảng thời gian CPU trên main thread.'});
+  }
+  return steps;
+}
+const STEPS=build();
+let cur=0;
+const $=id=>document.getElementById(id);
+function render(){
+  const S=STEPS[cur], st=S.st;
+  $('stepno').textContent='Bước '+cur+'/'+(STEPS.length-1);
+  const box=$('status'); box.className='status'+(S.cls?' '+S.cls:'');
+  box.innerHTML='<b>'+S.title+'</b>'+(S.code?'<code>'+S.code+'</code><br>':'')+S.msg;
+  $('cap').textContent=st.cap+' ô';
+  const heap=$('heap'); heap.innerHTML='';
+  for(let i=0;i<st.cap;i++){
+    const id=st.cells[i]; const d=document.createElement('div'); d.className='cell';
+    let label='';
+    if(id){const o=st.objs[id]; d.classList.add(o.state==='live'?'live':'dead'); if(o.marked) d.classList.add('marked'); if(S.newId===id) d.classList.add('new'); label=(o.start===i)?id:"<span style=\"opacity:.45\">"+id+"</span>";}
+    if(st.grownFrom!==undefined && i>=st.grownFrom) d.classList.add('grown');
+    d.innerHTML='<span class="ix">'+i+'</span>'+label;
+    d.title=id?st.objs[id].name.replace(/&lt;/g,'<').replace(/&gt;/g,'>'):'trống';
+    heap.appendChild(d);
+  }
+  $('req').innerHTML=S.req?'Đang chờ chỗ cho: <span class="chip">'+S.req.name+' · '+S.req.size+' ô</span>':'';
+  const h=holes(st);
+  $('sFree').textContent=h.free; $('sHole').textContent=h.best; $('sGC').textContent=st.gc; $('sCap').textContent=st.cap+' ô';
+  const tb=$('objs'); tb.innerHTML='';
+  Object.values(st.objs).forEach(o=>{
+    const tr=document.createElement('tr'); if(S.newId===o.id) tr.className='hl';
+    const tag=o.state==='live'?(o.marked?'<span class="tag mk">đánh dấu</span>':'<span class="tag live">sống</span>'):o.state==='dead'?'<span class="tag dead">rác</span>':'<span class="tag gone">đã dọn</span>';
+    tr.innerHTML='<td class="m">'+o.id+' · '+o.name+'</td><td class="m">'+(o.state==='gone'?'–':o.start+(o.size>1?'–'+(o.start+o.size-1):''))+'</td><td>'+tag+'</td>';
+    tb.appendChild(tr);
+  });
+  $('bBack').disabled=cur===0; $('bNext').disabled=cur===STEPS.length-1; $('bAll').disabled=cur===STEPS.length-1;
+}
+function go(n){cur=Math.max(0,Math.min(STEPS.length-1,n));render();}
+$('bNext').onclick=()=>go(cur+1); $('bBack').onclick=()=>go(cur-1);
+$('bAll').onclick=()=>go(STEPS.length-1); $('bReset').onclick=()=>go(0);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);});
+const q=new URLSearchParams(location.search); go(parseInt(q.get('step')||q.get('buoc')||'0',10)||0);
+</script>
+</body>
+</html>
