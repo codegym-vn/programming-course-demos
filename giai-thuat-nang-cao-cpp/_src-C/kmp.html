@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Mô phỏng KMP</title>
+<style>/*ENGINE_CSS*/
+.strip{display:flex;gap:2px;font-family:var(--mono);font-weight:700;font-size:14px}
+.cell{width:22px;height:26px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:4px;background:var(--card);flex:none}
+.cell.idx{border:none;background:none;color:var(--muted);font-size:10px;height:14px}
+.cell.cur{background:var(--cur);border-color:var(--cur-border)}
+.cell.ok{background:var(--ok-soft);border-color:var(--ok)}
+.cell.bad{background:var(--err-soft);border-color:var(--err)}
+.cell.found{background:var(--teal-soft);border-color:var(--teal)}
+.cell.ghost{border:none;background:none}
+.scroller{overflow-x:auto;padding-bottom:4px}
+.rowlbl{font-size:11.5px;color:var(--muted);font-weight:700;width:52px;flex:none;align-self:center}
+.lay{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+@media (max-width:640px){.lay{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<p class="lead">KMP: con trỏ i trên nhật ký chỉ tiến; khi không khớp, số ký tự đang khớp k lùi theo mảng pi thay vì về 0. Sửa nhật ký và mẫu (chữ in hoa, chữ số) rồi bấm Áp dụng.</p>
+<div class="inrow">
+  <label>Nhật ký: <input id="tx" value="CGXCGXCGEXCGXCG" size="18"></label>
+  <label>Mẫu: <input id="pt" value="CGXCG" size="8"></label>
+  <button class="btn" id="apply">Áp dụng</button><span class="err-msg" id="err"></span>
+</div>
+<div class="controls">
+  <button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+  <button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="card scroller" id="vis"></div>
+<div class="lay">
+  <div class="card"><div class="pane-title">Mảng pi của mẫu</div><div class="scroller" id="pi"></div>
+    <div class="pane-title" style="margin-top:8px">Vị trí tìm thấy (đếm từ 1)</div><div class="chips" id="found"></div>
+    <div class="note" id="cmp"></div></div>
+  <div class="card"><div class="pane-title">Code</div><div class="code-box" id="code"></div></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const CODE=['for (i = 0; i < n; i++) {','  while (k > 0 && text[i] != pat[k])','    k = pi[k - 1];','  if (text[i] == pat[k]) k++;','  if (k == m) {','    ghi vị trí i - m + 2; k = pi[k - 1];','  }','}'];
+function piOf(p){ const m=p.length, pi=Array(m).fill(0); for(let i=1;i<m;i++){ let k=pi[i-1]; while(k>0&&p[i]!==p[k]) k=pi[k-1]; if(p[i]===p[k]) k++; pi[i]=k; } return pi; }
+function naiveCount(t,p){ let c=0; for(let i=0;i+p.length<=t.length;i++){ let j=0; while(j<p.length){ c++; if(t[i+j]!==p[j]) break; j++; } } return c; }
+function sim(t,p){
+  const n=t.length,m=p.length,pi=piOf(p),S=[]; let k=0,found=[],cmp=0;
+  const snap=o=>S.push(Object.assign({k,found:found.slice(),cmp},o));
+  snap({i:-1,line:[],msg:'Mảng pi đã tính sẵn. Bắt đầu với i = 0, k = 0 (chưa khớp ký tự nào).'});
+  if(m>n){ snap({i:-1,end:true,line:[],msg:'Mẫu dài hơn nhật ký: không có lần xuất hiện nào.'}); return {S,pi}; }
+  for(let i=0;i<n;i++){
+    while(k>0&&t[i]!==p[k]){ cmp++; const old=k; k=pi[k-1]; snap({i,kOld:old,mis:true,line:[1,2],msg:`text[${i+1}] = ${t[i]} khác pat[${old+1}] = ${p[old]}: không về 0 mà lùi k = pi[${old-1}] = ${k}. Mẫu trượt sang phải, ${k} ký tự đầu vẫn khớp.`}); }
+    cmp++;
+    if(t[i]===p[k]){ k++; snap({i,match:true,line:[3],msg:`text[${i+1}] = ${t[i]} khớp pat[${k}]: k = ${k}.`}); }
+    else snap({i,mis:true,line:[3],msg:`text[${i+1}] = ${t[i]} khác pat[1] = ${p[0]}, k vẫn là 0: sang ký tự tiếp theo.`});
+    if(k===m){ found.push(i-m+2); const old=k; k=pi[k-1]; snap({i,hit:i-m+1,kOld:old,line:[4,5],msg:`Khớp đủ ${m} ký tự: tìm thấy ở vị trí ${i-m+2}. Lùi k = pi[${m-1}] = ${k} để bắt cả lần chồng nhau.`}); }
+  }
+  snap({i:n,end:true,line:[7],msg:`Xong một lượt nhật ký: ${found.length} lần xuất hiện${found.length?' ở '+found.join(', '):''}. KMP so ${cmp} lần, cách ngây thơ so ${naiveCount(t,p)} lần.`});
+  return {S,pi};
+}
+let T='',P='',PI=[];
+function draw(s){
+  const n=T.length,m=P.length; let h='<div class="strip"><span class="rowlbl"></span>'; for(let j=0;j<n;j++) h+=`<span class="cell idx">${j+1}</span>`; h+='</div>';
+  h+='<div class="strip"><span class="rowlbl">nhật ký</span>'; for(let j=0;j<n;j++){ let c='cell'; if(j===s.i) c+=s.mis?' bad':' cur'; else if(s.hit!=null&&j>=s.hit&&j<s.hit+m) c+=' found'; h+=`<span class="${c}">${T[j]}</span>`; } h+='</div>';
+  // mẫu được đặt sao cho pat[k] (k trước khi so) nằm dưới text[i]
+  const kk=(s.kOld!=null&&s.hit==null)?s.kOld:(s.match?s.k-1:(s.hit!=null?m-1:s.k)); const start=s.i>=0&&s.i<n?s.i-kk:-99;
+  h+='<div class="strip" style="margin-top:2px"><span class="rowlbl">mẫu</span>'; for(let j=0;j<n;j++){ const q=j-start; if(start>-99&&q>=0&&q<m){ let c='cell'; if(j===s.i) c+=s.mis?' bad':' ok'; else if(j<s.i) c+=' ok'; if(s.hit!=null) c=' cell found'; h+=`<span class="${c}">${P[q]}</span>`; } else h+='<span class="cell ghost"></span>'; } h+='</div>';
+  h+=`<div class="note">i = ${s.i<0?0:Math.min(s.i+1,n)} (đếm từ 1) · k = ${s.k} ký tự đang khớp</div>`;
+  document.getElementById('vis').innerHTML=h;
+  let p='<table class="t"><tr><th>j</th>'+P.split('').map((_,j)=>`<th>${j}</th>`).join('')+'</tr><tr><th>pat</th>'+P.split('').map(c=>`<td>${c}</td>`).join('')+'</tr><tr><th>pi</th>'+PI.map((x,j)=>`<td class="${s.kOld!=null&&j===s.kOld-1?'hl':''}">${x}</td>`).join('')+'</tr></table>';
+  document.getElementById('pi').innerHTML=p;
+  document.getElementById('found').innerHTML=s.found.length?s.found.map(x=>`<span class="chip out">${x}</span>`).join(''):'<span class="note">(chưa có)</span>';
+  document.getElementById('cmp').textContent='Số phép so ký tự của KMP đến giờ: '+s.cmp;
+  renderCode(document.getElementById('code'),CODE,s.line);
+  setStatus(document.getElementById('st'),s.msg,s.end?'ok':(s.hit!=null?'ok':''));
+}
+const ST=ReStepper({prev:document.getElementById('prev'),next:document.getElementById('next'),all:document.getElementById('all'),reset:document.getElementById('reset'),lbl:document.getElementById('lbl')});
+function start(){ const t=document.getElementById('tx').value.trim().toUpperCase(), p=document.getElementById('pt').value.trim().toUpperCase(), err=document.getElementById('err');
+  if(!/^[A-Z0-9]{1,24}$/.test(t)){ err.textContent='Nhật ký: 1 tới 24 chữ in hoa hoặc chữ số'; return; }
+  if(!/^[A-Z0-9]{1,10}$/.test(p)){ err.textContent='Mẫu: 1 tới 10 chữ in hoa hoặc chữ số'; return; }
+  err.textContent=''; T=t; P=p; const r=sim(T,P); PI=r.pi; ST.load(r.S,draw); }
+document.getElementById('apply').onclick=start; start();
+</script></body></html>

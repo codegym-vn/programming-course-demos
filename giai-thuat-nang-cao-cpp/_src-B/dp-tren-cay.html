@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Mô phỏng quy hoạch động trên cây: chọn kho không kề nhau</title>
+<style>
+/*ENGINE_CSS*/
+.tree{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;margin-top:8px}
+.tree svg{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
+.edge{stroke:var(--line);stroke-width:2.5}
+.nd text{font-family:var(--mono);text-anchor:middle;dominant-baseline:central;fill:var(--text)}
+.inrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.inrow input{flex:1;min-width:160px;padding:5px 7px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font-family:var(--mono);font-size:13px}
+.err{color:var(--err);font-size:12.5px}
+.ord{font-family:var(--mono);font-size:13px;margin-top:6px;color:var(--muted)}
+.ord b{color:var(--text)}
+</style></head><body><div class="wrap">
+<p class="lead">Cây 7 kho, gốc là kho 1; số trong ngoặc là lợi nhuận. Hai kho nối trực tiếp không được cùng mở khuyến mãi. Bấm <b>Bước tiếp</b> để tính theo hậu thứ tự (thứ tự BFS đảo ngược): mỗi nút lấy <span class="mono">dp[v][0]</span> (không chọn v) và <span class="mono">dp[v][1]</span> (chọn v) từ các con.</p>
+<div class="inrow"><span>Lợi nhuận kho 1..7:</span><input id="win" value="5 3 6 4 2 1 3"><button class="btn" id="apply">Áp dụng</button><span class="err" id="err"></span></div>
+<div class="controls">
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="tree"><svg id="sv" viewBox="0 0 640 300"></svg></div>
+<div class="ord" id="ord"></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const $=id=>document.getElementById(id);
+const par=[0,0,1,1,2,2,3,3], kids={1:[2,3],2:[4,5],3:[6,7],4:[],5:[],6:[],7:[]};
+const pos={1:[320,40],2:[170,140],3:[470,140],4:[90,250],5:[250,250],6:[390,250],7:[550,250]};
+const order=[7,6,5,4,3,2,1];
+function states(w){
+  const d0={},d1={},S=[];
+  S.push({done:[],cur:0,msg:'Thứ tự BFS từ gốc là 1, 2, 3, 4, 5, 6, 7. Duyệt ngược lại (7, 6, ..., 1) thì mọi con được tính trước cha.',kind:'',d0:{},d1:{},pick:[]});
+  const done=[];
+  for(const v of order){
+    d0[v]=0; d1[v]=w[v]; const k=kids[v];
+    for(const u of k){ d0[v]+=Math.max(d0[u],d1[u]); d1[v]+=d0[u]; }
+    done.push(v);
+    let msg;
+    if(!k.length) msg='Kho '+v+' là lá: dp[0] = 0 (không mở), dp[1] = '+w[v]+' (mở).';
+    else msg='Kho '+v+': dp[0] = max('+d0[k[0]]+', '+d1[k[0]]+') + max('+d0[k[1]]+', '+d1[k[1]]+') = '+d0[v]+'; dp[1] = '+w[v]+' + '+d0[k[0]]+' + '+d0[k[1]]+' = '+d1[v]+' (mở '+v+' thì hai con phải đóng).';
+    S.push({done:done.slice(),cur:v,msg,kind:'',d0:Object.assign({},d0),d1:Object.assign({},d1),pick:[]});
+  }
+  // truy vết tập được chọn
+  const pick=[]; const take={};
+  for(const v of [1,2,3,4,5,6,7]){ const p=par[v]; const can=!(p&&take[p]); take[v]=can&&d1[v]>d0[v]; if(take[v]) pick.push(v); }
+  const sum=pick.reduce((s,v)=>s+w[v],0);
+  S.push({done:done.slice(),cur:0,msg:'Đáp án = max(dp[1][0], dp[1][1]) = max('+d0[1]+', '+d1[1]+') = <b>'+Math.max(d0[1],d1[1])+'</b>. Truy vết từ gốc xuống: mở các kho '+pick.join(', ')+' (tổng '+sum+').',kind:'ok',d0:Object.assign({},d0),d1:Object.assign({},d1),pick});
+  return S;
+}
+function render(w){
+  Stepper(states(w),s=>{
+    let h='';
+    for(let v=2;v<=7;v++){ const a=pos[v],b=pos[par[v]]; h+='<line class="edge" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'"/>'; }
+    for(let v=1;v<=7;v++){ const [x,y]=pos[v]; const isDone=s.done.includes(v), isCur=s.cur===v, isPick=s.pick.includes(v);
+      let fill='var(--card)',stroke='var(--accent)'; if(isDone){fill='var(--ok-soft)';stroke='var(--ok)';} if(isPick){fill='var(--ok)';stroke='var(--ok)';} if(isCur){fill='var(--cur)';stroke='var(--cur-border)';}
+      h+='<g class="nd"><circle cx="'+x+'" cy="'+y+'" r="26" fill="'+fill+'" stroke="'+stroke+'" stroke-width="2.5"/>';
+      h+='<text x="'+x+'" y="'+(y-6)+'" style="font-size:16px;font-weight:700'+(isPick?';fill:#fff':'')+'">'+v+'</text><text x="'+x+'" y="'+(y+11)+'" style="font-size:12px'+(isPick?';fill:#fff':'')+'">('+w[v]+')</text>';
+      if(isDone){ const tx=v===1?x+38:x, ty=v===1?y:y+(v>=4?-42:-42); h+='<text x="'+(v===1?x+86:x)+'" y="'+(v===1?y:y-40)+'" style="font-size:13px;fill:var(--accent);font-weight:700">['+s.d0[v]+' | '+s.d1[v]+']</text>'; }
+      h+='</g>'; }
+    $('sv').innerHTML=h;
+    $('ord').innerHTML='Nhãn [dp[v][0] | dp[v][1]]. Đã tính: <b>'+(s.done.join(', ')||'chưa có')+'</b>';
+    setStatus($('st'),s.msg,s.kind);
+  },{prev:$('prev'),next:$('next'),all:$('all'),reset:$('reset'),lbl:$('lbl')});
+}
+function apply(){ const a=$('win').value.trim().split(/[\s,]+/).map(Number);
+  if(a.length!==7||a.some(x=>!Number.isInteger(x)||x<0||x>99)){ $('err').textContent='Cần đúng 7 số nguyên 0..99.'; return; }
+  $('err').textContent=''; render([0,...a]); }
+$('apply').onclick=apply; apply();
+</script></body></html>

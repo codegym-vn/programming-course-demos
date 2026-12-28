@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng Union-Find: find, unite, nén đường và hợp theo kích thước</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+  --err:#dc2626; --err-soft:#fef2f2; --pur:#7c3aed; --pur-soft:#f5f3ff;
+  --teal:#0d9488; --teal-soft:#f0fdfa;
+  --code-bg:#f1f5f9; --cur:#fef08a; --cur-border:#eab308;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --accent:#3b82f6; --accent-soft:#172554;
+    --ok:#22c55e; --ok-soft:#052e16; --warn:#f59e0b; --warn-soft:#3b2405;
+    --err:#f87171; --err-soft:#3f0d0d; --pur:#a78bfa; --pur-soft:#2e1065;
+    --teal:#2dd4bf; --teal-soft:#042f2e;
+    --code-bg:#0b1220; --cur:#422006; --cur-border:#f59e0b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.step-lbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px}
+.code-box{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;overflow-x:auto;padding:6px 0}
+.code-line{display:flex;padding:1px 8px;border-left:3px solid transparent}
+.code-line.active{background:var(--cur);border-left-color:var(--cur-border)}
+.code-line.done{color:var(--muted)}
+.ln{width:20px;color:var(--muted);user-select:none;font-size:11px;text-align:right;margin-right:8px;flex:none}
+.code-txt{white-space:pre}
+.status{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:40px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;border:1px solid}
+.grid2>div{min-width:0}
+
+.forest{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;margin-top:8px}
+.forest svg{width:100%;height:auto;display:block;margin:0 auto}
+.edge{stroke:var(--muted);stroke-width:2}
+.edge.hot{stroke:var(--cur-border);stroke-width:3.5}
+.nd text{font-family:var(--mono);text-anchor:middle;dominant-baseline:central;fill:var(--text);font-size:15px;font-weight:700}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.row input[type=number]{width:52px;padding:5px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font-family:var(--mono);font-size:13px}
+.row label{display:flex;gap:4px;align-items:center;cursor:pointer}
+.arr{border-collapse:collapse;font-family:var(--mono);font-size:13px;margin-top:8px}
+.arr td,.arr th{border:1px solid var(--line);padding:3px 8px;text-align:center;min-width:24px}
+.arr th{color:var(--muted);font-weight:600;background:var(--code-bg)}
+.arr td.chg{background:var(--cur);font-weight:700}
+.info{font-size:13px;color:var(--muted);margin-top:6px}
+.info b{color:var(--text)}
+</style></head><body><div class="wrap">
+<p class="lead">8 điểm giao, mỗi điểm là một nút; mũi tên đi từ nút lên cha <span class="mono">p[x]</span>, gốc là đại diện của vùng. Nhập số rồi bấm <b>unite</b> hoặc <b>find</b>. Tắt <b>hợp theo kích thước</b> để tạo được cây cao, rồi <b>find</b> nút sâu nhất để thấy đường đi được nén.</p>
+<div class="row">
+<span>a =</span><input type="number" id="ia" min="1" max="8" value="1"><span>b =</span><input type="number" id="ib" min="1" max="8" value="2">
+<button class="btn primary" id="bu">unite(a, b)</button><button class="btn primary" id="bf">find(a)</button>
+<button class="btn" id="reset">Làm lại</button>
+</div>
+<div class="row">
+<label><input type="checkbox" id="cs" checked> Hợp theo kích thước</label>
+<label><input type="checkbox" id="cp" checked> Nén đường</label>
+<span style="color:var(--muted)">Mẫu:</span>
+<button class="btn" id="m1">Cây nhỏ gắn vào cây lớn</button><button class="btn" id="m2">Chuỗi dài rồi find(1)</button>
+</div>
+<div class="forest"><svg id="sv" viewBox="0 0 640 200"></svg></div>
+<table class="arr" id="tb"></table>
+<div class="info" id="info"></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+// Engine B: tiện ích chung cho trang mô phỏng khoá C++ đa luồng (tự chứa, không gọi mạng)
+function el(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.startsWith('on')) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); }
+  for(const c of kids){ if(c==null) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+function renderCode(box, lines, active, done){
+  box.innerHTML='';
+  lines.forEach((t,i)=>{
+    const cls='code-line'+(active&&active.includes(i)?' active':'')+(done&&done.includes(i)?' done':'');
+    box.append(el('div',{class:cls},el('span',{class:'ln'},i+1),el('span',{class:'code-txt'},t)));
+  });
+}
+function setStatus(node, text, kind){ node.className='status'+(kind?' '+kind:''); node.innerHTML=text; }
+// Bộ điều khiển bước: states là mảng trạng thái tính trước; render(state, idx)
+function Stepper(states, render, ui){
+  let i=0;
+  const upd=()=>{ render(states[i], i); if(ui.prev) ui.prev.disabled=i===0; if(ui.next) ui.next.disabled=i===states.length-1; if(ui.all) ui.all.disabled=i===states.length-1; if(ui.lbl) ui.lbl.textContent='Bước '+i+'/'+(states.length-1); };
+  if(ui.next) ui.next.onclick=()=>{ if(i<states.length-1){i++;upd();} };
+  if(ui.prev) ui.prev.onclick=()=>{ if(i>0){i--;upd();} };
+  if(ui.all) ui.all.onclick=()=>{ i=states.length-1; upd(); };
+  if(ui.reset) ui.reset.onclick=()=>{ i=0; upd(); };
+  if(!window.__stepKeys){ window.__stepKeys=true; document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'&&ui.next) ui.next.click(); if(e.key==='ArrowLeft'&&ui.prev) ui.prev.click(); }); }
+  const q=new URLSearchParams(location.search).get('buoc'); if(q) i=Math.max(0,Math.min(states.length-1,+q||0));
+  upd();
+  return {go:k=>{i=k;upd();}, get:()=>i};
+}
+
+const $=id=>document.getElementById(id);
+const N=8;
+let p,sz,ops,hotNodes=[],chg=[];
+function init(){ p=[0];sz=[0]; for(let i=1;i<=N;i++){p.push(i);sz.push(1);} ops=0; hotNodes=[]; chg=[]; }
+function rootOf(x){ while(p[x]!==x) x=p[x]; return x; }
+function doFind(x){
+  const path=[]; let r=x; while(p[r]!==r){ path.push(r); r=p[r]; } path.push(r);
+  chg=[];
+  if($('cp').checked){ for(const v of path){ if(v!==r&&p[v]!==r){ p[v]=r; chg.push(v);} } }
+  return {r,path};
+}
+function fmtPath(path){ return path.join(' → '); }
+function unite(a,b){
+  const fa=doFind(a), ca=chg.slice(); const fb=doFind(b); const all=ca.concat(chg);
+  let ra=fa.r, rb=fb.r;
+  hotNodes=[...new Set(fa.path.concat(fb.path))];
+  if(ra===rb){ chg=all; setStatus($('st'),'unite('+a+', '+b+'): find('+a+') = '+ra+', find('+b+') = '+rb+'. Cùng gốc nên đã cùng vùng, trả về <b>false</b>, không đổi gì.'+(all.length?' (Nén đường đã sửa p của '+all.join(', ')+'.)':''),'warn'); return; }
+  let note;
+  if($('cs').checked){
+    if(sz[ra]<sz[rb]){ const t=ra;ra=rb;rb=t; }
+    note='Cây gốc '+rb+' có '+sz[rb]+' nút, không lớn hơn cây gốc '+ra+' ('+sz[ra]+' nút), nên gắn <b>'+rb+'</b> vào <b>'+ra+'</b>.';
+  } else {
+    const t=ra;ra=rb;rb=t; // khong theo kich thuoc: p[find(a)] = find(b)
+    note='Không hợp theo kích thước: luôn gắn gốc của a (<b>'+rb+'</b>) vào gốc của b (<b>'+ra+'</b>), bất kể cây nào lớn hơn.';
+  }
+  p[rb]=ra; sz[ra]+=sz[rb]; chg=all.concat([rb]);
+  setStatus($('st'),'unite('+a+', '+b+'): find('+a+') đi '+fmtPath(fa.path)+', find('+b+') đi '+fmtPath(fb.path)+'. '+note+' p['+rb+'] = '+ra+', sz['+ra+'] = '+sz[ra]+'.','ok');
+}
+function find(a){
+  const before=depth(a);
+  const f=doFind(a); hotNodes=f.path;
+  let msg='find('+a+'): đi '+fmtPath(f.path)+' ('+(f.path.length-1)+' bước lên cha), gốc là <b>'+f.r+'</b>.';
+  if(!$('cp').checked) msg+=' Nén đường đang tắt nên cây giữ nguyên; lần sau find('+a+') vẫn đi '+(f.path.length-1)+' bước.';
+  else if(chg.length) msg+=' Nén đường: các nút '+chg.join(', ')+' giờ trỏ thẳng vào '+f.r+'. Lần sau find('+a+') chỉ còn 1 bước.';
+  else msg+=' Các nút trên đường đã trỏ thẳng vào gốc, không có gì để nén.';
+  setStatus($('st'),msg,chg.length?'ok':'');
+}
+function depth(x){ let d=0; while(p[x]!==x){x=p[x];d++;} return d; }
+function draw(){
+  const kids={}; for(let i=1;i<=N;i++) kids[i]=[];
+  for(let i=1;i<=N;i++) if(p[i]!==i) kids[p[i]].push(i);
+  const roots=[]; for(let i=1;i<=N;i++) if(p[i]===i) roots.push(i);
+  const W={}; const w=v=>{ let s=0; for(const u of kids[v]) s+=w(u); return W[v]=Math.max(1,s); };
+  let total=0; for(const r of roots) total+=w(r);
+  const VW=Math.max(340,Math.min(640,$('sv').parentNode.clientWidth-8||640)); const colW=VW/Math.max(total,1), dy=58, pos={}; let maxD=0;
+  const place=(v,x0,d)=>{ pos[v]=[x0+W[v]*colW/2,34+d*dy]; maxD=Math.max(maxD,d); let x=x0; for(const u of kids[v]){ place(u,x,d+1); x+=W[u]*colW; } };
+  let x=0; for(const r of roots){ place(r,x,0); x+=W[r]*colW; }
+  const H=34+maxD*dy+34; $('sv').setAttribute('viewBox','0 0 '+VW+' '+H); $('sv').style.maxWidth=VW+'px';
+  let h='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--muted)"/></marker><marker id="arh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--cur-border)"/></marker></defs>';
+  for(let v=1;v<=N;v++) if(p[v]!==v){ const [x1,y1]=pos[v],[x2,y2]=pos[p[v]]; const dx=x2-x1,dyy=y2-y1,L=Math.hypot(dx,dyy),R=21; const hot=chg.includes(v);
+    h+='<line class="edge'+(hot?' hot':'')+'" x1="'+(x1+dx/L*R)+'" y1="'+(y1+dyy/L*R)+'" x2="'+(x2-dx/L*(R+1))+'" y2="'+(y2-dyy/L*(R+1))+'" marker-end="url(#'+(hot?'arh':'ar')+')"/>'; }
+  for(let v=1;v<=N;v++){ const [cx,cy]=pos[v]; const isRoot=p[v]===v, hot=hotNodes.includes(v);
+    let fill=isRoot?'var(--accent-soft)':'var(--card)', stroke=isRoot?'var(--accent)':'var(--muted)';
+    if(hot){fill='var(--cur)';stroke='var(--cur-border)';}
+    h+='<g class="nd"><circle cx="'+cx+'" cy="'+cy+'" r="20" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(isRoot?3:2)+'"/><text x="'+cx+'" y="'+cy+'">'+v+'</text>';
+    if(isRoot) h+='<text x="'+(cx+30)+'" y="'+(cy-16)+'" style="font-size:11px;font-weight:400;fill:var(--muted)">sz='+sz[v]+'</text>';
+    h+='</g>'; }
+  $('sv').innerHTML=h;
+  let t='<tr><th>x</th>'; for(let i=1;i<=N;i++) t+='<th>'+i+'</th>'; t+='</tr><tr><th>p[x]</th>';
+  for(let i=1;i<=N;i++) t+='<td class="'+(chg.includes(i)?'chg':'')+'">'+p[i]+'</td>'; t+='</tr><tr><th>sz[x]</th>';
+  for(let i=1;i<=N;i++) t+='<td>'+(p[i]===i?sz[i]:'·')+'</td>'; t+='</tr>'; $('tb').innerHTML=t;
+  let md=0; for(let i=1;i<=N;i++) md=Math.max(md,depth(i));
+  $('info').innerHTML='Số vùng: <b>'+roots.length+'</b> · Cây cao nhất: <b>'+md+'</b> cạnh · sz chỉ có nghĩa ở gốc (ô "·" là nút không phải gốc).';
+}
+function num(id){ const v=+$(id).value; if(!Number.isInteger(v)||v<1||v>N){ setStatus($('st'),'a và b phải là số nguyên từ 1 đến '+N+'.','err'); return 0; } return v; }
+$('bu').onclick=()=>{ const a=num('ia'),b=num('ib'); if(!a||!b) return; unite(a,b); draw(); };
+$('bf').onclick=()=>{ const a=num('ia'); if(!a) return; find(a); draw(); };
+$('reset').onclick=()=>{ init(); draw(); setStatus($('st'),'Mỗi điểm là một vùng riêng: p[x] = x, sz[x] = 1.',''); };
+$('m1').onclick=()=>{ init(); $('cs').checked=true; $('cp').checked=true;
+  for(const [a,b] of [[1,2],[1,3],[1,4],[5,6]]) unite(a,b);
+  unite(6,1); hotNodes=[]; draw();
+  setStatus($('st'),'Đã chạy unite(1,2), unite(1,3), unite(1,4), unite(5,6), rồi unite(6, 1): cây gốc 5 chỉ có 2 nút nên gắn vào gốc 1 (4 nút). Cây cao nhất vẫn chỉ 2 cạnh. Thử unite(7, 8) rồi unite(7, 1).','ok'); };
+$('m2').onclick=()=>{ init(); $('cs').checked=false; $('cp').checked=true;
+  for(let i=1;i<N;i++){ const r1=rootOf(i), r2=rootOf(i+1); p[r1]=r2; sz[r2]+=sz[r1]; }
+  hotNodes=[]; chg=[]; draw();
+  setStatus($('st'),'Đã tắt hợp theo kích thước và chạy unite(1,2), unite(2,3), ..., unite(7,8): mỗi lần cây cũ gắn dưới một nút mới, thành chuỗi cao 7 cạnh. Bấm <b>find(a)</b> với a = 1 để thấy nén đường.','warn');
+  $('ia').value=1; };
+window.addEventListener('resize',()=>draw());
+init(); draw(); setStatus($('st'),'Mỗi điểm là một vùng riêng: p[x] = x, sz[x] = 1. Bấm unite(a, b) để nối hai vùng.','');
+const q=new URLSearchParams(location.search).get('mau'); if(q==='1') $('m1').click(); if(q==='2'){ $('m2').click(); if(new URLSearchParams(location.search).get('find')) $('bf').click(); }
+</script></body></html>

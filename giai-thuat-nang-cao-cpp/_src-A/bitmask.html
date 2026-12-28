@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng bitmask 6 bit: tập con của 6 gói hàng</title>
+<style>
+/*ENGINE_CSS*/
+.bits{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+.bit{width:46px;text-align:center;cursor:pointer;user-select:none}
+.bit .b{border:2px solid var(--line);border-radius:8px;padding:8px 0;font-family:var(--mono);font-size:20px;font-weight:800;background:var(--card)}
+.bit.on .b{background:var(--accent);border-color:var(--accent);color:#fff}
+.bit .i{font-size:11px;color:var(--muted);font-family:var(--mono)}
+.bit .w{font-size:11.5px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:13.5px;margin-top:6px}
+.kv .k{color:var(--muted)}
+.subs{font-family:var(--mono);font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.subs span{border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:var(--code-bg)}
+</style></head><body><div class="wrap">
+<p class="lead">Mỗi bit ứng với một gói hàng: bit i bằng 1 nghĩa là gói i được chọn. Bấm vào bit để bật/tắt; số nguyên <span class="mono">mask</span> chính là tập con.</p>
+<div class="card">
+<div class="bits" id="bits"></div>
+<div class="kv" id="kv"></div>
+</div>
+<div class="controls" style="margin-top:8px">
+<button class="btn" id="low">mask & (mask − 1)</button>
+<button class="btn" id="lsb">mask & −mask</button>
+<button class="btn" id="sub">Duyệt tập con của mask</button>
+<button class="btn" id="clr">Xoá hết</button>
+<button class="btn" id="full">Bật hết</button>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const N=6, W=[4,3,5,2,6,1]; let mask=37;
+function bin(x){ return x.toString(2).padStart(N,'0'); }
+function draw(msg,kind){
+  const b=document.getElementById('bits'); b.innerHTML='';
+  for(let i=N-1;i>=0;i--){
+    const on=(mask>>i)&1;
+    b.append(el('div',{class:'bit'+(on?' on':''),onclick:()=>{ mask^=1<<i; draw(`Đảo bit ${i}: <span class="mono">mask ^= 1 << ${i}</span>. Gói ${i} ${(mask>>i)&1?'được chọn':'bị bỏ'}.`); }},el('div',{class:'i'},'bit '+i),el('div',{class:'b'},on),el('div',{class:'w'},'gói '+i),el('div',{class:'w'},W[i]+' kg')));
+  }
+  const items=[]; let sum=0; for(let i=0;i<N;i++) if((mask>>i)&1){ items.push(i); sum+=W[i]; }
+  const kv=document.getElementById('kv'); kv.innerHTML='';
+  const row=(k,v)=>{ kv.append(el('span',{class:'k'},k)); kv.append(el('span',null,v)); };
+  row('mask (thập phân)', String(mask)); row('mask (nhị phân)', '0b'+bin(mask));
+  row('tập gói', items.length?'{ '+items.join(', ')+' }':'{ } (rỗng)'); row('popcount', String(items.length)); row('tổng khối lượng', sum+' kg');
+  setStatus(document.getElementById('st'),msg||'Bấm vào một bit, hoặc thử các phép toán bên dưới.',kind);
+}
+document.getElementById('low').onclick=()=>{ const old=mask; mask=mask&(mask-1); draw(old?`${old} & ${old-1} = ${mask}: <b>tắt bit 1 thấp nhất</b> (0b${bin(old)} → 0b${bin(mask)}). Lặp phép này tới khi bằng 0 để đếm số bit 1.`:'mask đang bằng 0, không còn bit nào để tắt.'); };
+document.getElementById('lsb').onclick=()=>{ const v=mask&(-mask); draw(mask?`mask & −mask = ${v} (0b${bin(v)}): giữ lại <b>đúng bit 1 thấp nhất</b>, ở vị trí ${Math.log2(v)}. mask không đổi.`:'mask bằng 0 nên mask & −mask = 0.'); };
+document.getElementById('sub').onclick=()=>{ if(!mask){ draw('mask bằng 0: tập con duy nhất là tập rỗng.'); return; } const L=[]; for(let s=mask;s>0;s=(s-1)&mask) L.push(s); L.push(0);
+  draw(`Vòng <span class="mono">for (s = mask; s > 0; s = (s − 1) & mask)</span> đi qua ${L.length-1} tập con khác rỗng, giảm dần, rồi thêm tập rỗng: tổng 2^${__pc(mask)} = ${L.length} tập.<div class="subs">${L.map(s=>'<span>'+s+' = 0b'+bin(s)+'</span>').join('')}</div>`,'ok'); };
+function __pc(x){ let c=0; while(x){ x&=x-1; c++; } return c; }
+document.getElementById('clr').onclick=()=>{ mask=0; draw('mask = 0: tập rỗng.'); };
+document.getElementById('full').onclick=()=>{ mask=(1<<N)-1; draw(`mask = (1 << ${N}) − 1 = ${mask}: chọn cả ${N} gói.`); };
+draw();
+</script></body></html>

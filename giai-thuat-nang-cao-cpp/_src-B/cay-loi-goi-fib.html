@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng cây lời gọi fib(n) khi không nhớ và khi có nhớ</title>
+<style>
+/*ENGINE_CSS*/
+.tree{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;margin-top:8px}
+.tree svg{width:100%;height:auto;display:block}
+.nd circle{stroke-width:2}
+.nd text{font-family:var(--mono);font-size:13px;text-anchor:middle;dominant-baseline:central;fill:var(--text)}
+.nd .val{font-size:11px;fill:var(--ok);font-weight:700}
+.edge{stroke:var(--line);stroke-width:2}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.stat{border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--card);font-size:13px}
+.stat b{font-family:var(--mono);font-size:15px;color:var(--accent)}
+.pane-title{text-transform:none}
+.memo{display:flex;gap:3px;flex-wrap:wrap;align-items:center;font-family:var(--mono);font-size:12.5px}
+.memo span{border:1px solid var(--line);border-radius:5px;padding:2px 6px;background:var(--card);min-width:42px;text-align:center}
+.memo span.on{background:var(--ok-soft);border-color:var(--ok)}
+input[type=number]{width:52px;padding:4px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px}
+</style></head><body><div class="wrap">
+<p class="lead">Cây lời gọi của <span class="mono">fib(n)</span>. Chọn chế độ, bấm <b>Bước tiếp</b> để xem từng lời gọi. Nút vàng: đang chạy; xanh: đã trả kết quả; xám: lấy ngay từ mảng nhớ, không gọi tiếp.</p>
+<div class="controls">
+<button class="btn on" id="m0">Không nhớ</button><button class="btn" id="m1">Có nhớ</button>
+<label style="font-size:13px">n = <input type="number" id="nin" min="2" max="7" value="6"></label>
+</div>
+<div class="controls">
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="stats"><div class="stat">Số lời gọi: <b id="calls">0</b></div><div class="stat">Bài con fib(k ≥ 2) bị tính lại: <b id="dups">0</b></div><div class="stat memo" id="memo"></div></div>
+<div class="tree"><svg id="sv"></svg></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const $=id=>document.getElementById(id);
+let mode=0, N=6, stepper=null;
+function build(n,memo){
+  // dựng cây + sự kiện
+  const nodes=[], ev=[], known={};
+  function call(k,parent,depth){
+    const id=nodes.length; const nd={id,k,parent,depth,kids:[],hit:false,val:null};
+    nodes.push(nd); if(parent>=0) nodes[parent].kids.push(id);
+    if(memo && k>=2 && known[k]!==undefined){ nd.hit=true; nd.val=known[k]; ev.push({t:'hit',id}); return nd.val; }
+    ev.push({t:'in',id});
+    let v; if(k<2) v=k; else v=call(k-1,id,depth+1)+call(k-2,id,depth+1);
+    nd.val=v; if(memo&&k>=2) known[k]=v; ev.push({t:'out',id}); return v;
+  }
+  call(n,-1,0);
+  // bố cục: lá theo thứ tự
+  let leaf=0; function lay(id){ const nd=nodes[id]; if(!nd.kids.length){ nd.x=leaf++; } else { nd.kids.forEach(lay); nd.x=(nodes[nd.kids[0]].x+nodes[nd.kids[nd.kids.length-1]].x)/2; } }
+  lay(0);
+  return {nodes,ev,leaves:leaf};
+}
+function states(B){
+  const S=[]; const st={seen:new Set(),done:new Set(),hit:new Set(),active:-1,calls:0,dups:0,memo:{},msg:''};
+  const snap=()=>S.push({seen:new Set(st.seen),done:new Set(st.done),hit:new Set(st.hit),active:st.active,calls:st.calls,dups:st.dups,memo:Object.assign({},st.memo),msg:st.msg,kind:st.kind||''});
+  st.msg='Bắt đầu: chưa có lời gọi nào. Bấm <b>Bước tiếp</b>.'; snap();
+  const cnt={};
+  for(const e of B.ev){
+    const nd=B.nodes[e.id]; st.kind='';
+    if(e.t==='in'){ st.seen.add(e.id); st.active=e.id; st.calls++; cnt[nd.k]=(cnt[nd.k]||0)+1; if(cnt[nd.k]>1&&nd.k>=2){st.dups++; st.kind='warn'; st.msg='Gọi <span class="mono">fib('+nd.k+')</span> lần thứ '+cnt[nd.k]+': bài con này đã được tính trước đó, giờ tính lại từ đầu.';} else st.msg='Gọi <span class="mono">fib('+nd.k+')</span>'+(nd.k<2?': trường hợp cơ sở, trả '+nd.k+' ngay.':': cần fib('+(nd.k-1)+') và fib('+(nd.k-2)+').'); }
+    else if(e.t==='out'){ st.done.add(e.id); st.active=nd.parent; if(mode&&nd.k>=2) st.memo[nd.k]=nd.val; st.msg='<span class="mono">fib('+nd.k+') = '+nd.val+'</span>'+(mode&&nd.k>=2?', ghi vào <span class="mono">memo['+nd.k+']</span>.':' trả về cho lời gọi cha.'); st.kind='ok'; }
+    else { st.seen.add(e.id); st.hit.add(e.id); st.done.add(e.id); st.calls++; st.active=nd.parent; st.msg='Gọi <span class="mono">fib('+nd.k+')</span>: đã có <span class="mono">memo['+nd.k+'] = '+nd.val+'</span>, trả ngay, không gọi tiếp xuống dưới.'; st.kind='ok'; }
+    snap();
+  }
+  const L=S[S.length-1]; L.msg=(mode?'Có nhớ: ':'Không nhớ: ')+'<span class="mono">fib('+N+') = '+B.nodes[0].val+'</span> sau '+L.calls+' lời gọi'+(mode?'. Mỗi bài con fib(k) chỉ được tính một lần: O(n).':', trong đó '+L.dups+' lần tính lại một bài con fib(k ≥ 2) đã tính: O(2^n).'); L.kind='ok';
+  return S;
+}
+function run(){
+  N=Math.max(2,Math.min(7,parseInt($('nin').value)||6)); $('nin').value=N;
+  const B=build(N,!!mode); const S=states(B);
+  const W=Math.max(B.leaves,4), dx=56, dy=58, pad=26;
+  const maxd=Math.max(...B.nodes.map(n=>n.depth));
+  const vw=W*dx+pad, vh=(maxd+1)*dy+10;
+  const sv=$('sv'); sv.setAttribute('viewBox','0 0 '+vw+' '+vh);
+  const X=n=>pad/2+n.x*dx+dx/2-pad/2+13, Y=n=>n.depth*dy+26;
+  function draw(s){
+    let h='';
+    for(const n of B.nodes){ if(n.parent>=0&&s.seen.has(n.id)){ const p=B.nodes[n.parent]; h+='<line class="edge" x1="'+X(p)+'" y1="'+Y(p)+'" x2="'+X(n)+'" y2="'+Y(n)+'"/>'; } }
+    for(const n of B.nodes){ if(!s.seen.has(n.id)) continue;
+      let fill='var(--card)',stroke='var(--accent)';
+      if(s.hit.has(n.id)){fill='var(--code-bg)';stroke='var(--muted)';}
+      else if(s.done.has(n.id)){fill='var(--ok-soft)';stroke='var(--ok)';}
+      if(n.id===s.active){fill='var(--cur)';stroke='var(--cur-border)';}
+      h+='<g class="nd"><circle cx="'+X(n)+'" cy="'+Y(n)+'" r="19" fill="'+fill+'" stroke="'+stroke+'"/><text x="'+X(n)+'" y="'+(Y(n)-3)+'">f'+n.k+'</text>';
+      if(s.done.has(n.id)) h+='<text class="val" x="'+X(n)+'" y="'+(Y(n)+10)+'">='+n.val+'</text>';
+      h+='</g>'; }
+    sv.innerHTML=h; $('calls').textContent=s.calls; $('dups').textContent=s.dups;
+    let m='<span style="border:none;min-width:0">memo:</span>';
+    if(mode){ for(let k=2;k<=N;k++) m+='<span class="'+(s.memo[k]!==undefined?'on':'')+'">['+k+'] '+(s.memo[k]!==undefined?s.memo[k]:'-')+'</span>'; } else m+='<span style="border:none">không dùng</span>';
+    $('memo').innerHTML=m; setStatus($('st'),s.msg,s.kind);
+  }
+  stepper=Stepper(S,draw,{prev:$('prev'),next:$('next'),all:$('all'),reset:$('reset'),lbl:$('lbl')});
+}
+$('m0').onclick=()=>{mode=0;$('m0').classList.add('on');$('m1').classList.remove('on');run();};
+$('m1').onclick=()=>{mode=1;$('m1').classList.add('on');$('m0').classList.remove('on');run();};
+$('nin').onchange=run;
+if(new URLSearchParams(location.search).get('memo')==='1'){mode=1;$('m1').classList.add('on');$('m0').classList.remove('on');}
+run();
+</script></body></html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng hai con trỏ: đoạn ngắn nhất có tổng ít nhất S</title>
+<style>
+/*ENGINE_CSS*/
+.arr{display:flex;gap:3px;flex-wrap:wrap;margin:22px 0 26px}
+.cell{position:relative;width:33px;text-align:center}
+.cell .v{border:2px solid var(--line);border-radius:7px;padding:7px 0;font-family:var(--mono);font-size:15px;font-weight:700;background:var(--card)}
+.cell.in .v{background:var(--warn-soft);border-color:var(--warn)}
+.cell.out .v{color:var(--muted);background:var(--code-bg)}
+.cell .i{font-size:10.5px;color:var(--muted)}
+.ptr{position:absolute;left:0;right:0;font-size:12px;font-weight:800;font-family:var(--mono)}
+.ptr.L{top:-18px;color:var(--accent)}.ptr.R{bottom:-18px;color:var(--pur)}
+.kv{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:13.5px;margin-bottom:6px}
+.kv b{color:var(--accent)}
+.inp{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.inp input{padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);font-family:var(--mono)}
+</style></head><body><div class="wrap">
+<p class="lead">Tìm đoạn liên tiếp <b>ngắn nhất</b> có tổng ≥ S trên dãy số dương. Bấm <b>Bước tiếp</b> (hoặc phím →) để xem R mở rộng cửa sổ và L thu hẹp cửa sổ. Bạn có thể đổi dãy và S.</p>
+<div class="inp"><label>Dãy</label><input id="ia" size="22" value="1 4 2 6 1 3 5 2"><label>S</label><input id="is" size="4" value="11"><button class="btn" id="ld">Nạp dữ liệu</button><span id="er" style="color:var(--err)"></span></div>
+<div class="controls"><button class="btn" id="prev">◀ Lùi</button><button class="btn primary" id="next">Bước tiếp ▶</button><button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span></div>
+<div class="grid2">
+<div class="card"><div class="arr" id="arr"></div><div class="kv" id="kv"></div></div>
+<div><div class="code-box" id="code"></div></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const CODE=['for (int R = 0; R < n; R++) {','  sum += a[R];','  while (sum >= S) {','    best = min(best, R - L + 1);','    sum -= a[L]; L++;','  }','}'];
+function build(a,S){
+  const n=a.length, st=[]; let L=0,sum=0,best=null;
+  st.push({L:0,R:-1,sum:0,best:null,line:[],msg:'Bắt đầu: L = 0, cửa sổ rỗng, sum = 0. Mỗi bước, R đi sang phải một ô.'});
+  for(let R=0;R<n;R++){
+    sum+=a[R];
+    st.push({L,R,sum,best,line:[1],msg:`R = ${R}: thêm a[${R}] = ${a[R]} vào cửa sổ, sum = ${sum}`+(sum>=S?` ≥ ${S}: thử thu hẹp từ trái.`:` < ${S}: chưa đủ, mở rộng tiếp.`)});
+    while(sum>=S){
+      const len=R-L+1; const better=best===null||len<best; if(better) best=len;
+      st.push({L,R,sum,best,line:[3],msg:`Cửa sổ [${L}, ${R}] có tổng ${sum} ≥ ${S}, dài ${len}.`+(better?` Ghi nhận best = ${best}.`:` Không ngắn hơn best = ${best}.`)});
+      sum-=a[L]; L++;
+      st.push({L,R,sum,best,line:[4],msg:`Bỏ a[${L-1}] ở bên trái, L = ${L}, sum = ${sum}. Vì mọi số dương nên bỏ bớt chỉ làm tổng giảm: cửa sổ nào bắt đầu trước L đều không cần xét lại.`});
+    }
+  }
+  st.push({L,R:n-1,sum,best,line:[],done:true,msg:best===null?`Xong. Không có đoạn nào có tổng ≥ ${S}: in 0.`:`Xong. Đoạn ngắn nhất có tổng ≥ ${S} dài <b>${best}</b>. L và R mỗi con trỏ đi tối đa n bước nên tổng là O(n).`});
+  return st;
+}
+let A=[1,4,2,6,1,3,5,2],S=11,stp;
+function render(s){
+  const arr=document.getElementById('arr'); arr.innerHTML='';
+  A.forEach((v,i)=>{
+    const inW=s.R>=0&&i>=s.L&&i<=s.R; const cls='cell'+(inW?' in':'')+(i<s.L?' out':'');
+    const c=el('div',{class:cls},el('div',{class:'v'},v),el('div',{class:'i'},'['+i+']'));
+    if(i===s.L) c.append(el('div',{class:'ptr L'},'L'));
+    if(i===s.R) c.append(el('div',{class:'ptr R'},'R'));
+    arr.append(c);
+  });
+  document.getElementById('kv').innerHTML='S = <b>'+S+'</b> &nbsp; sum = <b>'+s.sum+'</b> &nbsp; best = <b>'+(s.best===null?'chưa có':s.best)+'</b>';
+  renderCode(document.getElementById('code'),CODE,s.line);
+  setStatus(document.getElementById('st'),s.msg,s.done?'ok':'');
+}
+function load(){
+  const raw=document.getElementById('ia').value.trim().split(/[\s,]+/); const sv=document.getElementById('is').value.trim();
+  const er=document.getElementById('er');
+  if(!raw.length||raw.length>12||raw.some(x=>!/^\d+$/.test(x)||+x<1||+x>99)){er.textContent='Dãy 1–12 số nguyên dương, mỗi số từ 1 tới 99.';return;}
+  if(!/^\d+$/.test(sv)||+sv<1||+sv>999){er.textContent='S là số nguyên từ 1 tới 999.';return;}
+  er.textContent=''; A=raw.map(Number); S=+sv; stp=Stepper(build(A,S),render,ui);
+}
+const ui={prev:document.getElementById('prev'),next:document.getElementById('next'),all:document.getElementById('all'),reset:document.getElementById('reset'),lbl:document.getElementById('lbl')};
+document.getElementById('ld').onclick=load;
+stp=Stepper(build(A,S),render,ui);
+</script></body></html>

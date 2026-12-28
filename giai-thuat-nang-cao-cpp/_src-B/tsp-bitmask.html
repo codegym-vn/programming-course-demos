@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="520">
+<title>Mô phỏng quy hoạch động bitmask cho bài toán người giao hàng</title>
+<style>
+/*ENGINE_CSS*/
+.pane-title{text-transform:none;letter-spacing:0;font-size:12.5px}
+.lay{display:grid;grid-template-columns:auto 1fr;gap:12px;margin-top:8px;align-items:start}
+@media (max-width:600px){.lay{grid-template-columns:1fr}}
+.lay>div{min-width:0}
+table.t{border-collapse:collapse;font-family:var(--mono);font-size:13px}
+table.t td,table.t th{border:1px solid var(--line);padding:3px 7px;text-align:center;background:var(--card)}
+table.t th{color:var(--muted);font-weight:600;background:var(--code-bg)}
+table.t td.src{background:var(--cur);border-color:var(--cur-border);font-weight:700}
+table.t td.upd{background:var(--ok-soft);border-color:var(--ok);font-weight:700}
+table.t td.fin{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
+table.t td.click{cursor:pointer}
+table.t td.inf{color:var(--muted)}
+table.t tr.cur th{background:var(--cur)}
+.inrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.inrow input{flex:1;min-width:200px;padding:5px 7px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font-family:var(--mono);font-size:13px}
+.err{color:var(--err);font-size:12.5px}
+</style></head><body><div class="wrap">
+<p class="lead"><span class="mono">dp[mask][v]</span>: thời gian nhỏ nhất đi từ kho 0, đã ghé tập <span class="mono">mask</span>, đang ở v. Bấm <b>Bước tiếp</b> để duyệt mask tăng dần; mỗi bước lấy một trạng thái (vàng) và đẩy sang các điểm chưa ghé (xanh). Bấm một ô có số trong bảng để nhảy tới trạng thái đó.</p>
+<div class="inrow"><span>Ma trận 4×4 (hàng cách nhau bởi ;):</span><input id="min" value="0 10 15 20; 10 0 35 25; 15 35 0 30; 20 25 30 0"><button class="btn" id="apply">Áp dụng</button><span class="err" id="err"></span></div>
+<div class="controls">
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="lay">
+<div><div class="pane-title">Thời gian d[u][v]</div><table class="t" id="td"></table></div>
+<div><div class="pane-title">Bảng dp[mask][v] (chỉ mask chứa kho 0)</div><table class="t" id="tp"></table></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const $=id=>document.getElementById(id);
+const n=4, INF=1e18, full=(1<<n)-1;
+const bin=m=>{let s='';for(let i=n-1;i>=0;i--)s+=(m>>i)&1;return s;};
+const setOf=m=>{const a=[];for(let i=0;i<n;i++) if((m>>i)&1) a.push(i);return '{'+a.join(',')+'}';};
+function states(d){
+  const dp=[];for(let m=0;m<=full;m++){dp.push(new Array(n).fill(INF));} dp[1][0]=0;
+  const S=[]; const snap=(src,upd,msg,kind,fin)=>S.push({dp:dp.map(r=>r.slice()),src,upd,msg,kind:kind||'',fin:fin||[]});
+  snap(null,[],'Cơ sở: dp[0001][0] = 0 (chỉ mới ở kho 0). Mọi ô khác là ∞.');
+  const idx={};
+  for(let m=1;m<=full;m++){ if(!(m&1)) continue;
+    for(let v=0;v<n;v++){ if(!((m>>v)&1)||dp[m][v]>=INF) continue;
+      const upd=[]; const parts=[];
+      for(let u=0;u<n;u++){ if((m>>u)&1) continue; const nm=m|(1<<u); const c=dp[m][v]+d[v][u];
+        if(c<dp[nm][u]){ parts.push('→ '+u+': dp['+bin(nm)+']['+u+'] = '+dp[m][v]+' + '+d[v][u]+' = '+c+(dp[nm][u]<INF?' (tốt hơn '+dp[nm][u]+')':'')); dp[nm][u]=c; upd.push([nm,u]); }
+        else parts.push('→ '+u+': '+dp[m][v]+' + '+d[v][u]+' = '+c+', không tốt hơn '+dp[nm][u]); }
+      const msg='Trạng thái mask '+bin(m)+' '+setOf(m)+', đang ở '+v+', dp = '+dp[m][v]+'. '+(parts.length?parts.join('; ')+'.':'Đã ghé đủ mọi điểm: chỉ còn quay về kho.');
+      idx[m+','+v]=S.length; snap([m,v],upd,msg);
+    } }
+  let best=INF,bv=-1, parts=[];
+  for(let v=1;v<n;v++){ const c=dp[full][v]+d[v][0]; parts.push('dp[1111]['+v+'] + d['+v+'][0] = '+dp[full][v]+' + '+d[v][0]+' = '+c); if(c<best){best=c;bv=v;} }
+  snap(null,[],'Đáp án = min('+parts.join('; ')+') = <b>'+best+'</b>.','ok',[[full,bv]]);
+  return {S,idx};
+}
+let ctl=null;
+function render(d){
+  let h='<tr><th></th>'; for(let v=0;v<n;v++) h+='<th>'+v+'</th>'; h+='</tr>';
+  for(let u=0;u<n;u++){ h+='<tr><th>'+u+'</th>'; for(let v=0;v<n;v++) h+='<td>'+d[u][v]+'</td>'; h+='</tr>'; } $('td').innerHTML=h;
+  const {S,idx}=states(d);
+  function draw(s){
+    let h='<tr><th>mask</th>'; for(let v=0;v<n;v++) h+='<th>v='+v+'</th>'; h+='</tr>';
+    for(let m=1;m<=full;m+=2){ h+='<tr class="'+(s.src&&s.src[0]===m?'cur':'')+'"><th>'+bin(m)+'</th>';
+      for(let v=0;v<n;v++){ const x=s.dp[m][v]; let cls=[]; if(x>=INF) cls.push('inf'); else if(idx[m+','+v]!==undefined) cls.push('click');
+        if(s.src&&s.src[0]===m&&s.src[1]===v) cls.push('src'); if(s.upd.some(p=>p[0]===m&&p[1]===v)) cls.push('upd'); if(s.fin.some(p=>p[0]===m&&p[1]===v)) cls.push('fin');
+        h+='<td class="'+cls.join(' ')+'" data-k="'+m+','+v+'">'+(x>=INF?'∞':x)+'</td>'; }
+      h+='</tr>'; }
+    $('tp').innerHTML=h; setStatus($('st'),s.msg,s.kind);
+    $('tp').querySelectorAll('td.click').forEach(td=>td.onclick=()=>ctl.go(idx[td.dataset.k]));
+  }
+  ctl=Stepper(S,draw,{prev:$('prev'),next:$('next'),all:$('all'),reset:$('reset'),lbl:$('lbl')});
+}
+function apply(){ const rows=$('min').value.split(';').map(r=>r.trim().split(/\s+/).map(Number));
+  if(rows.length!==4||rows.some(r=>r.length!==4||r.some(x=>!Number.isInteger(x)||x<0||x>999))){ $('err').textContent='Cần 4 hàng, mỗi hàng 4 số nguyên 0..999.'; return; }
+  $('err').textContent=''; render(rows); }
+$('apply').onclick=apply; apply();
+</script></body></html>

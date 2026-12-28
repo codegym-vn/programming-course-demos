@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng cây Fenwick: add và sum đi qua những ô nào</title>
+<style>
+/*ENGINE_CSS*/
+.fw{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;margin-top:8px}
+.fw svg{width:100%;height:auto;display:block;margin:0 auto}
+.fw text{font-family:var(--mono);text-anchor:middle;dominant-baseline:central;fill:var(--text)}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.row input{width:56px;padding:5px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font-family:var(--mono);font-size:13px}
+.steps{font-family:var(--mono);font-size:13px;margin-top:8px;line-height:1.7}
+.steps .s{display:inline-block;padding:1px 7px;border-radius:5px;background:var(--code-bg);margin:0 2px 3px 0}
+.steps .s.on{background:var(--cur);font-weight:700}
+</style></head><body><div class="wrap">
+<p class="lead">Số đơn 8 ngày: <span class="mono">a[1..8]</span>. Mỗi thanh là một ô <span class="mono">t[i]</span>, phủ khúc dài <span class="mono">i &amp; -i</span> kết thúc tại ngày i. Bấm <b>sum(i)</b> để thấy chỉ số bỏ dần bit thấp nhất, bấm <b>add(i, v)</b> để thấy chỉ số cộng dần bit thấp nhất.</p>
+<div class="row">
+<span>i =</span><input type="number" id="ii" min="1" max="8" value="7"><span>v =</span><input type="number" id="iv" value="10">
+<button class="btn primary" id="bs">sum(i)</button><button class="btn primary" id="ba">add(i, v)</button>
+<button class="btn" id="reset">Làm lại</button>
+</div>
+<div class="controls">
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="fw"><svg id="sv" viewBox="0 0 640 300"></svg></div>
+<div class="steps" id="steps"></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const $=id=>document.getElementById(id);
+const N=8, A0=[0,5,2,9,1,5,6,3,4];
+let a,t;
+const low=i=>i&-i;
+function build(){ a=A0.slice(); t=new Array(N+1).fill(0); for(let i=1;i<=N;i++) for(let j=i;j<=N;j+=low(j)) t[j]+=a[i]; }
+const bin=i=>i.toString(2).padStart(4,'0');
+function draw(s){
+  const cw=70, x0=40, top=10;
+  const lvl=i=>Math.log2(low(i)); // 0..3
+  let h='';
+  // hang a
+  h+='<text x="18" y="'+(top+18)+'" style="font-size:12px;fill:var(--muted)">a</text>';
+  for(let i=1;i<=N;i++){ const x=x0+(i-1)*cw; const hl=s.cover&&s.cover.includes(i);
+    h+='<rect x="'+(x+3)+'" y="'+top+'" width="'+(cw-6)+'" height="36" rx="6" fill="'+(hl?'var(--teal-soft)':'var(--code-bg)')+'" stroke="'+(hl?'var(--teal)':'var(--line)')+'"/>';
+    h+='<text x="'+(x+cw/2)+'" y="'+(top+18)+'" style="font-size:15px;font-weight:700">'+s.a[i]+'</text>';
+    h+='<text x="'+(x+cw/2)+'" y="'+(top+50)+'" style="font-size:11px;fill:var(--muted)">'+i+' = '+bin(i)+'</text>'; }
+  // thanh t[i]
+  const by=top+72, bh=36, gap=10;
+  for(let i=1;i<=N;i++){ const L=lvl(i), len=low(i); const x=x0+(i-len)*cw, y=by+(3-L)*(bh+gap);
+    const on=s.path.includes(i), cur=s.cur===i;
+    let fill='var(--card)',stroke='var(--line)'; if(on){fill='var(--accent-soft)';stroke='var(--accent)';} if(cur){fill='var(--cur)';stroke='var(--cur-border)';}
+    h+='<rect x="'+(x+3)+'" y="'+y+'" width="'+(len*cw-6)+'" height="'+bh+'" rx="6" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(on||cur?2.5:1.2)+'"/>';
+    h+='<text x="'+(x+len*cw-36)+'" y="'+(y+bh/2)+'" style="font-size:13px;font-weight:700">t['+i+']='+s.t[i]+'</text>';
+    if(len>1) h+='<text x="'+(x+40)+'" y="'+(y+bh/2)+'" style="font-size:11px;fill:var(--muted)">a['+(i-len+1)+'..'+i+']</text>'; }
+  $('sv').setAttribute('viewBox','0 0 '+(x0+N*cw+10)+' '+(by+4*(bh+gap)));
+  $('sv').innerHTML=h;
+}
+function statesSum(i){
+  const S=[], path=[]; let s=0, k=i;
+  S.push({a:a.slice(),t:t.slice(),path:[],cur:0,cover:[],msg:'sum('+i+') = tổng a[1..'+i+']. Bắt đầu với chỉ số '+i+' ('+bin(i)+'), tổng = 0.',kind:''});
+  const cover=[];
+  while(k>0){ s+=t[k]; path.push(k); for(let j=k-low(k)+1;j<=k;j++) cover.push(j); const nk=k-low(k);
+    S.push({a:a.slice(),t:t.slice(),path:path.slice(),cur:k,cover:cover.slice(),msg:'Cộng t['+k+'] = '+t[k]+' (phủ a['+(k-low(k)+1)+'..'+k+']), tổng = '+s+'. Bỏ bit thấp nhất: '+k+' - '+low(k)+' = '+nk+(nk?' ('+bin(nk)+').':', dừng.'),kind:''}); k=nk; }
+  let chk=0; for(let j=1;j<=i;j++) chk+=a[j];
+  S.push({a:a.slice(),t:t.slice(),path:path.slice(),cur:0,cover:cover.slice(),msg:'sum('+i+') = '+path.map(p=>'t['+p+']').join(' + ')+' = <b>'+s+'</b>, chỉ '+path.length+' ô thay vì cộng '+i+' phần tử (cộng tay a[1..'+i+'] cũng ra '+chk+').',kind:'ok'});
+  return S;
+}
+function statesAdd(i,v){
+  const S=[], path=[]; const tt=t.slice(), aa=a.slice();
+  S.push({a:aa.slice(),t:tt.slice(),path:[],cur:0,cover:[i],msg:'add('+i+', '+v+'): ngày '+i+' thêm '+v+' đơn. Mọi ô có khúc chứa ngày '+i+' phải cộng '+v+'. Bắt đầu với chỉ số '+i+' ('+bin(i)+').',kind:''});
+  aa[i]+=v; let k=i;
+  while(k<=N){ tt[k]+=v; path.push(k); const nk=k+low(k);
+    S.push({a:aa.slice(),t:tt.slice(),path:path.slice(),cur:k,cover:[i],msg:'t['+k+'] += '+v+' → '+tt[k]+'. Cộng bit thấp nhất: '+k+' + '+low(k)+' = '+nk+(nk<=N?' ('+bin(nk)+').':' > 8, dừng.'),kind:''}); k=nk; }
+  S.push({a:aa.slice(),t:tt.slice(),path:path.slice(),cur:0,cover:[i],msg:'Xong: sửa '+path.length+' ô ('+path.map(p=>'t['+p+']').join(', ')+') thay vì sửa cả mảng tiền tố từ '+i+' tới 8.',kind:'ok'});
+  return {S,aa,tt};
+}
+let stp=null;
+function run(S){ stp=Stepper(S,s=>{ draw(s); $('steps').innerHTML='Các ô đã đi qua: '+(s.path.length?s.path.map(p=>'<span class="s'+(p===s.cur?' on':'')+'">t['+p+']</span>').join(''):'chưa có'); setStatus($('st'),s.msg,s.kind); },{prev:$('prev'),next:$('next'),all:$('all'),lbl:$('lbl')}); }
+function gi(){ const i=+$('ii').value; if(!Number.isInteger(i)||i<1||i>N){ setStatus($('st'),'i phải là số nguyên từ 1 đến 8. Chỉ số 0 làm i & -i = 0 và vòng lặp không bao giờ dừng.','err'); return 0;} return i; }
+$('bs').onclick=()=>{ const i=gi(); if(i) run(statesSum(i)); };
+$('ba').onclick=()=>{ const i=gi(); if(!i) return; const v=+$('iv').value; if(!Number.isInteger(v)||Math.abs(v)>99){ setStatus($('st'),'v là số nguyên từ -99 đến 99.','err'); return; } const r=statesAdd(i,v); a=r.aa; t=r.tt; run(r.S); };
+$('reset').onclick=()=>{ build(); run([{a:a.slice(),t:t.slice(),path:[],cur:0,cover:[],msg:'Dữ liệu ban đầu 5 2 9 1 5 6 3 4. Chọn i rồi bấm sum(i) hoặc add(i, v).',kind:''}]); };
+build();
+const qs=new URLSearchParams(location.search);
+if(qs.get('add')){ const [i,v]=qs.get('add').split(',').map(Number); const r=statesAdd(i,v); a=r.aa; t=r.tt; run(r.S); }
+else if(qs.get('sum')) run(statesSum(+qs.get('sum')));
+else $('reset').click();
+</script></body></html>

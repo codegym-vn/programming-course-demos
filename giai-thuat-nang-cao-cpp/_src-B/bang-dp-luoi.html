@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="420">
+<title>Mô phỏng quy hoạch động trên lưới: đường đi ít phí nhất và truy vết</title>
+<style>
+/*ENGINE_CSS*/
+.boards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+@media (max-width:560px){.boards{grid-template-columns:1fr}}
+.boards>div{min-width:0}
+table.g{border-collapse:collapse;margin:0 auto}
+table.g td{width:46px;height:40px;text-align:center;border:2px solid var(--line);font-family:var(--mono);font-size:15px;background:var(--card)}
+table.g td.src{background:var(--accent-soft);border-color:var(--accent)}
+table.g td.cur{background:var(--cur);border-color:var(--cur-border);font-weight:700}
+table.g td.path{background:var(--ok-soft);border-color:var(--ok);font-weight:700}
+table.g td.empty{color:var(--muted)}
+.inrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.inrow input{flex:1;min-width:200px;padding:5px 7px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font-family:var(--mono);font-size:13px}
+.err{color:var(--err);font-size:12.5px}
+.pane-title{text-transform:none;letter-spacing:0;font-size:12.5px}
+.pathstr{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--ok)}
+</style></head><body><div class="wrap">
+<p class="lead">Lưới phí cầu đường (nghìn đồng), xe chỉ đi sang phải hoặc xuống. Bấm <b>Bước tiếp</b> để điền bảng <span class="mono">dp</span> theo hàng, rồi truy vết đường đi từ ô cuối. Khi hai hướng bằng nhau, ưu tiên ô phía trên (bước <span class="mono">D</span>).</p>
+<div class="inrow"><span>Lưới (hàng cách nhau bởi ;):</span><input id="gin" value="1 3 1 2; 2 1 5 1; 4 2 1 1"><button class="btn" id="apply">Áp dụng</button><span class="err" id="err"></span></div>
+<div class="controls">
+<button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+<button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="boards">
+<div><div class="pane-title">Phí a[i][j]</div><table class="g" id="ta"></table></div>
+<div><div class="pane-title">dp[i][j]: phí nhỏ nhất tới ô (i, j)</div><table class="g" id="td"></table></div>
+</div>
+<div class="status" id="st"></div>
+<div class="note">Đường đi: <span class="pathstr" id="ps"></span></div>
+</div>
+<script>
+//ENGINE_JS
+const $=id=>document.getElementById(id);
+function parse(s){
+  const rows=s.split(';').map(r=>r.trim()).filter(r=>r.length).map(r=>r.split(/\s+/).map(Number));
+  if(!rows.length||rows.length>5) return 'Cần 1 đến 5 hàng.';
+  const C=rows[0].length; if(C<1||C>6) return 'Mỗi hàng 1 đến 6 số.';
+  for(const r of rows){ if(r.length!==C) return 'Các hàng phải cùng số cột.'; for(const x of r) if(!Number.isInteger(x)||x<0||x>99) return 'Mỗi phí là số nguyên 0..99.'; }
+  return rows;
+}
+function states(a){
+  const R=a.length,C=a[0].length, dp=a.map(r=>r.map(()=>null)), S=[];
+  const snap=(cur,src,path,msg,kind,ps)=>S.push({dp:dp.map(r=>r.slice()),cur,src,path:path||[],msg,kind:kind||'',ps:ps||''});
+  snap(null,[],[],'Bảng dp rỗng. Duyệt hàng từ trên xuống, trong hàng từ trái sang phải.');
+  for(let i=0;i<R;i++) for(let j=0;j<C;j++){
+    let msg,src=[];
+    if(i===0&&j===0){ dp[i][j]=a[0][0]; msg='Ô đầu: dp[0][0] = a[0][0] = '+a[0][0]+'.'; }
+    else if(i===0){ dp[i][j]=dp[i][j-1]+a[i][j]; src=[[i,j-1]]; msg='Hàng đầu chỉ vào được từ bên trái: dp[0]['+j+'] = '+dp[i][j-1]+' + '+a[i][j]+' = '+dp[i][j]+'.'; }
+    else if(j===0){ dp[i][j]=dp[i-1][j]+a[i][j]; src=[[i-1,j]]; msg='Cột đầu chỉ vào được từ phía trên: dp['+i+'][0] = '+dp[i-1][j]+' + '+a[i][j]+' = '+dp[i][j]+'.'; }
+    else { const u=dp[i-1][j],l=dp[i][j-1]; dp[i][j]=Math.min(u,l)+a[i][j]; src=[[i-1,j],[i,j-1]]; msg='dp['+i+']['+j+'] = a + min(trên, trái) = '+a[i][j]+' + min('+u+', '+l+') = '+dp[i][j]+'.'; }
+    snap([i,j],src,[],msg);
+  }
+  let i=R-1,j=C-1, path=[[i,j]], steps='';
+  snap(null,[],path.slice(),'Bảng xong: phí nhỏ nhất là dp['+i+']['+j+'] = '+dp[i][j]+'. Giờ truy vết ngược từ ô cuối.','ok');
+  while(i>0||j>0){
+    let msg;
+    if(i>0&&(j===0||dp[i-1][j]<=dp[i][j-1])){ msg=(j===0?'Cột đầu: chỉ lùi lên được.':'Trên '+dp[i-1][j]+(dp[i-1][j]===dp[i][j-1]?' = ':' < ')+'trái '+dp[i][j-1]+': lùi lên.')+' Bước vào ô này là D.'; steps='D'+steps; i--; }
+    else { msg=(i===0?'Hàng đầu: chỉ lùi sang trái được.':'Trái '+dp[i][j-1]+' < trên '+dp[i-1][j]+': lùi sang trái.')+' Bước vào ô này là R.'; steps='R'+steps; j--; }
+    path.push([i,j]); snap([i,j],[],path.slice(),msg,'',steps);
+  }
+  snap(null,[],path.slice(),'Đường đi '+(steps||'(rỗng)')+', tổng phí '+dp[R-1][C-1]+'. Chuỗi được dựng ngược rồi đảo lại.','ok',steps);
+  return {S,R,C};
+}
+function render(a){
+  const {S,R,C}=states(a);
+  function tbl(el,get,s){ let h=''; for(let i=0;i<R;i++){ h+='<tr>'; for(let j=0;j<C;j++){ const k=i+','+j; let cls=[];
+      if(s.path.some(p=>p[0]===i&&p[1]===j)) cls.push('path'); if(s.src.some(p=>p[0]===i&&p[1]===j)) cls.push('src'); if(s.cur&&s.cur[0]===i&&s.cur[1]===j) cls.push('cur');
+      const v=get(i,j); if(v===null) cls.push('empty'); h+='<td class="'+cls.join(' ')+'">'+(v===null?'·':v)+'</td>'; } h+='</tr>'; } el.innerHTML=h; }
+  Stepper(S,(s)=>{ tbl($('ta'),(i,j)=>a[i][j],s); tbl($('td'),(i,j)=>s.dp[i][j],s); setStatus($('st'),s.msg,s.kind); $('ps').textContent=s.ps||'…'; },{prev:$('prev'),next:$('next'),all:$('all'),reset:$('reset'),lbl:$('lbl')});
+}
+function apply(){ const r=parse($('gin').value); if(typeof r==='string'){ $('err').textContent=r; return; } $('err').textContent=''; render(r); }
+$('apply').onclick=apply; apply();
+</script></body></html>

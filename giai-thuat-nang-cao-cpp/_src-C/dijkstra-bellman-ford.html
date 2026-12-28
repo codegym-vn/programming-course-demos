@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Dijkstra và Bellman-Ford khi có cạnh âm</title>
+<style>/*ENGINE_CSS*/
+.lay{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.lay{grid-template-columns:1fr}}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+</style></head><body><div class="wrap">
+<p class="lead">Chọn thuật toán rồi bấm Bước tiếp để xem từng lần nới lỏng trên cùng đồ thị có cạnh âm (xuất phát từ điểm 1). Sửa cạnh dạng a&gt;b:w rồi bấm Áp dụng.</p>
+<div class="inrow">
+  <label>n = <input id="n" value="4" size="2"></label>
+  <label>Cạnh: <input id="ed" value="1>2:2, 1>3:6, 3>2:-5, 2>4:3" size="28"></label>
+  <button class="btn" id="apply">Áp dụng</button><span class="err-msg" id="err"></span>
+</div>
+<div class="tabs"><button class="btn on" id="tD">Dijkstra (chốt đỉnh)</button><button class="btn" id="tB">Bellman-Ford</button></div>
+<div class="controls">
+  <button class="btn" id="prev">◀ Lùi lại</button><button class="btn primary" id="next">Bước tiếp ▶</button>
+  <button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span>
+</div>
+<div class="lay">
+  <div class="card"><div class="pane-title">Đồ thị</div><svg class="gsvg" id="g" viewBox="0 0 360 250"></svg>
+    <div class="note" id="leg"></div></div>
+  <div class="card">
+    <div class="pane-title">dist từ điểm 1</div><table class="t" id="tb"></table>
+    <div class="pane-title" style="margin-top:8px" id="extraT"></div><div class="chips" id="extra"></div>
+    <div class="pane-title" style="margin-top:8px">Code</div><div class="code-box" id="code"></div>
+  </div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const INF=Infinity, fmt=x=>x===INF?'∞':String(x);
+const CODE_D=['dist[1] = 0; pq.push({0, 1});','while (!pq.empty()) {','  u = đỉnh có dist nhỏ nhất; nếu đã chốt: bỏ qua','  chốt u (không bao giờ sửa lại)','  for (u → v, w): nếu v chưa chốt','    và dist[u] + w < dist[v] thì nới lỏng','}'];
+const CODE_B=['dist[1] = 0;','for (r = 1; r <= n - 1; r++)','  for (mỗi cạnh u → v, w)','    if (dist[u] != INF && dist[u] + w < dist[v])','      dist[v] = dist[u] + w;','for (mỗi cạnh) // vòng thứ n','  còn nới được → có chu trình âm'];
+let mode='D', G=null;
+function parse(){
+  const n=+document.getElementById('n').value; if(!Number.isInteger(n)||n<2||n>8) throw 'n phải từ 2 tới 8';
+  const E=[]; for(const p of document.getElementById('ed').value.split(',')){ const t=p.trim(); if(!t) continue;
+    const m=t.match(/^(\d+)\s*>\s*(\d+)\s*:\s*(-?\d+)$/); if(!m) throw 'Cạnh "'+t+'" sai dạng a>b:w';
+    const a=+m[1],b=+m[2],w=+m[3]; if(a<1||a>n||b<1||b>n||a===b||Math.abs(w)>99) throw 'Cạnh '+t+' không hợp lệ (|w| ≤ 99)'; E.push([a,b,w]); }
+  if(!E.length||E.length>14) throw 'Cần 1 tới 14 cạnh'; return {n,E};
+}
+function simD({n,E}){
+  const d=Array(n+1).fill(INF), done=Array(n+1).fill(false), S=[]; d[1]=0; let pq=[[0,1]];
+  const snap=o=>S.push(Object.assign({d:d.slice(),done:done.slice(),pq:pq.map(x=>x[1]+'('+x[0]+')')},o));
+  snap({line:[0],msg:'dist[1] = 0, các điểm khác ∞. Đưa điểm 1 vào hàng đợi ưu tiên.'});
+  while(pq.length){ pq.sort((x,y)=>x[0]-y[0]||x[1]-y[1]); const [du,u]=pq.shift();
+    if(done[u]){ snap({line:[2],cur:u,msg:'Lấy '+u+'('+du+') ra nhưng '+u+' đã chốt: bỏ qua.'}); continue; }
+    done[u]=true; snap({line:[2,3],cur:u,msg:'Lấy điểm '+u+' (dist = '+du+') và chốt nó: Dijkstra coi '+du+' là tốt nhất, không sửa lại nữa.'});
+    E.forEach(([a,b,w],i)=>{ if(a!==u) return; let m;
+      if(done[b]){ m='Cạnh '+a+' → '+b+' ('+w+'): '+du+' + ('+w+') = '+(du+w)+(du+w<d[b]?' nhỏ hơn dist['+b+'] = '+d[b]+', nhưng '+b+' đã chốt nên bị bỏ qua. Đây là chỗ Dijkstra sai khi có cạnh âm.':', không tốt hơn.'); snap({line:[4],cur:u,hotE:i,hotV:b,bad:du+w<d[b],msg:m}); return; }
+      if(du+w<d[b]){ m='Cạnh '+a+' → '+b+' ('+w+'): '+du+' + ('+w+') = '+(du+w)+' < '+fmt(d[b])+', nới lỏng dist['+b+'] = '+(du+w)+'.'; d[b]=du+w; pq.push([d[b],b]); }
+      else m='Cạnh '+a+' → '+b+' ('+w+'): '+du+' + ('+w+') = '+(du+w)+' không nhỏ hơn '+fmt(d[b])+'.';
+      snap({line:[4,5],cur:u,hotE:i,hotV:b,msg:m}); });
+  }
+  snap({line:[6],end:true,msg:'Dijkstra kết thúc: dist = '+d.slice(1).map(fmt).join(' ')+'. Đối chiếu với Bellman-Ford để thấy điểm nào sai.'});
+  return S;
+}
+function simB({n,E}){
+  const d=Array(n+1).fill(INF), S=[]; d[1]=0;
+  const snap=o=>S.push(Object.assign({d:d.slice(),done:[]},o));
+  snap({line:[0],msg:'dist[1] = 0, các điểm khác ∞. Bellman-Ford sẽ nới lỏng mọi cạnh, '+(n-1)+' vòng.'});
+  for(let r=1;r<=n-1;r++) E.forEach(([a,b,w],i)=>{ let m='Vòng '+r+', cạnh '+a+' → '+b+' ('+w+'): ';
+    if(d[a]===INF) m+='dist['+a+'] = ∞, bỏ qua.'; else if(d[a]+w<d[b]){ m+=d[a]+' + ('+w+') = '+(d[a]+w)+' < '+fmt(d[b])+', nới lỏng dist['+b+'] = '+(d[a]+w)+'.'; d[b]=d[a]+w; } else m+=d[a]+' + ('+w+') = '+(d[a]+w)+' không nhỏ hơn '+fmt(d[b])+'.';
+    snap({line:[1,2,3],round:r,hotE:i,hotV:b,msg:m}); });
+  let neg=false; E.forEach(([a,b,w],i)=>{ const c=d[a]!==INF&&d[a]+w<d[b]; if(c) neg=true;
+    snap({line:[5,6],round:n,hotE:i,hotV:b,msg:'Vòng thứ n, cạnh '+a+' → '+b+': '+(c?'vẫn nới được, có chu trình âm tới được từ 1!':'không nới được.')}); });
+  snap({line:[6],end:true,neg,msg: neg?'Có chu trình âm tới được từ điểm 1: không có đường ngắn nhất.':'Bellman-Ford kết thúc: dist = '+d.slice(1).map(fmt).join(' ')+'. Không có chu trình âm.'});
+  return S;
+}
+function layout(n){ const P=[]; for(let v=1;v<=n;v++){ P[v]=[35+(v-1)*290/(n-1), v%2?60:195]; } return P; }
+function draw(s){
+  const {n,E}=G, P=layout(n); let h='<defs><marker id="ar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="arh" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,6 L0,12 z" fill="#d97706"/></marker></defs>';
+  E.forEach(([a,b,w],i)=>{ const [x1,y1]=P[a],[x2,y2]=P[b]; const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy); const nx=-dy/L*8, ny=dx/L*8;
+    const sx=x1+dx/L*20+nx, sy=y1+dy/L*20+ny, ex=x2-dx/L*22+nx, ey=y2-dy/L*22+ny, mx=(sx+ex)/2+nx*1.4, my=(sy+ey)/2+ny*1.4, hot=s.hotE===i;
+    h+=`<g class="ed${hot?' hot':''}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" marker-end="url(#${hot?'arh':'ar'})"/><rect x="${mx-14}" y="${my-10}" width="28" height="20" rx="5"/><text x="${mx}" y="${my}">${w}</text></g>`; });
+  for(let v=1;v<=n;v++){ const [x,y]=P[v]; let c='nd'; if(s.done[v]) c+=' done'; if(s.cur===v||s.hotV===v) c+=' cur';
+    h+=`<g class="${c}"><circle cx="${x}" cy="${y}" r="18"/><text x="${x}" y="${y}">${v}</text></g>`; }
+  document.getElementById('g').innerHTML=h;
+  let r1='<tr><th>v</th>', r2='<tr><th>dist</th>'; for(let v=1;v<=n;v++){ r1+=`<th>${v}</th>`; r2+=`<td class="${s.hotV===v?'hl':(s.done[v]?'okc':'')}">${fmt(s.d[v])}</td>`; }
+  document.getElementById('tb').innerHTML=r1+'</tr>'+r2+'</tr>';
+  if(mode==='D'){ document.getElementById('extraT').textContent='Hàng đợi ưu tiên: điểm(dist)'; document.getElementById('extra').innerHTML=s.pq.length?s.pq.map(x=>`<span class="chip">${x}</span>`).join(''):'<span class="note">(rỗng)</span>'; document.getElementById('leg').textContent='Xanh: đã chốt · Vàng: đang xét · Cạnh cam: đang nới lỏng'; }
+  else { document.getElementById('extraT').textContent='Vòng'; document.getElementById('extra').innerHTML=s.round?`<span class="chip">${s.round<n?'vòng '+s.round+'/'+(n-1):'vòng kiểm tra thứ n'}</span>`:'<span class="note">(chưa bắt đầu)</span>'; document.getElementById('leg').textContent='Vàng: điểm vừa xét · Cạnh cam: đang nới lỏng'; }
+  renderCode(document.getElementById('code'),mode==='D'?CODE_D:CODE_B,s.line);
+  setStatus(document.getElementById('st'),s.msg,s.bad?'err':(s.end?(s.neg?'err':'ok'):''));
+}
+const ST=ReStepper({prev:document.getElementById('prev'),next:document.getElementById('next'),all:document.getElementById('all'),reset:document.getElementById('reset'),lbl:document.getElementById('lbl')});
+function start(){ const err=document.getElementById('err'); try{ G=parse(); err.textContent=''; }catch(e){ err.textContent=e; return; }
+  ST.load(mode==='D'?simD(G):simB(G),draw); }
+document.getElementById('apply').onclick=start;
+document.getElementById('tD').onclick=()=>{ mode='D'; document.getElementById('tD').classList.add('on'); document.getElementById('tB').classList.remove('on'); start(); };
+document.getElementById('tB').onclick=()=>{ mode='B'; document.getElementById('tB').classList.add('on'); document.getElementById('tD').classList.remove('on'); start(); };
+if(new URLSearchParams(location.search).get('algo')==='bf') document.getElementById('tB').click(); else start();
+</script></body></html>

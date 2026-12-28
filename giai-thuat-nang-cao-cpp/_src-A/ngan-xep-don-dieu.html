@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng ngăn xếp đơn điệu: phần tử lớn hơn kế tiếp</title>
+<style>
+/*ENGINE_CSS*/
+.row{display:flex;gap:3px;flex-wrap:wrap;margin:4px 0 2px}
+.cell{width:33px;text-align:center}
+.cell .v{border:2px solid var(--line);border-radius:7px;padding:6px 0;font-family:var(--mono);font-size:14.5px;font-weight:700;background:var(--card)}
+.cell.cur .v{background:var(--cur);border-color:var(--cur-border)}
+.cell.instk .v{border-color:var(--accent);background:var(--accent-soft)}
+.cell.solved .v{border-color:var(--ok);background:var(--ok-soft)}
+.cell.pop .v{border-color:var(--err);background:var(--err-soft)}
+.cell .i{font-size:10.5px;color:var(--muted)}
+.lbl{font-size:11.5px;font-weight:700;color:var(--muted);margin-top:8px;text-transform:uppercase;letter-spacing:.4px}
+.stk{display:flex;flex-direction:column-reverse;gap:3px;min-height:100px;border:2px solid var(--line);border-top:none;border-radius:0 0 8px 8px;padding:4px;width:120px}
+.si{border:2px solid var(--accent);background:var(--accent-soft);border-radius:6px;font-family:var(--mono);font-size:13px;padding:3px 6px;text-align:center}
+.si.top{border-color:var(--pur);background:var(--pur-soft)}
+.inp{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.inp input{padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);font-family:var(--mono)}
+.flex{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+</style></head><body><div class="wrap">
+<p class="lead">Với mỗi phần tử, tìm phần tử <b>lớn hơn đầu tiên</b> ở bên phải. Ngăn xếp giữ chỉ số các phần tử chưa có đáp án, giá trị giảm dần từ đáy lên đỉnh. Bấm <b>Bước tiếp</b> (phím →).</p>
+<div class="inp"><label>Dãy</label><input id="ia" size="22" value="4 2 6 1 3 5 1"><button class="btn" id="ld">Nạp dữ liệu</button><span id="er" style="color:var(--err)"></span></div>
+<div class="controls"><button class="btn" id="prev">◀ Lùi</button><button class="btn primary" id="next">Bước tiếp ▶</button><button class="btn" id="all">Chạy hết</button><button class="btn" id="reset">Làm lại</button><span class="step-lbl" id="lbl"></span></div>
+<div class="grid2">
+<div class="card">
+<div class="lbl">Dãy a</div><div class="row" id="ra"></div>
+<div class="lbl">Đáp án nxt (−1: không có)</div><div class="row" id="rn"></div>
+<div class="flex"><div><div class="lbl">Ngăn xếp (chỉ số: giá trị)</div><div class="stk" id="stk"></div></div><div class="note" id="cnt" style="margin-top:28px"></div></div>
+</div>
+<div><div class="code-box" id="code"></div></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const CODE=['for (int i = 0; i < n; i++) {','  while (!st.empty() &&','         a[st.top()] < a[i]) {','    nxt[st.top()] = a[i];','    st.pop();','  }','  st.push(i);','}'];
+function build(a){
+  const n=a.length, S=[]; const st=[]; const nxt=Array(n).fill(null); let ops=0;
+  const snap=(o)=>S.push(Object.assign({st:st.slice(),nxt:nxt.slice(),ops},o));
+  snap({i:-1,line:[],msg:'Bắt đầu: ngăn xếp rỗng, chưa phần tử nào có đáp án.'});
+  for(let i=0;i<n;i++){
+    snap({i,line:[0],msg:`Xét a[${i}] = ${a[i]}.`+(st.length?` Đỉnh ngăn xếp là a[${st[st.length-1]}] = ${a[st[st.length-1]]}.`:' Ngăn xếp đang rỗng.')});
+    while(st.length&&a[st[st.length-1]]<a[i]){
+      const t=st[st.length-1]; nxt[t]=a[i]; st.pop(); ops++;
+      snap({i,popped:t,line:[3,4],msg:`a[${t}] = ${a[t]} < ${a[i]}: phần tử lớn hơn đầu tiên bên phải của a[${t}] chính là ${a[i]}. Ghi nxt[${t}] = ${a[i]} và lấy ${t} ra khỏi ngăn xếp.`});
+    }
+    st.push(i); ops++;
+    snap({i,line:[6],msg:`Đẩy chỉ số ${i} vào ngăn xếp. Các giá trị trong ngăn xếp vẫn giảm dần từ đáy lên đỉnh`+(st.length>1?` (a[${st[st.length-2]}] = ${a[st[st.length-2]]} ≥ ${a[i]}).`:'.')});
+  }
+  st.forEach(t=>nxt[t]=-1);
+  S.push({st:[],nxt:nxt.slice(),ops,i:n,line:[],done:true,msg:`Hết dãy. Các chỉ số còn lại trong ngăn xếp không có phần tử lớn hơn bên phải: nxt = −1. Tổng số lần đẩy vào và lấy ra là ${ops} ≤ 2n = ${2*n}: mỗi chỉ số vào và ra tối đa một lần, nên O(n).`});
+  return S;
+}
+let A=[4,2,6,1,3,5,1];
+function render(s){
+  const ra=document.getElementById('ra'), rn=document.getElementById('rn'); ra.innerHTML=''; rn.innerHTML='';
+  A.forEach((v,i)=>{
+    let cls='cell'; if(i===s.i) cls+=' cur'; else if(i===s.popped) cls+=' pop'; else if(s.st.includes(i)) cls+=' instk';
+    ra.append(el('div',{class:cls},el('div',{class:'v'},v),el('div',{class:'i'},'['+i+']')));
+    const x=s.nxt[i]; const c2='cell'+(x!==null?' solved':'')+(i===s.popped?' pop':'');
+    rn.append(el('div',{class:c2},el('div',{class:'v'},x===null?'?':x)));
+  });
+  const stk=document.getElementById('stk'); stk.innerHTML='';
+  s.st.forEach((t,k)=>stk.append(el('div',{class:'si'+(k===s.st.length-1?' top':'')},t+': '+A[t])));
+  document.getElementById('cnt').textContent='Số lần đẩy/lấy: '+s.ops;
+  renderCode(document.getElementById('code'),CODE,s.line);
+  setStatus(document.getElementById('st'),s.msg,s.done?'ok':'');
+}
+const ui={prev:document.getElementById('prev'),next:document.getElementById('next'),all:document.getElementById('all'),reset:document.getElementById('reset'),lbl:document.getElementById('lbl')};
+document.getElementById('ld').onclick=()=>{
+  const raw=document.getElementById('ia').value.trim().split(/[\s,]+/); const er=document.getElementById('er');
+  if(!raw.length||raw.length>10||raw.some(x=>!/^\d+$/.test(x)||+x>99)){er.textContent='Dãy 1–10 số nguyên từ 0 tới 99.';return;}
+  er.textContent=''; A=raw.map(Number); Stepper(build(A),render,ui);
+};
+Stepper(build(A),render,ui);
+</script></body></html>

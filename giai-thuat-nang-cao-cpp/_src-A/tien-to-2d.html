@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng tiền tố hai chiều: tổng hình chữ nhật từ bốn ô</title>
+<style>
+/*ENGINE_CSS*/
+.g{display:grid;gap:3px;user-select:none;touch-action:none}
+.c{border:1.5px solid var(--line);border-radius:5px;text-align:center;font-family:var(--mono);font-size:14px;padding:5px 0;background:var(--card);cursor:pointer;min-width:30px}
+.c.hd{background:transparent;border-color:transparent;color:var(--muted);font-size:11px;cursor:default;padding:5px 0}
+.c.sel{background:var(--warn-soft);border-color:var(--warn);font-weight:700}
+.c.zero{color:var(--muted);background:var(--code-bg)}
+.c.plus{background:var(--ok-soft);border-color:var(--ok);font-weight:800;color:var(--ok)}
+.c.minus{background:var(--err-soft);border-color:var(--err);font-weight:800;color:var(--err)}
+.formula{font-family:var(--mono);font-size:13.5px;margin-top:8px;line-height:1.7}
+.formula .p{color:var(--ok);font-weight:700}.formula .m{color:var(--err);font-weight:700}
+</style></head><body><div class="wrap">
+<p class="lead">Chọn một hình chữ nhật trên lưới số đơn: bấm ô góc thứ nhất rồi bấm ô góc thứ hai (hoặc kéo chuột). Bảng P bên phải tô bốn ô dùng để tính tổng: xanh là cộng, đỏ là trừ.</p>
+<div class="controls"><button class="btn" id="b1">Ví dụ: vùng giữa</button><button class="btn" id="b2">Ví dụ: chạm hàng 1</button><button class="btn" id="b3">Ví dụ: một ô</button></div>
+<div class="grid2">
+<div class="card"><div class="pane-title">Lưới g (số đơn mỗi ô)</div><div class="g" id="ga"></div></div>
+<div class="card"><div class="pane-title">Bảng tiền tố P (hàng 0, cột 0 bằng 0)</div><div class="g" id="gp"></div></div>
+</div>
+<div class="formula" id="fm"></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+//ENGINE_JS
+const G=[[3,1,4,1,5],[9,2,6,5,3],[5,8,9,7,9],[3,2,3,8,4]];
+const R=G.length,C=G[0].length;
+const P=Array.from({length:R+1},()=>Array(C+1).fill(0));
+for(let i=1;i<=R;i++)for(let j=1;j<=C;j++)P[i][j]=G[i-1][j-1]+P[i-1][j]+P[i][j-1]-P[i-1][j-1];
+let sel={r1:2,c1:2,r2:3,c2:4}, anchor=null, dragging=false;
+function norm(a,b){return {r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)};}
+function draw(){
+  const {r1,c1,r2,c2}=sel;
+  const ga=document.getElementById('ga'); ga.innerHTML=''; ga.style.gridTemplateColumns='22px repeat('+C+',1fr)';
+  ga.append(el('div',{class:'c hd'},''));
+  for(let j=1;j<=C;j++) ga.append(el('div',{class:'c hd'},j));
+  for(let i=1;i<=R;i++){
+    ga.append(el('div',{class:'c hd'},i));
+    for(let j=1;j<=C;j++){
+      const inS=i>=r1&&i<=r2&&j>=c1&&j<=c2;
+      const d=el('div',{class:'c'+(inS?' sel':''),'data-r':i,'data-c':j},G[i-1][j-1]);
+      ga.append(d);
+    }
+  }
+  const gp=document.getElementById('gp'); gp.innerHTML=''; gp.style.gridTemplateColumns='22px repeat('+(C+1)+',1fr)';
+  gp.append(el('div',{class:'c hd'},''));
+  for(let j=0;j<=C;j++) gp.append(el('div',{class:'c hd'},j));
+  const mark={}; mark[r2+','+c2]='plus'; mark[(r1-1)+','+(c1-1)]='plus'; mark[(r1-1)+','+c2]='minus'; mark[r2+','+(c1-1)]='minus';
+  for(let i=0;i<=R;i++){
+    gp.append(el('div',{class:'c hd'},i));
+    for(let j=0;j<=C;j++){
+      let cls='c'+((i===0||j===0)?' zero':''); if(mark[i+','+j]) cls+=' '+mark[i+','+j];
+      gp.append(el('div',{class:cls,style:'cursor:default'},P[i][j]));
+    }
+  }
+  let direct=0; for(let i=r1;i<=r2;i++)for(let j=c1;j<=c2;j++)direct+=G[i-1][j-1];
+  const a=P[r2][c2],b=P[r1-1][c2],c=P[r2][c1-1],d=P[r1-1][c1-1];
+  const res=a-b-c+d;
+  document.getElementById('fm').innerHTML=
+   'tổng (('+r1+','+c1+') → ('+r2+','+c2+')) = <span class="p">P['+r2+']['+c2+']</span> − <span class="m">P['+(r1-1)+']['+c2+']</span> − <span class="m">P['+r2+']['+(c1-1)+']</span> + <span class="p">P['+(r1-1)+']['+(c1-1)+']</span><br>'+
+   '= <span class="p">'+a+'</span> − <span class="m">'+b+'</span> − <span class="m">'+c+'</span> + <span class="p">'+d+'</span> = <b>'+res+'</b>';
+  let extra='';
+  if(r1===1||c1===1) extra=' Vùng chạm hàng 1 hoặc cột 1 nên có ô thuộc hàng 0 / cột 0 của P (bằng 0): nhờ vậy công thức không cần trường hợp riêng.';
+  setStatus(document.getElementById('st'),'Cộng trực tiếp '+((r2-r1+1)*(c2-c1+1))+' ô cũng được <b>'+direct+'</b>. Ô P[r1−1][c1−1] bị trừ hai lần nên phải cộng lại một lần.'+extra,'ok');
+}
+function cellAt(e){const t=document.elementFromPoint(e.clientX,e.clientY); if(!t||!t.dataset||!t.dataset.r) return null; return {r:+t.dataset.r,c:+t.dataset.c};}
+const ga=document.getElementById('ga');
+ga.addEventListener('pointerdown',e=>{const p=cellAt(e); if(!p) return; if(anchor&&!dragging){ sel=norm(anchor,p); anchor=null; draw(); return;} anchor=p; dragging=true; sel=norm(p,p); draw();});
+ga.addEventListener('pointermove',e=>{ if(!dragging||!anchor) return; const p=cellAt(e); if(!p) return; sel=norm(anchor,p); draw();});
+window.addEventListener('pointerup',e=>{ if(!dragging) return; dragging=false; const p=cellAt(e); if(p&&anchor&&(p.r!==anchor.r||p.c!==anchor.c)){ sel=norm(anchor,p); anchor=null; draw(); } });
+document.getElementById('b1').onclick=()=>{sel={r1:2,c1:2,r2:3,c2:4};anchor=null;draw();};
+document.getElementById('b2').onclick=()=>{sel={r1:1,c1:3,r2:4,c2:5};anchor=null;draw();};
+document.getElementById('b3').onclick=()=>{sel={r1:3,c1:3,r2:3,c2:3};anchor=null;draw();};
+draw();
+</script></body></html>
