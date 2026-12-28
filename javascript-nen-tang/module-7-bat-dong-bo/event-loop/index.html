@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng event loop: call stack, microtask và hàng đợi tác vụ</title>
+<style>
+  :root{
+    --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --accent:#2563eb; --accent-soft:#eff6ff;
+    --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+    --pur:#7c3aed; --pur-soft:#f5f3ff;
+    --code-bg:#f1f5f9; --cur:#fef08a; --cur-border:#eab308;
+    --con-bg:#0f172a; --con-text:#e2e8f0;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+      --accent:#3b82f6; --accent-soft:#1e3a8a;
+      --ok:#22c55e; --ok-soft:#14532d; --warn:#f59e0b; --warn-soft:#451a03;
+      --pur:#a78bfa; --pur-soft:#2e1065;
+      --code-bg:#090d16; --cur:#422006; --cur-border:#f59e0b;
+      --con-bg:#020617; --con-text:#e2e8f0;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.45}
+  .wrap{max-width:880px;margin:0 auto;padding:10px 12px}
+  .hint{color:var(--muted);font-size:12.5px;margin:0 0 8px}
+  .controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+  .btn{padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .step-lbl{font-size:12px;color:var(--muted);font-weight:600;margin-left:auto}
+  .explain{background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:6px;padding:8px 10px;margin-bottom:10px;min-height:52px}
+  .grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  pre.code{margin:0;font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border-radius:6px;padding:6px 0;overflow-x:auto}
+  .ln{display:block;padding:0 8px;white-space:pre;border-left:3px solid transparent}
+  .ln .no{display:inline-block;width:20px;color:var(--muted);user-select:none}
+  .ln.cur{background:var(--cur);border-left-color:var(--cur-border)}
+  .right{display:flex;flex-direction:column;gap:8px}
+  .lane{min-height:34px;display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+  .chip{font-family:var(--mono);font-size:11.5px;padding:3px 7px;border-radius:5px;border:1px solid}
+  .chip.stack{background:var(--warn-soft);border-color:var(--warn)}
+  .chip.api{background:var(--code-bg);border-color:var(--line)}
+  .chip.micro{background:var(--pur-soft);border-color:var(--pur)}
+  .chip.task{background:var(--ok-soft);border-color:var(--ok)}
+  .empty{color:var(--muted);font-size:12px;font-style:italic}
+  .stackcol{flex-direction:column-reverse;align-items:stretch}
+  .console{background:var(--con-bg);color:var(--con-text);font-family:var(--mono);font-size:12px;border-radius:8px;padding:8px 10px;min-height:96px;margin-top:10px}
+  .console div{white-space:pre-wrap}
+  .console .new{color:#fde047}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .note{color:var(--muted);font-size:11.5px;margin-top:8px}
+  @media (max-width:560px){
+    .grid{grid-template-columns:1fr}
+    .two{grid-template-columns:1fr 1fr}
+    pre.code{font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="hint">Bấm <b>Bước tiếp</b> (hoặc phím →) để xem JavaScript chạy đoạn code từng bước. Mô hình đơn giản hoá.</p>
+  <div class="controls">
+    <button class="btn" id="bReset">Làm lại</button>
+    <button class="btn" id="bPrev">Lùi lại</button>
+    <button class="btn primary" id="bNext">Bước tiếp</button>
+    <button class="btn" id="bAll">Chạy hết</button>
+    <span class="step-lbl" id="lbl"></span>
+  </div>
+  <div class="explain" id="explain"></div>
+  <div class="grid">
+    <div class="card">
+      <h3>Code</h3>
+      <pre class="code" id="code"></pre>
+    </div>
+    <div class="right">
+      <div class="two">
+        <div class="card"><h3>Call stack</h3><div class="lane stackcol" id="stack"></div></div>
+        <div class="card"><h3>Hẹn giờ (môi trường)</h3><div class="lane" id="api"></div></div>
+      </div>
+      <div class="card"><h3>Hàng đợi microtask (Promise)</h3><div class="lane" id="micro"></div></div>
+      <div class="card"><h3>Hàng đợi tác vụ (setTimeout)</h3><div class="lane" id="task"></div></div>
+    </div>
+  </div>
+  <div class="console" id="con"></div>
+  <p class="note">Hẹn giờ do trình duyệt hoặc Node.js đếm, không chiếm call stack. Mô hình đơn giản hoá: thứ tự in khớp với chạy thật trên Node.js 20.</p>
+</div>
+<script>
+const CODE = [
+  'console.log("Bắt đầu");',
+  '',
+  'setTimeout(() => {',
+  '  console.log("setTimeout 0 ms");',
+  '}, 0);',
+  '',
+  'setTimeout(() => {',
+  '  console.log("setTimeout 100 ms");',
+  '}, 100);',
+  '',
+  'Promise.resolve().then(() => {',
+  '  console.log("Promise.then");',
+  '});',
+  '',
+  'console.log("Kết thúc code đồng bộ");'
+];
+// mỗi bước: dòng đang chạy (1-based, 0 = không), stack, api, micro, task, out (số dòng console đã in), giải thích
+const S = [
+  {ln:0, stack:[], api:[], micro:[], task:[], out:0, t:'Chương trình sắp chạy. Mọi thứ đang rỗng.'},
+  {ln:1, stack:['chương trình chính','console.log'], api:[], micro:[], task:[], out:1, t:'Code đồng bộ chạy từ trên xuống. console.log vào call stack, in "Bắt đầu" rồi rời stack.'},
+  {ln:3, stack:['chương trình chính','setTimeout'], api:['hẹn 0 ms → cb A'], micro:[], task:[], out:1, t:'setTimeout không tự chờ. Nó giao hẹn giờ 0 ms cho môi trường (trình duyệt hoặc Node.js) cùng hàm callback A, rồi trả về ngay.'},
+  {ln:3, stack:['chương trình chính'], api:[], micro:[], task:['cb A'], out:1, t:'Hẹn giờ 0 ms hết ngay. Callback A được xếp vào hàng đợi tác vụ, nhưng chưa được chạy: call stack vẫn đang bận với code đồng bộ.'},
+  {ln:7, stack:['chương trình chính','setTimeout'], api:['hẹn 100 ms → cb B'], micro:[], task:['cb A'], out:1, t:'setTimeout thứ hai giao hẹn giờ 100 ms. Môi trường đếm giờ ở bên ngoài, code vẫn chạy tiếp.'},
+  {ln:11, stack:['chương trình chính','then'], api:['hẹn 100 ms → cb B'], micro:['cb P'], task:['cb A'], out:1, t:'Promise.resolve() đã có kết quả, nên callback P của then được xếp vào hàng đợi microtask.'},
+  {ln:15, stack:['chương trình chính','console.log'], api:['hẹn 100 ms → cb B'], micro:['cb P'], task:['cb A'], out:2, t:'Dòng đồng bộ cuối cùng in "Kết thúc code đồng bộ".'},
+  {ln:0, stack:[], api:['hẹn 100 ms → cb B'], micro:['cb P'], task:['cb A'], out:2, t:'Code đồng bộ chạy xong, call stack rỗng. Event loop (vòng lặp sự kiện) bắt đầu làm việc: luôn xử lý HẾT hàng đợi microtask trước.'},
+  {ln:12, stack:['cb P','console.log'], api:['hẹn 100 ms → cb B'], micro:[], task:['cb A'], out:3, t:'Callback P của Promise chạy trước, in "Promise.then", dù setTimeout 0 ms được hẹn trước nó.'},
+  {ln:4, stack:['cb A','console.log'], api:['hẹn 100 ms → cb B'], micro:[], task:[], out:4, t:'Microtask đã hết. Event loop lấy tác vụ đầu tiên trong hàng đợi tác vụ: callback A in "setTimeout 0 ms".'},
+  {ln:0, stack:[], api:[], micro:[], task:['cb B'], out:4, t:'Không còn gì để chạy, event loop chờ. Sau khoảng 100 ms, hẹn giờ thứ hai hết và callback B vào hàng đợi tác vụ.'},
+  {ln:8, stack:['cb B','console.log'], api:[], micro:[], task:[], out:5, t:'Callback B chạy, in "setTimeout 100 ms". Mọi thứ đã rỗng: chương trình kết thúc.'}
+];
+const OUT = ['Bắt đầu','Kết thúc code đồng bộ','Promise.then','setTimeout 0 ms','setTimeout 100 ms'];
+let i = 0;
+const $ = id => document.getElementById(id);
+function lane(el, arr, cls){
+  el.innerHTML = arr.length ? arr.map(x => '<span class="chip '+cls+'">'+x+'</span>').join('') : '<span class="empty">rỗng</span>';
+}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function render(){
+  const s = S[i];
+  $('code').innerHTML = CODE.map((c,k) => '<span class="ln'+(s.ln===k+1?' cur':'')+'"><span class="no">'+(k+1)+'</span>'+esc(c)+'</span>').join('');
+  lane($('stack'), s.stack, 'stack'); lane($('api'), s.api, 'api');
+  lane($('micro'), s.micro, 'micro'); lane($('task'), s.task, 'task');
+  const prev = i>0 ? S[i-1].out : 0;
+  $('con').innerHTML = s.out ? OUT.slice(0,s.out).map((o,k)=>'<div class="'+(k>=prev?'new':'')+'">'+o+'</div>').join('') : '<div class="empty">Console chưa có gì</div>';
+  $('explain').textContent = s.t;
+  $('lbl').textContent = 'Bước ' + i + '/' + (S.length-1);
+  $('bPrev').disabled = i===0; $('bNext').disabled = $('bAll').disabled = i===S.length-1;
+}
+function go(n){ i = Math.max(0, Math.min(S.length-1, n)); render(); }
+$('bNext').onclick = () => go(i+1); $('bPrev').onclick = () => go(i-1);
+$('bReset').onclick = () => go(0); $('bAll').onclick = () => go(S.length-1);
+document.addEventListener('keydown', e => { if (e.key==='ArrowRight') go(i+1); if (e.key==='ArrowLeft') go(i-1); });
+const q = new URLSearchParams(location.search).get('buoc');
+go(q ? +q : 0);
+</script>
+</body>
+</html>
