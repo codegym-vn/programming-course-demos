@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Mô phỏng gợi ý độ ưu tiên: prompt, JSON và kiểm tra</title>
+<style>
+/*ENGINE_CSS*/
+.steps{list-style:none;margin:0;padding:0}
+.steps li{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:0 0 6px}
+.steps li.ok{border-color:var(--ok);background:var(--ok-soft)}
+.steps li.bad{border-color:var(--bad);background:var(--bad-soft)}
+.steps li.warn{border-color:var(--warn);background:var(--warn-soft)}
+.steps b{font-size:13px}
+.steps .d{font-size:12.5px;margin-top:2px}
+pre.code{max-height:220px;white-space:pre-wrap;word-break:break-word}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn một công việc mẫu (giả sử hôm nay là 28/12/2026) hoặc một câu trả lời hỏng. Prompt, JSON của FakeAiClient và thông báo lỗi của Validator đều là kết quả chạy thật trên TaskHub.</p>
+<div class="row" id="pick" role="group" aria-label="Chọn tình huống" style="margin-bottom:8px"></div>
+<div class="grid">
+  <div class="card">
+    <h3>Prompt gửi đi (role: user)</h3>
+    <pre class="code" id="prompt"></pre>
+    <h3 style="margin-top:8px">Mô hình trả về</h3>
+    <pre class="con" id="raw"></pre>
+  </div>
+  <div class="card" aria-live="polite">
+    <h3>TaskAiService kiểm từng bước</h3>
+    <ol class="steps" id="steps"></ol>
+  </div>
+</div>
+</div>
+<script>
+/*DATA_JS*/
+(function () {
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]; }); }
+  var LBL = {low: 'Thấp', medium: 'Trung bình', high: 'Cao'};
+  var BADNAME = ['JSON bọc trong ```json', 'Trả lời bằng lời', 'priority "urgent"', 'Thiếu checklist'];
+  var items = DATA.tasks.map(function (t) { return {kind: 'task', t: t, label: '#' + t.id}; })
+    .concat(DATA.bad.map(function (b, i) { return {kind: 'bad', b: b, label: BADNAME[i]}; }));
+  var pick = document.getElementById('pick'), cur = 0;
+  items.forEach(function (it, i) {
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'tab'; btn.textContent = it.label;
+    if (it.kind === 'bad') btn.style.borderStyle = 'dashed';
+    btn.onclick = function () { cur = i; render(); };
+    pick.appendChild(btn);
+  });
+  function li(cls, title, d) { return '<li class="' + cls + '"><b>' + title + '</b><div class="d">' + d + '</div></li>'; }
+  function render() {
+    Array.prototype.forEach.call(pick.children, function (b, i) { b.classList.toggle('on', i === cur); });
+    var it = items[cur], s = '';
+    var t3 = DATA.tasks[0];
+    if (it.kind === 'task') {
+      var t = it.t, j = JSON.parse(t.suggest);
+      document.getElementById('prompt').textContent = t.suggest_prompt;
+      document.getElementById('raw').textContent = t.suggest;
+      s += li('ok', '1. Bỏ khối ``` nếu có', 'Không có khối bọc, giữ nguyên.');
+      s += li('ok', '2. json_decode($text, true)', 'Ra mảng có 3 khoá: priority, reason, checklist.');
+      s += li('ok', '3. Validator', 'priority "' + j.priority + '" thuộc enum Priority; reason là chuỗi; checklist có ' + j.checklist.length + ' bước (cho phép 1 đến 6).');
+      s += li('ok', '4. Lưu vào ai_suggestion', 'Gợi ý: <b>' + LBL[j.priority] + '</b> · ' + esc(j.reason) + '<br>Độ ưu tiên hiện tại: ' + LBL[t.priority] + '. Chỉ đổi khi người dùng bấm Chấp nhận.');
+      s += '<p class="small muted">Token (ước lượng của bản giả): vào ' + t.suggest_in + ', ra ' + t.suggest_out + '.</p>';
+    } else {
+      var b = it.b;
+      document.getElementById('prompt').textContent = t3.suggest_prompt;
+      document.getElementById('raw').textContent = b.raw;
+      var fenced = b.raw.indexOf('```') === 0;
+      s += li(fenced ? 'warn' : 'ok', '1. Bỏ khối ``` nếu có', fenced ? 'Có khối ```json, đã bỏ. Còn lại:<pre class="code">' + esc(b.stripped) + '</pre>' : 'Không có khối bọc, giữ nguyên.');
+      if (!b.json_ok) {
+        s += li('bad', '2. json_decode($text, true)', 'Trả về null: đây không phải JSON.');
+      } else {
+        s += li('ok', '2. json_decode($text, true)', 'Ra một mảng.');
+        if (b.errors.length === 0) {
+          s += li('ok', '3. Validator', 'Đạt. Khối ``` chỉ là phần bọc, nội dung bên trong đúng khuôn.');
+          s += li('ok', '4. Lưu vào ai_suggestion', 'Gợi ý được lưu như bình thường.');
+        } else {
+          s += li('bad', '3. Validator', 'Không đạt:<br>' + b.errors.map(esc).join('<br>'));
+        }
+      }
+      if (!b.json_ok || b.errors.length) {
+        s += li('warn', '4. Thử lại một lần', 'Gọi mô hình lần 2 với cùng prompt. Nếu lần 2 vẫn hỏng:');
+        s += li('bad', '5. Ném AiException, không lưu gì', esc(DATA.exception) + '<br>Số lần gọi AI: ' + DATA.calls_after_fail + '. Job thất bại sẽ được queue thử lại theo $tries, hết lượt thì ai_suggestion = {"status":"failed"}.');
+      }
+    }
+    document.getElementById('steps').innerHTML = s;
+  }
+  var m = /i=(\d+)/.exec(location.hash); if (m) cur = Math.min(items.length - 1, +m[1]);
+  render();
+})();
+</script>
+</body>
+</html>

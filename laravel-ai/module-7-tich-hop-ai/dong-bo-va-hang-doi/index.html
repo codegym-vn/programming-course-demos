@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: gọi AI đồng bộ và gọi qua hàng đợi</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#a15c00;--warn-soft:#fff4dc;
+--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--cmt:#6b7280}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c0b;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;--kw:#c4a1ff;--str:#6ee7b7;--cmt:#8b93a1}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:13.5px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.card h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+label.f{display:block;font-weight:600;font-size:13px;margin:6px 0 2px}
+select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}
+.tab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+pre.code{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
+pre.code .hl{background:var(--cur);box-shadow:inset 3px 0 var(--cur-bar);display:inline-block;min-width:100%}
+pre.code .bad{background:var(--bad-soft);box-shadow:inset 3px 0 var(--bad);display:inline-block;min-width:100%}
+pre.code .good{background:var(--ok-soft);box-shadow:inset 3px 0 var(--ok);display:inline-block;min-width:100%}
+pre.con{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:8px;margin:6px 0;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.err{color:var(--bad);font-size:13px;margin:2px 0}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.note{background:var(--accent-soft);border-radius:8px;padding:6px 8px;font-size:13px;margin-top:6px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+
+.lane{margin:0 0 10px}
+.lane h4{margin:0 0 4px;font-size:14px}
+.track{position:relative;height:30px;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;margin:3px 0;overflow:hidden}
+.bar{position:absolute;top:0;bottom:0;left:0;width:0;border-radius:5px;font-size:12px;line-height:28px;padding-left:6px;white-space:nowrap;color:#fff;transition:none}
+.bar.wait{background:#b42318}.bar.fast{background:#15803d}.bar.work{background:#7c3aed}
+.tl{font-size:12px;color:var(--muted);width:120px;display:inline-block}
+.trow{display:flex;align-items:center;gap:6px}
+.trow .track{flex:1}
+.axis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin:0 11px 0 137px}
+.clock{font:600 22px ui-monospace,Menlo,monospace}
+.user{font-size:13px;margin-top:4px;min-height:20px}
+@media (max-width:640px){.tl{width:84px}.axis{margin-left:101px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Cùng một lời gọi AI mất 4 giây (máy soạn dùng tạm một bản giả chờ đúng 4 giây để đo). Bấm <b>Chạy</b> để xem người dùng phải chờ bao lâu trong từng cách. Các con số đo bằng <code>curl -w "%{time_total}"</code> và log của worker, chạy thật.</p>
+<div class="row" style="margin-bottom:8px">
+  <button class="btn" id="run" type="button">Chạy</button>
+  <button class="btn ghost" id="reset" type="button">Đặt lại</button>
+  <span class="clock" id="clock" aria-live="off">0,00 s</span>
+</div>
+<div class="card lane">
+  <h4>Cách 1: đồng bộ (nút Tóm tắt bằng AI)</h4>
+  <div class="trow"><span class="tl">Request web</span><div class="track"><div class="bar wait" id="b1"></div></div></div>
+  <div class="user" id="u1" aria-live="polite"></div>
+</div>
+<div class="card lane">
+  <h4>Cách 2: hàng đợi (nút Gợi ý độ ưu tiên)</h4>
+  <div class="trow"><span class="tl">Request web</span><div class="track"><div class="bar fast" id="b2"></div></div></div>
+  <div class="trow"><span class="tl">Worker (queue:work)</span><div class="track"><div class="bar work" id="b3"></div></div></div>
+  <div class="user" id="u2" aria-live="polite"></div>
+</div>
+<div class="axis"><span>0 s</span><span>1 s</span><span>2 s</span><span>3 s</span><span>4 s</span><span>5 s</span></div>
+<div class="grid" style="margin-top:8px">
+  <div class="card"><h3>curl đo thời gian request</h3><pre class="con" id="curl"></pre></div>
+  <div class="card"><h3>Log của worker</h3><pre class="con" id="wlog"></pre></div>
+</div>
+</div>
+<script>
+// Du lieu chay that tren may soan (PHP 8.6.1, Laravel 13, ban gia cho 4 giay), gia su hom nay la 28/12/2026.
+// Du lieu CodeGym TaskHub la gia dinh.
+var DATA = {
+ "sync_total": 4.040036,
+ "queue_total": 0.032971,
+ "worker_running": "2026-12-28 08:32:59",
+ "worker_done": "2026-12-28 08:33:03",
+ "worker_secs": 4,
+ "sync_cmd": "curl -w \"%{time_total}\" ... POST /tasks/3/ai/summary",
+ "note": "Do bang mot ban gia cho dung 4 giay (chi de do, khong co trong TaskHub).",
+ "sync_out": "Tóm tắt (đồng bộ)          : 302 4.040036s",
+ "queue_out": "Gợi ý (đưa vào hàng đợi)   : 302 0.032971s",
+ "worker_log": [
+  "  2026-12-28 08:32:59 App\\Jobs\\SuggestPriorityJob ........ RUNNING",
+  "  2026-12-28 08:33:03 App\\Jobs\\SuggestPriorityJob ........ 4s DONE"
+ ]
+};
+
+(function () {
+  var MAX = 5, timer = null, t0 = 0;
+  var b1 = document.getElementById('b1'), b2 = document.getElementById('b2'), b3 = document.getElementById('b3');
+  var u1 = document.getElementById('u1'), u2 = document.getElementById('u2'), clock = document.getElementById('clock');
+  var curl = document.getElementById('curl'), wlog = document.getElementById('wlog');
+  var W0 = 0.05; // worker bat dau ngay sau khi job vao bang jobs (xap xi)
+  function pct(s) { return Math.min(100, s / MAX * 100) + '%'; }
+  function fmt(s) { return s.toFixed(2).replace('.', ',') + ' s'; }
+  function draw(t) {
+    clock.textContent = fmt(Math.min(t, MAX));
+    var s1 = Math.min(t, DATA.sync_total);
+    b1.style.width = pct(s1);
+    b1.textContent = t > 0 ? (t < DATA.sync_total ? 'trình duyệt đang chờ...' : 'trả trang sau ' + DATA.sync_total.toFixed(2).replace('.', ',') + ' s') : '';
+    u1.innerHTML = t <= 0 ? '' : t < DATA.sync_total ? 'Người dùng nhìn trang quay vòng, chưa làm được gì.' : 'Trang hiện tóm tắt. Người dùng đã chờ <b>' + DATA.sync_total.toFixed(2).replace('.', ',') + ' giây</b>.';
+    var s2 = Math.min(t, DATA.queue_total);
+    b2.style.width = pct(Math.max(s2, t > 0 ? 0.06 : 0));
+    var wEnd = W0 + DATA.worker_secs;
+    var s3 = Math.max(0, Math.min(t, wEnd) - W0);
+    b3.style.left = pct(W0); b3.style.width = pct(s3);
+    b3.textContent = t > W0 ? (t < wEnd ? 'SuggestPriorityJob RUNNING' : DATA.worker_secs + 's DONE') : '';
+    u2.innerHTML = t <= 0 ? '' : t < wEnd ? 'Trang trả về sau <b>' + DATA.queue_total.toFixed(3).replace('.', ',') + ' giây</b> với dòng "AI đang xử lý gợi ý độ ưu tiên...". Người dùng làm việc khác.' : 'Job xong, ai_suggestion = ready. Tải lại trang: thấy gợi ý và nút Chấp nhận.';
+    curl.textContent = (t >= DATA.sync_total ? DATA.sync_out : 'Tóm tắt (đồng bộ)          : ...') + '\n' + (t >= DATA.queue_total ? DATA.queue_out : 'Gợi ý (đưa vào hàng đợi)   : ...');
+    wlog.textContent = (t > W0 ? DATA.worker_log[0] : '') + (t >= wEnd ? '\n' + DATA.worker_log[1] : '');
+  }
+  function stop() { if (timer) { cancelAnimationFrame(timer); timer = null; } }
+  document.getElementById('run').onclick = function () {
+    stop(); t0 = performance.now();
+    var tick = function (now) { var t = (now - t0) / 1000; draw(t); if (t < MAX) timer = requestAnimationFrame(tick); };
+    timer = requestAnimationFrame(tick);
+  };
+  document.getElementById('reset').onclick = function () { stop(); draw(0); };
+  var m = /t=([\d.]+)/.exec(location.hash); draw(m ? parseFloat(m[1]) : 0);
+})();
+</script>
+</body>
+</html>

@@ -28,3 +28,5 @@ Mã nguồn trang: `_engine-A/pages/` (Module 1–3), `_engine-B/` (Module 4–6
 Dựng lại trang của Module 1–3: `python3 _engine-A/build.py` (dữ liệu chạy thật ở `_engine-A/data/<trang>.js`, được chép thành `data.js` cạnh `index.html`).
 
 Dựng lại trang của Module 4–6: `python3 _engine-B/build.py` (khuôn ở `_engine-B/pages/`, dữ liệu chạy thật ở `_engine-B/data/`, danh sách trang ở `_engine-B/pages.json`).
+
+Dựng lại trang của Module 7–8: `python3 _engine-C/build.py` (khuôn ở `_engine-C/pages/`, dữ liệu chạy thật ở `_engine-C/data/`, danh sách trang ở `_engine-C/pages.json`). Câu trả lời của `FakeAiClient`, code và output test trong các trang này là kết quả chạy thật; response của mô hình thật chỉ là minh hoạ theo tài liệu Anthropic.
