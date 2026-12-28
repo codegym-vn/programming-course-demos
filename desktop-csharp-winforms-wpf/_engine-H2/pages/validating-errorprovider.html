@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng: Validating, ErrorProvider và CausesValidation</title>
+<style>
+/*@CSS*/
+#wf{width:100%;max-width:340px}
+#wf .cl{height:164px;padding:0}
+.ab{position:absolute}
+#wf .wf-txt{width:100%}
+.ep{position:absolute;display:none}
+.ep.on{display:inline-flex}
+.ep.blink{animation:epb .5s 3}
+@keyframes epb{50%{opacity:0}}
+.tip{position:absolute;z-index:5;background:#fff;color:#1b1b1b;border:1px solid #767676;font-size:11.5px;padding:3px 6px;white-space:nowrap;box-shadow:1px 2px 4px rgba(0,0,0,.2);pointer-events:none}
+#lblKQ{left:14px;top:126px;font-size:12px;max-width:310px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.closedmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;font-size:13px;text-align:center;color:#41557a}
+@media (prefers-color-scheme:dark){.closedmsg{color:#c8d3e6}}
+#code{max-height:250px}
+#log{height:178px}
+.log .v-ok{color:#86efac}.log .v-bad{color:#fca5a5}.log .v-mut{color:#8b93a1}.log .v-new{color:#fde68a}.log .v-blue{color:#93c5fd}
+.foc{font:600 12px ui-monospace,Menlo,Consolas,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Gõ vào ô, bấm <b>Tab</b> hoặc bấm sang ô khác, bấm Lưu, Huỷ, ✕. Xem Validating chạy lúc nào, focus đi đâu.</p>
+<div class="status" id="stt" aria-live="polite"></div>
+<div class="grid">
+<div class="col">
+<div class="card">
+<p class="simlab">Giao diện mô phỏng</p>
+<div class="desk" style="padding:12px">
+<div class="win" id="wf">
+<div class="tb"><span class="ic"></span><span class="tt">Thông tin học viên</span><span class="cb">─</span><span class="cb">▢</span><button class="cb x" id="wx" title="Đóng">✕</button></div>
+<div class="cl" id="cl">
+<span class="ab" style="left:14px;top:19px">Họ tên:</span>
+<span class="ab" style="left:78px;top:15px;width:178px"><input class="wf-txt" id="txtHoTen" autocomplete="off"></span>
+<span class="ep err-ic" id="ep-txtHoTen" style="left:260px;top:19px">!</span>
+<span class="ab" style="left:14px;top:51px">Tuổi:</span>
+<span class="ab" style="left:78px;top:47px;width:64px"><input class="wf-txt" id="txtTuoi" autocomplete="off"></span>
+<span class="ep err-ic" id="ep-txtTuoi" style="left:146px;top:51px">!</span>
+<button class="wf-btn ab" id="btnLuu" style="left:78px;top:82px;width:72px;min-width:0">Lưu</button>
+<button class="wf-btn ab" id="btnHuy" style="left:158px;top:82px;width:72px;min-width:0">Huỷ</button>
+<span class="ab" id="lblKQ"></span>
+<div class="tip" id="tip" hidden></div>
+<div class="closedmsg" id="closed" hidden><b>Form đã đóng</b><button class="btn sm" id="reopen">Mở lại form</button></div>
+</div>
+</div>
+</div>
+<p class="note">Focus: <span class="foc" id="foc"></span>. Rê chuột (hoặc chạm) vào dấu <span class="err-ic" style="width:13px;height:13px;font-size:10px">!</span> để xem lời nhắn.</p>
+</div>
+<div class="card">
+<div class="opt"><label style="flex-wrap:wrap">AutoValidate của form <select id="mode" style="max-width:100%"><option value="EnableAllowFocusChange">EnableAllowFocusChange (như bài)</option><option value="EnablePreventFocusChange">EnablePreventFocusChange (mặc định)</option></select></label></div>
+<div class="opt" style="margin-top:6px"><label><input type="checkbox" id="huyCV" checked> <code>btnHuy.CausesValidation = false</code></label><button class="btn sm ghost" id="reset" style="margin-left:auto">Làm lại</button></div>
+</div>
+</div>
+<div class="col">
+<div class="card"><p class="pt">Code C# <span class="tagx">ThongTinForm.cs (rút gọn)</span></p><div class="code" id="code"></div></div>
+<div class="card"><p class="pt">Sự kiện theo thứ tự</p><div class="console log" id="log"></div></div>
+</div>
+</div>
+</div>
+<script>
+//@JS
+//@LOGIC
+let S,shown,logs=[],playing=false,curL=[],runId=0;
+function CODE(){return ['using System.ComponentModel;','',
+($("mode").value=="EnableAllowFocusChange"?'AutoValidate = AutoValidate.EnableAllowFocusChange;':'// AutoValidate để mặc định: EnablePreventFocusChange'),
+'txtHoTen.Validating += TxtHoTen_Validating;','txtTuoi.Validating += TxtTuoi_Validating;','btnLuu.Click += BtnLuu_Click;',
+($("huyCV").checked?'btnHuy.CausesValidation = false; // Huỷ không kích hoạt kiểm tra':'// btnHuy.CausesValidation để mặc định (true)'),
+'btnHuy.Click += (s, e) => Close();','',
+'private void TxtHoTen_Validating(object? sender, CancelEventArgs e)','{','    if (string.IsNullOrWhiteSpace(txtHoTen.Text))','    {','        loi.SetError(txtHoTen, "Họ tên không được để trống");','        e.Cancel = true;','    }','    else','    {','        loi.SetError(txtHoTen, ""); // chuỗi rỗng = xoá lỗi','    }','}',
+'private void TxtTuoi_Validating(object? sender, CancelEventArgs e)','{','    if (!int.TryParse(txtTuoi.Text, out int tuoi) || tuoi < 16 || tuoi > 60)','    {','        loi.SetError(txtTuoi, "Tuổi phải là số nguyên từ 16 đến 60");','        e.Cancel = true;','    }','    else','    {','        loi.SetError(txtTuoi, "");','    }','}',
+'private void BtnLuu_Click(object? sender, EventArgs e)','{','    if (ValidateChildren())','    {','        lblKetQua.Text = $"Đã lưu: {txtHoTen.Text}, {txtTuoi.Text} tuổi";','    }','    else','    {','        lblKetQua.Text = "Hãy sửa các ô có dấu lỗi.";','    }','}'];}
+function find(sub,from){const L=CODE();for(let i=(from||0);i<L.length;i++)if(L[i].includes(sub))return i+1;return 0;}
+function linesFor(e){
+  const tt=find("TxtTuoi_Validating(object");
+  if(e.t=="Validating"&&e.c=="txtHoTen")return e.cancel?[find('"Họ tên không'),find("e.Cancel = true")]:[find('loi.SetError(txtHoTen, ""')];
+  if(e.t=="Validating"&&e.c=="txtTuoi")return e.cancel?[find('"Tuổi phải',tt),find("e.Cancel = true",tt)]:[find('loi.SetError(txtTuoi, ""')];
+  if(e.t=="Click"&&e.c=="btnLuu"||e.t=="VCStart")return [find("if (ValidateChildren())")];
+  if(e.t=="VCEnd")return [e.ok?find('$"Đã lưu'):find('"Hãy sửa')];
+  if(e.t=="Click"&&e.c=="btnHuy")return [find("Close();")];
+  if(e.t=="FocusBack"||e.t=="Leave"&&false)return [find("AutoValidate")];
+  return [];
+}
+function describe(e){
+  const ind=e.bulk?"&nbsp;&nbsp;&nbsp;&nbsp;":"";
+  switch(e.t){
+    case "Leave":return ['<span class="v-mut">'+e.c+'.Leave</span>',""];
+    case "Enter":return ['<span class="v-blue">'+e.c+'.Enter</span>',""];
+    case "Validating":return [ind+e.c+'.Validating'+(e.nohandler?' <span class="v-mut">(không gắn hàm)</span>':e.cancel?' <span class="v-bad">→ e.Cancel = true</span>':' <span class="v-ok">→ hợp lệ</span>'),""];
+    case "Validated":return [ind+(e.nohandler?'<span class="v-mut">'+e.c+'.Validated</span>':'<span class="v-ok">'+e.c+'.Validated</span>'),""];
+    case "FocusBack":return [e.close?'<span class="v-bad">⟲ focus bị trả về '+e.c+'</span>':'<span class="v-bad">⟲ focus bị giữ lại ở '+e.c+' ('+e.from+' không nhận focus)</span>',""];
+    case "VSkip":return ['&nbsp;&nbsp;<span class="v-mut">Validate(true) bỏ qua: chế độ cho đổi focus và '+e.c+' có CausesValidation = false</span>',""];
+    case "Click":return ['<span class="v-new">'+e.c+'.Click</span>',""];
+    case "VCStart":return ['&nbsp;&nbsp;ValidateChildren(): kiểm tra mọi control',""];
+    case "VCEnd":return ['&nbsp;&nbsp;ValidateChildren() trả về '+(e.ok?'<span class="v-ok">true</span>':'<span class="v-bad">false</span>'),""];
+    case "Close":return ['<span class="v-new">'+(e.how=="✕"?"Bấm ✕":"Close()")+'</span>: trước FormClosing, form gọi Validate(true)',""];
+    case "FormClosing":return [e.cancel?'<span class="v-bad">FormClosing với e.Cancel = true: form KHÔNG đóng</span>':'FormClosing',""];
+    case "FormClosed":return ['<span class="v-ok">FormClosed: form đã đóng</span>',""];
+  }
+  return [e.t,""];
+}
+function sum(ev){
+  const has=t=>ev.find(e=>e.t==t);
+  const fb=has("FocusBack"),fc=has("FormClosing"),vc=has("VCEnd");
+  const vcancel=ev.find(e=>e.t=="Validating"&&e.cancel&&!e.bulk);
+  if(fc&&fc.cancel)return ["Form không đóng được","Trước khi phát FormClosing, form chạy Validating của control chưa được kiểm tra. Validating đặt <code>e.Cancel = true</code> nên <code>e.Cancel</code> của FormClosing cũng là <code>true</code>. Microsoft Learn gợi ý: trong FormClosing đặt <code>e.Cancel = false</code> nếu vẫn muốn cho đóng.","bad"];
+  if(has("FormClosed"))return ["Form đã đóng",S.mode=="EnableAllowFocusChange"&&S.huyCV?"Nút Huỷ không kích hoạt kiểm tra (CausesValidation = false) và AutoValidate cho phép đổi focus, nên <code>Close()</code> đóng form ngay, kể cả khi còn ô sai.":"Không còn control nào chưa hợp lệ, form đóng bình thường.","ok"];
+  if(fb)return ["Focus bị giữ lại","Với <b>EnablePreventFocusChange</b>, Validating hủy (e.Cancel = true) thì focus quay về ô sai, Validated không chạy"+(ev.find(e=>e.t=="Click")?"":", và nút vừa bấm cũng không nhận Click")+". Người dùng phải sửa xong mới đi tiếp được.","bad"];
+  if(vc)return [vc.ok?"Lưu thành công":"Lưu bị chặn",vc.ok?"<code>ValidateChildren()</code> chạy Validating của mọi control; không ô nào đặt <code>e.Cancel = true</code>.":"<code>ValidateChildren()</code> chạy Validating của <b>mọi</b> control (cả ô chưa từng bấm vào) và trả <code>false</code> vì có ô đặt <code>e.Cancel = true</code>.",vc.ok?"ok":"warn"];
+  if(vcancel)return ["Ô "+vcancel.c+" chưa hợp lệ","Với <b>EnableAllowFocusChange</b>, focus vẫn sang ô mới nhưng Validated không chạy và dấu lỗi vẫn còn cạnh ô.","warn"];
+  const lv=ev.find(e=>e.t=="Leave"),va=ev.find(e=>e.t=="Validating"),en=ev.find(e=>e.t=="Enter");
+  if(lv&&!va&&en)return ["Đổi focus mà không kiểm tra",en.c=="btnHuy"&&S.huyCV?"btnHuy có <code>CausesValidation = false</code> nên khi nó nhận focus, ô vừa rời chưa bị kiểm tra. Ô đó sẽ được kiểm tra khi focus vào một control có CausesValidation = true.":"Quay lại đúng ô đang chờ kiểm tra thì không cần kiểm tra.",""];
+  if(va)return ["Rời ô: Leave → Validating → Validated","Ô hợp lệ: hàm xử lý xoá lỗi bằng <code>SetError(..., \"\")</code>, rồi Validated chạy và control mới nhận Enter.","ok"];
+  return null;
+}
+function drawWin(err,focus){
+  ["txtHoTen","txtTuoi"].forEach(c=>{const ep=$("ep-"+c),on=!!err[c];
+    if(on&&ep.dataset.msg!==err[c]){ep.classList.remove("blink");void ep.offsetWidth;ep.classList.add("blink");}
+    ep.classList.toggle("on",on);ep.dataset.msg=err[c]||"";if(!on)ep.classList.remove("blink");});
+  ["txtHoTen","txtTuoi"].forEach(c=>$(c).classList.toggle("focus",focus==c));
+  ["btnLuu","btnHuy"].forEach(c=>$(c).classList.toggle("focus",focus==c));
+  $("foc").textContent=focus;
+}
+function render(){
+  renderCode($("code"),CODE(),{cur:curL});
+  $("log").innerHTML=logs.length?logs.slice(-60).map(l=>'<div>'+l+'</div>').join(""):'<span class="ph">Bấm Tab hoặc bấm sang ô khác.</span>';$("log").scrollTop=1e9;
+  $("lblKQ").textContent=S.result;$("closed").hidden=!S.closed;
+  document.querySelectorAll("#cl>.ab,#cl>.wf-btn,#cl>.ep").forEach(x=>x.style.visibility=S.closed?"hidden":"");
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function apply(r){
+  if(!r.ev.length){S=r.st;render();return;}
+  playing=true;const my=++runId;
+  logs.push('<span class="v-mut">——</span>');
+  for(const e of r.ev){
+    logs.push(describe(e)[0]);curL=linesFor(e);
+    if(e.err)drawWin(e.err,e.focus);
+    render();await sleep(e.t=="Leave"||e.t=="Enter"?170:340);if(my!=runId)return;
+  }
+  S=r.st;curL=[];playing=false;drawWin(S.err,S.focus);render();
+  const s=sum(r.ev);if(s)setStatus($("stt"),s[0],s[1],s[2]);
+  if(!S.closed){const el=$(S.focus);if(el)el.focus({preventScroll:true});}
+}
+// gắn ảnh chụp lỗi/focus vào từng sự kiện để vẽ dần
+function snap(r){let err=JSON.parse(JSON.stringify(S.err)),focus=S.focus;
+  // dựng lại tuần tự: chạy lại trên bản sao để lấy err sau từng Validating
+  r.ev.forEach(e=>{if(e.t=="Validating"&&!e.nohandler){err=Object.assign({},err);err[e.c]=e.cancel?({txtHoTen:"Họ tên không được để trống",txtTuoi:"Tuổi phải là số nguyên từ 16 đến 60"})[e.c]:"";}
+    if(e.t=="Enter"||e.t=="FocusBack")focus=e.c;e.err=err;e.focus=focus;});return r;}
+function act(fn){if(playing||S.closed)return;syncText();apply(snap(fn(S)));}
+function syncText(){S.text.txtHoTen=$("txtHoTen").value;S.text.txtTuoi=$("txtTuoi").value;}
+function init(){runId++;playing=false;S=newState({mode:$("mode").value,huyCV:$("huyCV").checked});logs=['<span class="v-blue">txtHoTen.Enter</span> <span class="v-mut">(form mở, ô đầu tiên nhận focus)</span>'];curL=[];
+  $("txtHoTen").value="";$("txtTuoi").value="";drawWin(S.err,S.focus);render();
+  setStatus($("stt"),"Form vừa mở, focus ở ô Họ tên","Thử bấm <b>Tab</b> khi ô còn trống, rồi đổi AutoValidate và thử lại.");}
+// ---- gắn thao tác ----
+["txtHoTen","txtTuoi","btnLuu","btnHuy"].forEach(c=>{
+  $(c).addEventListener("mousedown",ev=>{if(playing||S.closed){ev.preventDefault();return;}
+    if(c.startsWith("btn")){ev.preventDefault();act(st=>clickButton(st,c));}
+    else if(S.focus!=c){ev.preventDefault();act(st=>moveFocus(st,c));}});
+  $(c).addEventListener("keydown",ev=>{if(ev.key=="Tab"){ev.preventDefault();act(st=>tab(st,ev.shiftKey));}
+    else if(c.startsWith("btn")&&(ev.key==" "||ev.key=="Enter")){ev.preventDefault();if(S.focus==c)act(st=>clickButton(st,c));}});
+  $(c).addEventListener("focus",()=>{if(!playing&&S&&S.focus!=c&&!S.closed){const el=$(S.focus);if(el)el.focus({preventScroll:true});}});
+});
+["txtHoTen","txtTuoi"].forEach(c=>$(c).addEventListener("input",syncText));
+$("wx").onclick=()=>act(st=>clickX(st));
+$("mode").onchange=$("huyCV").onchange=()=>{if(S){S.mode=$("mode").value;S.huyCV=$("huyCV").checked;}render();};
+$("reset").onclick=init;$("reopen").onclick=init;
+// ErrorProvider tooltip
+["txtHoTen","txtTuoi"].forEach(c=>{const ep=$("ep-"+c);
+  const show=()=>{if(!ep.dataset.msg)return;const t=$("tip");t.textContent=ep.dataset.msg;t.hidden=false;
+    let x=ep.offsetLeft-20;t.style.top=(ep.offsetTop+18)+"px";t.style.left="0px";const w=t.offsetWidth,W=$("cl").clientWidth;t.style.left=Math.max(4,Math.min(x,W-w-4))+"px";};
+  ep.addEventListener("mouseenter",show);ep.addEventListener("mouseleave",()=>$("tip").hidden=true);
+  ep.addEventListener("click",()=>{if($("tip").hidden)show();else $("tip").hidden=true;});});
+const q=qp();if(q.get("vd")=="2")$("mode").value="EnablePreventFocusChange";
+init();
+</script>
+</body>
+</html>

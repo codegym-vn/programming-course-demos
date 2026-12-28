@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng: luồng giao diện bị chặn và async/await</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;
+--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;--tag:#1d4ed8;--attr:#b45309;
+--pool:#c2410c;--pool-s:#ffe3d1;--ui:#2563eb;--ui-s:#dbe7ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;
+--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b93a1;--tag:#93c5fd;--attr:#fcd34d;
+--pool:#fdba74;--pool-s:#4a2c16;--ui:#6ea0ff;--ui-s:#1f3358}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:10px 12px 16px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab code{font-size:12.5px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+label.opt{display:inline-flex;align-items:center;gap:5px;font-size:13.5px;cursor:pointer}
+select{font:inherit;font-size:13.5px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 11px;margin-bottom:8px;font-size:14px;min-height:44px}
+.status b.h{display:block;font-size:12px;color:var(--accent);margin-bottom:1px}
+.status.warn{border-left-color:var(--warn);background:var(--warn-soft)}.status.warn b.h{color:var(--warn)}
+.status.ok{border-left-color:var(--ok);background:var(--ok-soft)}.status.ok b.h{color:var(--ok)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.pt{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pt .tabs{margin-left:auto;text-transform:none;letter-spacing:0}
+.pt .tab{padding:2px 7px;font-size:11.5px;font-weight:600}
+.code{background:var(--code-bg);border-radius:8px;padding:6px 0;overflow:auto;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:var(--code-h,300px)}
+.ln{display:flex;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent;min-width:max-content}
+.ln .no{width:28px;flex:none;text-align:right;padding-right:9px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.ln.dim{opacity:.4}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}.tg{color:var(--tag)}.at{color:var(--attr)}.ty{color:var(--tag)}
+.log{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:7px 10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow:auto;height:var(--log-h,130px)}
+.log .ph{color:#7b8494;font-family:system-ui,sans-serif}
+.log div{padding:1px 0}
+.log .new{color:#fde68a}.log .ev{color:#93c5fd}.log .err{color:#fca5a5}.log .ok{color:#86efac}.log .mut{color:#9ca3af}
+.note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--code-bg);border-radius:8px;padding:4px 9px;font-size:12.5px;border:1px solid transparent}
+.chip small{display:block;color:var(--muted);font:11.5px ui-monospace,Menlo,Consolas,monospace}
+.chip strong{font:700 13.5px ui-monospace,Menlo,Consolas,monospace}
+.chip.flash{border-color:var(--cur-bar);background:var(--cur)}
+.chip.bad strong{color:var(--bad)}
+/* ===== Cửa sổ giả lập ===== */
+.simlab{font-size:11px;color:var(--muted);margin:0 0 4px;display:flex;gap:6px;align-items:center}
+.simlab::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--accent);opacity:.6}
+.win{background:#f3f3f3;color:#1b1b1b;border:1px solid #9aa0a6;box-shadow:0 6px 18px rgba(0,0,0,.14);font:13px/1.35 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;overflow:hidden;user-select:none;position:relative}
+.win.wf{border-radius:4px}
+.win.wpf{border-radius:8px;border-color:#b9bec5}
+.win .tb{display:flex;align-items:center;height:30px;background:#fff;border-bottom:1px solid #e3e3e3;padding-left:10px;gap:8px}
+.win .tb .ic{width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,#3b82f6,#06b6d4);flex:none}
+.win .tb .tt{flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win .tb .wb{width:34px;height:30px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#333}
+.win .tb .wb.x:hover{background:#c42b1c;color:#fff}
+.win .body{padding:8px;position:relative}
+.w-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.w-btn{font:inherit;font-size:12.5px;color:#1b1b1b;background:#fdfdfd;border:1px solid #c8c8c8;border-radius:4px;padding:3px 10px;cursor:pointer;min-height:26px}
+.wf .w-btn{background:#e1e1e1;border-color:#adadad;border-radius:0}
+.w-btn:hover:not(:disabled){background:#e5f1fb;border-color:#0078d4}
+.w-btn:disabled{color:#a0a0a0;background:#f5f5f5;border-color:#dadada;cursor:default}
+.w-btn.def{border-color:#0067c0}
+.w-in{font:inherit;font-size:12.5px;color:#1b1b1b;background:#fff;border:1px solid #c8c8c8;border-bottom:1.5px solid #8a8a8a;border-radius:4px;padding:3px 6px;min-height:26px;outline:none;width:170px;max-width:100%}
+.wf .w-in{border-radius:0;border:1px solid #7a7a7a}
+.w-in:focus{border-bottom-color:#0067c0}
+.wf .w-in:focus{border-color:#0078d4}
+.w-txt{font-size:12.5px}
+.w-dgv{border:1px solid #a0a0a0;background:#fff;overflow:auto;font-size:12px}
+.w-dgv table{border-collapse:collapse;width:100%}
+.w-dgv th{background:#f0f0f0;border:1px solid #d5d5d5;font-weight:400;text-align:left;padding:2px 6px;white-space:nowrap}
+.w-dgv td{border:1px solid #e2e2e2;padding:2px 6px;white-space:nowrap}
+.w-dgv tr.sel td{background:#0078d7;color:#fff}
+.w-dgv tr{cursor:pointer}
+.w-dgv td.stale{outline:2px dashed #d97706;outline-offset:-2px}
+.w-dgv tr.ghost td{color:#9a6700;background:#fff7e0;font-style:italic}
+.w-dgv tr.ghost.sel td{background:#b7791f;color:#fff}
+.w-dgv tr.fresh td{animation:fr 1s}
+@keyframes fr{from{background:#fff1b8}}
+.w-list{border:1px solid #c8c8c8;border-radius:4px;background:#fff;min-height:70px;overflow:auto;font-size:12.5px}
+.w-list div{padding:3px 8px;cursor:pointer}
+.w-list div.sel{background:#cce4f7}
+.w-prog{height:16px;border:1px solid #bcbcbc;background:#e6e6e6;border-radius:3px;overflow:hidden}
+.w-prog i{display:block;height:100%;background:#06b025;width:0}
+.wpf .w-prog{border-radius:8px;height:8px;border:none;background:#d9d9d9;margin:5px 0}
+.wpf .w-prog i{background:#0067c0;border-radius:8px}
+.hi{animation:hi 1s}
+@keyframes hi{from{background:#fff1b8}}
+.flow{display:flex;align-items:center;gap:6px;font-size:12.5px;flex-wrap:wrap}
+.arrow{font:700 14px ui-monospace,Menlo,monospace;padding:2px 8px;border-radius:6px;background:var(--code-bg);color:var(--muted)}
+.arrow.on{background:var(--ok-soft);color:var(--ok)}
+.arrow.off{opacity:.45;text-decoration:line-through}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code-bg);padding:0 3px;border-radius:4px}
+.status code,.note code{background:rgba(127,127,127,.15)}
+.tab code{background:transparent;color:inherit;padding:0}
+.pt code{text-transform:none;letter-spacing:0}
+.status{height:64px;overflow:auto;min-height:0}
+@media (max-width:640px){.status{height:auto;min-height:64px}}
+label.opt{display:inline-block}
+label.opt input{vertical-align:middle;margin:0 4px 0 0}
+label.opt code{overflow-wrap:anywhere}
+
+.win .body{padding:10px}
+.fake-tb{font-size:12.5px;background:#fff;border:1px solid #c8c8c8;border-bottom:1.5px solid #8a8a8a;border-radius:4px;padding:4px 6px;min-height:26px;cursor:text;outline:none;white-space:pre;overflow:hidden}
+.fake-tb:focus{border-bottom-color:#0067c0}
+.fake-tb .caret{display:inline-block;width:1px;height:14px;background:#1b1b1b;vertical-align:-2px;margin-left:1px}
+.fake-tb:not(:focus) .caret{visibility:hidden}
+.w-list{height:62px;margin-top:6px}
+.clock{margin-left:auto;font:12px ui-monospace,Menlo,Consolas,monospace;color:#555}
+.veil{position:absolute;inset:30px 0 0 0;background:rgba(255,255,255,.55);display:none;pointer-events:none}
+.win.hung .veil{display:block}
+.win.hung{cursor:wait}
+.lanes{font-size:12px}
+.lane{display:flex;align-items:center;gap:6px;margin:4px 0}
+.lane b{width:74px;flex:none;font-size:11.5px}
+.track{position:relative;flex:1;height:20px;background:var(--code-bg);border-radius:5px;overflow:hidden}
+.seg{position:absolute;top:2px;bottom:2px;border-radius:4px;font:600 10.5px system-ui;display:flex;align-items:center;padding-left:4px;white-space:nowrap;overflow:hidden;color:var(--text)}
+.seg.block{background:var(--bad-soft);border:1.5px solid var(--bad)}
+.seg.work{background:var(--pool-s);border:1.5px solid var(--pool)}
+.seg.tick{width:3px;padding:0;background:var(--ui);border-radius:1px}
+.now{position:absolute;top:0;bottom:0;width:2px;background:var(--cur-bar)}
+.axis{display:flex;justify-content:space-between;margin-left:80px;color:var(--muted);font:10.5px ui-monospace,Menlo,monospace}
+.queue{display:flex;gap:4px;flex-wrap:wrap;min-height:24px;align-items:center;font:12px ui-monospace,Menlo,monospace}
+.queue span{background:var(--warn-soft);color:var(--warn);border-radius:5px;padding:1px 6px}
+.queue .ph{color:var(--muted);font-family:system-ui}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm <b>Tải dữ liệu</b>, rồi gõ vào ô bên dưới và bấm nút trong lúc tải. So sánh hai cách viết: đồng hồ có chạy, chữ gõ có hiện không.</p>
+<div class="controls">
+ <div class="tabs" role="tablist"><button class="tab" id="mSync"><code>Thread.Sleep</code> trên luồng UI</button><button class="tab" id="mAsync"><code>await Task.Run</code></button></div>
+ <label class="opt">Thời gian đọc <select id="dur"><option value="3000">3000 ms</option><option value="6000">6000 ms</option></select></label>
+ <button class="btn ghost sm" id="reset">Làm lại</button>
+</div>
+<div class="status" id="stt" aria-live="polite"></div>
+<div class="grid2">
+ <div class="col">
+  <div>
+   <p class="simlab">Giao diện mô phỏng (WPF)</p>
+   <div class="win wpf" id="win">
+    <div class="tb"><span class="ic"></span><span class="tt" id="title">Tải học viên</span><span class="wb">─</span><span class="wb">▢</span><span class="wb x">✕</span></div>
+    <div class="body">
+     <div class="w-row" style="margin-bottom:4px"><button class="w-btn" id="btnTai">Tải dữ liệu</button><span class="clock" id="clock" title="Đồng hồ chạy bằng DispatcherTimer trên luồng UI (chỉ có trong mô phỏng)"></span></div>
+     <div class="w-txt" id="trangThai" style="margin:4px 0 6px"></div>
+     <div class="fake-tb" id="tbox" tabindex="0" role="textbox" aria-label="Ô gõ thử"></div>
+     <div class="w-list" id="lb"></div>
+    </div>
+    <div class="veil"></div>
+   </div>
+   <div class="w-row" style="margin-top:6px"><button class="btn ghost sm" id="bKey">Gõ thử chữ "a"</button><span class="note" style="margin:0">Đồng hồ ⏱ chỉ có trong mô phỏng: nó đứng là cửa sổ không vẽ lại.</span></div>
+  </div>
+  <div class="card"><p class="pt">Hàng đợi thông điệp của luồng UI</p><div class="queue" id="queue"></div></div>
+ </div>
+ <div class="col">
+  <div class="card"><p class="pt">Dòng thời gian (10 giây gần nhất)</p>
+   <div class="lanes"><div class="lane"><b>Luồng UI</b><div class="track" id="laneUi"></div></div><div class="lane"><b>Thread pool</b><div class="track" id="lanePool"></div></div></div>
+   <div class="axis" id="axis"></div>
+  </div>
+  <div class="card"><p class="pt">Code: <code>MainViewModel.cs</code></p><div class="code" id="code" style="--code-h:228px"></div></div>
+  <div class="card"><p class="pt">Log</p><div class="log" id="log" style="--log-h:72px"></div></div>
+ </div>
+</div>
+</div>
+<script>
+const CS_KW=new Set("using var new static async await return int string bool decimal double void class record public private protected partial readonly if else try catch finally foreach for in while true false null throw is not this ref nameof event get set value namespace object override abstract interface".split(" "));
+const CS_TY=new Set("Task List BindingList BindingSource ObservableCollection Product HocVien Form DataGridView TextBox Button Label NumericUpDown EventArgs RoutedEventArgs Window Action Func ICommand RelayCommand INotifyPropertyChanged PropertyChangedEventHandler PropertyChangedEventArgs CancellationToken IProgress Progress OperationCanceledException Thread ObservableObject ObservableBase MainViewModel BaoCaoViewModel EqualityComparer".split(" "));
+function escH(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function hlCs(s){
+  let out="",i=0;
+  while(i<s.length){
+    if(s.startsWith("//",i)){out+='<span class="cm">'+escH(s.slice(i))+'</span>';break;}
+    const c=s[i];
+    if(c=='"'||(c=='$'&&s[i+1]=='"')){let j=i+(c=='$'?2:1);while(j<s.length&&s[j]!='"'){if(s[j]=='\\')j++;j++;}out+='<span class="str">'+escH(s.slice(i,j+1))+'</span>';i=j+1;continue;}
+    if(/[0-9]/.test(c)&&!/[A-Za-z_]/.test(s[i-1]||"")){let j=i;while(j<s.length&&/[0-9_.]/.test(s[j]))j++;out+='<span class="num">'+escH(s.slice(i,j))+'</span>';i=j;continue;}
+    if(/[A-Za-z_]/.test(c)){let j=i;while(j<s.length&&/[A-Za-z0-9_]/.test(s[j]))j++;const w=s.slice(i,j);out+=CS_KW.has(w)?'<span class="kw">'+w+'</span>':CS_TY.has(w)?'<span class="ty">'+w+'</span>':escH(w);i=j;continue;}
+    out+=escH(c);i++;
+  }
+  return out;
+}
+function hlXaml(s){
+  let out="",re=/(<!--.*?-->)|("[^"]*"?)|(<\/?[\w:.]+|\/?>)|([\w:.]+(?==))/g,last=0,m;
+  while((m=re.exec(s))){out+=escH(s.slice(last,m.index));const cls=m[1]?"cm":m[2]?"str":m[3]?"tg":"at";out+='<span class="'+cls+'">'+escH(m[0])+'</span>';last=re.lastIndex;}
+  return out+escH(s.slice(last));
+}
+const $=id=>document.getElementById(id);
+/* lines: mảng chuỗi; cur: Set/array số dòng (1-based) tô vàng */
+function renderCode(el,lines,cur,lang,dim){
+  const C=new Set(cur||[]),D=new Set(dim||[]),f=lang=="xaml"?hlXaml:hlCs;
+  el.innerHTML=lines.map((l,k)=>'<div class="ln'+(C.has(k+1)?' cur':'')+(D.has(k+1)?' dim':'')+'"><span class="no">'+(k+1)+'</span><span>'+f(l)+'</span></div>').join("");
+  const c=el.querySelector(".ln.cur");
+  if(c){const top=c.offsetTop-el.offsetTop, h=el.clientHeight;if(top<el.scrollTop+10||top>el.scrollTop+h-30)el.scrollTop=Math.max(0,top-h/3);}
+}
+function makeLog(el,ph){
+  const L={items:[],clear(){L.items=[];L.draw();},add(t,cls){L.items.forEach(x=>x.n=false);[].concat(t).forEach(x=>L.items.push({t:x,c:cls||"",n:true}));if(L.items.length>80)L.items.splice(0,L.items.length-80);L.draw();},
+    draw(){el.innerHTML=L.items.length?L.items.map(x=>'<div class="'+x.c+(x.n?' new':'')+'">'+escH(x.t)+'</div>').join(""):'<span class="ph">'+escH(ph||"(chưa có sự kiện)")+'</span>';el.scrollTop=el.scrollHeight;}};
+  L.draw();return L;
+}
+function qp(name){return new URLSearchParams(location.search).get(name);}
+function findLine(lines,needle,from){for(let k=(from||0);k<lines.length;k++)if(lines[k].includes(needle))return k+1;return 0;}
+
+/* ===== Logic: mô phỏng luồng UI theo thời gian ảo (ms) ===== */
+const Logic=(()=>{
+  const HUNG_MS=5000; // Windows đánh dấu Not Responding khi cửa sổ không lấy thông điệp khoảng 5 giây
+  const DATA=["Nguyễn Văn An","Trần Thị Bình","Lê Hoàng Cường"];
+  function create(mode,dur){
+    const s={mode,dur,t:0,busy:null,queue:[],pool:[],segs:[],log:[],vm:{TrangThai:"Chưa tải",DanhSach:[],running:false},text:"Thử gõ vào đây trong lúc tải",clock:0,painted:null,hung:false,runs:0};
+    paint(s);return s;
+  }
+  const L=(s,t,msg,c)=>s.log.push({t,msg,c:c||""});
+  function paint(s){s.painted={TrangThai:s.vm.TrangThai,items:s.vm.DanhSach.slice(),text:s.text,clock:s.clock,btn:!s.vm.running};}
+  function handle(s,m,T){
+    s.segs.push({lane:"ui",kind:"tick",start:T,end:T});
+    if(m.type=="key"){s.text+=m.ch;if(m.queued)L(s,T,`Lấy phím "${m.ch}" ra khỏi hàng đợi`,"mut");return;}
+    if(m.type=="back"){s.text=s.text.slice(0,-1);return;}
+    if(m.type=="click"){
+      if(s.mode=="async"&&s.vm.running){L(s,T,"Nút đang mờ (lệnh async đang chạy) → bỏ qua","mut");return;}
+      s.runs++;
+      s.vm.TrangThai="Đang tải...";s.vm.DanhSach=[];
+      if(s.mode=="sync"){
+        s.busy={start:T,until:T+s.dur};s.segs.push({lane:"ui",kind:"block",start:T,end:T+s.dur,label:`Thread.Sleep(${s.dur})`});
+        L(s,T,`${m.queued?"Lấy cú bấm ra khỏi hàng đợi → ":""}TaiDuLieu() chạy trên luồng UI: gán "Đang tải..." rồi Thread.Sleep(${s.dur}), luồng UI bị chặn`,"err");
+      }else{
+        s.vm.running=true;s.pool.push({start:T,end:T+s.dur});s.segs.push({lane:"pool",kind:"work",start:T,end:T+s.dur,label:"DocDuLieuCham"});
+        L(s,T,"TaiDuLieuAsync(): gán \"Đang tải...\", await Task.Run(DocDuLieuCham) → luồng UI rảnh, nút tự mờ","ok");
+      }
+      return;
+    }
+    if(m.type=="cont"){
+      s.vm.DanhSach=DATA.slice();s.vm.TrangThai=`Đã tải ${s.vm.DanhSach.length} học viên`;s.vm.running=false;
+      L(s,T,"Task xong → phần sau await chạy trên luồng UI: thêm vào DanhSach, nút sáng lại","ok");
+    }
+  }
+  function finishSync(s,T){
+    s.vm.DanhSach=DATA.slice();s.vm.TrangThai=`Đã tải ${s.vm.DanhSach.length} học viên`;
+    L(s,T,`Hết Thread.Sleep: thêm học viên, luồng UI trở lại vòng lặp${s.queue.length?`, xử lý ${s.queue.length} thông điệp đang chờ`:""}`,"ok");
+    s.busy=null;
+  }
+  function advance(s,now){
+    for(let guard=0;guard<1000;guard++){
+      if(s.busy){if(s.busy.until<=now){const T=s.busy.until;finishSync(s,T);s.cursor=T;s.clock=T;paint(s);continue;}break;}
+      const done=s.pool.filter(p=>p.end<=now);
+      if(done.length){s.pool=s.pool.filter(p=>p.end>now);done.forEach(p=>s.queue.push({type:"cont",at:p.end}));}
+      if(s.queue.length){const m=s.queue.shift(),T=Math.max(m.at||0,s.cursor||0);handle(s,m,T);if(!s.busy){s.clock=T;paint(s);} // WPF vẽ lại (ưu tiên Render) trước thông điệp kế tiếp
+        continue;}
+      break;
+    }
+    s.t=now;s.cursor=now;
+    if(!s.busy){s.clock=now;paint(s);}
+    s.hung=!!s.busy&&now-s.busy.start>=HUNG_MS;
+    return s;
+  }
+  function input(s,m,now){
+    advance(s,now);
+    if(s.busy){m.queued=true;m.at=now;s.queue.push(m);
+      if(m.type=="click")L(s,now,"Bấm chuột khi luồng UI đang bận → thông điệp vào hàng đợi","mut");
+      else if(!s.queue.some(q=>q!==m&&q.type=="key"))L(s,now,"Gõ phím khi luồng UI đang bận → vào hàng đợi, chưa hiện","mut");
+      return s;}
+    if(m.type=="click"&&s.mode=="async"&&s.vm.running)return s; // nút mờ: không nhận cú bấm
+    handle(s,m,now);advance(s,now);return s;
+  }
+  return {create,advance,input,HUNG_MS};
+})();
+if(typeof module!=="undefined"){module.exports=Logic;}
+else{
+/* ===== Giao diện ===== */
+const CODE=(mode,dur)=>mode=="sync"?[
+"[RelayCommand]","private void TaiDuLieu()","{","    TrangThai = \"Đang tải...\";","    DanhSach.Clear();","    List<HocVien> ds = DocDuLieuCham(); // gọi thẳng: chặn luồng UI","    foreach (var hv in ds)","        DanhSach.Add(hv);","    TrangThai = $\"Đã tải {DanhSach.Count} học viên\";","}","",
+"private static List<HocVien> DocDuLieuCham()","{",`    Thread.Sleep(${dur}); // giả lập đọc tệp lớn`,"    return [ /* HV001, HV002, HV003 */ ];","}"]:[
+"[RelayCommand]","private async Task TaiDuLieuAsync()","{","    TrangThai = \"Đang tải...\";","    DanhSach.Clear();","    List<HocVien> ds = await Task.Run(DocDuLieuCham);","    foreach (var hv in ds)","        DanhSach.Add(hv);","    TrangThai = $\"Đã tải {DanhSach.Count} học viên\";","}","",
+"// Chạy trên luồng nền: KHÔNG đụng vào DanhSach ở đây","private static List<HocVien> DocDuLieuCham()","{",`    Thread.Sleep(${dur}); // giả lập đọc tệp lớn`,"    return [ /* HV001, HV002, HV003 */ ];","}"];
+let S,t0,mode=qp("vd")=="async"?"async":"sync",lastLog=0;
+const log=makeLog($("log"),"(bấm Tải dữ liệu)");
+const now=()=>performance.now()-t0;
+const fmt=ms=>{const s=ms/1000;return String(Math.floor(s/60)).padStart(2,"0")+":"+(s%60).toFixed(1).padStart(4,"0");};
+function start(){S=Logic.create(mode,+$("dur").value);t0=performance.now();lastLog=0;log.clear();render();}
+function render(){
+  const n=S.t,P=S.painted;
+  $("mSync").setAttribute("aria-selected",mode=="sync");$("mAsync").setAttribute("aria-selected",mode=="async");
+  $("title").textContent="Tải học viên"+(S.hung?" (Not Responding)":"");$("win").classList.toggle("hung",S.hung);
+  $("btnTai").disabled=!P.btn;$("trangThai").textContent=P.TrangThai;
+  $("tbox").innerHTML=escH(P.text)+'<span class="caret"></span>';
+  $("lb").innerHTML=P.items.map(x=>'<div>'+escH(x)+'</div>').join("");
+  $("clock").textContent="⏱ "+fmt(P.clock);
+  const q=S.queue.filter(m=>m.type!="cont");
+  $("queue").innerHTML=q.length?q.map(m=>'<span>'+(m.type=="key"?'WM_CHAR "'+escH(m.ch)+'"':m.type=="back"?'WM_KEYDOWN ⌫':'WM_LBUTTONDOWN')+'</span>').join(""):'<span class="ph">(trống: luồng UI lấy thông điệp ra ngay)</span>';
+  // trạng thái
+  let h,c="";
+  if(S.busy){h="Luồng UI đang bị chặn ("+((n-S.busy.start)/1000).toFixed(1)+" s)";c="warn";}
+  else if(S.vm.running){h="Đang chờ Task.Run, luồng UI rảnh";c="ok";}
+  else h=S.runs?"Luồng UI rảnh":"Sẵn sàng";
+  const msg=S.busy?(S.hung?"Quá khoảng 5 giây không lấy thông điệp: Windows làm mờ cửa sổ và thêm (Not Responding). Thao tác của bạn vẫn nằm trong hàng đợi.":"Cửa sổ không vẽ lại: đồng hồ đứng, chữ gõ chưa hiện, \"Đang tải...\" cũng không kịp hiện. Mọi thao tác vào hàng đợi.")
+    :S.vm.running?"Đồng hồ vẫn chạy, chữ gõ hiện ngay. Nút Tải dữ liệu tự mờ vì AsyncRelayCommand đang chạy.":(S.runs?"Xong. Thử cách viết còn lại để so sánh.":(mode=="sync"?"Bấm Tải dữ liệu rồi gõ phím ngay: xem cửa sổ có phản hồi không.":"Bấm Tải dữ liệu rồi gõ phím: cửa sổ vẫn mượt."));
+  $("stt").className="status "+c;$("stt").innerHTML='<b class="h">'+escH(h)+'</b>'+escH(msg);
+  // timeline
+  const W=10000,from=Math.max(0,n-W),x=t=>((t-from)/W*100);
+  const segHtml=lane=>S.segs.filter(g=>g.lane==lane&&(g.kind=="tick"?g.start>=from:g.end>=from)).map(g=>{
+    if(g.kind=="tick")return '<div class="seg tick" style="left:'+x(g.start)+'%"></div>';
+    const a=Math.max(0,x(g.start)),b=Math.min(100,x(Math.min(g.end,n)));if(b<=a)return "";
+    return '<div class="seg '+g.kind+'" style="left:'+a+'%;width:'+(b-a)+'%">'+escH(g.label)+'</div>';}).join("")+'<div class="now" style="left:calc('+Math.min(100,x(n))+'% - 2px)"></div>';
+  $("laneUi").innerHTML=segHtml("ui");$("lanePool").innerHTML=segHtml("pool");
+  $("axis").innerHTML=[0,2,4,6,8,10].map(k=>'<span>'+((from+k*1000)/1000).toFixed(0)+'s</span>').join("");
+  // code
+  const L=CODE(mode,S.dur);let cur=[];
+  if(S.busy)cur=[findLine(L,"DocDuLieuCham(); //"),findLine(L,"Thread.Sleep(")];
+  else if(S.vm.running)cur=[findLine(L,"await Task.Run"),findLine(L,"Thread.Sleep(")];
+  const key=cur.join(",")+mode+S.dur;if(render.k!==key){render.k=key;renderCode($("code"),L,cur,"cs");}
+  // log
+  if(S.log.length>lastLog){S.log.slice(lastLog).forEach(e=>log.add("t="+(e.t/1000).toFixed(2)+"s  "+e.msg,e.c));lastLog=S.log.length;}
+}
+setInterval(()=>{Logic.advance(S,now());render();},50);
+function send(m){Logic.input(S,m,now());render();}
+$("btnTai").addEventListener("mousedown",e=>{e.preventDefault();});
+$("btnTai").onclick=()=>{send({type:"click"});};
+// khi đang bận, nút trông như cũ nhưng cú bấm vẫn vào hàng đợi (kể cả nút mờ ở bản đồng bộ không có)
+$("tbox").addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key.length==1){e.preventDefault();send({type:"key",ch:e.key});}
+  else if(e.key=="Backspace"){e.preventDefault();send({type:"back"});}});
+$("bKey").onclick=()=>send({type:"key",ch:"a"});
+$("mSync").onclick=()=>{mode="sync";start();};$("mAsync").onclick=()=>{mode="async";start();};
+$("dur").onchange=start;$("reset").onclick=start;
+if(qp("dur")=="6000")$("dur").value="6000";
+start();
+}
+
+</script>
+</body>
+</html>

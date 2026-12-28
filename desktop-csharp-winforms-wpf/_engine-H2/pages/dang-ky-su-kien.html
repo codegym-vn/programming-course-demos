@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng: gắn và gỡ hàm xử lý sự kiện</title>
+<style>
+/*@CSS*/
+.grp{border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:8px}
+.grp h4{margin:0 0 6px;font:700 13px ui-monospace,Menlo,Consolas,monospace}
+.row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px}
+.op{font:600 12px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--code-bg);color:var(--text);border-radius:7px;padding:4px 7px;cursor:pointer}
+.op.add{border-color:var(--ok);color:var(--ok)}
+.op.rem{border-color:var(--bad);color:var(--bad)}
+.op.fire{border-color:var(--accent);background:var(--accent);color:#fff}
+.op:disabled{opacity:.4;cursor:not-allowed}
+.il{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:4px 0 8px;font:12.5px ui-monospace,Menlo,Consolas,monospace}
+.il .nm{font-weight:700;margin-right:2px}
+.il .h{padding:3px 8px;border-radius:7px;border:1.5px solid var(--accent);background:var(--accent-soft)}
+.il .h.lam{border-color:#9333ea;background:rgba(147,51,234,.12)}
+.il .h.run{outline:2px solid var(--cur-bar);background:var(--cur)}
+.il .h.dup{box-shadow:inset 0 -3px 0 var(--warn)}
+.il .nul{color:var(--muted);font-style:italic}
+.il .ar{color:var(--muted)}
+#code{max-height:480px}
+#con{height:100px}
+.hn{font:600 12.5px ui-monospace,Menlo,Consolas,monospace}
+.ops{display:grid;grid-template-columns:auto auto 1fr;gap:4px 6px;align-items:center}
+.ops .hn{font:600 12.5px ui-monospace,Menlo,Consolas,monospace}
+.ops .op{justify-self:start}
+.grp{margin-bottom:6px;padding:6px 9px}
+@media (max-width:640px){#code{max-height:420px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Mỗi nút là một dòng code: gắn (<code>+=</code>), gỡ (<code>-=</code>) hàm xử lý rồi bấm <code>Bam()</code>.</p>
+<div class="status" id="stt" aria-live="polite"></div>
+<div class="grid">
+<div class="col">
+<div class="card">
+<p class="pt">Thao tác</p>
+<div class="grp"><h4>btnMua</h4>
+<div class="ops">
+<span class="hn">GhiLog</span><button class="op add" data-b="tt" data-op="add" data-h="GhiLog">+=</button><button class="op rem" data-b="tt" data-op="rem" data-h="GhiLog">-=</button>
+<span class="hn">InHoaDon</span><button class="op add" data-b="tt" data-op="add" data-h="InHoaDon">+=</button><button class="op rem" data-b="tt" data-op="rem" data-h="InHoaDon">-=</button>
+<span class="hn">lambda</span><button class="op add" data-b="tt" data-op="add" data-h="lambda">+=</button><button class="op rem" data-b="tt" data-op="rem" data-h="lambda" title="Viết lại lambda ở dòng -=">-= (viết lại)</button>
+</div>
+<div class="row" style="margin:6px 0 0"><button class="op fire" data-b="tt" data-op="fire">btnMua.Bam()</button></div>
+</div>
+<div class="grp"><h4>btnInLai</h4>
+<div class="row" style="align-items:center;margin:0"><span class="hn">GhiLog</span><button class="op add" data-b="il" data-op="add" data-h="GhiLog">+=</button><button class="op rem" data-b="il" data-op="rem" data-h="GhiLog">-=</button><button class="op fire" data-b="il" data-op="fire" style="margin-left:6px">btnInLai.Bam()</button></div>
+</div>
+<div class="opt"><label><input type="checkbox" id="unsafe"> Bỏ dấu <code>?.</code> trong <code>Bam()</code></label><button class="btn sm ghost" id="reset" style="margin-left:auto">Làm lại</button></div>
+</div>
+<div class="card">
+<p class="pt">Danh sách hàm đã gắn vào Click</p>
+<div class="il" id="il-tt"></div>
+<div class="il" id="il-il" style="margin-bottom:0"></div>
+</div>
+<div class="card"><p class="pt">Console</p><div class="console" id="con"></div></div>
+</div>
+<div class="col">
+<div class="card"><p class="pt">Code C# <span class="tagx">Program.cs (top-level)</span></p><div class="code" id="code"></div></div>
+</div>
+</div>
+</div>
+<script>
+//@JS
+//@LOGIC
+const NAME={tt:"btnMua",il:"btnInLai"};
+let S,busy=false,runId=0;
+function init(){S={lists:{tt:[],il:[]},dyn:[],out:[],lamCount:0,run:null,hl:[]};busy=false;runId++;
+  setStatus($("stt"),"Chưa gắn hàm nào","Cả hai event <code>Click</code> đang là <code>null</code>. Thử bấm <code>Bam()</code> ngay, rồi gắn vài hàm và bấm lại.");render();}
+function buildCode(){
+  const L=['var btnMua = new NutBam("btnMua");','var btnInLai = new NutBam("btnInLai");',''];
+  const dynStart=L.length+1;
+  S.dyn.forEach(d=>L.push(d.code));
+  if(!S.dyn.length)L.push('// (các dòng bạn tạo bằng nút bấm sẽ hiện ở đây)');
+  L.push('');
+  const g=L.length+1;
+  L.push('static void GhiLog(object? sender, EventArgs e)','{','    var n = (NutBam)sender!;','    Console.WriteLine($"Log: {n.Ten} vua duoc bam");','}');
+  const ih=L.length+1;
+  L.push('static void InHoaDon(object? sender, EventArgs e)','{','    Console.WriteLine("In hoa don");','}','');
+  const c=L.length+1;
+  L.push('class NutBam(string ten)','{','    public string Ten { get; } = ten;','    public event EventHandler? Click;','',
+    '    public void Bam() => Click'+($("unsafe").checked?'':'?')+'.Invoke(this, EventArgs.Empty);','}');
+  return {L,dynStart,body:{GhiLog:g+3,InHoaDon:ih+2},invoke:c+5};
+}
+function chips(b){
+  const l=S.lists[b];const cnt={};l.forEach(h=>{const k=h.name+h.site;cnt[k]=(cnt[k]||0)+1;});
+  return '<span class="nm">'+NAME[b]+'.Click:</span>'+(l.length?l.map((h,i)=>{const k=h.name+h.site;
+    return (i?'<span class="ar">→</span>':'')+'<span class="h'+(h.name=="lambda"?' lam':'')+(cnt[k]>1?' dup':'')+(S.run&&S.run.b==b&&S.run.i==i?' run':'')+'" title="'+(cnt[k]>1?'Gắn trùng: sẽ chạy '+cnt[k]+' lần':'')+'">'+(h.name=="lambda"?'λ dòng '+lamLine(h):h.name)+'</span>';}).join(""):'<span class="nul">null (chưa ai đăng ký)</span>');
+}
+function lamLine(h){return 4+h.site;}
+function render(){
+  const C=buildCode();
+  renderCode($("code"),C.L,{cur:S.hl.map(x=>typeof x=="function"?x(C):x)});
+  $("il-tt").innerHTML=chips("tt");$("il-il").innerHTML=chips("il");
+  $("con").innerHTML=S.out.length?S.out.map(o=>'<div class="'+(o.c||"")+'">'+esc(o.t)+'</div>').join(""):'<span class="ph">(chưa in gì)</span>';
+  $("con").scrollTop=1e9;
+  document.querySelectorAll(".op").forEach(b=>b.disabled=busy||S.crashed);
+}
+function addDyn(code){S.dyn.push({code});const C=buildCode();return C.dynStart+S.dyn.length-1;}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function act(b,op,h){
+  if(busy)return;const nm=NAME[b];
+  if(op=="add"){
+    let hd,code;
+    if(h=="lambda"){hd={name:"lambda",site:S.dyn.length};code=nm+'.Click += (s, e) => Console.WriteLine("Cam on!");';}
+    else{hd={name:h,site:0};code=nm+'.Click += '+h+';';}
+    const ln=addDyn(code);S.lists[b]=subscribe(S.lists[b],hd);S.hl=[ln];
+    const n=S.lists[b].filter(x=>sameDelegate(x,hd)).length;
+    setStatus($("stt"),"Gắn thêm "+(h=="lambda"?"lambda ở dòng "+lamLine(hd):h)+" vào "+nm+".Click",n>1?"Hàm này đã có trong danh sách. <code>+=</code> không kiểm tra trùng: giờ nó có mặt <b>"+n+" lần</b>, nên mỗi lần bấm sẽ chạy "+n+" lần.":(h=="lambda"?"Lambda là một hàm không tên. Mỗi lần viết lambda ở một dòng mới là tạo ra một hàm mới.":"Hàm được nối vào cuối danh sách."),n>1?"warn":"");
+  }else if(op=="rem"){
+    let hd,code;
+    if(h=="lambda"){hd={name:"lambda",site:-1};code=nm+'.Click -= (s, e) => Console.WriteLine("Cam on!");';}
+    else{hd={name:h,site:0};code=nm+'.Click -= '+h+';';}
+    const ln=addDyn(code);const r=unsubscribe(S.lists[b],hd);S.lists[b]=r.list;S.hl=[ln];
+    if(h=="lambda")setStatus($("stt"),"Gỡ bằng lambda viết lại: không gỡ được gì","Lambda ở dòng "+ln+" là một hàm <b>mới</b>, không trùng lambda nào đã gắn, nên danh sách giữ nguyên. Muốn gỡ được, hãy dùng hàm có tên.","bad");
+    else if(r.removed)setStatus($("stt"),"Đã gỡ "+h+" khỏi "+nm+".Click",S.lists[b].some(x=>sameDelegate(x,hd))?"Hàm còn xuất hiện ở chỗ khác trong danh sách: mỗi <code>-=</code> chỉ gỡ <b>một</b> lần xuất hiện (lần gắn sau cùng).":"Hàm không còn trong danh sách"+(S.lists[b].length?".":"; danh sách rỗng nên <code>Click</code> trở lại <code>null</code>."),"ok");
+    else setStatus($("stt"),h+" không có trong danh sách","<code>-=</code> một hàm chưa gắn không báo lỗi, chỉ không làm gì.","");
+  }else{
+    busy=true;const my=++runId;
+    const ln=addDyn(nm+'.Bam();');S.hl=[ln];S.out.push({t:"// "+nm+".Bam()",c:"sep"});
+    setStatus($("stt"),nm+".Bam()","<code>Bam()</code> phát sự kiện bằng <code>Click"+($("unsafe").checked?"":"?")+".Invoke(this, EventArgs.Empty)</code>, truyền chính nút làm <code>sender</code>.");render();await sleep(550);if(my!=runId)return;
+    S.hl=[ln,C=>C.invoke];render();await sleep(550);if(my!=runId)return;
+    const res=raise(S.lists[b],!$("unsafe").checked);
+    if(res.error){S.out.push({t:"Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.",c:"err"});
+      setStatus($("stt"),"NullReferenceException","Chưa ai đăng ký nên <code>Click</code> là <code>null</code>. Gọi <code>Click.Invoke</code> trên <code>null</code> làm chương trình dừng. Dấu <code>?.</code> có mặt để tránh đúng lỗi này. Chương trình đã dừng: bấm <b>Làm lại</b>.","bad");S.crashed=true;}
+    else if(res.nullSkip){setStatus($("stt"),"Không có hàm nào chạy","<code>Click</code> là <code>null</code>; dấu <code>?.</code> bỏ qua lời gọi, chương trình chạy tiếp bình thường.","");}
+    else{
+      for(let i=0;i<res.calls.length;i++){const h=res.calls[i];S.run={b,i};
+        let bodyLn,txt;
+        if(h.name=="GhiLog"){bodyLn=C=>C.body.GhiLog;txt="Log: "+nm+" vua duoc bam";}
+        else if(h.name=="InHoaDon"){bodyLn=C=>C.body.InHoaDon;txt="In hoa don";}
+        else{const site=h.site;bodyLn=C=>C.dynStart+site;txt="Cam on!";}
+        S.hl=[ln,bodyLn];S.out.push({t:txt,c:"new"});
+        setStatus($("stt"),"Gọi hàm thứ "+(i+1)+"/"+res.calls.length+": "+(h.name=="lambda"?"lambda ở dòng "+lamLine(h):h.name),"sender = "+nm+" (đối tượng phát sự kiện), e = <code>EventArgs.Empty</code>."+(h.name=="GhiLog"?" GhiLog ép <code>sender</code> về <code>NutBam</code> để đọc <code>Ten</code>.":""));
+        render();S.out[S.out.length-1].c="";await sleep(700);if(my!=runId)return;}
+      S.run=null;setStatus($("stt"),"Bam() xong: đã gọi "+res.calls.length+" hàm","Các hàm chạy lần lượt trên cùng một luồng, hàm trước xong mới tới hàm sau.","ok");
+    }
+    S.hl=[ln];busy=false;
+  }
+  render();
+}
+document.querySelectorAll(".op").forEach(b=>b.onclick=()=>act(b.dataset.b,b.dataset.op,b.dataset.h));
+$("unsafe").onchange=render;$("reset").onclick=init;
+init();
+</script>
+</body>
+</html>

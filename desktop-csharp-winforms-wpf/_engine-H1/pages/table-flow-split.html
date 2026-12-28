@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng: TableLayoutPanel, FlowLayoutPanel và SplitContainer</title>
+<style>
+/*@CSS*/
+.cellov{position:absolute;border:1px dashed #6b8fd6;pointer-events:none;z-index:30}
+.split{position:absolute;background:#d9d9d9;z-index:20;touch-action:none}
+.split:hover,.split.drag{background:#9db7e6}
+.ordn{position:absolute;left:2px;top:1px;font:600 9px ui-monospace,Menlo,monospace;color:#2563eb}
+.readout{font:12.5px ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Đổi cỡ cửa sổ (thanh trượt hoặc góc dưới phải), chỉnh thuộc tính và xem control tự sắp xếp.</p>
+<div class="top"><div class="tabs" id="tabs" role="tablist"></div><button class="btn ghost reset" id="reset">Làm lại</button></div>
+<div class="card"><p class="pt">Cửa sổ <span class="tag">Giao diện mô phỏng</span><span id="legend" style="margin-left:auto;text-transform:none;font-weight:500;letter-spacing:0"></span></p><div id="props" style="margin-bottom:6px"></div><div id="stage"></div></div>
+<div class="main" style="margin-top:10px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <div class="card"><p class="pt">Code C#</p><div class="code" id="code"></div></div>
+  <div class="side"><div class="card"><p class="pt" id="fT">Cách tính</p><div class="formula" id="formula"></div><p class="pt" style="margin-top:8px">Nhật ký bố cục</p><div class="console" id="log" style="height:44px"></div></div></div>
+</div>
+</div>
+<script>
+/*@JS*/
+var log = new Log($('#log'));
+var TABS = ['table', 'flow', 'split'];
+var TAB = Math.max(0, TABS.indexOf(Q.get('vd')));
+var stage, S;
+var FONT = '12px "Segoe UI", system-ui, sans-serif';
+function sel(opts, cur, cb, label) {
+  var e = h('select', { 'aria-label': label || '' });
+  opts.forEach(function (o) { var x = h('option', null, o); x.value = o; if (o === cur) x.selected = true; e.appendChild(x); });
+  e.onchange = function () { cb(e.value); };
+  return e;
+}
+/* ============ TableLayoutPanel ============ */
+var NHAN = ['Họ tên:', 'Email:', 'Khoá học:'], GIA_TRI = ['Nguyễn Thu Hà', 'ha.nguyen@codegym.vn', 'Desktop C#'];
+function tableInit() {
+  S = { W: 460, H: 220, cols: [{ type: 'AutoSize', v: 100 }, { type: 'Percent', v: 100 }], txt: 'Dock = Fill' };
+  S.labW = NHAN.map(function (t) { return textW(t, FONT); });
+  stage = new Stage($('#stage'), {
+    title: 'Thông tin học viên', kind: 'wf', cap: 0.8, w: 460, h: 220, minW: 384, maxW: 640, minH: 211, maxH: 240,
+    label: ['ClientSize.Width', 'ClientSize.Height'], render: tableRender,
+    onSize: function (w, h, src, old) { S.W = w; S.H = h; tableRender(w, h, stage.s); tableExplain(); tableLog(old); }
+  });
+  $('#legend').innerHTML = '<span class="legend" style="margin:0"><span><i style="border:1px dashed #6b8fd6"></i>ô lưới (chỉ để xem)</span></span>';
+  tableProps(); stage.layout(); tableCode(); tableExplain();
+}
+var tableLog = debounce(function () { log.add('ClientSize ' + S.W + '×' + S.H + ' → cột: ' + S.res.sizes.join(' | ') + ' px; hàng: ' + S.rows.sizes.join(' | ') + ' px'); }, 400);
+function tableProps() {
+  var p = $('#props'); p.innerHTML = '';
+  var wrap = h('div', { class: 'props' });
+  S.cols.forEach(function (c, i) {
+    var g = h('span', { style: 'display:inline-flex;gap:4px;align-items:center' }, '<b style="font-size:12.5px">Cột ' + i + '</b>');
+    g.appendChild(sel(['AutoSize', 'Absolute', 'Percent'], c.type, function (v) {
+      c.type = v; if (v === 'Absolute' && c.v > 400) c.v = 120; if (v === 'Absolute' && i === 0) c.v = 120; if (v === 'Percent') c.v = 100;
+      log.add('Cột ' + i + ': SizeType.' + v + (v === 'AutoSize' ? '' : ' ' + c.v)); tableAll();
+    }, 'SizeType cột ' + i));
+    if (c.type !== 'AutoSize') {
+      var n = h('input', { type: 'number', min: '0', max: c.type === 'Percent' ? '100' : '600', value: String(c.v), style: 'width:58px', 'aria-label': 'Giá trị cột ' + i });
+      n.onchange = function () { var v = Math.max(0, Math.min(600, +n.value || 0)); c.v = v; log.add('Cột ' + i + ': SizeType.' + c.type + ' ' + v); tableAll(); };
+      g.appendChild(n);
+      g.appendChild(h('span', { style: 'font-size:12.5px' }, c.type === 'Percent' ? '%' : 'px'));
+    }
+    wrap.appendChild(g);
+  });
+  var g2 = h('span', { style: 'display:inline-flex;gap:4px;align-items:center' }, '<b style="font-size:12.5px">Ô nhập</b>');
+  g2.appendChild(sel(['Dock = Fill', 'Anchor = Left'], S.txt, function (v) { S.txt = v; log.add('txt.' + v.replace(' = ', ' = ' + (v[0] === 'D' ? 'DockStyle.' : 'AnchorStyles.'))); tableAll(); }, 'Cách đặt ô nhập'));
+  wrap.appendChild(g2);
+  p.appendChild(wrap);
+}
+function tableAll() { tableProps(); tableRender(S.W, S.H, stage.s); tableCode(); tableExplain(); }
+function tableRender(W, H, s) {
+  var cl = stage.win.client; cl.innerHTML = '';
+  var bang = { x: 0, y: 0, w: W, h: H - 50 }, pad = 10;
+  var innerW = bang.w - 2 * pad, innerH = bang.h - 2 * pad;
+  var styles = S.cols.map(function (c, i) {
+    return { type: c.type, v: c.v, content: i === 0 ? Math.max.apply(null, S.labW) + 6 : 100 + 6 };
+  });
+  S.res = LAYOUT.tlpStrips(styles, innerW); S.styles = styles;
+  S.rows = LAYOUT.tlpStrips([0, 1, 2].map(function () { return { type: 'Absolute', v: 40 }; }), innerH);
+  var cw = S.res.sizes, rh = S.rows.sizes, x0 = pad, y0 = pad;
+  var xs = [x0]; cw.forEach(function (w, i) { xs.push(xs[i] + w); });
+  var ys = [y0]; rh.forEach(function (v, i) { ys.push(ys[i] + v); });
+  for (var r = 0; r < 3; r++) {
+    for (var c = 0; c < 2; c++) {
+      var cell = { x: xs[c], y: ys[r], w: cw[c], h: rh[r] };
+      cl.appendChild(place(h('div', { class: 'cellov' }), cell, s));
+      var e;
+      if (c === 0) {
+        e = place(h('div', { class: 'c c-lbl' }), { x: cell.x + 3, y: cell.y + Math.round((cell.h - 15) / 2), w: Math.min(S.labW[r], Math.max(0, cell.w - 3)), h: 15 }, s);
+        e.textContent = NHAN[r];
+      } else {
+        var b = S.txt === 'Dock = Fill' ? { x: cell.x + 3, y: cell.y + 3, w: Math.max(0, cell.w - 6), h: 23 } : { x: cell.x + 3, y: cell.y + Math.round((cell.h - 23) / 2), w: 100, h: 23 };
+        e = place(h('div', { class: 'c c-txt' }), b, s); e.textContent = GIA_TRI[r];
+      }
+      e.style.zIndex = 5; cl.appendChild(e);
+    }
+  }
+  cw.forEach(function (w, i) { var d = dimLabel(cl, w + ' px', (xs[i] + w / 2) * s, 1, i ? '' : 'o2'); d.style.transform = 'translateX(-50%)'; });
+  // thanh nút FlowLayoutPanel RightToLeft
+  var bar = place(h('div', { class: 'c', style: 'border-top:1px solid #d6d6d6' }), { x: 0, y: H - 50, w: W, h: 50 }, s);
+  var fl = LAYOUT.flowLayout([{ w: 90, h: 23, m: [3, 3, 3, 3] }, { w: 90, h: 23, m: [3, 3, 3, 3] }], W, 50, [10, 8, 10, 8], 'RightToLeft', true);
+  ['Lưu', 'Huỷ'].forEach(function (t, i) { var b = place(h('div', { class: 'c c-btn' }), fl.bounds[i], s); b.textContent = t; bar.appendChild(b); });
+  cl.appendChild(bar);
+}
+function styleCode(c) {
+  return c.type === 'AutoSize' ? 'new ColumnStyle(SizeType.AutoSize)' : 'new ColumnStyle(SizeType.' + c.type + ', ' + c.v + ')';
+}
+function tableCode() {
+  var lines = ['bang.ColumnStyles.Add(', '    ' + styleCode(S.cols[0]) + ');', 'bang.ColumnStyles.Add(', '    ' + styleCode(S.cols[1]) + ');',
+    '// mỗi hàng: RowStyle(SizeType.Absolute, 40)',
+    'var txt = new TextBox', S.txt === 'Dock = Fill' ? '    { Dock = DockStyle.Fill };' : '    { Anchor = AnchorStyles.Left };'];
+  renderCode($('#code'), lines, 'cs', [1, 3, 6]);
+}
+function tableExplain() {
+  var r = S.res, st = S.styles, innerW = S.W - 20;
+  var f = 'Rộng lưới = ' + S.W + ' − 2×10 = <b>' + innerW + '</b>\n';
+  st.forEach(function (c, i) {
+    if (c.type === 'AutoSize') f += 'Cột ' + i + ' AutoSize = ' + (c.content - 6) + ' + Margin 6 = <b>' + c.content + '</b>\n';
+    if (c.type === 'Absolute') f += 'Cột ' + i + ' Absolute = <b>' + c.v + '</b>\n';
+  });
+  if (r.totalPct > 0) {
+    f += 'Còn lại = ' + innerW + ' − ' + r.fixedUsed + ' = <b>' + r.remaining + '</b>' + (r.remaining < 0 ? ' → Percent = 0' : '') + '\n';
+    st.forEach(function (c, i) { if (c.type === 'Percent') f += 'Cột ' + i + ' Percent: ' + c.v + '/' + r.totalPct + ' × ' + Math.max(0, r.remaining) + ' = <b>' + Math.floor(c.v * Math.max(0, r.remaining) / r.totalPct) + '</b>\n'; });
+  }
+  if (r.extraToLast > 0) f += 'Dư ' + r.extraToLast + ' px → cột cuối nhận\n';
+  if (r.sizes.reduce(function (a, b) { return a + b; }, 0) > innerW) f += 'Tổng cột > ' + innerW + ' → bị cắt\n';
+  if (S.rows.extraToLast > 0) f += 'Hàng: 3 × 40 < ' + (S.H - 70) + ' → hàng cuối ' + S.rows.sizes[2];
+  $('#formula').innerHTML = f.trim();
+}
+/* ============ FlowLayoutPanel ============ */
+var NUT = ['Lưu', 'Huỷ', 'In phiếu', 'Xuất Excel', 'Gửi email', 'Đóng'];
+function flowInit() {
+  S = { W: 460, H: 110, dir: 'RightToLeft', wrap: true, n: 4 };
+  stage = new Stage($('#stage'), {
+    title: 'Thanh nút', kind: 'wf', cap: 0.8, w: 460, h: 110, minW: 120, maxW: 640, minH: 60, maxH: 200,
+    label: ['ClientSize.Width', 'ClientSize.Height'], render: flowRender,
+    onSize: function (w, h) { S.W = w; S.H = h; flowRender(w, h, stage.s); flowExplain(); flowLog(); }
+  });
+  $('#legend').innerHTML = '<span class="legend" style="margin:0"><span>Số nhỏ trên nút = thứ tự <code>Controls.Add</code></span></span>';
+  flowProps(); stage.layout(); flowCode(); flowExplain();
+}
+var flowLog = debounce(function () { log.add('ClientSize ' + S.W + '×' + S.H + ' → ' + S.res.lines + ' dòng'); }, 400);
+function flowProps() {
+  var p = $('#props'); p.innerHTML = '';
+  var w = h('div', { class: 'props' });
+  var sg = h('span'); Seg(sg, ['LeftToRight', 'RightToLeft', 'TopDown', 'BottomUp'], S.dir, function (v) { S.dir = v; log.add('FlowDirection = FlowDirection.' + v); flowAll(); });
+  w.appendChild(h('b', { style: 'font-size:12.5px' }, 'FlowDirection')); w.appendChild(sg);
+  var cb = h('label', null, '<input type="checkbox"' + (S.wrap ? ' checked' : '') + '> WrapContents');
+  cb.querySelector('input').onchange = function () { S.wrap = this.checked; log.add('WrapContents = ' + (S.wrap ? 'true' : 'false')); flowAll(); };
+  w.appendChild(cb);
+  var n = h('label', null, 'Số nút <input type="number" min="1" max="6" value="' + S.n + '" style="width:48px">');
+  n.querySelector('input').onchange = function () { S.n = Math.max(1, Math.min(6, +this.value || 1)); log.add('Số nút = ' + S.n); flowAll(); };
+  w.appendChild(n);
+  p.appendChild(w);
+}
+function flowAll() { flowRender(S.W, S.H, stage.s); flowCode(); flowExplain(); }
+function flowRender(W, H, s) {
+  var cl = stage.win.client; cl.innerHTML = '';
+  var items = NUT.slice(0, S.n).map(function () { return { w: 90, h: 23, m: [3, 3, 3, 3] }; });
+  S.res = LAYOUT.flowLayout(items, W, H, [10, 8, 10, 8], S.dir, S.wrap);
+  cl.appendChild(place(h('div', { class: 'cellov', style: 'border-color:#9aa' }), { x: 10, y: 8, w: W - 20, h: H - 16 }, s));
+  S.res.bounds.forEach(function (b, i) {
+    var e = place(h('div', { class: 'c c-btn' }), b, s); e.textContent = NUT[i];
+    e.appendChild(h('span', { class: 'ordn' }, String(i + 1))); cl.appendChild(e);
+  });
+}
+function flowCode() {
+  var lines = ['var thanhNut = new FlowLayoutPanel', '{', '    Dock = DockStyle.Fill,', '    FlowDirection = FlowDirection.' + S.dir + ',', '    WrapContents = ' + (S.wrap ? 'true' : 'false') + ',', '    Padding = new Padding(10, 8, 10, 8)', '};'];
+  lines.push('foreach (var ten in new[] { ' + NUT.slice(0, S.n).map(function (t) { return '"' + t + '"'; }).join(', ') + ' })');
+  lines.push('    thanhNut.Controls.Add(new Button { Text = ten, Width = 90 });');
+  renderCode($('#code'), lines, 'cs', [3, 4]);
+}
+function flowExplain() {
+  var horiz = S.dir === 'LeftToRight' || S.dir === 'RightToLeft';
+  var room = horiz ? S.W - 20 : S.H - 16, one = horiz ? 96 : 29;
+  var f = 'Mỗi nút chiếm ' + (horiz ? '90 + Margin 3 + 3 = 96 ngang' : '23 + Margin 3 + 3 = 29 dọc') + '\nChỗ trong panel = ' + (horiz ? S.W + ' − 20' : S.H + ' − 16') + ' = <b>' + room + '</b> → vừa ' + Math.max(1, Math.floor(room / one)) + ' nút mỗi ' + (horiz ? 'dòng' : 'cột') + '\n';
+  f += S.wrap ? 'WrapContents = true → hết chỗ thì xuống ' + (horiz ? 'dòng' : 'cột') + ' mới (' + S.res.lines + ')' : 'WrapContents = false → không xuống dòng, nút thừa bị cắt';
+  if (S.dir === 'RightToLeft') f += '\nRightToLeft: nút thêm trước (Lưu) nằm sát mép phải';
+  $('#formula').innerHTML = f;
+}
+/* ============ SplitContainer ============ */
+var HV = ['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Hoàng Cường', 'Phạm Thu Dung', 'Võ Minh Em'];
+function splitInit() {
+  S = { W: 460, H: 220, orient: 'Vertical', fixed: 'None', d: 180, sw: 4, sel: 0 };
+  S.ratio = S.W / S.d;
+  stage = new Stage($('#stage'), {
+    title: 'Danh sách học viên', kind: 'wf', cap: 0.8, w: 460, h: 220, minW: 200, maxW: 640, minH: 120, maxH: 250,
+    label: ['ClientSize.Width', 'ClientSize.Height'], render: splitRender,
+    onSize: function (w, h, src, old) {
+      var tot = function (W, H) { return S.orient === 'Vertical' ? W : H; };
+      var o = tot(old.w, old.h), n = tot(w, h), d0 = S.d;
+      S.W = w; S.H = h;
+      if (o !== n) { S.d = LAYOUT.splitResize(o, n, S.d, S.fixed, S.sw, 25, 25, S.ratio); splitLogResize(d0, o); }
+      splitRender(w, h, stage.s); splitCode(); splitExplain();
+    }
+  });
+  $('#legend').innerHTML = '<span class="legend" style="margin:0"><span>Kéo vạch chia xám giữa hai panel</span></span>';
+  splitProps(); stage.layout(); splitCode(); splitExplain();
+}
+var splitPending = null;
+function splitLogResize(d0, o) {
+  if (!splitPending) splitPending = { d0: d0, o: o };
+  splitLogLater();
+}
+var splitLogLater = debounce(function () {
+  var p = splitPending; splitPending = null; if (!p) return;
+  var n = S.orient === 'Vertical' ? S.W : S.H;
+  log.add((S.orient === 'Vertical' ? 'Width ' : 'Height ') + p.o + ' → ' + n + ' (FixedPanel.' + S.fixed + '): SplitterDistance ' + p.d0 + ' → ' + S.d);
+}, 400);
+function total() { return S.orient === 'Vertical' ? S.W : S.H; }
+function setD(v, src) {
+  S.d = LAYOUT.splitClamp(Math.round(v), total(), S.sw, 25, 25);
+  S.ratio = total() / S.d;
+  splitRender(S.W, S.H, stage.s); splitCode(); splitExplain();
+  if (src) splitDragLog();
+}
+var splitDragLog = debounce(function () { log.add('SplitterMoved: SplitterDistance = ' + S.d); }, 300);
+function splitProps() {
+  var p = $('#props'); p.innerHTML = '';
+  var w = h('div', { class: 'props' });
+  var a = h('span'); Seg(a, ['Vertical', 'Horizontal'], S.orient, function (v) { S.orient = v; S.d = LAYOUT.splitClamp(S.d, total(), S.sw, 25, 25); S.ratio = total() / S.d; log.add('Orientation = Orientation.' + v + (v === 'Vertical' ? ' (trái | phải)' : ' (trên / dưới)')); splitRender(S.W, S.H, stage.s); splitCode(); splitExplain(); });
+  var b = h('span'); Seg(b, ['None', 'Panel1', 'Panel2'], S.fixed, function (v) { S.fixed = v; log.add('FixedPanel = FixedPanel.' + v); splitCode(); splitExplain(); });
+  w.appendChild(h('b', { style: 'font-size:12.5px' }, 'Orientation')); w.appendChild(a);
+  w.appendChild(h('b', { style: 'font-size:12.5px' }, 'FixedPanel')); w.appendChild(b);
+  p.appendChild(w);
+}
+function splitRender(W, H, s) {
+  var cl = stage.win.client; cl.innerHTML = '';
+  var v = S.orient === 'Vertical', d = S.d, sw = S.sw;
+  var p1 = v ? { x: 0, y: 0, w: d, h: H } : { x: 0, y: 0, w: W, h: d };
+  var sp = v ? { x: d, y: 0, w: sw, h: H } : { x: 0, y: d, w: W, h: sw };
+  var p2 = v ? { x: d + sw, y: 0, w: W - d - sw, h: H } : { x: 0, y: d + sw, w: W, h: H - d - sw };
+  var l = place(h('div', { class: 'c c-lst' }), p1, s);
+  HV.forEach(function (n, i) { var it = h('div', i === S.sel ? { class: 'sel' } : null); it.textContent = n; it.style.cursor = 'pointer'; it.onclick = function () { S.sel = i; log.add('lstHocVien.SelectedIndex = ' + i); splitRender(S.W, S.H, stage.s); }; l.appendChild(it); });
+  cl.appendChild(l);
+  var r = place(h('div', { class: 'c', style: 'flex-direction:column;align-items:flex-start;padding:' + (6 * s) + 'px ' + (8 * s) + 'px;background:#fff;white-space:nowrap' }), p2, s);
+  r.innerHTML = '<div><b>Họ tên:</b> ' + HV[S.sel] + '</div><div><b>Khoá học:</b> Desktop C#</div><div><b>Điện thoại:</b> 0912 345 67' + S.sel + '</div>';
+  cl.appendChild(r);
+  var bar = place(h('div', { class: 'split', title: 'Kéo để đổi SplitterDistance' }), sp, s);
+  bar.style.cursor = v ? 'col-resize' : 'row-resize';
+  var drag = null;
+  bar.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, d: S.d }; bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); e.preventDefault(); });
+  bar.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var nd = drag.d + ((v ? e.clientX - drag.x : e.clientY - drag.y) / stage.s);
+    S.d = LAYOUT.splitClamp(Math.round(nd), total(), S.sw, 25, 25); S.ratio = total() / S.d;
+    place(bar, v ? { x: S.d, y: 0, w: sw, h: H } : { x: 0, y: S.d, w: W, h: sw }, s);
+  });
+  bar.addEventListener('pointerup', function () { if (!drag) return; drag = null; setD(S.d, 'drag'); });
+  cl.appendChild(bar);
+}
+function splitCode() {
+  var lines = ['var split = new SplitContainer', '{', '    Dock = DockStyle.Fill,', '    Orientation = Orientation.' + S.orient + ',', '    FixedPanel = FixedPanel.' + S.fixed, '};',
+    'split.Panel1.Controls.Add(lstHocVien);', 'split.Panel2.Controls.Add(bangThongTin);', 'Controls.Add(split);', 'split.SplitterDistance = ' + S.d + ';'];
+  renderCode($('#code'), lines, 'cs', [3, 4, 9]);
+}
+function splitExplain() {
+  var t = total(), v = S.orient === 'Vertical', p2 = t - S.d - S.sw;
+  var f = (v ? 'Rộng ' : 'Cao ') + t + ' = <b>' + S.d + '</b> + vạch ' + S.sw + ' + <b>' + p2 + '</b>\n';
+  f += 'Kéo vạch: 25 ≤ SplitterDistance ≤ ' + (t - S.sw - 25) + '\n';
+  f += 'Đổi cỡ: ' + (S.fixed === 'None' ? 'hai panel giãn theo tỉ lệ' : S.fixed === 'Panel1' ? 'Panel1 giữ nguyên cỡ' : 'Panel2 giữ nguyên cỡ');
+  $('#formula').innerHTML = f;
+}
+/* ============ khung chung ============ */
+function start(i) { TAB = i; log.clear(); [tableInit, flowInit, splitInit][i](); }
+makeTabs($('#tabs'), ['TableLayoutPanel', 'FlowLayoutPanel', 'SplitContainer'], TAB, start);
+$('#reset').onclick = function () { start(TAB); };
+start(TAB);
+document.addEventListener('keydown', function (e) {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  var d = { ArrowRight: [10, 0], ArrowLeft: [-10, 0], ArrowDown: [0, 10], ArrowUp: [0, -10] }[e.key];
+  if (d) { stage.set(stage.w + d[0], stage.h + d[1], 'key'); e.preventDefault(); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="710">
+<title>Mô phỏng: IProgress&lt;T&gt; và nút Huỷ với CancellationToken</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;
+--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;--tag:#1d4ed8;--attr:#b45309;
+--pool:#c2410c;--pool-s:#ffe3d1;--ui:#2563eb;--ui-s:#dbe7ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;
+--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b93a1;--tag:#93c5fd;--attr:#fcd34d;
+--pool:#fdba74;--pool-s:#4a2c16;--ui:#6ea0ff;--ui-s:#1f3358}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:10px 12px 16px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab code{font-size:12.5px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+label.opt{display:inline-flex;align-items:center;gap:5px;font-size:13.5px;cursor:pointer}
+select{font:inherit;font-size:13.5px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 11px;margin-bottom:8px;font-size:14px;min-height:44px}
+.status b.h{display:block;font-size:12px;color:var(--accent);margin-bottom:1px}
+.status.warn{border-left-color:var(--warn);background:var(--warn-soft)}.status.warn b.h{color:var(--warn)}
+.status.ok{border-left-color:var(--ok);background:var(--ok-soft)}.status.ok b.h{color:var(--ok)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.pt{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pt .tabs{margin-left:auto;text-transform:none;letter-spacing:0}
+.pt .tab{padding:2px 7px;font-size:11.5px;font-weight:600}
+.code{background:var(--code-bg);border-radius:8px;padding:6px 0;overflow:auto;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:var(--code-h,300px)}
+.ln{display:flex;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent;min-width:max-content}
+.ln .no{width:28px;flex:none;text-align:right;padding-right:9px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.ln.dim{opacity:.4}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}.tg{color:var(--tag)}.at{color:var(--attr)}.ty{color:var(--tag)}
+.log{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:7px 10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow:auto;height:var(--log-h,130px)}
+.log .ph{color:#7b8494;font-family:system-ui,sans-serif}
+.log div{padding:1px 0}
+.log .new{color:#fde68a}.log .ev{color:#93c5fd}.log .err{color:#fca5a5}.log .ok{color:#86efac}.log .mut{color:#9ca3af}
+.note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--code-bg);border-radius:8px;padding:4px 9px;font-size:12.5px;border:1px solid transparent}
+.chip small{display:block;color:var(--muted);font:11.5px ui-monospace,Menlo,Consolas,monospace}
+.chip strong{font:700 13.5px ui-monospace,Menlo,Consolas,monospace}
+.chip.flash{border-color:var(--cur-bar);background:var(--cur)}
+.chip.bad strong{color:var(--bad)}
+/* ===== Cửa sổ giả lập ===== */
+.simlab{font-size:11px;color:var(--muted);margin:0 0 4px;display:flex;gap:6px;align-items:center}
+.simlab::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--accent);opacity:.6}
+.win{background:#f3f3f3;color:#1b1b1b;border:1px solid #9aa0a6;box-shadow:0 6px 18px rgba(0,0,0,.14);font:13px/1.35 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;overflow:hidden;user-select:none;position:relative}
+.win.wf{border-radius:4px}
+.win.wpf{border-radius:8px;border-color:#b9bec5}
+.win .tb{display:flex;align-items:center;height:30px;background:#fff;border-bottom:1px solid #e3e3e3;padding-left:10px;gap:8px}
+.win .tb .ic{width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,#3b82f6,#06b6d4);flex:none}
+.win .tb .tt{flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win .tb .wb{width:34px;height:30px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#333}
+.win .tb .wb.x:hover{background:#c42b1c;color:#fff}
+.win .body{padding:8px;position:relative}
+.w-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.w-btn{font:inherit;font-size:12.5px;color:#1b1b1b;background:#fdfdfd;border:1px solid #c8c8c8;border-radius:4px;padding:3px 10px;cursor:pointer;min-height:26px}
+.wf .w-btn{background:#e1e1e1;border-color:#adadad;border-radius:0}
+.w-btn:hover:not(:disabled){background:#e5f1fb;border-color:#0078d4}
+.w-btn:disabled{color:#a0a0a0;background:#f5f5f5;border-color:#dadada;cursor:default}
+.w-btn.def{border-color:#0067c0}
+.w-in{font:inherit;font-size:12.5px;color:#1b1b1b;background:#fff;border:1px solid #c8c8c8;border-bottom:1.5px solid #8a8a8a;border-radius:4px;padding:3px 6px;min-height:26px;outline:none;width:170px;max-width:100%}
+.wf .w-in{border-radius:0;border:1px solid #7a7a7a}
+.w-in:focus{border-bottom-color:#0067c0}
+.wf .w-in:focus{border-color:#0078d4}
+.w-txt{font-size:12.5px}
+.w-dgv{border:1px solid #a0a0a0;background:#fff;overflow:auto;font-size:12px}
+.w-dgv table{border-collapse:collapse;width:100%}
+.w-dgv th{background:#f0f0f0;border:1px solid #d5d5d5;font-weight:400;text-align:left;padding:2px 6px;white-space:nowrap}
+.w-dgv td{border:1px solid #e2e2e2;padding:2px 6px;white-space:nowrap}
+.w-dgv tr.sel td{background:#0078d7;color:#fff}
+.w-dgv tr{cursor:pointer}
+.w-dgv td.stale{outline:2px dashed #d97706;outline-offset:-2px}
+.w-dgv tr.ghost td{color:#9a6700;background:#fff7e0;font-style:italic}
+.w-dgv tr.ghost.sel td{background:#b7791f;color:#fff}
+.w-dgv tr.fresh td{animation:fr 1s}
+@keyframes fr{from{background:#fff1b8}}
+.w-list{border:1px solid #c8c8c8;border-radius:4px;background:#fff;min-height:70px;overflow:auto;font-size:12.5px}
+.w-list div{padding:3px 8px;cursor:pointer}
+.w-list div.sel{background:#cce4f7}
+.w-prog{height:16px;border:1px solid #bcbcbc;background:#e6e6e6;border-radius:3px;overflow:hidden}
+.w-prog i{display:block;height:100%;background:#06b025;width:0}
+.wpf .w-prog{border-radius:8px;height:8px;border:none;background:#d9d9d9;margin:5px 0}
+.wpf .w-prog i{background:#0067c0;border-radius:8px}
+.hi{animation:hi 1s}
+@keyframes hi{from{background:#fff1b8}}
+.flow{display:flex;align-items:center;gap:6px;font-size:12.5px;flex-wrap:wrap}
+.arrow{font:700 14px ui-monospace,Menlo,monospace;padding:2px 8px;border-radius:6px;background:var(--code-bg);color:var(--muted)}
+.arrow.on{background:var(--ok-soft);color:var(--ok)}
+.arrow.off{opacity:.45;text-decoration:line-through}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code-bg);padding:0 3px;border-radius:4px}
+.status code,.note code{background:rgba(127,127,127,.15)}
+.tab code{background:transparent;color:inherit;padding:0}
+.pt code{text-transform:none;letter-spacing:0}
+.status{height:64px;overflow:auto;min-height:0}
+@media (max-width:640px){.status{height:auto;min-height:64px}}
+label.opt{display:inline-block}
+label.opt input{vertical-align:middle;margin:0 4px 0 0}
+label.opt code{overflow-wrap:anywhere}
+
+.win .body{padding:14px 16px}
+.thr{display:grid;grid-template-columns:86px 1fr;gap:6px 8px;font-size:12.5px;align-items:start}
+.thr b{font-size:12px;padding-top:2px}
+.thr div{background:var(--code-bg);border-radius:6px;padding:3px 7px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:24px}
+.thr div.bg{border-left:3px solid var(--pool)}.thr div.ui{border-left:3px solid var(--ui)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm <b>Xuất báo cáo</b>, xem thanh tiến trình, rồi bấm <b>Huỷ</b> giữa chừng. Thử bỏ dòng kiểm tra token để thấy huỷ là "hợp tác".</p>
+<div class="controls">
+ <label class="opt"><input type="checkbox" id="noCheck"> Bỏ dòng <code>token.ThrowIfCancellationRequested()</code></label>
+ <label class="opt">Tốc độ <select id="speed"><option value="1">thật (20 ms/học viên)</option><option value="5">chậm ×5</option></select></label>
+ <button class="btn ghost sm" id="reset">Làm lại</button>
+</div>
+<div class="status" id="stt" aria-live="polite"></div>
+<div class="grid2">
+ <div class="col">
+  <div>
+   <p class="simlab">Giao diện mô phỏng (WPF)</p>
+   <div class="win wpf">
+    <div class="tb"><span class="ic"></span><span class="tt">Xuất báo cáo điểm</span><span class="wb">─</span><span class="wb">▢</span><span class="wb x">✕</span></div>
+    <div class="body">
+     <div class="w-prog" id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="200"><i></i></div>
+     <div class="w-txt" id="trangThai" style="margin:8px 0"></div>
+     <div class="w-row"><button class="w-btn" id="btnXuat">Xuất báo cáo</button><button class="w-btn" id="btnHuy">Huỷ</button></div>
+    </div>
+   </div>
+  </div>
+  <div class="card"><p class="pt">Hai luồng</p>
+   <div class="thr"><b>Luồng nền</b><div class="bg" id="tBg"></div><b>Luồng UI</b><div class="ui" id="tUi"></div></div>
+   <div class="chips" style="margin-top:8px" id="chips"></div>
+  </div>
+ </div>
+ <div class="col">
+  <div class="card"><p class="pt">Code: <code>BaoCaoViewModel.cs</code></p><div class="code" id="code" style="--code-h:300px"></div></div>
+  <div class="card"><p class="pt">Log</p><div class="log" id="log" style="--log-h:118px"></div></div>
+ </div>
+</div>
+</div>
+<script>
+const CS_KW=new Set("using var new static async await return int string bool decimal double void class record public private protected partial readonly if else try catch finally foreach for in while true false null throw is not this ref nameof event get set value namespace object override abstract interface".split(" "));
+const CS_TY=new Set("Task List BindingList BindingSource ObservableCollection Product HocVien Form DataGridView TextBox Button Label NumericUpDown EventArgs RoutedEventArgs Window Action Func ICommand RelayCommand INotifyPropertyChanged PropertyChangedEventHandler PropertyChangedEventArgs CancellationToken IProgress Progress OperationCanceledException Thread ObservableObject ObservableBase MainViewModel BaoCaoViewModel EqualityComparer".split(" "));
+function escH(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function hlCs(s){
+  let out="",i=0;
+  while(i<s.length){
+    if(s.startsWith("//",i)){out+='<span class="cm">'+escH(s.slice(i))+'</span>';break;}
+    const c=s[i];
+    if(c=='"'||(c=='$'&&s[i+1]=='"')){let j=i+(c=='$'?2:1);while(j<s.length&&s[j]!='"'){if(s[j]=='\\')j++;j++;}out+='<span class="str">'+escH(s.slice(i,j+1))+'</span>';i=j+1;continue;}
+    if(/[0-9]/.test(c)&&!/[A-Za-z_]/.test(s[i-1]||"")){let j=i;while(j<s.length&&/[0-9_.]/.test(s[j]))j++;out+='<span class="num">'+escH(s.slice(i,j))+'</span>';i=j;continue;}
+    if(/[A-Za-z_]/.test(c)){let j=i;while(j<s.length&&/[A-Za-z0-9_]/.test(s[j]))j++;const w=s.slice(i,j);out+=CS_KW.has(w)?'<span class="kw">'+w+'</span>':CS_TY.has(w)?'<span class="ty">'+w+'</span>':escH(w);i=j;continue;}
+    out+=escH(c);i++;
+  }
+  return out;
+}
+function hlXaml(s){
+  let out="",re=/(<!--.*?-->)|("[^"]*"?)|(<\/?[\w:.]+|\/?>)|([\w:.]+(?==))/g,last=0,m;
+  while((m=re.exec(s))){out+=escH(s.slice(last,m.index));const cls=m[1]?"cm":m[2]?"str":m[3]?"tg":"at";out+='<span class="'+cls+'">'+escH(m[0])+'</span>';last=re.lastIndex;}
+  return out+escH(s.slice(last));
+}
+const $=id=>document.getElementById(id);
+/* lines: mảng chuỗi; cur: Set/array số dòng (1-based) tô vàng */
+function renderCode(el,lines,cur,lang,dim){
+  const C=new Set(cur||[]),D=new Set(dim||[]),f=lang=="xaml"?hlXaml:hlCs;
+  el.innerHTML=lines.map((l,k)=>'<div class="ln'+(C.has(k+1)?' cur':'')+(D.has(k+1)?' dim':'')+'"><span class="no">'+(k+1)+'</span><span>'+f(l)+'</span></div>').join("");
+  const c=el.querySelector(".ln.cur");
+  if(c){const top=c.offsetTop-el.offsetTop, h=el.clientHeight;if(top<el.scrollTop+10||top>el.scrollTop+h-30)el.scrollTop=Math.max(0,top-h/3);}
+}
+function makeLog(el,ph){
+  const L={items:[],clear(){L.items=[];L.draw();},add(t,cls){L.items.forEach(x=>x.n=false);[].concat(t).forEach(x=>L.items.push({t:x,c:cls||"",n:true}));if(L.items.length>80)L.items.splice(0,L.items.length-80);L.draw();},
+    draw(){el.innerHTML=L.items.length?L.items.map(x=>'<div class="'+x.c+(x.n?' new':'')+'">'+escH(x.t)+'</div>').join(""):'<span class="ph">'+escH(ph||"(chưa có sự kiện)")+'</span>';el.scrollTop=el.scrollHeight;}};
+  L.draw();return L;
+}
+function qp(name){return new URLSearchParams(location.search).get(name);}
+function findLine(lines,needle,from){for(let k=(from||0);k<lines.length;k++)if(lines[k].includes(needle))return k+1;return 0;}
+
+/* ===== Logic: vòng for trên luồng nền, Report về luồng UI, huỷ hợp tác ===== */
+const Logic=(()=>{
+  const TONG=200;
+  function create(opt){return {d:20*(opt.speed||1),check:opt.check!==false,running:false,cancelReq:false,start:0,k:0,phase:"idle",TienDo:0,TrangThai:"Sẵn sàng",log:[],reports:0,outcome:null};}
+  const L=(s,t,m,c)=>s.log.push({t,m,c:c||""});
+  function begin(s,now){
+    if(s.running)return s;                       // AsyncRelayCommand: CanExecute = false khi đang chạy
+    Object.assign(s,{running:true,cancelReq:false,start:now,k:0,phase:"loop",TienDo:0,reports:0,outcome:null});
+    s.TrangThai="Sẵn sàng";
+    L(s,now,"XuatBaoCaoCommand chạy: TienDo = 0, tạo Progress<int> trên luồng UI, await Task.Run(XuLy)","ok");
+    return s;
+  }
+  function cancel(s,now){
+    if(!s.running||s.cancelReq)return s;          // Huỷ chỉ bấm được khi đang chạy và chưa yêu cầu huỷ
+    s.cancelReq=true;L(s,now,"Bấm Huỷ → XuatBaoCaoCancelCommand → CancellationTokenSource.Cancel()","err");
+    if(!s.check)L(s,now,"Vòng for không kiểm tra token nên vẫn chạy tiếp","mut");
+    return s;
+  }
+  // Tiến tới thời điểm now. Học viên k được xử lý trong [start+(k-1)d, start+kd].
+  function advance(s,now){
+    while(s.running){
+      const k=s.k+1,tStart=s.start+(k-1)*s.d,tEnd=tStart+s.d;
+      if(k>TONG){ // vòng for kết thúc
+        s.running=false;s.phase="done";s.TrangThai="Xuất xong!";s.outcome="done";
+        L(s,tStart,`Vòng for xong ${TONG} học viên → Task hoàn thành → TrangThai = "Xuất xong!"`,"ok");break;}
+      if(tStart>now)break;
+      if(s.check&&s.cancelReq&&s.phase!="sleep"){ // ThrowIfCancellationRequested ở đầu vòng lặp
+        s.running=false;s.phase="canceled";s.outcome="canceled";
+        L(s,tStart,`i = ${k}: ThrowIfCancellationRequested() ném OperationCanceledException`,"err");
+        s.TrangThai=`Đã huỷ ở học viên thứ ${s.TienDo}`;
+        L(s,tStart,`await ném lại ngoại lệ trên luồng UI → catch (OperationCanceledException) → "${s.TrangThai}"`,"ok");break;}
+      s.phase="sleep";
+      if(tEnd>now)break;
+      s.k=k;s.phase="loop";s.reports++;
+      s.TienDo=k;s.TrangThai=`Đã xử lý ${k}/${TONG} học viên`;   // Progress<int> chạy hàm p => ... trên luồng UI
+      if(k%50==0)L(s,tEnd,`tienDo.Report(${k}) → Progress<int> chuyển về luồng UI → TienDo = ${k}`,"ev");
+    }
+    return s;
+  }
+  return {create,begin,cancel,advance,TONG};
+})();
+if(typeof module!=="undefined"){module.exports=Logic;}
+else{
+const CODE=check=>["public partial class BaoCaoViewModel : ObservableObject","{","    public int TongSo { get; } = 200;","",
+"    [ObservableProperty] private int _tienDo;","    [ObservableProperty] private string _trangThai = \"Sẵn sàng\";","",
+"    [RelayCommand(IncludeCancelCommand = true)]","    private async Task XuatBaoCaoAsync(CancellationToken token)","    {","        TienDo = 0;","        var tienDo = new Progress<int>(p =>","        {","            TienDo = p;","            TrangThai = $\"Đã xử lý {p}/{TongSo} học viên\";","        });",
+"        try","        {","            await Task.Run(() => XuLy(tienDo, token), token);","            TrangThai = \"Xuất xong!\";","        }","        catch (OperationCanceledException)","        {","            TrangThai = $\"Đã huỷ ở học viên thứ {TienDo}\";","        }","    }","",
+"    // Chạy trên luồng nền","    private void XuLy(IProgress<int> tienDo, CancellationToken token)","    {","        for (int i = 1; i <= TongSo; i++)","        {",
+check?"            token.ThrowIfCancellationRequested();":"            // (đã bỏ dòng kiểm tra token)","            Thread.Sleep(20); // giả lập xử lý một học viên","            tienDo.Report(i);","        }","    }","}"];
+let S,t0,lastLog=0,timer=null;
+const log=makeLog($("log"),"(bấm Xuất báo cáo)");
+const now=()=>performance.now()-t0;
+function start(){S=Logic.create({speed:+$("speed").value,check:!$("noCheck").checked});t0=performance.now();lastLog=0;log.clear();render.k=null;render();}
+function render(){
+  const R=S.running;
+  $("prog").querySelector("i").style.width=(S.TienDo/Logic.TONG*100)+"%";$("prog").setAttribute("aria-valuenow",S.TienDo);
+  $("trangThai").textContent=S.TrangThai;
+  $("btnXuat").disabled=R;$("btnHuy").disabled=!(R&&!S.cancelReq);
+  $("tBg").textContent=R?`for i = ${S.k+1}: ${S.cancelReq&&!S.check?"token đã huỷ nhưng không ai kiểm tra · ":""}Thread.Sleep(20), rồi Report(${S.k+1})`:S.outcome=="canceled"?"Đã thoát vòng for bằng OperationCanceledException":S.outcome=="done"?"Đã chạy xong 200 vòng":"(chưa chạy)";
+  $("tUi").textContent=R?`Rảnh; mỗi Report chạy p => { TienDo = p; ... } → TienDo = ${S.TienDo}`:S.outcome=="canceled"?"Chạy khối catch, gán TrangThai":S.outcome=="done"?"Chạy dòng sau await: \"Xuất xong!\"":"Rảnh";
+  $("chips").innerHTML=`<div class="chip"><small>XuatBaoCaoCommand.IsRunning</small><strong>${R}</strong></div><div class="chip ${S.cancelReq?'bad':''}"><small>token.IsCancellationRequested</small><strong>${S.cancelReq}</strong></div><div class="chip"><small>TienDo</small><strong>${S.TienDo}</strong></div>`;
+  let h,m,c="";
+  if(R&&S.cancelReq&&!S.check){h="Đã gọi Cancel() nhưng vòng for không kiểm tra token";m="Huỷ trong .NET là hợp tác: không ai dừng luồng nền giúp bạn. Vòng lặp sẽ chạy đủ 200 học viên.";c="warn";}
+  else if(R&&S.cancelReq){h="Đã gọi Cancel()";m="Vòng for đang xử lý nốt học viên hiện tại; đầu vòng kế tiếp ThrowIfCancellationRequested() sẽ ném ngoại lệ.";c="warn";}
+  else if(R){h="Đang chạy trên luồng nền";m="Code nền gọi tienDo.Report(i); Progress<int> đưa lời gọi về luồng UI nên gán TienDo (đang binding) là an toàn. Bấm Huỷ thử.";}
+  else if(S.outcome=="canceled"){h="Đã huỷ";m=`OperationCanceledException được bắt riêng: không phải lỗi, chỉ báo "${S.TrangThai}".`;c="ok";}
+  else if(S.outcome=="done"){h="Xuất xong";m=S.cancelReq?"Dù đã bấm Huỷ, công việc vẫn chạy hết vì code không kiểm tra token.":"Task hoàn thành, dòng sau await chạy trên luồng UI.";c=S.cancelReq?"warn":"ok";}
+  else{h="Sẵn sàng";m="Nút Huỷ đang mờ: XuatBaoCaoCancelCommand chỉ bấm được khi lệnh chính đang chạy.";}
+  $("stt").className="status "+c;$("stt").innerHTML='<b class="h">'+escH(h)+'</b>'+escH(m);
+  const Lc=CODE(S.check);let cur=[];
+  if(R&&S.phase=="sleep")cur=[findLine(Lc,"for (int i"),findLine(Lc,"Thread.Sleep(20)"),findLine(Lc,"tienDo.Report(i)")];
+  if(R&&!cur.length)cur=[findLine(Lc,"await Task.Run")];
+  if(S.outcome=="canceled")cur=[findLine(Lc,"token.ThrowIfCancellationRequested"),findLine(Lc,"catch (OperationCanceledException)"),findLine(Lc,"Đã huỷ ở học viên thứ")];
+  if(S.outcome=="done")cur=[findLine(Lc,"TrangThai = \"Xuất xong!\"")];
+  const key=cur.join(",")+S.check;if(render.k!==key){render.k=key;renderCode($("code"),Lc,cur,"cs");}
+  if(S.log.length>lastLog){S.log.slice(lastLog).forEach(e=>log.add("t="+(e.t/1000).toFixed(2)+"s  "+e.m,e.c));lastLog=S.log.length;}
+}
+setInterval(()=>{Logic.advance(S,now());render();},40);
+$("btnXuat").onclick=()=>{Logic.begin(S,now());render();};
+$("btnHuy").onclick=()=>{Logic.advance(S,now());Logic.cancel(S,now());render();};
+$("noCheck").onchange=start;$("speed").onchange=start;$("reset").onclick=start;
+if(qp("vd")=="bo-kiem-tra")$("noCheck").checked=true;
+if(qp("cham")=="1")$("speed").value="5";
+start();
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+const M=require("../pages/routed-event.logic.js");
+const show=(lab,o)=>{const s=M.routedSteps(o);console.log(lab.padEnd(34),"chạy:",M.ranList(s).join(", "),"| Click?",s[s.length-1].pressed);};
+show("trái, không Handled",{});
+show("trái, Handled ở Button.Click",{handled:{"Button.Click":true}});
+show("trái, Handled ở StackPanel.Click",{handled:{"StackPanel.Click":true}});
+show("trái, Handled ở Window.PreviewMouseDown",{handled:{"Window.PreviewMouseDown":true}});
+show("trái, Handled ở Button.PreviewMouseDown",{handled:{"Button.PreviewMouseDown":true}});
+show("phải, không Handled",{button:"right"});
+show("phải, Handled ở StackPanel.MouseDown",{button:"right",handled:{"StackPanel.MouseDown":true}});
+show("trái, btnXoa",{target:"btnXoa"});

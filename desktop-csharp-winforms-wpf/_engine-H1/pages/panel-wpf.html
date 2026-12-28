@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng: StackPanel, WrapPanel, DockPanel, Margin trong WPF</title>
+<style>
+/*@CSS*/
+.code{font-size:11.5px}
+.ln .no{width:20px;padding-right:6px}
+.xl{display:flex;align-items:center;gap:4px;white-space:pre;font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:2px 6px;border-left:3px solid transparent}
+.xl select{font:inherit;padding:0 2px;border:1px solid var(--accent);border-radius:4px;background:var(--card);color:var(--str)}
+.xl .sp{flex:1}
+.xl .btn.sm{padding:0 6px;font-size:11px}
+.xcode{background:var(--code-bg);border-radius:8px;padding:4px 0;overflow-x:auto}
+.pnl-ov{position:absolute;border:1px dashed #2563eb;pointer-events:none;z-index:30}
+.mg{position:absolute;background:rgba(234,138,40,.28);pointer-events:none;z-index:2}
+.pd{position:absolute;background:rgba(34,160,90,.25);pointer-events:none;z-index:7}
+.cbox{position:absolute;border:1px dashed #555;pointer-events:none;z-index:8}
+.wbx{position:absolute;display:flex;align-items:flex-start;overflow:hidden;white-space:nowrap}
+.ln-tag{position:absolute;font:600 8.5px ui-monospace,Menlo,monospace;color:#fff;background:rgba(37,99,235,.85);padding:0 3px;border-radius:0 0 0 3px;z-index:60;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn panel, đổi thuộc tính và cỡ cửa sổ (thanh trượt hoặc góc dưới phải) để thấy WPF xếp phần tử con thế nào.</p>
+<div class="top"><div class="tabs" id="tabs" role="tablist"></div><button class="btn ghost reset" id="reset">Làm lại</button></div>
+<div class="card"><p class="pt">Cửa sổ <span class="tag">Giao diện mô phỏng</span><span id="legend" style="margin-left:auto;text-transform:none;font-weight:500;letter-spacing:0"></span></p><div id="props" style="margin-bottom:6px"></div><div id="stage"></div></div>
+<div class="main" style="margin-top:10px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+  <div class="card"><p class="pt" id="codeT">XAML</p><div id="xaml"></div></div>
+  <div class="side"><div class="card"><p class="pt">Điều đang xảy ra</p><div class="formula" id="formula"></div><p class="pt" style="margin-top:8px">Nhật ký</p><div class="console" id="log" style="height:46px"></div></div></div>
+</div>
+</div>
+<script>
+/*@JS*/
+var log = new Log($('#log'));
+var TABS = ['stack', 'wrap', 'dock', 'margin'];
+var TAB = Math.max(0, TABS.indexOf(Q.get('vd')));
+var stage, S;
+var F12 = '12px "Segoe UI", system-ui, sans-serif';
+var r1 = function (n) { return Math.round(n * 10) / 10; };
+function chromeClient(w, h) { return { w: w - 16, h: h - 39 }; }
+function code(lines, hi) { var d = h('div', { class: 'code' }); $('#xaml').innerHTML = ''; $('#xaml').appendChild(d); renderCode(d, lines, 'xml', hi); }
+function btnEl(text, b, s) { var e = place(h('div', { class: 'c w-btn' }), b, s); e.textContent = text; return e; }
+function segRow(w, label, opts, cur, cb) { w.appendChild(h('b', { style: 'font-size:12.5px' }, label)); var sp = h('span'); Seg(sp, opts, cur, cb); w.appendChild(sp); }
+
+/* ============ StackPanel ============ */
+var SBTN = ['Lưu', 'Huỷ', 'In hoá đơn'], stackAlign;
+function stackInit() {
+  S = { W: 420, H: 240, o: 'Vertical', ha: 'Stretch', va: 'Stretch' };
+  stage = new Stage($('#stage'), {
+    title: 'Thanh nút', kind: 'wpf', cap: 0.75, w: 420, h: 240, minW: 180, maxW: 600, minH: 150, maxH: 330,
+    label: ['Window Width', 'Window Height'], client: chromeClient, render: stackRender,
+    onSize: function (w, h) { S.W = w; S.H = h; var c = chromeClient(w, h); stackRender(c.w, c.h, stage.s); stackExplain(); sLog(); }
+  });
+  $('#legend').innerHTML = '<span class="legend" style="margin:0"><span><i style="border:1px dashed #2563eb"></i>vùng StackPanel</span></span>';
+  var p = $('#props'); p.innerHTML = ''; var w = h('div', { class: 'props' });
+  segRow(w, 'Orientation', ['Vertical', 'Horizontal'], S.o, function (v) { S.o = v; log.add('Orientation="' + v + '"'); stackAlign(); stackAll(); });
+  var al = h('span', { style: 'display:inline-flex;gap:8px;align-items:center' }); w.appendChild(al);
+  stackAlign = function () {
+    al.innerHTML = '';
+    if (S.o === 'Vertical') segRow(al, 'Button HorizontalAlignment', ['Stretch', 'Left', 'Center', 'Right'], S.ha, function (v) { S.ha = v; log.add('Button HorizontalAlignment="' + v + '"'); stackAll(); });
+    else segRow(al, 'Button VerticalAlignment', ['Stretch', 'Top', 'Center', 'Bottom'], S.va, function (v) { S.va = v; log.add('Button VerticalAlignment="' + v + '"'); stackAll(); });
+  };
+  stackAlign();
+  p.appendChild(w);
+  stage.layout(); stackCode(); stackExplain();
+}
+var sLog = debounce(function () { log.add('Window ' + S.W + '×' + S.H + (S.res.overflow ? ' → nút tràn ra ngoài StackPanel' : '')); }, 400);
+function stackAll() { var c = chromeClient(S.W, S.H); stackRender(c.w, c.h, stage.s); stackCode(); stackExplain(); }
+function stackRender(CW, CH, s) {
+  var cl = stage.win.client; cl.innerHTML = '';
+  var pw = CW - 20, ph = CH - 20, m = S.o === 'Vertical' ? [0, 0, 0, 6] : [0, 0, 8, 0];
+  var kids = SBTN.map(function (t) { return { dw: textW(t, F12) + 4, dh: 20, m: m, ha: S.ha, va: S.va }; });
+  S.res = LAYOUT.wpfStack(kids, pw, ph, S.o);
+  cl.appendChild(place(h('div', { class: 'pnl-ov' }), { x: 10, y: 10, w: pw, h: ph }, s));
+  S.res.bounds.forEach(function (b, i) {
+    cl.appendChild(btnEl(SBTN[i], { x: b.x + 10, y: b.y + 10, w: b.w, h: b.h }, s));
+    var sl = b.slot, o = place(h('div', { class: 'mg', style: 'background:rgba(37,99,235,.08);border:1px dotted rgba(37,99,235,.5)' }), { x: sl.x + 10, y: sl.y + 10, w: sl.w, h: sl.h }, s); cl.appendChild(o);
+  });
+}
+function stackCode() {
+  var m = S.o === 'Vertical' ? '0,0,0,6' : '0,0,8,0';
+  var L = ['<StackPanel Orientation="' + S.o + '" Margin="10">'];
+  var al = S.o === 'Vertical' ? 'HorizontalAlignment="' + S.ha + '"' : 'VerticalAlignment="' + S.va + '"';
+  SBTN.forEach(function (t) { L.push('    <Button Content="' + t + '" Margin="' + m + '"'); L.push('            ' + al + ' />'); });
+  L.push('</StackPanel>');
+  code(L, [0, 2, 4, 6]);
+}
+function stackExplain() {
+  var v = S.o === 'Vertical', f;
+  if (v) f = 'Vertical: mỗi nút nhận <b>cả chiều ngang</b>, cao vừa chữ.\n' + (S.ha === 'Stretch' ? 'Stretch → nút giãn hết chiều ngang.' : S.ha + ' → nút rộng vừa chữ, nằm ' + { Left: 'bên trái', Center: 'giữa', Right: 'bên phải' }[S.ha] + '.');
+  else f = 'Horizontal: mỗi nút nhận <b>cả chiều cao</b>, rộng vừa chữ.\n' + (S.va === 'Stretch' ? 'Stretch → nút cao bằng cả panel.' : S.va + ' → nút cao vừa chữ, nằm ' + { Top: 'trên', Center: 'giữa', Bottom: 'dưới' }[S.va] + '.');
+  f += '\n' + (S.res.overflow ? '<b>Hết chỗ: không xuống dòng, nút tràn ra ngoài.</b>' : 'Tổng ' + (v ? 'chiều cao' : 'chiều rộng') + ' các nút: ' + r1(S.res.extent) + ' px.');
+  $('#formula').innerHTML = f;
+}
+/* ============ WrapPanel ============ */
+var DM = ['Đồ uống', 'Bánh kẹo', 'Sữa', 'Mì gói', 'Gia vị', 'Đồ dùng học tập', 'Vệ sinh nhà cửa'];
+function wrapInit() {
+  S = { W: 520, H: 220, kind: 'WrapPanel', o: 'Horizontal' };
+  stage = new Stage($('#stage'), {
+    title: 'Danh mục sản phẩm', kind: 'wpf', cap: 0.8, w: 520, h: 220, minW: 180, maxW: 640, minH: 140, maxH: 320,
+    label: ['Window Width', 'Window Height'], client: chromeClient, render: wrapRender,
+    onSize: function (w, h) { S.W = w; S.H = h; var c = chromeClient(w, h); wrapRender(c.w, c.h, stage.s); wrapExplain(); wLog(); }
+  });
+  $('#legend').innerHTML = '<span class="legend" style="margin:0"><span>Nhãn nhỏ = dòng của từng nút</span></span>';
+  var p = $('#props'); p.innerHTML = ''; var w = h('div', { class: 'props' });
+  segRow(w, 'Panel', ['WrapPanel', 'StackPanel'], S.kind, function (v) { S.kind = v; log.add(v === 'WrapPanel' ? 'Dùng WrapPanel' : 'Đổi thành StackPanel Orientation="' + S.o + '"'); wrapAll(); });
+  segRow(w, 'Orientation', ['Horizontal', 'Vertical'], S.o, function (v) { S.o = v; log.add('Orientation="' + v + '"'); wrapAll(); });
+  p.appendChild(w);
+  stage.layout(); wrapCode(); wrapExplain();
+}
+var wLog = debounce(function () { log.add('Window ' + S.W + '×' + S.H + ' → ' + (S.kind === 'WrapPanel' ? S.lines + ' ' + (S.o === 'Horizontal' ? 'dòng' : 'cột') : (S.over ? 'tràn ra ngoài' : 'vừa một hàng'))); }, 400);
+function wrapAll() { var c = chromeClient(S.W, S.H); wrapRender(c.w, c.h, stage.s); wrapCode(); wrapExplain(); }
+function wrapRender(CW, CH, s) {
+  var cl = stage.win.client; cl.innerHTML = '';
+  var pw = CW - 20, ph = CH - 20;
+  var kids = DM.map(function (t) { return { dw: textW(t, F12) + 26, dh: 30, m: [0, 0, 8, 8] }; });
+  var res;
+  if (S.kind === 'WrapPanel') { res = LAYOUT.wpfWrap(kids, pw, ph, S.o); S.lines = res.lines; }
+  else {
+    kids.forEach(function (k) { k.ha = S.o === 'Vertical' ? 'Stretch' : undefined; k.va = S.o === 'Horizontal' ? 'Stretch' : undefined; });
+    res = LAYOUT.wpfStack(kids, pw, ph, S.o); S.over = res.overflow; S.lines = 1;
+  }
+  cl.appendChild(place(h('div', { class: 'pnl-ov' }), { x: 10, y: 10, w: pw, h: ph }, s));
+  res.bounds.forEach(function (b, i) {
+    var e = btnEl(DM[i], { x: b.x + 10, y: b.y + 10, w: b.w, h: b.h }, s); cl.appendChild(e);
+    if (b.line != null && s >= 0.6) { var t = h('span', { class: 'ln-tag' }); t.textContent = (S.o === 'Horizontal' ? 'd' : 'c') + (b.line + 1); t.style.right = '0'; t.style.top = '0'; e.appendChild(t); }
+  });
+}
+function wrapCode() {
+  var tag = S.kind === 'WrapPanel' ? 'WrapPanel' : 'StackPanel';
+  var L = ['<' + tag + ' Orientation="' + S.o + '" Margin="10">'];
+  DM.forEach(function (t) { L.push('    <Button Content="' + t + '" Margin="0,0,8,8" Padding="12,6" />'); });
+  L.push('</' + tag + '>');
+  code(L, [0, L.length - 1]);
+}
+function wrapExplain() {
+  var c = chromeClient(S.W, S.H), room = S.o === 'Horizontal' ? c.w - 20 : c.h - 20, f;
+  f = 'Chỗ ' + (S.o === 'Horizontal' ? 'ngang' : 'dọc') + ' trong panel = <b>' + room + '</b> px\n';
+  if (S.kind === 'WrapPanel') f += 'WrapPanel: xếp nối tiếp, nút sau không vừa thì sang ' + (S.o === 'Horizontal' ? 'dòng' : 'cột') + ' mới → <b>' + S.lines + ' ' + (S.o === 'Horizontal' ? 'dòng' : 'cột') + '</b>.';
+  else f += 'StackPanel: chỉ một ' + (S.o === 'Horizontal' ? 'hàng' : 'cột') + ', không xuống dòng' + (S.over ? ' → <b>các nút cuối tràn ra ngoài, bị cắt</b>.' : '.') + (S.o === 'Horizontal' ? '\nNút cao bằng cả panel (VerticalAlignment Stretch).' : '\nNút rộng bằng cả panel (HorizontalAlignment Stretch).');
+  $('#formula').innerHTML = f;
+}
+/* ============ DockPanel ============ */
+var DK = {
+  top: { tag: 'Border', note: 'tiêu đề', dock: 'Top' },
+  bot: { tag: 'Border', note: 'trạng thái', dock: 'Bottom' },
+  left: { tag: 'StackPanel', note: 'nút trái', dock: 'Left' },
+  fill: { tag: 'Border', note: 'danh mục', dock: '' }
+};
+function dockInit() {
+  S = { W: 640, H: 380, order: ['top', 'bot', 'left', 'fill'], dock: { top: 'Top', bot: 'Bottom', left: 'Left', fill: '' }, lcf: true };
+  stage = new Stage($('#stage'), {
+    title: 'CodeGym Mart', kind: 'wpf', cap: 0.58, w: 640, h: 380, minW: 340, maxW: 640, minH: 240, maxH: 380,
+    label: ['Window Width', 'Window Height'], client: chromeClient, render: dockRender,
+    onSize: function (w, h) { S.W = w; S.H = h; var c = chromeClient(w, h); dockRender(c.w, c.h, stage.s); dockExplain(); }
+  });
+  $('#legend').innerHTML = '';
+  var p = $('#props'); p.innerHTML = '';
+  var w = h('div', { class: 'props' });
+  var cb = h('label', null, '<input type="checkbox" checked> <code>LastChildFill="True"</code>');
+  cb.querySelector('input').onchange = function () { S.lcf = this.checked; log.add('LastChildFill="' + (S.lcf ? 'True' : 'False') + '"'); dockAll(); };
+  w.appendChild(cb);
+  var b1 = h('button', { class: 'btn sm ghost' }, 'Mẫu: thứ tự trong bài'); b1.onclick = function () { S.order = ['top', 'bot', 'left', 'fill']; log.add('Thứ tự trong bài'); dockAll(); };
+  var b2 = h('button', { class: 'btn sm ghost' }, 'Mẫu: Bottom viết sau Left'); b2.onclick = function () { S.order = ['top', 'left', 'bot', 'fill']; log.add('Chuyển Border trạng thái xuống sau StackPanel'); dockAll(); };
+  w.appendChild(b1); w.appendChild(b2); p.appendChild(w);
+  stage.layout(); dockCode(); dockExplain();
+}
+function dockAll() { var c = chromeClient(S.W, S.H); dockRender(c.w, c.h, stage.s); dockCode(); dockExplain(); }
+function dockMeasure() {
+  var wrapBtns = DM.map(function (t) { return textW(t, F12) + 26 + 8; });
+  return {
+    top: { dw: textW('CodeGym Mart - Bán hàng', '600 18px "Segoe UI", system-ui, sans-serif') + 24, dh: 40 },
+    bot: { dw: textW('Ca sáng - Thu ngân: Nguyễn Thu Hà', F12) + 20, dh: 25 },
+    left: { dw: 160, dh: 122 },
+    fill: { dw: wrapBtns.reduce(function (a, b) { return a + b; }, 0) + 22 + 10, dh: 38 + 22 + 20 }
+  };
+}
+function dockRender(CW, CH, s) {
+  var cl = stage.win.client; cl.innerHTML = '';
+  var M = dockMeasure();
+  var kids = S.order.map(function (k) { return { dock: S.dock[k] || 'Left', dw: M[k].dw, dh: M[k].dh }; });
+  var res = LAYOUT.wpfDockPanel(kids, CW, CH, S.lcf); S.res = res;
+  S.order.forEach(function (k, i) {
+    var b = res.bounds[i], e;
+    if (k === 'top') { e = place(h('div', { class: 'wbx', style: 'background:#0067C0;color:#fff;font-weight:600;font-size:1.5em' }), b, s); e.style.padding = (8 * s) + 'px ' + (12 * s) + 'px'; e.textContent = 'CodeGym Mart - Bán hàng'; }
+    else if (k === 'bot') { e = place(h('div', { class: 'wbx', style: 'background:#F0F0F0;border-top:1px solid #D5D5D5' }), b, s); e.style.padding = (4 * s) + 'px ' + (10 * s) + 'px'; e.textContent = 'Ca sáng - Thu ngân: Nguyễn Thu Hà'; }
+    else if (k === 'left') {
+      var a = LAYOUT.alignInSlot({ w: 140, dh: 102, m: [10, 10, 10, 10] }, b);
+      e = place(h('div', { class: 'wbx' }), b, s);
+      ['Bán hàng', 'Kho hàng', 'Báo cáo'].forEach(function (t, j) { e.appendChild(btnEl(t, { x: a.x - b.x, y: a.y - b.y + j * 36, w: 140, h: 30 }, s)); });
+    } else {
+      e = place(h('div', { class: 'wbx' }), b, s);
+      var inner = { x: 0, y: 10, w: Math.max(0, b.w - 10), h: Math.max(0, b.h - 20) };
+      var bd = place(h('div', { class: 'wbx', style: 'border:1px solid #D0D0D0;border-radius:' + 6 * s + 'px' }), inner, s); e.appendChild(bd);
+      var kids2 = DM.map(function (t) { return { dw: textW(t, F12) + 26, dh: 30, m: [0, 0, 8, 8] }; });
+      var wr = LAYOUT.wpfWrap(kids2, Math.max(0, inner.w - 22), Math.max(0, inner.h - 22), 'Horizontal');
+      wr.bounds.forEach(function (bb, j) { bd.appendChild(btnEl(DM[j], { x: bb.x + 10, y: bb.y + 10, w: bb.w, h: bb.h }, s)); });
+    }
+    cl.appendChild(e);
+    var ov = place(h('div', { class: 'pnl-ov' }), b, s); ov.style.borderColor = ['#2563eb', '#c2410c', '#15803d', '#9333ea'][i]; cl.appendChild(ov);
+    var t = h('span', { class: 'ln-tag' }); t.textContent = (i + 1) + '. ' + (b.as === 'Fill' ? 'lấp đầy' : b.as); t.style.background = ov.style.borderColor; t.style.right = '0'; t.style.top = '0'; ov.appendChild(t);
+  });
+}
+function dockCode() {
+  var x = $('#xaml'); x.innerHTML = '';
+  $('#codeT').innerHTML = 'XAML <span class="tag">sửa trực tiếp</span>';
+  var box = h('div', { class: 'xcode' }); x.appendChild(box);
+  box.appendChild(h('div', { class: 'xl' }, '<span>' + hlXML('<DockPanel LastChildFill="' + (S.lcf ? 'True' : 'False') + '">') + '</span>'));
+  S.order.forEach(function (k, i) {
+    var d = DK[k], row = h('div', { class: 'xl' });
+    row.innerHTML = '<span>' + hlXML('  <' + d.tag + ' DockPanel.Dock=') + '</span>';
+    var sel = h('select', { 'aria-label': 'DockPanel.Dock của ' + d.note });
+    ['(trống)', 'Top', 'Bottom', 'Left', 'Right'].forEach(function (o) { var op = h('option', null, o === '(trống)' ? o : '"' + o + '"'); op.value = o === '(trống)' ? '' : o; if ((S.dock[k] || '') === op.value) op.selected = true; sel.appendChild(op); });
+    sel.onchange = function () { S.dock[k] = sel.value; log.add(d.tag + ' (' + d.note + '): DockPanel.Dock=' + (sel.value ? '"' + sel.value + '"' : ' (không ghi → Left)')); dockAll(); };
+    row.appendChild(sel);
+    row.appendChild(h('span', null, hlXML('>')));
+    row.appendChild(h('span', { style: 'font-family:system-ui,sans-serif;color:var(--muted)' }, d.note));
+    row.appendChild(h('span', { class: 'sp' }));
+    var up = h('button', { class: 'btn sm ghost', 'aria-label': 'Viết sớm hơn' }, '▲'), dn = h('button', { class: 'btn sm ghost', 'aria-label': 'Viết muộn hơn' }, '▼');
+    up.disabled = i === 0; dn.disabled = i === S.order.length - 1;
+    up.onclick = function () { swap(i, i - 1); }; dn.onclick = function () { swap(i, i + 1); };
+    row.appendChild(up); row.appendChild(dn);
+    box.appendChild(row);
+  });
+  box.appendChild(h('div', { class: 'xl' }, '<span>' + hlXML('</DockPanel>') + '</span>'));
+  function swap(a, b) { var o = S.order, t = o[a]; o[a] = o[b]; o[b] = t; log.add('Thứ tự viết: ' + o.map(function (k) { return DK[k].note; }).join(', ')); dockAll(); }
+}
+function dockExplain() {
+  var c = chromeClient(S.W, S.H), lines = [];
+  S.order.forEach(function (k, i) {
+    var b = S.res.bounds[i];
+    lines.push((i + 1) + '. ' + DK[k].note + ': ' + (b.as === 'Fill' ? 'lấp phần còn lại ' : b.as + ' ') + r1(b.w) + '×' + r1(b.h));
+  });
+  var f = 'Phần tử viết trước giành cạnh trước.\n' + lines.join('\n');
+  if (!S.lcf) f += '\nLastChildFill="False": còn trống ' + r1(S.res.remaining.w) + '×' + r1(S.res.remaining.h);
+  $('#formula').innerHTML = f;
+}
+/* ============ Margin và căn chỉnh ============ */
+function marginInit() {
+  S = { W: 420, H: 260, m: '10,5', p: '12,6', ha: 'Stretch', va: 'Stretch', w: '' };
+  stage = new Stage($('#stage'), {
+    title: 'Thanh toán', kind: 'wpf', cap: 0.72, w: 420, h: 260, minW: 200, maxW: 560, minH: 150, maxH: 320,
+    label: ['Window Width', 'Window Height'], client: chromeClient, render: marginRender,
+    onSize: function (w, h) { S.W = w; S.H = h; var c = chromeClient(w, h); marginRender(c.w, c.h, stage.s); marginExplain(); }
+  });
+  $('#legend').innerHTML = '<span class="legend" style="margin:0"><span><i style="background:rgba(234,138,40,.45)"></i>Margin</span><span><i style="background:rgba(34,160,90,.4)"></i>Padding</span><span><i style="border:1px dashed #555"></i>nội dung</span></span>';
+  var p = $('#props'); p.innerHTML = ''; var w = h('div', { class: 'props' });
+  var inp = function (lab, key, ph) {
+    var l = h('label', null, '<b style="font-size:12.5px">' + lab + '</b> <input type="text" value="' + esc(S[key]) + '" placeholder="' + ph + '">');
+    var i = l.querySelector('input');
+    i.onchange = function () {
+      var v = i.value.trim();
+      var ok = key === 'w' ? (v === '' || /^\d+$/.test(v)) : !!LAYOUT.parseThickness(v);
+      i.classList.toggle('bad', !ok); if (!ok) return;
+      S[key] = v; log.add(lab + '="' + (v || 'Auto') + '"'); marginAll();
+    };
+    w.appendChild(l);
+  };
+  inp('Margin', 'm', '10,5'); inp('Padding', 'p', '12,6'); inp('Width', 'w', 'Auto');
+  segRow(w, 'Horizontal', ['Stretch', 'Left', 'Center', 'Right'], S.ha, function (v) { S.ha = v; log.add('HorizontalAlignment="' + v + '"'); marginAll(); });
+  segRow(w, 'Vertical', ['Stretch', 'Top', 'Center', 'Bottom'], S.va, function (v) { S.va = v; log.add('VerticalAlignment="' + v + '"'); marginAll(); });
+  p.appendChild(w);
+  stage.layout(); marginCode(); marginExplain();
+}
+function marginAll() { var c = chromeClient(S.W, S.H); marginRender(c.w, c.h, stage.s); marginCode(); marginExplain(); }
+function marginRender(CW, CH, s) {
+  var cl = stage.win.client; cl.innerHTML = '';
+  var m = LAYOUT.parseThickness(S.m), p = LAYOUT.parseThickness(S.p), tw = textW('Thanh toán', F12);
+  var dw = tw + p[0] + p[2] + 2, dh = 16 + p[1] + p[3] + 2;
+  var b = LAYOUT.alignInSlot({ dw: dw, dh: dh, w: S.w ? +S.w : null, ha: S.ha, va: S.va, m: m }, { x: 0, y: 0, w: CW, h: CH });
+  S.b = b; S.m4 = m; S.p4 = p; S.dw = dw; S.dh = dh;
+  var mb = { x: b.x - m[0], y: b.y - m[1], w: b.w + m[0] + m[2], h: b.h + m[1] + m[3] };
+  // vùng margin: 4 dải
+  [[mb.x, mb.y, mb.w, m[1]], [mb.x, b.y + b.h, mb.w, m[3]], [mb.x, b.y, m[0], b.h], [b.x + b.w, b.y, m[2], b.h]].forEach(function (r) { cl.appendChild(place(h('div', { class: 'mg' }), { x: r[0], y: r[1], w: r[2], h: r[3] }, s)); });
+  var e = place(h('div', { class: 'c w-btn', style: 'align-items:center;justify-content:center;z-index:5' }), b, s); cl.appendChild(e);
+  var ib = { x: b.x + 1, y: b.y + 1, w: Math.max(0, b.w - 2), h: Math.max(0, b.h - 2) };
+  var cb = { x: ib.x + p[0], y: ib.y + p[1], w: Math.max(0, ib.w - p[0] - p[2]), h: Math.max(0, ib.h - p[1] - p[3]) };
+  [[ib.x, ib.y, ib.w, p[1]], [ib.x, cb.y + cb.h, ib.w, p[3]], [ib.x, cb.y, p[0], cb.h], [cb.x + cb.w, cb.y, p[2], cb.h]].forEach(function (r) { cl.appendChild(place(h('div', { class: 'pd' }), { x: r[0], y: r[1], w: Math.max(0, r[2]), h: Math.max(0, r[3]) }, s)); });
+  var c = place(h('div', { class: 'cbox', style: 'display:flex;align-items:center;justify-content:center;font-size:inherit;color:#1b1b1b' }), cb, s); c.textContent = 'Thanh toán'; cl.appendChild(c);
+  var lab = function (t, x, y) { if (!t) return; var d = dimLabel(cl, t, Math.min(CW * s - 11, Math.max(11, x * s)), Math.min(CH * s - 8, Math.max(8, y * s)), 'o2'); d.style.transform = 'translate(-50%,-50%)'; };
+  lab(m[0], b.x - m[0] / 2, b.y + b.h / 2); lab(m[2], b.x + b.w + m[2] / 2, b.y + b.h / 2);
+  lab(m[1], b.x + b.w / 2, b.y - m[1] / 2); lab(m[3], b.x + b.w / 2, b.y + b.h + m[3] / 2);
+}
+function marginCode() {
+  var L = ['<Grid>', '    <Button Content="Thanh toán"', '            Margin="' + S.m + '" Padding="' + S.p + '"' + (S.w ? ' Width="' + S.w + '"' : ''), '            HorizontalAlignment="' + S.ha + '"', '            VerticalAlignment="' + S.va + '" />', '</Grid>'];
+  code(L, [2, 3, 4]);
+}
+function marginExplain() {
+  var m = S.m4, p = S.p4, b = S.b, c = chromeClient(S.W, S.H);
+  var f = 'Margin="' + S.m + '" → trái ' + m[0] + ', trên ' + m[1] + ', phải ' + m[2] + ', dưới ' + m[3] + '\n';
+  f += 'Padding="' + S.p + '" → nút cần ' + r1(S.dw) + '×' + r1(S.dh) + '\n';
+  f += 'Ô ' + c.w + '×' + c.h + ' − Margin = ' + Math.max(0, c.w - m[0] - m[2]) + '×' + Math.max(0, c.h - m[1] - m[3]) + '\n';
+  f += 'Nút thực tế: <b>' + r1(b.w) + '×' + r1(b.h) + '</b>' + (S.w && S.ha === 'Stretch' ? ' (có Width nên Stretch thành căn giữa)' : '');
+  $('#formula').innerHTML = f;
+}
+/* ============ khung chung ============ */
+function start(i) { TAB = i; log.clear(); $('#codeT').textContent = 'XAML'; [stackInit, wrapInit, dockInit, marginInit][i](); }
+makeTabs($('#tabs'), ['StackPanel', 'WrapPanel', 'DockPanel', 'Margin và căn chỉnh'], TAB, start);
+$('#reset').onclick = function () { start(TAB); };
+start(TAB);
+document.addEventListener('keydown', function (e) {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  var d = { ArrowRight: [10, 0], ArrowLeft: [-10, 0], ArrowDown: [0, 10], ArrowUp: [0, -10] }[e.key];
+  if (d) { stage.set(stage.w + d[0], stage.h + d[1], 'key'); e.preventDefault(); }
+});
+</script>
+</body>
+</html>

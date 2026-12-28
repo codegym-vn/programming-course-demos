@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng: Anchor và Dock trong WinForms</title>
+<style>
+/*@CSS*/
+.cross{position:relative;width:92px;height:58px;flex:none}
+.cross .box{position:absolute;left:30px;top:18px;width:32px;height:22px;border:1.5px solid var(--muted);border-radius:3px;background:var(--code-bg)}
+.cross button{position:absolute;border:1px solid var(--line);background:var(--card);cursor:pointer;padding:0;border-radius:3px}
+.cross button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.cross .t{left:41px;top:0;width:10px;height:15px}.cross .b{left:41px;top:43px;width:10px;height:15px}
+.cross .l{left:0;top:24px;width:27px;height:10px}.cross .r{left:65px;top:24px;width:27px;height:10px}
+.guide{position:absolute;pointer-events:none;z-index:45}
+.item{padding:2px 6px}
+.pick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.ctag{position:absolute;line-height:14px;font:600 9.5px ui-monospace,Menlo,monospace;background:rgba(37,99,235,.9);color:#fff;padding:0 3px;border-radius:0 0 3px 0;z-index:70;pointer-events:none;white-space:nowrap}
+.warnbox{border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:8px;padding:6px 10px;font-size:13px;margin-top:6px}
+.okbox{border-left:4px solid var(--ok);background:var(--ok-soft);border-radius:8px;padding:6px 10px;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Kéo thanh trượt (hoặc góc dưới phải cửa sổ) để đổi cỡ Form; bật/tắt cạnh neo, đổi Dock và thứ tự thêm control.</p>
+<div class="top"><div class="tabs" id="tabs" role="tablist"></div><button class="btn ghost reset" id="reset">Làm lại</button></div>
+<div class="card"><p class="pt">Cửa sổ <span class="tag">Giao diện mô phỏng</span><span id="legend" style="margin-left:auto;text-transform:none;font-weight:500;letter-spacing:0"></span></p><div id="props"></div><div id="stage"></div></div>
+<div class="main" style="margin-top:10px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+  <div class="card"><p class="pt" id="codeT">Code C#</p><div id="props2"></div><div class="code" id="code"></div></div>
+  <div class="side"><div class="card"><p class="pt">Nhật ký bố cục</p><div class="console" id="log" style="height:76px"></div><div id="msg"></div></div></div>
+</div>
+</div>
+<script>
+/*@JS*/
+var T = LAYOUT.A.Top, B = LAYOUT.A.Bottom, Lf = LAYOUT.A.Left, R = LAYOUT.A.Right;
+var log = new Log($('#log'));
+var TAB = Q.get('vd') === 'dock' ? 1 : 0;
+var stage, S;
+
+function anchorName(a) {
+  var p = [];
+  if (a & T) p.push('Top'); if (a & B) p.push('Bottom'); if (a & Lf) p.push('Left'); if (a & R) p.push('Right');
+  return p;
+}
+function anchorCode(id, a, pad) {
+  var p = anchorName(a);
+  if (!p.length) return [id + '.Anchor = AnchorStyles.None;'];
+  var head = id + '.Anchor = ';
+  if (p.length <= 2) return [head + p.map(function (x) { return 'AnchorStyles.' + x; }).join(' | ') + ';'];
+  var lines = [head + 'AnchorStyles.' + p[0] + ' | AnchorStyles.' + p[1]];
+  var sp = new Array(head.length - 1).join(' ');
+  lines.push(sp + '| ' + p.slice(2).map(function (x) { return 'AnchorStyles.' + x; }).join(' | ') + ';');
+  return lines;
+}
+
+/* ================= Tab Anchor ================= */
+function anchorInit() {
+  S = {
+    sel: 'txtHoTen', W: 420, H: 260,
+    ctrls: [
+      { id: 'lblHoTen', k: 'lbl', text: 'Họ tên:', b: { x: 12, y: 16, w: 52, h: 15 }, a: T | Lf, fixed: true },
+      { id: 'txtHoTen', k: 'txt', text: 'Trần Thị Mai', b: { x: 70, y: 12, w: 338, h: 23 }, a: T | Lf | R },
+      { id: 'lblGhiChu', k: 'lbl', text: 'Ghi chú:', b: { x: 12, y: 46, w: 60, h: 15 }, a: T | Lf, fixed: true },
+      { id: 'txtGhiChu', k: 'txt', text: 'Khách quen, giao hàng buổi chiều.\nGọi trước 15 phút.', b: { x: 12, y: 66, w: 396, h: 140 }, a: T | B | Lf | R },
+      { id: 'btnLuu', k: 'btn', text: 'Lưu', b: { x: 308, y: 218, w: 100, h: 32 }, a: B | R }
+    ]
+  };
+  S.ctrls.forEach(function (c) { c.info = LAYOUT.anchorCapture(c.b, c.a, 420, 260); c.cur = c.b; });
+  S.base = { W: 420, H: 260, b: S.ctrls.map(function (c) { return c.cur; }) };
+  stage = new Stage($('#stage'), {
+    title: 'Thông tin khách hàng', kind: 'wf', cap: 0.78, w: 420, h: 260, minW: 304, maxW: 580, minH: 181, maxH: 290,
+    label: ['ClientSize.Width', 'ClientSize.Height'],
+    render: anchorRender,
+    onSize: function (w, h) {
+      S.W = w; S.H = h; anchorRender(w, h, stage.s); anchorCodeRender(); anchorLogLater();
+    }
+  });
+  $('#legend').innerHTML = '<span class="legend" style="margin:0"><span><i style="background:#2563eb"></i>cạnh được neo: giữ nguyên</span><span><i style="background:#c2410c"></i>không neo: thay đổi</span></span>';
+  $('#props2').innerHTML = ''; $('#codeT').textContent = 'Code C#'; $('#code').classList.remove('hide');
+  anchorProps(); stage.layout(); anchorCodeRender();
+  $('#msg').innerHTML = '<p class="note">Thanh trượt đổi <code>ClientSize</code> (vùng trong cửa sổ).</p>';
+}
+var anchorLogLater = debounce(function () {
+  S.snap = S.base; if (!S.snap || (S.snap.W === S.W && S.snap.H === S.H)) return;
+  var parts = ['ClientSize ' + S.snap.W + '×' + S.snap.H + ' → ' + S.W + '×' + S.H];
+  S.ctrls.forEach(function (c, i) {
+    if (c.fixed) return;
+    var o = S.snap.b[i], n = c.cur, d = [];
+    if (o.w !== n.w) d.push('Width ' + o.w + '→' + n.w);
+    if (o.h !== n.h) d.push('Height ' + o.h + '→' + n.h);
+    if (o.x !== n.x) d.push('Left ' + o.x + '→' + n.x);
+    if (o.y !== n.y) d.push('Top ' + o.y + '→' + n.y);
+    parts.push('  ' + c.id + ': ' + (d.length ? d.join(', ') : 'đứng yên'));
+  });
+  log.add(parts.join('\n')); S.base = { W: S.W, H: S.H, b: S.ctrls.map(function (c) { return c.cur; }) };
+}, 400);
+function anchorRender(W, H, s) {
+  var cl = stage.win.client; cl.innerHTML = '';
+  S.ctrls.forEach(function (c) {
+    c.cur = LAYOUT.anchorApply(c.info, W, H);
+    var e = place(h('div', { class: 'c c-' + c.k + (c.id === S.sel ? ' sel' : '') }), c.cur, s);
+    e.textContent = c.text;
+    if (!c.fixed) { e.style.cursor = 'pointer'; e.onclick = function () { S.sel = c.id; anchorProps(); anchorRender(S.W, S.H, stage.s); anchorCodeRender(); }; }
+    cl.appendChild(e);
+  });
+  var c = S.ctrls.filter(function (x) { return x.id === S.sel; })[0], b = c.cur;
+  var dl = b.x, dt = b.y, dr = W - b.x - b.w, db = H - b.y - b.h;
+  var col = function (on) { return on ? '#2563eb' : '#c2410c'; };
+  var line = function (x, y, w, hh, on) {
+    var g = place(h('div', { class: 'guide' }), { x: x, y: y, w: w, h: hh }, s);
+    if (hh === 0) g.style.borderTop = (on ? '2px solid ' : '2px dashed ') + col(on); else g.style.borderLeft = (on ? '2px solid ' : '2px dashed ') + col(on);
+    cl.appendChild(g);
+  };
+  var my = b.y + b.h / 2, mx = b.x + b.w / 2;
+  line(0, my, dl, 0, c.a & Lf); line(b.x + b.w, my, dr, 0, c.a & R);
+  line(mx, 0, 0, dt, c.a & T); line(mx, b.y + b.h, 0, db, c.a & B);
+  var sp = function (lbl, v, on) { return '<span style="color:' + (on ? 'var(--accent)' : 'var(--warn)') + ';font-weight:600">' + lbl + ' ' + v + '</span>'; };
+  var dist = $('#dist');
+  if (dist) dist.innerHTML = 'Cách mép: ' + [sp('trái', dl, c.a & Lf), sp('phải', dr, c.a & R), sp('trên', dt, c.a & T), sp('dưới', db, c.a & B)].join(' · ') + ' · cỡ ' + b.w + '×' + b.h;
+}
+function anchorProps() {
+  var c = S.ctrls.filter(function (x) { return x.id === S.sel; })[0];
+  var html = '<div class="props" style="margin-bottom:6px;align-items:flex-start"><div><div class="note" style="margin:0 0 3px">Chọn control:</div><div class="pick" id="pick" style="margin:0"></div></div><div class="cross" id="cross" title="Bấm cạnh để neo"><div class="box"></div>' +
+    ['t', 'b', 'l', 'r'].map(function (k) { return '<button class="' + k + '" data-k="' + k + '" aria-label="' + { t: 'Top', b: 'Bottom', l: 'Left', r: 'Right' }[k] + '"></button>'; }).join('') +
+    '</div><div style="min-width:160px;flex:1;font-size:13px"><div><b>' + c.id + '.Anchor</b> = <code id="an"></code></div><div id="dist" style="font-size:12.5px"></div><div class="note" id="anNote" style="margin-top:1px"></div></div></div>';
+  $('#props').innerHTML = html;
+  var pick = $('#pick');
+  ['txtHoTen', 'txtGhiChu', 'btnLuu'].forEach(function (id) {
+    var b = h('button', { class: 'tab', 'aria-selected': id === S.sel ? 'true' : 'false' }, id);
+    b.onclick = function () { S.sel = id; anchorProps(); anchorRender(S.W, S.H, stage.s); anchorCodeRender(); };
+    pick.appendChild(b);
+  });
+  var map = { t: T, b: B, l: Lf, r: R };
+  [].forEach.call($('#cross').querySelectorAll('button'), function (btn) {
+    var f = map[btn.dataset.k];
+    btn.setAttribute('aria-pressed', c.a & f ? 'true' : 'false');
+    btn.onclick = function () {
+      c.a ^= f;
+      S.base = { W: S.W, H: S.H, b: S.ctrls.map(function (x) { return x.cur; }) };
+      c.info = LAYOUT.anchorCapture(c.cur, c.a, S.W, S.H); // WinForms ghi nhận khoảng cách mới từ vị trí hiện tại
+      log.add(c.id + '.Anchor = ' + (anchorName(c.a).join(', ') || 'None') + '  (ghi nhận khoảng cách ở ClientSize ' + S.W + '×' + S.H + ')');
+      anchorProps(); anchorRender(S.W, S.H, stage.s); anchorCodeRender();
+    };
+  });
+  $('#an').textContent = anchorName(c.a).join(', ') || 'None';
+  var hz = (c.a & Lf) && (c.a & R) ? 'giãn ngang' : (c.a & R) ? 'trượt theo mép phải' : (c.a & Lf) ? 'đứng yên theo chiều ngang' : 'trượt nửa phần tăng (giữ vị trí tương đối giữa)';
+  var vt = (c.a & T) && (c.a & B) ? 'giãn dọc' : (c.a & B) ? 'trượt theo mép dưới' : (c.a & T) ? 'đứng yên theo chiều dọc' : 'trượt nửa phần tăng';
+  $('#anNote').textContent = 'Kéo rộng: ' + hz + '. Kéo cao: ' + vt + '.';
+}
+function anchorCodeRender() {
+  var c = S.ctrls.filter(function (x) { return x.id === S.sel; })[0];
+  var p = anchorName(c.a), lines = ['ClientSize = new Size(' + S.W + ', ' + S.H + ');'];
+  var start = lines.length;
+  if (!p.length) lines.push(c.id + '.Anchor = AnchorStyles.None;');
+  else {
+    lines.push(c.id + '.Anchor =');
+    var f = p.map(function (x) { return 'AnchorStyles.' + x; });
+    for (var i = 0; i < f.length; i += 2) lines.push('    ' + f.slice(i, i + 2).join(' | ') + (i + 2 < f.length ? ' |' : ';'));
+  }
+  var hi = []; for (var j = start; j < lines.length; j++) hi.push(j);
+  lines.push('// Location = (' + c.cur.x + ', ' + c.cur.y + '), Size = (' + c.cur.w + ', ' + c.cur.h + ')');
+  renderCode($('#code'), lines, 'cs', hi);
+}
+/* ================= Tab Dock ================= */
+var DEF = {
+  txtNoiDung: { k: 'txt', w: 100, h: 23, dock: 'Fill', text: 'Ca sáng: nhập 40 thùng sữa tươi.\nQuầy 2 thiếu túi nilon.\nMáy in hoá đơn số 3 kẹt giấy.\nCa chiều kiểm lại kho bánh kẹo.' },
+  lblTieuDe: { k: 'lbl', w: 100, h: 30, dock: 'Top', text: 'Nội dung bàn giao ca:' },
+  pnlDuoi: { k: 'pnl', w: 200, h: 50, dock: 'Bottom' }
+};
+var DOCKS = ['None', 'Top', 'Bottom', 'Left', 'Right', 'Fill'];
+function dockInit(adds) {
+  S = { W: 420, H: 260, adds: adds || ['txtNoiDung', 'lblTieuDe', 'pnlDuoi'], front: [], dock: {}, outline: true, snap: null };
+  for (var k in DEF) S.dock[k] = DEF[k].dock;
+  S.btnInfo = LAYOUT.anchorCapture({ x: 200 - 112, y: 9, w: 100, h: 32 }, T | R, 200, 50);
+  stage = new Stage($('#stage'), {
+    title: 'Ghi chú ca làm việc', kind: 'wf', cap: 0.78, w: 420, h: 260, minW: 304, maxW: 580, minH: 181, maxH: 290,
+    label: ['ClientSize.Width', 'ClientSize.Height'], render: dockRender,
+    onSize: function (w, h) {
+      S.W = w; S.H = h; dockRender(w, h, stage.s); dockLogLater();
+    }
+  });
+  $('#legend').innerHTML = '<span class="props" style="font-size:12.5px"><button class="btn sm ghost" id="pOk">Mẫu: thứ tự trong bài</button><button class="btn sm ghost" id="pBad">Mẫu: Fill thêm sau cùng</button><label style="cursor:pointer"><input type="checkbox" id="ol" checked> Hiện khung</label></span>';
+  $('#pOk').onclick = function () { S.adds = ['txtNoiDung', 'lblTieuDe', 'pnlDuoi']; S.front = []; for (var k in DEF) S.dock[k] = DEF[k].dock; log.add('Thứ tự trong bài: Fill thêm trước'); dockAll(); };
+  $('#pBad').onclick = function () { S.adds = ['pnlDuoi', 'lblTieuDe', 'txtNoiDung']; S.front = []; for (var k in DEF) S.dock[k] = DEF[k].dock; log.add('Thêm ngược: txtNoiDung (Fill) thêm sau cùng'); dockAll(); };
+  stage.layout();
+  $('#ol').onchange = function () { S.outline = this.checked; dockRender(S.W, S.H, stage.s); };
+  dockAll();
+}
+function controlsOrder() {
+  var arr = S.adds.slice();
+  S.front.forEach(function (id) { arr.splice(arr.indexOf(id), 1); arr.unshift(id); });
+  return arr;
+}
+function dockBase() { var m = {}; S.order.forEach(function (id, i) { m[id] = S.res.bounds[i]; }); S.base = { W: S.W, H: S.H, r: m }; }
+var dockLogLater = debounce(function () {
+  var b = S.base; if (!b || (b.W === S.W && b.H === S.H)) return;
+  var parts = ['ClientSize ' + b.W + '×' + b.H + ' → ' + S.W + '×' + S.H];
+  S.order.forEach(function (id, i) { var o = b.r[id], n = S.res.bounds[i]; parts.push('  ' + id + ': ' + o.w + '×' + o.h + ' → ' + n.w + '×' + n.h); });
+  log.add(parts.join('\n')); dockBase();
+}, 400);
+function dockRender(W, H, s) {
+  var ord = controlsOrder(); S.order = ord;
+  var res = LAYOUT.dockLayout(ord.map(function (id) { var d = DEF[id]; return { dock: S.dock[id], w: d.w, h: d.h, x: 0, y: 0 }; }), W, H);
+  S.res = res;
+  var cl = stage.win.client; cl.innerHTML = '';
+  ord.forEach(function (id, i) {
+    var d = DEF[id], b = res.bounds[i];
+    var e = place(h('div', { class: 'c c-' + d.k }), b, s);
+    e.style.zIndex = 10 + (ord.length - i);
+    if (d.k === 'pnl') { e.style.background = '#f0f0f0'; e.style.border = '0'; e.style.borderTop = '1px solid #d6d6d6'; }
+    if (d.text) e.textContent = d.text;
+    if (d.k === 'lbl') e.style.background = '#f0f0f0';
+    if (id === 'pnlDuoi') {
+      var bb = LAYOUT.anchorApply(S.btnInfo, b.w, b.h);
+      var bt = place(h('div', { class: 'c c-btn' }), bb, s); bt.textContent = 'Lưu'; e.appendChild(bt);
+    }
+    cl.appendChild(e);
+    if (S.outline) {
+      var ov = place(h('div', { class: 'ov' }), b, s);
+      ov.style.borderColor = ['#2563eb', '#c2410c', '#15803d'][i % 3]; ov.style.zIndex = 40 + (ord.length - i);
+      cl.appendChild(ov);
+      var k = res.order.indexOf(i);
+      var t = h('div', { class: 'ctag' }); t.textContent = id + ' [' + i + '] ' + S.dock[id] + (k >= 0 ? ' · dán thứ ' + (k + 1) : '');
+      if (id === 'pnlDuoi' && S.dock[id] !== 'Fill') t.style.left = Math.max(0, b.x * s) + 'px'; else t.style.right = Math.max(0, (W - b.x - b.w) * s) + 'px';
+      t.style.top = (S.dock[id] === 'Fill' ? (b.y + b.h / 2) * s - 7 : Math.max(0, (b.y + b.h) * s - 14)) + 'px'; t.style.borderRadius = '3px 0 0 0'; t.style.background = ov.style.borderColor; t.style.zIndex = 70 + (ord.length - i);
+      cl.appendChild(t);
+    }
+  });
+}
+function dockAll() { dockProps(); dockRender(S.W, S.H, stage.s); dockBase(); dockCode(); dockMsg(); }
+function dockProps() {
+  $('#props').innerHTML = '';
+  $('#codeT').textContent = 'Code C#: thứ tự thêm [chỉ số] và Dock';
+  var html = '<div class="list" id="lst" style="margin-bottom:6px"></div>';
+  $('#props2').innerHTML = html;
+  var lst = $('#lst');
+  S.adds.forEach(function (id, i) {
+    var it = h('div', { class: 'item' });
+    it.innerHTML = '<code class="grow">[' + i + '] ' + id + '</code><select aria-label="Dock của ' + id + '"></select>' +
+      '<button class="btn sm ghost" data-a="up" aria-label="Thêm sớm hơn">▲</button><button class="btn sm ghost" data-a="dn" aria-label="Thêm muộn hơn">▼</button>' +
+      '<button class="btn sm ghost" data-a="bf" title="' + id + '.BringToFront()">BringToFront</button>';
+    var sel = it.querySelector('select');
+    DOCKS.forEach(function (d) { var o = h('option', null, d); o.value = d; if (S.dock[id] === d) o.selected = true; sel.appendChild(o); });
+    sel.onchange = function () { S.dock[id] = sel.value; log.add(id + '.Dock = DockStyle.' + sel.value + ';'); dockAll(); };
+    it.querySelector('[data-a=up]').disabled = i === 0;
+    it.querySelector('[data-a=dn]').disabled = i === S.adds.length - 1;
+    it.querySelector('[data-a=up]').onclick = function () { mv(i, -1); };
+    it.querySelector('[data-a=dn]').onclick = function () { mv(i, 1); };
+    it.querySelector('[data-a=bf]').onclick = function () { S.front.push(id); log.add(id + '.BringToFront();  → chỉ số 0 trong Controls, được dán sau cùng'); dockAll(); };
+    lst.appendChild(it);
+  });
+  function mv(i, d) { var a = S.adds; var t = a[i]; a[i] = a[i + d]; a[i + d] = t; S.front = []; log.add('Thứ tự Controls.Add: ' + a.join(', ')); dockAll(); }
+}
+function dockCode() {
+  var ord = controlsOrder(), lines = [], hi = [];
+  S.adds.forEach(function (id) { lines.push('Controls.Add(' + id + ');'); });
+  S.front.forEach(function (id) { hi.push(lines.length); lines.push(id + '.BringToFront();'); });
+  if (S.front.length) lines.push('// Controls: ' + ord.map(function (id, i) { return '[' + i + '] ' + id; }).join(', '));
+  renderCode($('#code'), lines, 'cs', hi);
+}
+function dockMsg() {
+  var ord = S.order, res = S.res, msgs = [];
+  var seq = res.order.map(function (i) { return ord[i]; });
+  var head = 'Thứ tự dán: ' + (seq.join(' → ') || '(không có control Dock)') + '.';
+  ord.forEach(function (id, i) {
+    if (S.dock[id] !== 'Fill') return;
+    var after = ord.filter(function (x, j) { return j < i && S.dock[x] !== 'None'; });
+    if (after.length) msgs.push('<b>' + id + '</b> (Fill) dán trước ' + after.join(', ') + ' nên chiếm cả vùng và bị chúng che. Sửa: thêm ' + id + ' trước hoặc gọi ' + id + '.BringToFront().');
+  });
+  $('#msg').innerHTML = '<div class="' + (msgs.length ? 'warnbox' : 'okbox') + '">' + head + (msgs.length ? '<br>' + msgs.join('<br>') : ' Control Fill dán sau cùng nên lấy đúng phần còn lại.') + '</div>';
+}
+/* ================= khung chung ================= */
+function start(i) {
+  TAB = i; log.clear();
+  if (i === 0) anchorInit(); else dockInit();
+}
+makeTabs($('#tabs'), ['Anchor: neo vào cạnh', 'Dock: dán vào cạnh'], TAB, start);
+$('#reset').onclick = function () { start(TAB); };
+start(TAB);
+document.addEventListener('keydown', function (e) {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  var d = { ArrowRight: [10, 0], ArrowLeft: [-10, 0], ArrowDown: [0, 10], ArrowUp: [0, -10] }[e.key];
+  if (d) { stage.set(stage.w + d[0], stage.h + d[1], 'key'); e.preventDefault(); }
+});
+</script>
+</body>
+</html>

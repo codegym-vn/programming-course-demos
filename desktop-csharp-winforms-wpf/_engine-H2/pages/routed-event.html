@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng: routed event, tunneling, bubbling và e.Handled</title>
+<style>
+/*@CSS*/
+.wpf{border-radius:8px}
+.wpf .tb{background:#f3f3f3;border-bottom:0}
+.lv{position:relative;border:2px solid transparent;border-radius:8px;padding:16px 8px 8px}
+.lv>.tag{position:absolute;left:6px;top:1px;font:600 10px ui-monospace,Menlo,Consolas,monospace;color:#6b7280}
+.lv.win0{border-color:#c9cfd8;background:#fafafa}
+.lv.sp{border:2px dashed #b4bccb;background:#fff}
+.lv.on{border-color:#e0a800!important;box-shadow:0 0 0 3px rgba(224,168,0,.25)}
+.lv.on>.tag{color:#a16207}
+.bw{display:flex;flex-direction:column;gap:6px}
+.bw .wpf-btn{width:100%;border:2px solid #d0d0d0}
+.bw .wpf-btn.on{border-color:#e0a800;box-shadow:0 0 0 3px rgba(224,168,0,.25)}
+.bw .wpf-btn.pressed{background:#e8e8e8;color:#5d5d5d}
+.nk{font-size:11.5px;color:#333;min-height:44px;white-space:pre-line;line-height:1.35}
+.dir{font:700 12px ui-monospace,Menlo,Consolas,monospace;padding:2px 7px;border-radius:6px;display:inline-block;margin-bottom:4px}
+.dir.down{background:#dbeafe;color:#1e40af}.dir.up{background:#dcfce7;color:#166534}.dir.click{background:#fef3c7;color:#92400e}
+@media (prefers-color-scheme:dark){.dir.down{background:#1e2a44;color:#93c5fd}.dir.up{background:#13301f;color:#86efac}.dir.click{background:#3a2c10;color:#fcd34d}}
+.hg{display:grid;grid-template-columns:auto repeat(3,1fr);gap:3px 6px;font-size:12px;align-items:center}
+.hg .hd{font:600 11px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);text-align:center}
+.hg .rl{font:600 12px ui-monospace,Menlo,Consolas,monospace}
+.hg label{display:flex;justify-content:center}
+#xaml{max-height:232px}
+#cs{max-height:118px}
+.trail{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.trail span{font:11px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:var(--code-bg)}
+.trail span.run{border-color:var(--ok);color:var(--ok)}.trail span.skip{text-decoration:line-through;color:var(--muted)}
+.trail span.cur{outline:2px solid var(--cur-bar)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm nút <b>Thêm</b> (chuột trái hoặc phải), tick <code>e.Handled = true</code> ở một tầng rồi bấm <b>Bước tiếp</b>.</p>
+<div class="controls">
+<div class="opt"><label><input type="radio" name="mb" value="left" checked> Chuột trái</label><label><input type="radio" name="mb" value="right"> Chuột phải</label></div>
+<div class="btns">
+<button class="btn ghost" id="reset">Làm lại</button>
+<button class="btn ghost" id="prev">◀ Lùi lại</button>
+<button class="btn" id="next">Bước tiếp ▶</button>
+<button class="btn ghost" id="all">Chạy hết</button>
+</div>
+</div>
+<div class="status" id="stt" aria-live="polite"></div>
+<div class="grid">
+<div class="col">
+<div class="card">
+<p class="simlab">Giao diện mô phỏng (WPF)</p>
+<div class="desk" style="padding:10px">
+<div class="win wpf">
+<div class="tb"><span class="ic" style="background:#5b5fc7"></span><span class="tt">Thử routed event</span><span class="cb">─</span><span class="cb">▢</span><span class="cb">✕</span></div>
+<div class="lv win0" id="lv-Window"><span class="tag">Window</span>
+<div class="lv sp" id="lv-StackPanel"><span class="tag">StackPanel pnlNut</span>
+<div class="bw"><button class="wpf-btn" id="b-btnThem">Thêm</button><button class="wpf-btn" id="b-btnXoa">Xoá</button></div>
+<div class="nk" id="nk"></div>
+</div></div>
+</div>
+</div>
+</div>
+<div class="card">
+<p class="pt">Đặt <code>e.Handled = true</code> trong hàm</p>
+<div class="hg" id="hg"></div>
+<div class="trail" id="trail"></div>
+</div>
+</div>
+<div class="col">
+<div class="card"><p class="pt">XAML <span class="tagx">RoutedWindow.xaml (thêm hàm để quan sát)</span></p><div class="code" id="xaml"></div></div>
+<div class="card"><p class="pt">Hàm đang chạy <span class="tagx">RoutedWindow.xaml.cs</span></p><div class="code" id="cs"></div></div>
+</div>
+</div>
+</div>
+<script>
+//@JS
+//@LOGIC
+const XAML=['<Window x:Class="CodeGymDesktop.RoutedWindow"','        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"','        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"',
+'        Title="Thử routed event" Width="420" Height="260"','        PreviewMouseDown="Window_PreviewMouseDown"','        MouseDown="Window_MouseDown"','        ButtonBase.Click="Window_Click">',
+'    <StackPanel x:Name="pnlNut" Margin="12"','            PreviewMouseDown="PnlNut_PreviewMouseDown"','            MouseDown="PnlNut_MouseDown"','            ButtonBase.Click="PnlNut_Click">',
+'        <Button x:Name="btnThem" Content="Thêm" Margin="0,0,0,6"','            PreviewMouseDown="BtnThem_PreviewMouseDown"','            MouseDown="BtnThem_MouseDown"','            Click="BtnThem_Click" />',
+'        <Button x:Name="btnXoa" Content="Xoá" Margin="0,0,0,10" />','        <TextBlock x:Name="txtNhatKy" />','    </StackPanel>','</Window>'];
+const PFX={Window:"Window",StackPanel:"PnlNut",Button:"BtnThem"};
+const EVS=["PreviewMouseDown","MouseDown","Click"];
+let H={},target="btnThem",btn="left",steps=[],st=0;
+function hname(el,ev){return PFX[el]+"_"+ev;}
+function elName(el){return el=="Button"?target:el;}
+function buildHg(){
+  let h='<span></span>'+EVS.map(e=>'<span class="hd">'+e+'</span>').join("");
+  for(const el of ["Window","StackPanel","Button"]){h+='<span class="rl">'+(el=="Button"?"btnThem":el)+'</span>';
+    for(const ev of EVS)h+='<label title="'+hname(el,ev)+'"><input type="checkbox" data-k="'+el+"."+ev+'"></label>';}
+  $("hg").innerHTML=h;
+  $("hg").querySelectorAll("input").forEach(c=>c.onchange=()=>{H[c.dataset.k]=c.checked;regen(true);});
+}
+function regen(keep){steps=routedSteps({target,button:btn,handled:H});st=keep?Math.min(st,steps.length-1):0;render();}
+function csFor(s){
+  if(!s||!s.el||s.kind=="class"||s.kind=="classskip"||s.kind=="nohandler")return null;
+  const arg=s.ev=="Click"?"RoutedEventArgs":"MouseButtonEventArgs";
+  return ['private void '+hname(s.el,s.ev)+'(object sender, '+arg+' e)','{','    Ghi($"'+(s.el=="Button"?"btnThem":s.el)+'.'+s.ev+' (nguồn: {((FrameworkElement)e.Source).Name})");',
+    H[s.el+"."+s.ev]?'    e.Handled = true; // đã tick':'    // e.Handled = true;  (chưa tick)','}'];
+}
+function xamlLine(s){
+  if(!s||!s.el)return [];
+  if(s.kind=="class"||s.kind=="classskip")return [XAML.findIndex(l=>l.includes('x:Name="btnThem"'))+1];
+  if(s.el=="Button"&&target=="btnXoa")return [XAML.findIndex(l=>l.includes('x:Name="btnXoa"'))+1];
+  const key=s.ev=="Click"?(s.el=="Button"?'Click="BtnThem_Click"':'ButtonBase.Click="'+hname(s.el,"Click")+'"'):s.ev+'="'+hname(s.el,s.ev)+'"';
+  return [XAML.findIndex(l=>l.includes(key))+1];
+}
+function text(s){
+  const n=s.el?elName(s.el):"";const src=" <code>sender</code> = "+n+", <code>e.Source</code> = "+target+".";
+  const dir=s.phase=="down"&&s.ev=="PreviewMouseDown"?'<span class="dir down">↓ tunneling</span> ':s.phase=="down"?'<span class="dir up">↑ bubbling</span> ':s.phase=="click"?'<span class="dir click">↑ Click nổi bọt</span> ':"";
+  switch(s.kind){
+    case "info":return ["Bắt đầu",(btn=="left"?"Nhấn chuột trái":"Nhấn chuột phải")+" lên <b>"+target+"</b>. WPF dựng đường đi Window → StackPanel → "+target+". Sự kiện <code>Preview…</code> đi xuống trước, sự kiện cùng tên không có Preview nổi lên sau."];
+    case "run":return [n+"."+s.ev+" chạy",dir+"Hàm gắn ở "+n+" được gọi."+src+(s.setHandled?" Hàm đặt <b>e.Handled = true</b>: các hàm phía sau trên đường đi sẽ không được gọi.":"")];
+    case "skip":return [n+"."+s.ev+": bỏ qua",dir+"Sự kiện đã <code>Handled = true</code> nên hàm gắn bằng XAML ở "+n+" không được gọi."+(s.ev=="MouseDown"&&steps.some(x=>x.kind=="class")?" Chính Button đã đánh dấu Handled ở bước trước.":s.ev=="MouseDown"?" PreviewMouseDown và MouseDown dùng chung dữ liệu sự kiện: Preview đã Handled thì MouseDown cũng vậy.":"")];
+    case "class":return [target+" tự xử lý MouseLeftButtonDown",dir+"Code có sẵn của ButtonBase chạy <b>trước</b> hàm của bạn: nút chuyển sang trạng thái nhấn, lấy focus và đặt <b>e.Handled = true</b>. Vì vậy MouseDown chuột trái không tới được hàm nào phía trên."];
+    case "classskip":return ["Button không được nhấn",dir+"Sự kiện đã Handled từ lúc tunneling nên ButtonBase không xử lý: nút không chuyển sang trạng thái nhấn."];
+    case "nohandler":return [n+"."+s.ev+": không gắn hàm",dir+target+" không gắn hàm cho "+s.ev+", sự kiện đi tiếp."];
+    case "up":return ["Nhả chuột",s.pressed?"Nút đang ở trạng thái nhấn nên ButtonBase phát <b>Click</b>. Click là sự kiện mới, <code>Handled</code> bắt đầu lại từ <code>false</code>.":btn=="right"?"Button chỉ biến chuột <b>trái</b> thành Click. Chuột phải: không có Click.":"Nút chưa từng được nhấn (Preview đã bị Handled) nên <b>không có Click</b>. Đó là lý do không nên đặt Handled ở PreviewMouseDown của cha nếu vẫn muốn nút hoạt động."];
+    case "end":{const r=ranList(steps);return ["Kết thúc: "+r.length+" hàm đã chạy",r.length?r.map(x=>"<code>"+x.replace("Button.",target+".")+"</code>").join(" → "):"Không hàm nào chạy."];}
+  }
+  return ["",""];
+}
+function render(){
+  const s=steps[st];
+  const [h,t]=text(s);setStatus($("stt"),"Bước "+(st+1)+"/"+steps.length+": "+h,t,s.kind=="skip"||s.kind=="classskip"?"warn":s.kind=="end"?"ok":"");
+  renderCode($("xaml"),XAML,{xaml:true,cur:xamlLine(s)});
+  const cs=csFor(s);if(cs)renderCode($("cs"),cs,{cur:s.kind=="run"?[3].concat(H[s.el+"."+s.ev]?[4]:[]):[],dim:s.kind=="skip"?[1,2,3,4,5]:[]});
+  else $("cs").innerHTML='<div class="ln"><span class="no"></span><span class="cm">'+(s.kind=="class"||s.kind=="classskip"?'// ButtonBase.OnMouseLeftButtonDown (code có sẵn của WPF)':'// (không có hàm của bạn ở bước này)')+'</span></div>';
+  // cửa sổ
+  ["Window","StackPanel"].forEach(el=>$("lv-"+el).classList.toggle("on",s.el==el));
+  ["btnThem","btnXoa"].forEach(b=>{$("b-"+b).classList.toggle("on",s.el=="Button"&&target==b);
+    const pressedNow=steps.slice(0,st+1).some(x=>x.kind=="class")&&!steps.slice(0,st+1).some(x=>x.kind=="up");$("b-"+b).classList.toggle("pressed",target==b&&pressedNow);});
+  const ran=steps.slice(0,st+1).filter(x=>x.kind=="run").map((x,i)=>(i+1)+". "+elName(x.el)+"."+x.ev);
+  $("nk").textContent=ran.join("\n");
+  $("trail").innerHTML=steps.map((x,i)=>x.el?'<span class="'+(i<=st?(x.kind=="run"?"run":x.kind=="skip"?"skip":""):"")+(i==st?" cur":"")+'">'+(x.el=="Button"?target:x.el)+'.'+(x.ev=="PreviewMouseDown"?"Preview":x.ev=="MouseLeftButtonDown"?"(ButtonBase)":x.ev)+'</span>':'').join("");
+  $("prev").disabled=st==0;$("next").disabled=$("all").disabled=st==steps.length-1;
+}
+function go(n){st=Math.max(0,Math.min(steps.length-1,n));render();}
+$("next").onclick=()=>go(st+1);$("prev").onclick=()=>go(st-1);$("all").onclick=()=>go(1e9);$("reset").onclick=()=>go(0);
+bindKeys(()=>go(st+1),()=>go(st-1));
+document.querySelectorAll("input[name=mb]").forEach(r=>r.onchange=()=>{btn=r.value;regen();});
+["btnThem","btnXoa"].forEach(b=>{const el=$("b-"+b);
+  el.addEventListener("mousedown",e=>{if(e.button==0||e.button==2){btn=e.button==0?"left":"right";document.querySelector("input[name=mb][value="+btn+"]").checked=true;target=b;regen();go(1);}});
+  el.addEventListener("contextmenu",e=>e.preventDefault());});
+buildHg();
+const q=qp();if(q.get("vd")=="2"){btn="right";document.querySelector("input[name=mb][value=right]").checked=true;}
+regen();if(q.get("buoc"))go((+q.get("buoc")||1)-1);
+</script>
+</body>
+</html>

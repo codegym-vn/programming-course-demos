@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng: ICommand, CanExecute và nút tự bật tắt</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;
+--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;--tag:#1d4ed8;--attr:#b45309;
+--pool:#c2410c;--pool-s:#ffe3d1;--ui:#2563eb;--ui-s:#dbe7ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;
+--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b93a1;--tag:#93c5fd;--attr:#fcd34d;
+--pool:#fdba74;--pool-s:#4a2c16;--ui:#6ea0ff;--ui-s:#1f3358}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:10px 12px 16px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab code{font-size:12.5px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+label.opt{display:inline-flex;align-items:center;gap:5px;font-size:13.5px;cursor:pointer}
+select{font:inherit;font-size:13.5px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 11px;margin-bottom:8px;font-size:14px;min-height:44px}
+.status b.h{display:block;font-size:12px;color:var(--accent);margin-bottom:1px}
+.status.warn{border-left-color:var(--warn);background:var(--warn-soft)}.status.warn b.h{color:var(--warn)}
+.status.ok{border-left-color:var(--ok);background:var(--ok-soft)}.status.ok b.h{color:var(--ok)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.pt{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pt .tabs{margin-left:auto;text-transform:none;letter-spacing:0}
+.pt .tab{padding:2px 7px;font-size:11.5px;font-weight:600}
+.code{background:var(--code-bg);border-radius:8px;padding:6px 0;overflow:auto;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:var(--code-h,300px)}
+.ln{display:flex;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent;min-width:max-content}
+.ln .no{width:28px;flex:none;text-align:right;padding-right:9px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.ln.dim{opacity:.4}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}.tg{color:var(--tag)}.at{color:var(--attr)}.ty{color:var(--tag)}
+.log{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:7px 10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow:auto;height:var(--log-h,130px)}
+.log .ph{color:#7b8494;font-family:system-ui,sans-serif}
+.log div{padding:1px 0}
+.log .new{color:#fde68a}.log .ev{color:#93c5fd}.log .err{color:#fca5a5}.log .ok{color:#86efac}.log .mut{color:#9ca3af}
+.note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--code-bg);border-radius:8px;padding:4px 9px;font-size:12.5px;border:1px solid transparent}
+.chip small{display:block;color:var(--muted);font:11.5px ui-monospace,Menlo,Consolas,monospace}
+.chip strong{font:700 13.5px ui-monospace,Menlo,Consolas,monospace}
+.chip.flash{border-color:var(--cur-bar);background:var(--cur)}
+.chip.bad strong{color:var(--bad)}
+/* ===== Cửa sổ giả lập ===== */
+.simlab{font-size:11px;color:var(--muted);margin:0 0 4px;display:flex;gap:6px;align-items:center}
+.simlab::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--accent);opacity:.6}
+.win{background:#f3f3f3;color:#1b1b1b;border:1px solid #9aa0a6;box-shadow:0 6px 18px rgba(0,0,0,.14);font:13px/1.35 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;overflow:hidden;user-select:none;position:relative}
+.win.wf{border-radius:4px}
+.win.wpf{border-radius:8px;border-color:#b9bec5}
+.win .tb{display:flex;align-items:center;height:30px;background:#fff;border-bottom:1px solid #e3e3e3;padding-left:10px;gap:8px}
+.win .tb .ic{width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,#3b82f6,#06b6d4);flex:none}
+.win .tb .tt{flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win .tb .wb{width:34px;height:30px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#333}
+.win .tb .wb.x:hover{background:#c42b1c;color:#fff}
+.win .body{padding:8px;position:relative}
+.w-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.w-btn{font:inherit;font-size:12.5px;color:#1b1b1b;background:#fdfdfd;border:1px solid #c8c8c8;border-radius:4px;padding:3px 10px;cursor:pointer;min-height:26px}
+.wf .w-btn{background:#e1e1e1;border-color:#adadad;border-radius:0}
+.w-btn:hover:not(:disabled){background:#e5f1fb;border-color:#0078d4}
+.w-btn:disabled{color:#a0a0a0;background:#f5f5f5;border-color:#dadada;cursor:default}
+.w-btn.def{border-color:#0067c0}
+.w-in{font:inherit;font-size:12.5px;color:#1b1b1b;background:#fff;border:1px solid #c8c8c8;border-bottom:1.5px solid #8a8a8a;border-radius:4px;padding:3px 6px;min-height:26px;outline:none;width:170px;max-width:100%}
+.wf .w-in{border-radius:0;border:1px solid #7a7a7a}
+.w-in:focus{border-bottom-color:#0067c0}
+.wf .w-in:focus{border-color:#0078d4}
+.w-txt{font-size:12.5px}
+.w-dgv{border:1px solid #a0a0a0;background:#fff;overflow:auto;font-size:12px}
+.w-dgv table{border-collapse:collapse;width:100%}
+.w-dgv th{background:#f0f0f0;border:1px solid #d5d5d5;font-weight:400;text-align:left;padding:2px 6px;white-space:nowrap}
+.w-dgv td{border:1px solid #e2e2e2;padding:2px 6px;white-space:nowrap}
+.w-dgv tr.sel td{background:#0078d7;color:#fff}
+.w-dgv tr{cursor:pointer}
+.w-dgv td.stale{outline:2px dashed #d97706;outline-offset:-2px}
+.w-dgv tr.ghost td{color:#9a6700;background:#fff7e0;font-style:italic}
+.w-dgv tr.ghost.sel td{background:#b7791f;color:#fff}
+.w-dgv tr.fresh td{animation:fr 1s}
+@keyframes fr{from{background:#fff1b8}}
+.w-list{border:1px solid #c8c8c8;border-radius:4px;background:#fff;min-height:70px;overflow:auto;font-size:12.5px}
+.w-list div{padding:3px 8px;cursor:pointer}
+.w-list div.sel{background:#cce4f7}
+.w-prog{height:16px;border:1px solid #bcbcbc;background:#e6e6e6;border-radius:3px;overflow:hidden}
+.w-prog i{display:block;height:100%;background:#06b025;width:0}
+.wpf .w-prog{border-radius:8px;height:8px;border:none;background:#d9d9d9;margin:5px 0}
+.wpf .w-prog i{background:#0067c0;border-radius:8px}
+.hi{animation:hi 1s}
+@keyframes hi{from{background:#fff1b8}}
+.flow{display:flex;align-items:center;gap:6px;font-size:12.5px;flex-wrap:wrap}
+.arrow{font:700 14px ui-monospace,Menlo,monospace;padding:2px 8px;border-radius:6px;background:var(--code-bg);color:var(--muted)}
+.arrow.on{background:var(--ok-soft);color:var(--ok)}
+.arrow.off{opacity:.45;text-decoration:line-through}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code-bg);padding:0 3px;border-radius:4px}
+.status code,.note code{background:rgba(127,127,127,.15)}
+.tab code{background:transparent;color:inherit;padding:0}
+.pt code{text-transform:none;letter-spacing:0}
+.status{height:64px;overflow:auto;min-height:0}
+@media (max-width:640px){.status{height:auto;min-height:64px}}
+label.opt{display:inline-block}
+label.opt input{vertical-align:middle;margin:0 4px 0 0}
+label.opt code{overflow-wrap:anywhere}
+
+.win .body{padding:10px}
+#txtHoTenMoi{width:150px}
+.w-list{height:92px}
+.steps{margin:0;padding:0 0 0 22px;font-size:12.5px;max-height:124px;overflow:auto}
+.steps li{padding:2px 4px;border-radius:5px;margin:1px 0;color:var(--muted)}
+.steps li.done{color:var(--text)}
+.steps li.on{background:var(--cur);color:var(--text);font-weight:600}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.badge{display:inline-block;font:600 11px system-ui;padding:1px 6px;border-radius:10px;margin-left:4px}
+.badge.on{background:var(--ok-soft);color:var(--ok)}.badge.off{background:var(--bad-soft);color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Gõ tên, chọn dòng, bấm Thêm hay Xoá trên cửa sổ giả lập. Mỗi thao tác hiện chuỗi View → ViewModel → CanExecute; dùng <b>Bước tiếp / Lùi lại</b> (phím ← →) để xem từng bước.</p>
+<div class="controls">
+ <div class="tabs" role="tablist"><button class="tab" id="vTu">RelayCommand tự viết</button><button class="tab" id="vTk">CommunityToolkit.Mvvm</button></div>
+ <label class="opt"><input type="checkbox" id="forgot"> <span id="forgotLbl"></span></label>
+</div>
+<div class="status" id="stt" aria-live="polite"></div>
+<div class="grid2">
+ <div class="col">
+  <div>
+   <p class="simlab">Giao diện mô phỏng (WPF)</p>
+   <div class="win wpf">
+    <div class="tb"><span class="ic"></span><span class="tt">Thêm học viên</span><span class="wb">─</span><span class="wb">▢</span><span class="wb x">✕</span></div>
+    <div class="body">
+     <div class="w-row"><input class="w-in" id="txtHoTenMoi" autocomplete="off" spellcheck="false" placeholder=""><button class="w-btn" id="btnThem">Thêm</button><button class="w-btn" id="btnXoa">Xoá</button></div>
+     <div class="w-list" id="lb"></div>
+    </div>
+   </div>
+   <div class="chips" style="margin-top:6px" id="cmd"></div>
+  </div>
+  <div class="card"><p class="pt">Chuỗi sự kiện của thao tác vừa làm</p><ol class="steps" id="steps"></ol>
+   <div class="nav"><button class="btn ghost sm" id="bReset">Làm lại</button><button class="btn ghost sm" id="bPrev">◀ Lùi lại</button><button class="btn sm" id="bNext">Bước tiếp ▶</button><button class="btn ghost sm" id="bAll">Chạy hết</button></div></div>
+ </div>
+ <div class="col">
+  <div class="card"><p class="pt">Code <span class="tabs" id="ftabs"></span></p><div class="code" id="code" style="--code-h:395px"></div></div>
+ </div>
+</div>
+</div>
+<script>
+const CS_KW=new Set("using var new static async await return int string bool decimal double void class record public private protected partial readonly if else try catch finally foreach for in while true false null throw is not this ref nameof event get set value namespace object override abstract interface".split(" "));
+const CS_TY=new Set("Task List BindingList BindingSource ObservableCollection Product HocVien Form DataGridView TextBox Button Label NumericUpDown EventArgs RoutedEventArgs Window Action Func ICommand RelayCommand INotifyPropertyChanged PropertyChangedEventHandler PropertyChangedEventArgs CancellationToken IProgress Progress OperationCanceledException Thread ObservableObject ObservableBase MainViewModel BaoCaoViewModel EqualityComparer".split(" "));
+function escH(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function hlCs(s){
+  let out="",i=0;
+  while(i<s.length){
+    if(s.startsWith("//",i)){out+='<span class="cm">'+escH(s.slice(i))+'</span>';break;}
+    const c=s[i];
+    if(c=='"'||(c=='$'&&s[i+1]=='"')){let j=i+(c=='$'?2:1);while(j<s.length&&s[j]!='"'){if(s[j]=='\\')j++;j++;}out+='<span class="str">'+escH(s.slice(i,j+1))+'</span>';i=j+1;continue;}
+    if(/[0-9]/.test(c)&&!/[A-Za-z_]/.test(s[i-1]||"")){let j=i;while(j<s.length&&/[0-9_.]/.test(s[j]))j++;out+='<span class="num">'+escH(s.slice(i,j))+'</span>';i=j;continue;}
+    if(/[A-Za-z_]/.test(c)){let j=i;while(j<s.length&&/[A-Za-z0-9_]/.test(s[j]))j++;const w=s.slice(i,j);out+=CS_KW.has(w)?'<span class="kw">'+w+'</span>':CS_TY.has(w)?'<span class="ty">'+w+'</span>':escH(w);i=j;continue;}
+    out+=escH(c);i++;
+  }
+  return out;
+}
+function hlXaml(s){
+  let out="",re=/(<!--.*?-->)|("[^"]*"?)|(<\/?[\w:.]+|\/?>)|([\w:.]+(?==))/g,last=0,m;
+  while((m=re.exec(s))){out+=escH(s.slice(last,m.index));const cls=m[1]?"cm":m[2]?"str":m[3]?"tg":"at";out+='<span class="'+cls+'">'+escH(m[0])+'</span>';last=re.lastIndex;}
+  return out+escH(s.slice(last));
+}
+const $=id=>document.getElementById(id);
+/* lines: mảng chuỗi; cur: Set/array số dòng (1-based) tô vàng */
+function renderCode(el,lines,cur,lang,dim){
+  const C=new Set(cur||[]),D=new Set(dim||[]),f=lang=="xaml"?hlXaml:hlCs;
+  el.innerHTML=lines.map((l,k)=>'<div class="ln'+(C.has(k+1)?' cur':'')+(D.has(k+1)?' dim':'')+'"><span class="no">'+(k+1)+'</span><span>'+f(l)+'</span></div>').join("");
+  const c=el.querySelector(".ln.cur");
+  if(c){const top=c.offsetTop-el.offsetTop, h=el.clientHeight;if(top<el.scrollTop+10||top>el.scrollTop+h-30)el.scrollTop=Math.max(0,top-h/3);}
+}
+function makeLog(el,ph){
+  const L={items:[],clear(){L.items=[];L.draw();},add(t,cls){L.items.forEach(x=>x.n=false);[].concat(t).forEach(x=>L.items.push({t:x,c:cls||"",n:true}));if(L.items.length>80)L.items.splice(0,L.items.length-80);L.draw();},
+    draw(){el.innerHTML=L.items.length?L.items.map(x=>'<div class="'+x.c+(x.n?' new':'')+'">'+escH(x.t)+'</div>').join(""):'<span class="ph">'+escH(ph||"(chưa có sự kiện)")+'</span>';el.scrollTop=el.scrollHeight;}};
+  L.draw();return L;
+}
+function qp(name){return new URLSearchParams(location.search).get(name);}
+function findLine(lines,needle,from){for(let k=(from||0);k<lines.length;k++)if(lines[k].includes(needle))return k+1;return 0;}
+
+/* ===== Logic: sinh chuỗi bước cho mỗi thao tác ===== */
+const Logic=(()=>{
+  const canThem=t=>t.trim().length>0;          // !string.IsNullOrWhiteSpace(HoTenMoi)
+  function create(variant,forgot){
+    const s={variant,forgot:!!forgot,HoTenMoi:"",items:[],sel:null,them:false,xoa:false,uid:1};
+    const tk=variant=="toolkit";
+    const steps=[];
+    steps.push(st(s,"Window tạo MainViewModel (Window.DataContext); các binding được gắn.",{x:["<vm:MainViewModel />"],v:[tk?"public partial class MainViewModel":"public MainViewModel()"]}));
+    steps.push(st(s,"Nút Thêm gắn Command, hỏi ngay CanExecute(null): HoTenMoi rỗng → false → nút Thêm mờ.",{x:["Command=\"{Binding ThemCommand}\""],v:[tk?"CoTheThem() =>":"() => !string.IsNullOrWhiteSpace"]}));
+    steps.push(st(s,"Nút Xoá hỏi CanExecute(null): HocVienDangChon là null → false → nút Xoá mờ.",{x:["Command=\"{Binding XoaCommand}\""],v:[tk?"CoTheXoa() =>":"() => HocVienDangChon is not null"]}));
+    return {s,steps};
+  }
+  const snap=s=>({HoTenMoi:s.HoTenMoi,items:s.items.slice(),sel:s.sel,them:s.them,xoa:s.xoa});
+  function st(s,t,ln){return {t,ln,snap:snap(s)};}
+  const tk=s=>s.variant=="toolkit";
+  function askThem(s,steps,why){
+    if(tk(s))steps.push(st(s,"[NotifyCanExecuteChangedFor(nameof(ThemCommand))] làm setter gọi ThemCommand.NotifyCanExecuteChanged() → phát CanExecuteChanged.",{v:["nameof(ThemCommand))]"]}));
+    else steps.push(st(s,"Setter gọi ThemCommand.RaiseCanExecuteChanged() → phát sự kiện CanExecuteChanged.",{v:["ThemCommand.RaiseCanExecuteChanged();"],r:["CanExecuteChanged?.Invoke"]}));
+    const v=canThem(s.HoTenMoi),old=s.them;
+    steps.push(st(s,`Nút Thêm nghe CanExecuteChanged, hỏi lại CanExecute(null): ${tk(s)?"CoTheThem()":"!string.IsNullOrWhiteSpace(HoTenMoi)"} với HoTenMoi = "${s.HoTenMoi}" → ${v}.`,{v:[tk(s)?"CoTheThem() =>":"() => !string.IsNullOrWhiteSpace"],r:["_duocPhep?.Invoke()"]}));
+    s.them=v;
+    steps.push(st(s,v===old?`Kết quả không đổi: nút Thêm vẫn ${v?"sáng":"mờ"}.`:`Nút Thêm đặt IsEnabled = ${v} → ${v?"sáng":"mờ"}.`,{x:["Command=\"{Binding ThemCommand}\""]}));
+  }
+  function askXoa(s,steps){
+    if(s.forgot){steps.push(st(s,"Không ai phát CanExecuteChanged cho XoaCommand → nút Xoá không hỏi lại CanExecute, giữ trạng thái cũ ("+(s.xoa?"sáng":"mờ")+").",{v:[tk(s)?"_hocVienDangChon;":"// quên"]}));return;}
+    if(tk(s))steps.push(st(s,"[NotifyCanExecuteChangedFor(nameof(XoaCommand))] → setter gọi XoaCommand.NotifyCanExecuteChanged().",{v:["nameof(XoaCommand))]"]}));
+    else steps.push(st(s,"Setter gọi XoaCommand.RaiseCanExecuteChanged() → phát CanExecuteChanged.",{v:["XoaCommand.RaiseCanExecuteChanged();"],r:["CanExecuteChanged?.Invoke"]}));
+    const v=s.sel!=null,old=s.xoa;
+    steps.push(st(s,`Nút Xoá hỏi lại CanExecute(null): HocVienDangChon ${v?"khác":"là"} null → ${v}.`,{v:[tk(s)?"CoTheXoa() =>":"() => HocVienDangChon is not null"]}));
+    s.xoa=v;
+    steps.push(st(s,v===old?`Kết quả không đổi: nút Xoá vẫn ${v?"sáng":"mờ"}.`:`Nút Xoá đặt IsEnabled = ${v} → ${v?"sáng":"mờ"}.`,{x:["Command=\"{Binding XoaCommand}\""]}));
+  }
+  function setHoTen(s,steps,v,fromCode){
+    if(s.HoTenMoi===v){steps.push(st(s,"SetProperty: giá trị như cũ → trả false, không phát sự kiện.",{v:[tk(s)?"private string _hoTenMoi":"if (SetProperty(ref _hoTenMoi"]}));return;}
+    s.HoTenMoi=v;
+    steps.push(st(s,(tk(s)?"Thuộc tính HoTenMoi (sinh từ [ObservableProperty]) gán giá trị mới, ":"SetProperty: giá trị khác → gán _hoTenMoi, ")+"phát PropertyChanged(\"HoTenMoi\")"+(fromCode?" → TextBox (TwoWay) hiện chuỗi rỗng.":(tk(s)?".":", trả true.")),{v:[tk(s)?"private string _hoTenMoi":"if (SetProperty(ref _hoTenMoi"]}));
+    askThem(s,steps);
+  }
+  function type(s,text){
+    const steps=[st(s,`Gõ phím: TextBox.Text = "${text}". Binding có UpdateSourceTrigger=PropertyChanged nên gọi ngay set HoTenMoi.`,{x:["Text=\"{Binding HoTenMoi"],v:[tk(s)?"private string _hoTenMoi":"public string HoTenMoi"]})];
+    steps[0].snap.HoTenMoi=text;
+    setHoTen(s,steps,text,false);return steps;
+  }
+  function them(s){
+    if(!s.them)return [];
+    const steps=[st(s,"Bấm Thêm: WPF hỏi ThemCommand.CanExecute(null) (true) rồi gọi Execute(null) → chạy Them().",{x:["Command=\"{Binding ThemCommand}\""],v:["private void Them()"],r:["public void Execute"]})];
+    const hv={uid:s.uid,MaHV:"HV"+String(s.items.length+1).padStart(3,"0"),HoTen:s.HoTenMoi.trim()};s.uid++;
+    s.items.push(hv);
+    steps.push(st(s,`DanhSach.Add(${hv.MaHV} ${hv.HoTen}) → ObservableCollection phát CollectionChanged → ListBox thêm dòng.`,{v:["DanhSach.Add(hv);"],x:["ItemsSource=\"{Binding DanhSach}\""]}));
+    steps.push(st(s,"Them() gán HoTenMoi = \"\".",{v:["HoTenMoi = \"\";"]}));
+    setHoTen(s,steps,"",true);return steps;
+  }
+  function select(s,uid){
+    if(s.sel===uid)return [];
+    const steps=[];s.sel=uid;const h=s.items.find(x=>x.uid==uid);
+    steps.push(st(s,`Chọn "${h.HoTen}": ListBox.SelectedItem đổi; SelectedItem mặc định binding hai chiều nên gọi set HocVienDangChon.`,{x:["SelectedItem=\"{Binding HocVienDangChon}\""],v:[tk(s)?"private HocVien? _hocVienDangChon":"public HocVien? HocVienDangChon"]}));
+    steps.push(st(s,tk(s)?"Thuộc tính HocVienDangChon (sinh tự động) gán giá trị, phát PropertyChanged.":"SetProperty: giá trị khác → gán, phát PropertyChanged, trả true.",{v:[tk(s)?"private HocVien? _hocVienDangChon":"SetProperty(ref _hocVienDangChon"]}));
+    askXoa(s,steps);return steps;
+  }
+  function xoa(s){
+    if(!s.xoa)return [];
+    const steps=[st(s,"Bấm Xoá: CanExecute(null) = true → Execute(null) → chạy Xoa().",{x:["Command=\"{Binding XoaCommand}\""],v:["private void Xoa()"],r:["public void Execute"]})];
+    const h=s.items.find(x=>x.uid==s.sel);
+    s.items=s.items.filter(x=>x.uid!=s.sel);
+    steps.push(st(s,`DanhSach.Remove(${h.MaHV}) → CollectionChanged → ListBox bỏ dòng.`,{v:["DanhSach.Remove(HocVienDangChon);"]}));
+    s.sel=null;
+    steps.push(st(s,"Dòng đang chọn đã mất nên ListBox.SelectedItem = null → binding gọi set HocVienDangChon = null, phát PropertyChanged.",{x:["SelectedItem=\"{Binding HocVienDangChon}\""],v:[tk(s)?"private HocVien? _hocVienDangChon":"SetProperty(ref _hocVienDangChon"]}));
+    askXoa(s,steps);return steps;
+  }
+  return {create,type,them,select,xoa,canThem};
+})();
+if(typeof module!=="undefined"){module.exports=Logic;}
+else{
+/* ===== Code hiển thị ===== */
+const VM_TU=f=>["// File: ViewModels/MainViewModel.cs","public class MainViewModel : ObservableBase","{","    private string _hoTenMoi = \"\";","    private HocVien? _hocVienDangChon;","",
+"    public ObservableCollection<HocVien> DanhSach { get; } = [];","    public RelayCommand ThemCommand { get; }","    public RelayCommand XoaCommand { get; }","",
+"    public MainViewModel()","    {","        ThemCommand = new RelayCommand(Them,","            () => !string.IsNullOrWhiteSpace(HoTenMoi));","        XoaCommand = new RelayCommand(Xoa,","            () => HocVienDangChon is not null);","    }","",
+"    public string HoTenMoi","    {","        get => _hoTenMoi;","        set","        {","            if (SetProperty(ref _hoTenMoi, value))","                ThemCommand.RaiseCanExecuteChanged();","        }","    }","",
+"    public HocVien? HocVienDangChon","    {","        get => _hocVienDangChon;","        set","        {"].concat(f?["            SetProperty(ref _hocVienDangChon, value);","            // quên gọi XoaCommand.RaiseCanExecuteChanged();"]:["            if (SetProperty(ref _hocVienDangChon, value))","                XoaCommand.RaiseCanExecuteChanged();"],["        }","    }","",
+"    private void Them()","    {","        var hv = new HocVien","        {","            MaHV = $\"HV{DanhSach.Count + 1:000}\",","            HoTen = HoTenMoi.Trim()","        };","        DanhSach.Add(hv);","        HoTenMoi = \"\";","    }","",
+"    private void Xoa()","    {","        if (HocVienDangChon is not null)","            DanhSach.Remove(HocVienDangChon);","    }","}"]);
+const VM_TK=f=>["// File: ViewModels/MainViewModel.cs","using CommunityToolkit.Mvvm.ComponentModel;","using CommunityToolkit.Mvvm.Input;","","public partial class MainViewModel : ObservableObject","{",
+"    [ObservableProperty]","    [NotifyCanExecuteChangedFor(nameof(ThemCommand))]","    private string _hoTenMoi = \"\";","","    [ObservableProperty]"].concat(f?["    // quên [NotifyCanExecuteChangedFor(nameof(XoaCommand))]"]:["    [NotifyCanExecuteChangedFor(nameof(XoaCommand))]"],["    private HocVien? _hocVienDangChon;","",
+"    public ObservableCollection<HocVien> DanhSach { get; } = [];","",
+"    private bool CoTheThem() => !string.IsNullOrWhiteSpace(HoTenMoi);","    private bool CoTheXoa() => HocVienDangChon is not null;","",
+"    [RelayCommand(CanExecute = nameof(CoTheThem))]","    private void Them()","    {","        var hv = new HocVien","        {","            MaHV = $\"HV{DanhSach.Count + 1:000}\",","            HoTen = HoTenMoi.Trim()","        };","        DanhSach.Add(hv);","        HoTenMoi = \"\";","    }","",
+"    [RelayCommand(CanExecute = nameof(CoTheXoa))]","    private void Xoa()","    {","        if (HocVienDangChon is not null)","            DanhSach.Remove(HocVienDangChon);","    }","}"]);
+const XAML=['<!-- Rút gọn: hai dòng xmlns như trong bài -->','<Window x:Class="LenhHocVien.MainWindow"','        xmlns:vm="clr-namespace:LenhHocVien.ViewModels"','        Title="Thêm học viên" Width="460" Height="320">','    <Window.DataContext>','        <vm:MainViewModel />','    </Window.DataContext>','    <DockPanel Margin="12">','        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">',
+'            <TextBox Width="220" Text="{Binding HoTenMoi,','                         UpdateSourceTrigger=PropertyChanged}" />','            <Button Content="Thêm" Command="{Binding ThemCommand}" />','            <Button Content="Xoá" Command="{Binding XoaCommand}" />','        </StackPanel>',
+'        <ListBox ItemsSource="{Binding DanhSach}"','                 DisplayMemberPath="HoTen"','                 SelectedItem="{Binding HocVienDangChon}" />','    </DockPanel>','</Window>'];
+const RC=["// File: RelayCommand.cs","public class RelayCommand : ICommand","{","    private readonly Action _thucThi;","    private readonly Func<bool>? _duocPhep;","",
+"    public RelayCommand(Action thucThi, Func<bool>? duocPhep = null)","    {","        _thucThi = thucThi;","        _duocPhep = duocPhep;","    }","",
+"    public event EventHandler? CanExecuteChanged;","","    public bool CanExecute(object? parameter) =>","        _duocPhep?.Invoke() ?? true;","",
+"    public void Execute(object? parameter) => _thucThi();","","    public void RaiseCanExecuteChanged() =>","        CanExecuteChanged?.Invoke(this, EventArgs.Empty);","}"];
+/* ===== Giao diện ===== */
+let M,steps=[],pos=0,file="v",timer=null,variant=qp("vd")=="toolkit"?"toolkit":"tuviet";
+function files(){return variant=="toolkit"?[["v","MainViewModel.cs"],["x","MainWindow.xaml"]]:[["v","MainViewModel.cs"],["x","MainWindow.xaml"],["r","RelayCommand.cs"]];}
+function start(){
+  stop();const r=Logic.create(variant,$("forgot").checked);M=r.s;steps=r.steps;pos=0;
+  $("forgotLbl").innerHTML=variant=="toolkit"?"Quên <code>[NotifyCanExecuteChangedFor(nameof(XoaCommand))]</code>":"Quên gọi <code>XoaCommand.RaiseCanExecuteChanged()</code>";
+  $("ftabs").innerHTML=files().map(([k,n])=>'<button class="tab" data-f="'+k+'">'+n+'</button>').join("");
+  $("ftabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{file=b.dataset.f;render(false);});
+  if(!files().some(f=>f[0]==file))file="v";
+  const b=parseInt(qp("buoc"));if(b&&!start.done){pos=Math.max(0,Math.min(steps.length-1,b-1));}start.done=true;
+  render(true);
+}
+function stop(){if(timer){clearInterval(timer);timer=null;}}
+function play(newSteps){stop();if(!newSteps.length){render(true);return;}steps=newSteps;pos=0;render(true);
+  timer=setInterval(()=>{if(pos<steps.length-1){pos++;render(true);}else stop();},750);}
+function go(n){stop();pos=Math.max(0,Math.min(steps.length-1,n));render(true);}
+function pickFile(P){if(P.ln.v&&file=="v")return;if(P.ln.x&&file=="x")return;if(P.ln.r&&file=="r")return;
+  file=P.ln.v?"v":P.ln.x?"x":"r";if(file=="r"&&variant=="toolkit")file="v";}
+function render(auto){
+  const P=steps[pos],sn=P.snap,live=pos==steps.length-1;
+  if(auto)pickFile(P);
+  $("vTu").setAttribute("aria-selected",variant=="tuviet");$("vTk").setAttribute("aria-selected",variant=="toolkit");
+  $("stt").className="status";$("stt").innerHTML='<b class="h">Bước '+(pos+1)+'/'+steps.length+(live?'':' · đang xem lại')+'</b>'+escH(P.t);
+  const tb=$("txtHoTenMoi");if(tb.value!==sn.HoTenMoi&&document.activeElement!==tb||!live)tb.value=sn.HoTenMoi;
+  $("btnThem").disabled=!sn.them;$("btnXoa").disabled=!sn.xoa;
+  $("lb").innerHTML=sn.items.map(h=>'<div data-u="'+h.uid+'" class="'+(h.uid==sn.sel?'sel':'')+'">'+escH(h.HoTen)+'</div>').join("");
+  $("lb").querySelectorAll("div").forEach(d=>d.onclick=()=>{finish();play(Logic.select(M,+d.dataset.u));});
+  $("cmd").innerHTML='<div class="chip"><small>HoTenMoi</small><strong>"'+escH(sn.HoTenMoi)+'"</strong></div><div class="chip"><small>HocVienDangChon</small><strong>'+(sn.sel==null?'null':escH(sn.items.find(h=>h.uid==sn.sel)?.MaHV||'?'))+'</strong></div>'+
+    '<div class="chip"><small>Thêm</small><span class="badge '+(sn.them?'on':'off')+'">'+(sn.them?'IsEnabled':'mờ')+'</span></div><div class="chip"><small>Xoá</small><span class="badge '+(sn.xoa?'on':'off')+'">'+(sn.xoa?'IsEnabled':'mờ')+'</span></div>';
+  $("steps").innerHTML=steps.map((s,i)=>'<li class="'+(i<pos?'done':i==pos?'on':'')+'">'+escH(s.t)+'</li>').join("");
+  const on=$("steps").querySelector("li.on");if(on)on.scrollIntoView({block:"nearest"});
+  $("bPrev").disabled=pos==0;$("bNext").disabled=live;$("bAll").disabled=live;
+  $("ftabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",b.dataset.f==file));
+  const L=file=="v"?(variant=="toolkit"?VM_TK:VM_TU)(M.forgot):file=="x"?XAML:RC;
+  const needles=P.ln[file]||[];renderCode($("code"),L,needles.map(n=>findLine(L,n)).filter(Boolean),file=="x"?"xaml":"cs");
+}
+function finish(){stop();pos=steps.length-1;}
+$("vTu").onclick=()=>{variant="tuviet";start();};$("vTk").onclick=()=>{variant="toolkit";start();};
+$("forgot").onchange=start;
+$("bReset").onclick=()=>{$("txtHoTenMoi").value="";start();};
+$("bPrev").onclick=()=>go(pos-1);$("bNext").onclick=()=>go(pos+1);$("bAll").onclick=()=>go(1e9);
+document.addEventListener("keydown",e=>{if(e.target.tagName=="INPUT")return;if(e.key=="ArrowRight")go(pos+1);if(e.key=="ArrowLeft")go(pos-1);});
+$("txtHoTenMoi").addEventListener("input",e=>{finish();play(Logic.type(M,e.target.value));});
+$("btnThem").onclick=()=>{finish();play(Logic.them(M));};
+$("btnXoa").onclick=()=>{finish();play(Logic.xoa(M));};
+start();
+}
+
+</script>
+</body>
+</html>
