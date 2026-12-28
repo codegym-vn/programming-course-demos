@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="790">
+<title>Mô phỏng: GoblinBrain đổi strategy theo khoảng cách</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;
+--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--num:#c2410c;--cm:#6b7280;--ty:#0e7490;--node:#fff;--node-line:#c9ced8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;
+--kw:#c4a1ff;--str:#6ee7b7;--num:#fdba74;--cm:#8b95a5;--ty:#67e8f9;--node:#1d222c;--node-line:#3a4250}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:14px 12px 20px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 11px;border-radius:8px;cursor:pointer;font:13.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:9px 13px;margin-bottom:12px;min-height:62px}
+.status>b:first-child{display:block;font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.status.err{border-color:var(--bad);background:var(--bad-soft)}.status.err>b:first-child{color:var(--bad)}
+.status.good{border-color:var(--ok);background:var(--ok-soft)}.status.good>b:first-child{color:var(--ok)}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}.grid>*{min-width:0}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.btns{margin-left:0}}
+.code{font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+.code{background:var(--code-bg);border-radius:8px;padding:6px 0;overflow-x:auto;font:13.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ln{display:flex;white-space:pre;padding-right:12px;border-left:3px solid transparent}
+.ln .no{width:30px;flex:none;text-align:right;padding-right:10px;color:var(--muted);opacity:.7;user-select:none}
+.ln.cur{background:var(--cur);border-left-color:var(--cur-bar)}
+.ln.errl{background:var(--bad-soft);border-left-color:var(--bad)}
+.kw{color:var(--kw);font-weight:600}.str{color:var(--str)}.num{color:var(--num)}.cm{color:var(--cm);font-style:italic}.ty{color:var(--ty)}
+.console{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:9px 12px;min-height:64px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.console .ph{color:#7b8494;font-family:system-ui,sans-serif;font-size:13px}
+.console .e{color:#fca5a5}.console .w{color:#fcd34d}
+.st{font-size:14px}
+.tbl{width:100%;border-collapse:collapse;font:13.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tbl th{font:600 12px system-ui,sans-serif;color:var(--muted);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.tbl td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr.hl td{background:var(--cur)}
+.tag{white-space:nowrap;display:inline-block;padding:0 7px;border-radius:6px;font-weight:700;font-size:12.5px;font-family:system-ui,sans-serif}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.n{background:var(--code-bg);color:var(--muted)}
+.box{background:var(--code-bg);border-radius:8px;padding:8px 10px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto}
+.box mark{background:var(--cur);color:inherit;border-radius:3px;padding:0 2px}
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:2px solid var(--node-line);background:var(--node);border-radius:8px;padding:4px 9px;font:13px ui-monospace,Menlo,Consolas,monospace}
+.chip.on{border-color:var(--cur-bar);background:var(--cur);font-weight:700}
+.chip.done{border-color:var(--accent)}
+.chip.bad{border-color:var(--bad);background:var(--bad-soft)}
+.chip.off{opacity:.45;border-style:dashed}
+.arrow{color:var(--muted)}
+.muted{color:var(--muted);font-size:13px}
+.cellrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.cell{border:2px solid var(--node-line);border-radius:8px;padding:4px 10px;text-align:center;background:var(--node);min-width:70px}
+.cell small{display:block;color:var(--muted);font:11.5px ui-monospace,Menlo,Consolas,monospace}
+.cell strong{font:700 17px ui-monospace,Menlo,Consolas,monospace}
+.cell.on{border-color:var(--cur-bar);background:var(--cur)}
+.cell.shared{border-color:var(--bad)}
+
+.field{width:100%;height:auto;display:block;background:var(--code-bg);border-radius:10px;touch-action:none;user-select:none}
+.field text{font:600 .34px system-ui,sans-serif;fill:var(--muted)}
+.field .gl{fill:var(--bad)}
+.field .pl{fill:var(--accent);cursor:grab}
+.field .pl:focus{outline:none;stroke:var(--cur-bar);stroke-width:.12}
+.field .gridl{stroke:var(--line);stroke-width:.03}
+.field .sw{fill:none;stroke:var(--cur-bar);stroke-width:.06;stroke-dasharray:.25 .18}
+.field .rg{fill:var(--bad-soft);stroke:var(--bad);stroke-width:.05;opacity:.8}
+.field .dln{stroke:var(--muted);stroke-width:.05;stroke-dasharray:.12 .1}
+.field .ar{stroke:var(--ok);stroke-width:.09;stroke-linecap:round}
+.field .slash{fill:none;stroke:var(--bad);stroke-width:.12;stroke-linecap:round}
+.field .lbl{font:700 .34px ui-monospace,Menlo,Consolas,monospace;fill:var(--text)}
+@media (max-width:520px){svg.field text,svg.field text.lbl{font-size:.55px}}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0}
+.strat{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-size:13.5px}
+.cond{font:14px ui-monospace,Menlo,Consolas,monospace}
+.cond b{font-weight:800}
+.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:10px}.full{grid-column:1/-1}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.code{font-size:12.5px}.strat .chip{font-size:12px}
+.console{height:100px;overflow-y:auto;font-size:12.5px}
+.console .ev{color:#93a3b8}
+.rngrow{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.rngrow input{width:150px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Kéo <b>Player</b> (ô xanh) lại gần hoặc ra xa <b>Goblin</b>: strategy đổi giữa <code>bow</code> và <code>dagger</code> theo <code>switchDistance</code>, mỗi giây Goblin tấn công một lần.</p>
+<svg class="field" id="field" viewBox="0 0 12 4" role="img" aria-label="Sân nhìn từ trên xuống: Goblin và Player">
+  <g id="gridg"></g>
+  <circle class="rg" id="rg" r="1.5"></circle>
+  <circle class="sw" id="sw" r="4"></circle>
+  <line class="dln" id="dl"></line>
+  <g id="fx"></g>
+  <circle class="gl" id="gob" r=".35"></circle>
+  <text id="gobt" text-anchor="middle">Goblin</text>
+  <rect class="pl" id="pl" width=".7" height=".7" rx=".1" tabindex="0" aria-label="Player, dùng phím mũi tên để di chuyển"></rect>
+  <text id="plt" text-anchor="middle">Player</text>
+  <text class="lbl" id="dt" text-anchor="middle"></text>
+  <text id="swt" text-anchor="middle"></text>
+  <text id="rgt" text-anchor="middle">tầm dao 1.5</text>
+</svg>
+<div class="bar">
+  <div class="cond" id="cond"></div>
+  <div class="btns">
+    <button class="btn ghost" id="bPause">Tạm dừng</button>
+    <button class="btn ghost" id="bReset">Làm lại</button>
+  </div>
+</div>
+<div class="strat"><span class="chip" id="cBow">bow = new RangedAttack(arrowPrefab, 12f)</span><span class="chip" id="cDag">dagger = new MeleeAttack(5, 1.5f)</span></div>
+<div class="grid">
+  <div class="side">
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="rngrow"><label for="swr"><code>switchDistance</code></label><input type="range" id="swr" min="2" max="7" step="0.5" value="4"><b id="swv">4</b></div>
+  </div>
+  <div class="card"><p class="pt">Console và các lần tấn công</p><div class="console" id="con"></div></div>
+  <div class="card full"><p class="pt">GoblinBrain.Update</p><div class="code" id="code"></div></div>
+</div>
+</div>
+<script>
+const KW=new Set("var new class public private static void int float string bool return if else for foreach in while null true false this object interface readonly get set protected virtual override abstract using base".split(" "));
+const TY=new Set(["ICharacter","BasicKnight","CharacterDecorator","FireSwordDecorator","HeavyArmorDecorator","IItem","SingleItem","ItemBag","List","IUndoableCommand","ICommand","MoveCommand","CommandHistory","Stack","Transform","Vector3","EnemyAttack","IAttackStrategy","GoblinBrain","RangedAttack","MeleeAttack","Rigidbody","MonoBehaviour","Debug","Time","Input","KeyCode","PuzzleInput"]);
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function hl(line){
+  let out="";const ci=line.indexOf("//");let code=line,cm="";
+  if(ci>=0){const q=(line.slice(0,ci).match(/"/g)||[]).length;if(q%2===0){code=line.slice(0,ci);cm=line.slice(ci);}}
+  const re=/(\$?"(?:[^"\\]|\\.)*")|(\b\d[\d_]*(?:\.\d+)?f?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"$]+|\$)/g;let m;
+  while((m=re.exec(code))!==null){
+    if(m[1])out+='<span class="str">'+esc(m[1])+'</span>';
+    else if(m[2])out+='<span class="num">'+esc(m[2])+'</span>';
+    else if(m[3])out+=KW.has(m[3])?'<span class="kw">'+m[3]+'</span>':(TY.has(m[3])?'<span class="ty">'+m[3]+'</span>':m[3]);
+    else out+=esc(m[4]);
+  }
+  if(cm)out+='<span class="cm">'+esc(cm)+'</span>';
+  return out||" ";
+}
+function codeHTML(lines,cur,cls){
+  cur=[].concat(cur==null?[]:cur);
+  return lines.map((l,i)=>'<div class="ln'+(cur.includes(i)?' '+(cls||'cur'):'')+'"><span class="no">'+(i+1)+'</span><span>'+hl(l)+'</span></div>').join("");
+}
+const $=id=>document.getElementById(id);
+const QP=new URLSearchParams(location.search);
+
+const CODE=["void Update()","{","    if (attack.target == null) return;","    float d = Vector3.Distance(","        transform.position, attack.target.position);","    attack.SetStrategy(d > switchDistance ? bow : dagger);","}"];
+const W=12,H=4,G={x:2.2,y:2},COOLDOWN=1,SPEED=12,DMG=5,RANGE=1.5;
+const NS="http://www.w3.org/2000/svg";
+let P,t,nextTime,arrows,slashes,logs,paused,last,switchDistance=4,cur=null,lastSwitchMsg="";
+function init(){
+  const d0=parseFloat(QP.get("d"));P={x:Math.min(W-0.4,G.x+(isNaN(d0)?8:d0)),y:G.y};
+  t=0;nextTime=0.6;arrows=[];slashes=[];logs=[];paused=false;cur=null;$("bPause").textContent="Tạm dừng";
+}
+(function grid(){let h="";for(let x=1;x<W;x++)h+='<line class="gridl" x1="'+x+'" y1="0" x2="'+x+'" y2="'+H+'"/>';for(let y=1;y<H;y++)h+='<line class="gridl" x1="0" y1="'+y+'" x2="'+W+'" y2="'+y+'"/>';$("gridg").innerHTML=h;})();
+function dist(){return Math.hypot(P.x-G.x,P.y-G.y);}
+function log(html,cls){logs.push({html,cls});if(logs.length>40)logs.shift();
+  const c=$("con");c.innerHTML=logs.map(l=>'<div class="'+(l.cls||"")+'">'+l.html+'</div>').join("");c.scrollTop=c.scrollHeight;}
+function stepSim(dt){
+  t+=dt;
+  // GoblinBrain.Update
+  const d=dist();const s=d>switchDistance?"bow":"dagger";
+  if(s!==cur){cur=s;}
+  // EnemyAttack.Update
+  if(t>=nextTime){
+    if(cur==="bow"){
+      const dx=(P.x-G.x)/d,dy=(P.y-G.y)/d;
+      arrows.push({x:G.x,y:G.y,dx,dy,life:0});
+      log('<span class="ev">t='+t.toFixed(1)+'s  bow.Attack: Instantiate Arrow, bay 12 đơn vị/giây</span>');
+    }else{
+      if(d>RANGE)log('<span class="ev">t='+t.toFixed(1)+'s  dagger.Attack: d = '+d.toFixed(2)+' &gt; range 1.5 → return, không chém</span>');
+      else{log('Goblin chém 5');slashes.push({life:0});}
+    }
+    nextTime=t+COOLDOWN;
+  }
+  arrows.forEach(a=>{a.x+=a.dx*SPEED*dt;a.y+=a.dy*SPEED*dt;a.life+=dt;});
+  arrows=arrows.filter(a=>a.x>-1&&a.x<W+1&&a.y>-1&&a.y<H+1);
+  slashes.forEach(s=>s.life+=dt);slashes=slashes.filter(s=>s.life<0.35);
+}
+function draw(){
+  const d=dist();
+  $("gob").setAttribute("cx",G.x);$("gob").setAttribute("cy",G.y);
+  $("gobt").setAttribute("x",G.x);$("gobt").setAttribute("y",G.y+0.75);
+  ["rg","sw"].forEach(id=>{$(id).setAttribute("cx",G.x);$(id).setAttribute("cy",G.y);});
+  $("sw").setAttribute("r",switchDistance);
+  $("swt").setAttribute("x",G.x+switchDistance);$("swt").setAttribute("y",H-0.15);$("swt").textContent="switchDistance = "+switchDistance;
+  $("rgt").setAttribute("x",G.x);$("rgt").setAttribute("y",G.y-1.6);
+  $("pl").setAttribute("x",P.x-0.35);$("pl").setAttribute("y",P.y-0.35);
+  $("plt").setAttribute("x",P.x);$("plt").setAttribute("y",P.y<1?P.y+0.75:P.y-0.5);
+  $("dl").setAttribute("x1",G.x);$("dl").setAttribute("y1",G.y);$("dl").setAttribute("x2",P.x);$("dl").setAttribute("y2",P.y);
+  $("dt").setAttribute("x",(G.x+P.x)/2);$("dt").setAttribute("y",(G.y+P.y)/2+0.5);$("dt").textContent=d>3?"d = "+d.toFixed(2):"";
+  let fx="";
+  arrows.forEach(a=>fx+='<line class="ar" x1="'+(a.x-a.dx*.45)+'" y1="'+(a.y-a.dy*.45)+'" x2="'+a.x+'" y2="'+a.y+'"/>');
+  slashes.forEach(()=>{const mx=(G.x+P.x)/2,my=(G.y+P.y)/2;fx+='<path class="slash" d="M'+(mx-.3)+' '+(my-.4)+' Q'+(mx+.25)+' '+my+' '+(mx-.3)+' '+(my+.4)+'"/>';});
+  $("fx").innerHTML=fx;
+  const s=d>switchDistance?"bow":"dagger";
+  $("cond").innerHTML='d &gt; switchDistance: <b>'+d.toFixed(2)+' &gt; '+switchDistance+'</b> → <b>'+(s==="bow"?"true":"false")+'</b>';
+  $("cBow").className="chip"+(s==="bow"?" on":" off");$("cDag").className="chip"+(s==="dagger"?" on":" off");
+  let msg;
+  if(s==="bow")msg="Player cách <b>"+d.toFixed(2)+"</b> &gt; "+switchDistance+": <code>GoblinBrain</code> gán <code>bow</code> (<code>RangedAttack</code>). Mỗi giây <code>EnemyAttack</code> gọi <code>Attack</code> và một mũi tên bay về phía Player.";
+  else if(d>RANGE)msg="d = <b>"+d.toFixed(2)+"</b> ≤ "+switchDistance+": đã đổi sang <code>dagger</code>, nhưng d vẫn lớn hơn tầm dao 1.5 nên <code>MeleeAttack.Attack</code> <code>return</code> sớm, chưa chém được.";
+  else msg="d = <b>"+d.toFixed(2)+"</b> ≤ 1.5: <code>dagger</code> trong tầm, mỗi giây Console in <b>Goblin chém 5</b>.";
+  $("status").className="status"+(s==="dagger"&&d<=RANGE?" err":"");
+  $("status").innerHTML="<b>Strategy hiện tại: "+s+"</b>"+msg;
+}
+function loop(ts){
+  if(last==null)last=ts;let dt=Math.min(0.05,(ts-last)/1000);last=ts;
+  if(!paused)stepSim(dt);draw();requestAnimationFrame(loop);
+}
+// kéo thả
+const svg=$("field");let drag=false;
+function toUnits(e){const r=svg.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
+function setP(x,y){P.x=Math.max(0.4,Math.min(W-0.4,x));P.y=Math.max(0.4,Math.min(H-0.4,y));}
+svg.addEventListener("pointerdown",e=>{const u=toUnits(e);if(Math.hypot(u.x-P.x,u.y-P.y)<1.2||e.target.id==="pl"){drag=true;svg.setPointerCapture(e.pointerId);setP(u.x,u.y);}else{drag=true;svg.setPointerCapture(e.pointerId);setP(u.x,u.y);}});
+svg.addEventListener("pointermove",e=>{if(drag){const u=toUnits(e);setP(u.x,u.y);}});
+svg.addEventListener("pointerup",()=>drag=false);svg.addEventListener("pointercancel",()=>drag=false);
+$("pl").addEventListener("keydown",e=>{const m={ArrowLeft:[-.25,0],ArrowRight:[.25,0],ArrowUp:[0,-.25],ArrowDown:[0,.25]}[e.key];if(m){setP(P.x+m[0],P.y+m[1]);e.preventDefault();}});
+$("swr").oninput=()=>{switchDistance=parseFloat($("swr").value);$("swv").textContent=switchDistance;};
+$("bPause").onclick=()=>{paused=!paused;$("bPause").textContent=paused?"Chạy tiếp":"Tạm dừng";};
+$("bReset").onclick=()=>{init();switchDistance=4;$("swr").value=4;$("swv").textContent=4;logs=[];$("con").innerHTML="";};
+$("code").innerHTML=codeHTML(CODE,5);
+init();draw();
+if(QP.get("sim")){for(let i=0;i<parseFloat(QP.get("sim"))*60;i++)stepSim(1/60);}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
