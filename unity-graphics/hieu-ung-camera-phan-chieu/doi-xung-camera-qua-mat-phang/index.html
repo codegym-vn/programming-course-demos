@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="730">
+<title>Mô phỏng: camera phản chiếu đối xứng qua mặt nước</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--code-bg:#f3f5f8;--sky:#f4f8fd;--water:#cfe3f7;--water-line:#2b7bd0;--deep:#b9d3ee;
+--main:#2563eb;--refl:#7c3aed;--ray:#e0a800;--lamp:#c2410c;--rock:#6b7280;--clip:#94a3b8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--code-bg:#11151c;--sky:#151b25;--water:#13243a;--water-line:#5aa2ee;--deep:#0f1d30;
+--main:#6ea0ff;--refl:#c4a1ff;--ray:#fbbf24;--lamp:#fb923c;--rock:#9aa3b2;--clip:#5b6475}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 16px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+canvas{display:block;width:100%;touch-action:none;border-radius:8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 2px 0}
+.bar label{font-weight:600;font-size:14px}
+.bar input[type=range]{width:160px}
+.bar output{font:600 14px ui-monospace,Menlo,Consolas,monospace}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600;margin-left:auto}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:6px 2px 0}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font:600 12px system-ui,sans-serif;color:var(--muted);text-align:left;padding:3px 5px;border-bottom:1px solid var(--line)}
+.tbl td{padding:3px 4px;border-bottom:1px solid var(--line);font:12px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+.tbl td:first-child{font-family:system-ui,sans-serif}
+.cm{color:var(--main);font-weight:600}.cr{color:var(--refl);font-weight:600}
+.code{background:var(--code-bg);border-radius:8px;padding:7px 10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}
+.kw{color:#7c3aed;font-weight:600}.ty{color:#0e7490}.c{color:#6b7280;font-style:italic}
+@media (prefers-color-scheme:dark){.kw{color:#c4a1ff}.ty{color:#67e8f9}.c{color:#8b95a5}}
+.note{font-size:13.5px;margin:6px 2px 0;color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Nhìn ngang: kéo camera chính (chấm xanh) hoặc tay cầm hướng nhìn của nó; camera phản chiếu (tím) luôn nằm đối xứng qua mặt nước. Có thể kéo cả cây đèn.</p>
+<div class="card">
+  <canvas id="cv" aria-label="Hình nhìn ngang: camera chính, mặt nước và camera phản chiếu"></canvas>
+  <div class="bar">
+    <label for="tilt">Nghiêng mặt nước</label><input type="range" id="tilt" min="-30" max="30" step="1" value="0"><output id="ot"></output>
+    <button class="btn" id="reset">Đặt lại</button>
+  </div>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--main)"></span>mainCam</span>
+    <span><span class="sw" style="background:var(--refl)"></span>reflCam</span>
+    <span><span class="sw" style="background:var(--ray)"></span>tia nhìn tới hình phản chiếu của đèn</span>
+    <span><span class="sw" style="background:var(--clip)"></span>phần bị mặt phẳng cắt xiên bỏ đi</span>
+  </div>
+</div>
+<div class="grid">
+  <div class="card"><table class="tbl" id="tbl"></table><p class="note" id="note"></p></div>
+  <div class="card"><div class="code"><span class="c">// n = transform.up, p = transform.position</span>
+reflCam.transform.position =
+  <span class="ty">Vector3</span>.Reflect(main.position - p, n) + p;
+reflCam.transform.rotation =
+  <span class="ty">Quaternion</span>.LookRotation(
+    <span class="ty">Vector3</span>.Reflect(main.forward, n),
+    <span class="ty">Vector3</span>.Reflect(main.up, n));</div></div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$("cv"),ctx=cv.getContext("2d");
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+const D2R=Math.PI/180;
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],mul=(a,k)=>[a[0]*k,a[1]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+const norm=a=>{const l=Math.hypot(a[0],a[1])||1;return [a[0]/l,a[1]/l];};
+// Vector3.Reflect(v, n) = v - 2·Dot(v, n)·n
+const reflect=(v,n)=>sub(v,mul(n,2*dot(v,n)));
+const P0=[0,0];
+let tilt=0, cam=[-3.6,2.6], fwd=norm([1,-0.62]), lamp=[3.2,2.3];
+function nrm(){return [-Math.sin(tilt*D2R),Math.cos(tilt*D2R)];}
+function upOf(f){let u=[-f[1],f[0]];if(u[1]<0)u=mul(u,-1);return u;}
+// toạ độ màn hình
+let W=0,H=0,S=1,DPR=1;
+const X=p=>[W/2+p[0]*S,H/2-p[1]*S], IX=q=>[(q[0]-W/2)/S,-(q[1]-H/2)/S];
+function resize(){DPR=window.devicePixelRatio||1;W=cv.clientWidth;H=Math.round(Math.max(260,Math.min(W*0.54,350)));
+  cv.style.height=H+"px";cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);S=Math.min(W/12.4,H/10.4);draw();}
+function clipHalf(poly,n,keepAbove){ // giữ phần dot(x - P0, n) >= 0 (hoặc <= 0)
+  const s=keepAbove?1:-1,out=[];
+  for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=s*dot(sub(a,P0),n),db=s*dot(sub(b,P0),n);
+    if(da>=0)out.push(a);
+    if((da>=0)!==(db>=0)){const t=da/(da-db);out.push(add(a,mul(sub(b,a),t)));}}
+  return out;}
+function fillPoly(poly,color,alpha){if(poly.length<3)return;ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();poly.forEach((p,i)=>{const q=X(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});ctx.closePath();ctx.fill();ctx.globalAlpha=1;}
+function line(a,b,color,w,dash){const A=X(a),B=X(b);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();ctx.setLineDash([]);}
+function arrow(a,dir,len,color,w,label){const b=add(a,mul(dir,len));line(a,b,color,w);const B=X(b),d=norm([dir[0],-dir[1]]),px=[-d[1],d[0]];
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(B[0]+d[0]*4,B[1]+d[1]*4);ctx.lineTo(B[0]-d[0]*8+px[0]*5,B[1]-d[1]*8+px[1]*5);ctx.lineTo(B[0]-d[0]*8-px[0]*5,B[1]-d[1]*8-px[1]*5);ctx.closePath();ctx.fill();
+  if(label){ctx.font="13px system-ui,sans-serif";ctx.fillText(label,B[0]+d[0]*6+4,B[1]+d[1]*6+4);}}
+function camIcon(pos,f,color,name){
+  const u=upOf(f), c=X(pos), d=norm([f[0],-f[1]]), uu=norm([u[0],-u[1]]);
+  // thân camera: hình chữ nhật xoay theo forward, ống kính phía trước
+  const corners=[[-14,-9],[8,-9],[8,9],[-14,9]].map(([a,b])=>[c[0]+d[0]*a+uu[0]*b*-1,c[1]+d[1]*a+uu[1]*b*-1]);
+  ctx.fillStyle=color;ctx.beginPath();corners.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();
+  const lens=[[8,-5],[16,-9],[16,9],[8,5]].map(([a,b])=>[c[0]+d[0]*a-uu[0]*b,c[1]+d[1]*a-uu[1]*b]);
+  ctx.beginPath();lens.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();
+  ctx.font="bold 14px system-ui,sans-serif";ctx.fillStyle=color;
+  const tw=ctx.measureText(name).width, k=tw/2*Math.abs(d[0])+9*Math.abs(d[1])+22;const lp=[c[0]-d[0]*k,c[1]-d[1]*k];let lx=lp[0]-tw/2,ly=lp[1]+5;if(ly>H-6||ly<16||lx<4||lx>W-tw-4){ly=c[1]+5;lx=c[0]-tw-22;if(lx<4)lx=c[0]+22;}lx=Math.max(4,Math.min(W-tw-4,lx));ly=Math.max(16,Math.min(H-6,ly));ctx.fillText(name,lx,ly);
+}
+function frustum(pos,f,len){const a=25*D2R,rot=(v,t)=>[v[0]*Math.cos(t)-v[1]*Math.sin(t),v[0]*Math.sin(t)+v[1]*Math.cos(t)];
+  return [pos,add(pos,mul(rot(f,a),len)),add(pos,mul(rot(f,-a),len))];}
+let st={};
+function compute(){
+  const n=nrm(), u=upOf(fwd);
+  const rpos=add(reflect(sub(cam,P0),n),P0), rf=reflect(fwd,n), ru=reflect(u,n);
+  // ảnh của đèn qua mặt nước và điểm tia chạm mặt nước
+  const lampImg=add(reflect(sub(lamp,P0),n),P0);
+  const dir=sub(lampImg,cam), t=dot(sub(P0,cam),n)/dot(dir,n), hit=add(cam,mul(dir,t));
+  st={n,u,rpos,rf,ru,hit,lampImg};
+}
+function draw(){
+  if(!W)return; compute();
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  const n=st.n, tdir=[n[1],-n[0]], far=20;
+  const big=[[-far,-far],[far,-far],[far,far],[-far,far]];
+  fillPoly(big,css("--sky"),1);
+  fillPoly(clipHalf(big,n,false),css("--water"),1);
+  // frustum
+  fillPoly(frustum(cam,fwd,9),css("--main"),.10);
+  const rf=frustum(st.rpos,st.rf,11);
+  fillPoly(clipHalf(rf,n,false),css("--clip"),.35);
+  fillPoly(clipHalf(rf,n,true),css("--refl"),.12);
+  // mặt nước
+  line(add(P0,mul(tdir,-far)),add(P0,mul(tdir,far)),css("--water-line"),3);
+  arrow(P0,n,0.9,css("--water-line"),2,"n");
+  // đá dưới nước
+  const rock=add(P0,add(mul(tdir,1.2),mul(n,-1.6)));const R=X(rock);
+  ctx.fillStyle=css("--rock");ctx.beginPath();ctx.ellipse(R[0],R[1],S*0.55,S*0.32,0,0,7);ctx.fill();
+  ctx.font="12.5px system-ui,sans-serif";ctx.fillStyle=css("--muted");ctx.fillText("đá dưới nước",R[0]-36,R[1]+S*0.32+15);
+  // đèn
+  const L=X(lamp), base=[lamp[0],lamp[0]*Math.tan(tilt*D2R)];
+  line(base,lamp,css("--lamp"),4);
+  ctx.fillStyle=css("--lamp");ctx.beginPath();ctx.arc(L[0],L[1],8,0,7);ctx.fill();
+  ctx.fillStyle=css("--muted");ctx.fillText("đèn",L[0]+12,L[1]+4);
+  // ảnh ảo của đèn (mờ)
+  // tia nhìn
+  line(cam,st.hit,css("--ray"),3);
+  line(st.hit,lamp,css("--ray"),3);
+  line(st.rpos,st.hit,css("--refl"),2,[7,5]);
+  const Hh=X(st.hit);ctx.fillStyle=css("--ray");ctx.beginPath();ctx.arc(Hh[0],Hh[1],5,0,7);ctx.fill();
+  // đường nối đối xứng
+  line(cam,st.rpos,css("--muted"),1.5,[3,4]);
+  // camera
+  arrow(cam,st.u,0.9,css("--main"),2,"up");
+  arrow(st.rpos,st.ru,0.9,css("--refl"),2,"up");
+  camIcon(cam,fwd,css("--main"),"mainCam");
+  camIcon(st.rpos,st.rf,css("--refl"),"reflCam");
+  // tay cầm hướng nhìn
+  const hd=X(add(cam,mul(fwd,1.9)));ctx.strokeStyle=css("--main");ctx.lineWidth=2;ctx.beginPath();ctx.arc(hd[0],hd[1],8,0,7);ctx.stroke();
+  line(cam,add(cam,mul(fwd,1.9)),css("--main"),1.5,[4,3]);
+  info();
+}
+const f2=v=>(Math.abs(v)<0.005?0:v).toFixed(2);
+const v3=a=>"("+f2(a[0])+", "+f2(a[1])+", 0)";
+function info(){
+  $("ot").textContent=tilt+"°";
+  $("tbl").innerHTML='<tr><th></th><th class="cm">mainCam</th><th class="cr">reflCam</th></tr>'+
+    '<tr><td>position</td><td>'+v3(cam)+'</td><td>'+v3(st.rpos)+'</td></tr>'+
+    '<tr><td>forward</td><td>'+v3(fwd)+'</td><td>'+v3(st.rf)+'</td></tr>'+
+    '<tr><td>up</td><td>'+v3(st.u)+'</td><td>'+v3(st.ru)+'</td></tr>';
+  const h=dot(sub(cam,P0),st.n);
+  $("note").innerHTML='Camera chính cao '+f2(h)+' m so với mặt nước, camera phản chiếu sâu đúng '+f2(h)+' m bên dưới. Tia vàng bật khỏi mặt nước tới đèn; nét đứt tím là cùng tia đó nhìn từ camera phản chiếu: một đường thẳng.';
+}
+// kéo thả
+let drag=null;
+function hitTest(q){
+  const items=[["aim",X(add(cam,mul(fwd,1.9)))],["cam",X(cam)],["lamp",X(lamp)]];
+  for(const [k,p] of items){if(Math.hypot(p[0]-q[0],p[1]-q[1])<22)return k;}return null;}
+function pos(e){const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];}
+cv.addEventListener("pointerdown",e=>{drag=hitTest(pos(e));if(drag){cv.setPointerCapture(e.pointerId);e.preventDefault();}});
+cv.addEventListener("pointermove",e=>{const q=pos(e);
+  if(!drag){cv.style.cursor=hitTest(q)?"grab":"default";return;}
+  const w=IX(q),n=nrm();
+  const keepAbove=(p,minH)=>{const h=dot(sub(p,P0),n);return h<minH?add(p,mul(n,minH-h)):p;};
+  const lim=p=>[Math.max(-5.8,Math.min(5.8,p[0])),Math.max(-4.3,Math.min(4.3,p[1]))];
+  if(drag==="cam"){const c2=keepAbove(lim(w),0.5),r=add(reflect(sub(c2,P0),n),P0);if(Math.abs(r[0])<=5.8&&Math.abs(r[1])<=4.6)cam=c2;}
+  else if(drag==="lamp"){lamp=keepAbove(lim(w),0.6);}
+  else{const d=sub(w,cam);if(Math.hypot(d[0],d[1])>0.3)fwd=norm(d);}
+  draw();});
+cv.addEventListener("pointerup",()=>{drag=null;});
+$("tilt").oninput=e=>{tilt=+e.target.value;const n=nrm();
+  for(const k of ["cam","lamp"]){let p=k==="cam"?cam:lamp;const h=dot(sub(p,P0),n),m=k==="cam"?0.5:0.6;if(h<m)p=add(p,mul(n,m-h));if(k==="cam")cam=p;else lamp=p;}
+  draw();};
+$("reset").onclick=()=>{tilt=0;$("tilt").value=0;cam=[-3.6,2.6];fwd=norm([1,-0.62]);lamp=[3.2,2.3];draw();};
+window.addEventListener("resize",resize);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",draw);
+const Q=new URLSearchParams(location.search);
+if(Q.has("tilt")){tilt=+Q.get("tilt");$("tilt").value=tilt;}
+if(Q.has("cx"))cam=[+Q.get("cx"),+Q.get("cy")];
+resize();
+</script>
+</body>
+</html>

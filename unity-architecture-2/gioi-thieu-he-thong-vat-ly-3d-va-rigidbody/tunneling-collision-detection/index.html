@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: tunneling và Collision Detection của Rigidbody</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--code-bg:#f3f5f8;--track:#eef1f5;
+--wall:#64748b;--ball:#f59e0b;--ghost:#94a3b8;--sweep:#2563eb;--spec:#7c3aed}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--code-bg:#11151c;--track:#141922;
+--wall:#94a3b8;--ball:#fbbf24;--ghost:#5b6475;--sweep:#6ea0ff;--spec:#c4a1ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 16px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+@media (max-width:640px){.btns{margin-left:0}}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-bottom:8px}
+@media (max-width:560px){.sliders{grid-template-columns:1fr}}
+.sl{display:grid;grid-template-columns:auto 1fr 74px;gap:8px;align-items:center}
+.sl label{font-weight:600;font-size:14px}
+.sl output{font:600 14px ui-monospace,Menlo,Consolas,monospace;text-align:right}
+input[type=range]{width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+canvas{display:block;width:100%}
+.cap{font-size:12.5px;color:var(--muted);margin:2px 2px 4px}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px;min-height:62px}
+.status b.h{display:block;font-size:12.5px;color:var(--accent)}
+.status.err{border-color:var(--bad);background:var(--bad-soft)}.status.err b.h{color:var(--bad)}
+.status.good{border-color:var(--ok);background:var(--ok-soft)}.status.good b.h{color:var(--ok)}
+.grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:10px}.grid>*{min-width:0}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.code{background:var(--code-bg);border-radius:8px;padding:7px 10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto}
+.kw{color:#7c3aed;font-weight:600}.num{color:#c2410c}.ty{color:#0e7490}.cm{color:#6b7280;font-style:italic}
+@media (prefers-color-scheme:dark){.kw{color:#c4a1ff}.num{color:#fdba74}.ty{color:#67e8f9}.cm{color:#8b95a5}}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.tbl td:last-child{text-align:right;font:600 13.5px ui-monospace,Menlo,Consolas,monospace}
+.bad{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn chế độ Collision Detection, chỉnh tốc độ và Fixed Timestep, rồi bấm Bước tiếp (phím →) để chạy từng bước vật lý: mỗi chấm mờ là một lần engine kiểm tra va chạm.</p>
+<div class="top">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="btns">
+    <button class="btn ghost" id="bBack">&larr; Lùi lại</button>
+    <button class="btn" id="bNext">Bước tiếp &rarr;</button>
+    <button class="btn ghost" id="bAll">Chạy hết</button>
+    <button class="btn ghost" id="bReset">Làm lại</button>
+  </div>
+</div>
+<div class="sliders">
+  <div class="sl"><label for="sv">Tốc độ</label><input type="range" id="sv" min="10" max="300" step="10" value="200"><output id="ov"></output></div>
+  <div class="sl"><label for="sd">Fixed Timestep</label><input type="range" id="sd" min="0.005" max="0.05" step="0.005" value="0.02"><output id="od"></output></div>
+</div>
+<div class="card">
+  <p class="cap">Toàn đường bay (trục z, mét). Tường dày 0,2 m đặt ở z = 10.</p>
+  <canvas id="cvA" aria-label="Đường bay toàn cảnh"></canvas>
+  <p class="cap">Phóng to quanh tường (z từ 8,9 tới 11,3), quả cầu bán kính 0,1 m.</p>
+  <canvas id="cvB" aria-label="Phóng to quanh tường"></canvas>
+</div>
+<div class="status" id="status" aria-live="polite"></div>
+<div class="grid">
+  <div class="card"><table class="tbl" id="tbl"></table></div>
+  <div class="card"><div class="code" id="code"></div></div>
+</div>
+</div>
+<script>
+const WALL0=10, WALL1=10.2, R=0.1, END=20;
+const MODES=[{id:"Discrete",label:"Discrete"},{id:"Continuous",label:"Continuous"},{id:"ContinuousSpeculative",label:"Continuous Speculative"}];
+let mode=0, v=200, dt=0.02, steps=[], cur=0;
+const $=id=>document.getElementById(id);
+const fmt=(x,n=2)=>x.toFixed(n).replace(".",",");
+
+// Sinh toàn bộ các bước vật lý cho thiết lập hiện tại
+function build(){
+  steps=[{z:0,from:0,kind:"start",moving:true}];
+  let z=0, n=0;
+  const d=v*dt;
+  while(n<4000){
+    n++;
+    const next=z+d, m=MODES[mode].id;
+    let s={from:z,z:next,n,kind:"free",moving:true};
+    if(m==="Discrete"){
+      if(next+R>WALL0 && next-R<WALL1){ // chỗ đứng mới chồng lên tường
+        const mid=(WALL0+WALL1)/2;
+        if(next<mid){s.z=WALL0-R;s.kind="hitFront";s.moving=false;s.raw=next;}
+        else{s.z=WALL1+R;s.kind="pushBack";s.raw=next;}
+      }else if(z+R<=WALL0 && next-R>=WALL1){s.kind="tunnel";}
+    }else if(m==="Continuous"){
+      if(z+R<=WALL0 && next+R>WALL0){s.z=WALL0-R;s.kind="sweepHit";s.moving=false;s.raw=next;}
+      else s.kind="sweepFree";
+    }else{
+      // Speculative: hộp bao mở rộng theo vận tốc ngay đầu bước
+      s.box=[z-R,next+R];
+      if(z+R<=WALL0 && next+R>WALL0){s.z=WALL0-R;s.kind="specHit";s.moving=false;s.raw=next;}
+      else s.kind="specFree";
+    }
+    steps.push(s); z=s.z;
+    if(!s.moving||z>END) break;
+  }
+  if(steps[steps.length-1].z>END) steps[steps.length-1].out=true;
+}
+function message(s){
+  const d=v*dt, M=MODES[mode].label;
+  if(s.kind==="start") return ["",'Quả cầu ở z = 0, bay '+v+' m/s. Mỗi bước vật lý (Fixed Timestep '+fmt(dt,3)+' s) nó dời <b>d = v × Δt = '+fmt(d)+' m</b>, so với tường dày 0,2 m và quả cầu đường kính 0,2 m. Chế độ: <b>'+M+'</b>.'];
+  const head='Bước '+s.n+' (t = '+fmt(s.n*dt,3)+' s): ';
+  switch(s.kind){
+    case "free": return ["",head+'dời từ z = '+fmt(s.from)+' tới z = '+fmt(s.z)+'. Discrete chỉ kiểm tra chỗ đứng mới: chưa chồng lên tường.'+(s.out?' Quả cầu đã ra khỏi đường bay.':'')];
+    case "tunnel": return ["err",head+'nhảy từ z = '+fmt(s.from)+' tới z = '+fmt(s.z)+', vọt qua tường (10 tới 10,2) mà <b>không lần kiểm tra nào chạm</b>: tunneling. Bước nhảy '+fmt(d)+' m lớn hơn độ dày tường cộng đường kính quả cầu (0,4 m).'];
+    case "hitFront": return ["good",head+'chỗ đứng mới z = '+fmt(s.raw)+' chồng lên tường, va chạm được ghi nhận (OnCollisionEnter). Engine đẩy quả cầu ra mặt trước tường, z = '+fmt(s.z)+'. Lần này may là có một lần kiểm tra rơi trúng tường.'];
+    case "pushBack": return ["err",head+'chỗ đứng mới z = '+fmt(s.raw)+' đã lút quá nửa tường. Engine đẩy quả cầu ra phía gần hơn, tức là <b>phía sau</b> tường (z = '+fmt(s.z)+'), nên quả cầu vẫn lọt qua.'];
+    case "sweepHit": return ["good",head+'Continuous <b>quét cả đoạn</b> z = '+fmt(s.from)+' → '+fmt(s.raw)+', thấy đoạn này cắt mặt tường, nên đưa quả cầu tới đúng chỗ chạm z = '+fmt(s.z)+' và xử lý va chạm. Tường bị chặn bất kể bước nhảy dài bao nhiêu.'];
+    case "specHit": return ["good",head+'ngay đầu bước, hộp bao quả cầu được <b>nới rộng theo vận tốc</b> (z từ '+fmt(s.box[0])+' tới '+fmt(s.box[1])+') và đã chạm tường, nên engine tạo trước một tiếp xúc dự đoán. Bộ giải giới hạn vận tốc để quả cầu dừng ở mặt tường, z = '+fmt(s.z)+'.'];
+    case "sweepFree": return ["",head+'quét đoạn z = '+fmt(s.from)+' → '+fmt(s.z)+': đoạn này không cắt tường, quả cầu dời tới z = '+fmt(s.z)+'.'+(s.out?' Quả cầu đã ra khỏi đường bay.':'')];
+    case "specFree": return ["",head+'hộp bao nới theo vận tốc (z từ '+fmt(s.box[0])+' tới '+fmt(s.box[1])+') chưa chạm tường, quả cầu dời tới z = '+fmt(s.z)+'.'+(s.out?' Quả cầu đã ra khỏi đường bay.':'')];
+  }
+}
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function setup(cv,h){const dpr=window.devicePixelRatio||1,w=cv.clientWidth;cv.style.height=h+"px";cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+  const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return [c,w,h];}
+function drawStrip(cv,z0,z1,h,zoom){
+  const [c,w]=setup(cv,h), pad=14, X=z=>pad+(z-z0)/(z1-z0)*(w-2*pad), cy=h/2+(zoom?-6:4), sc=(w-2*pad)/(z1-z0);
+  c.fillStyle=css("--track");c.fillRect(0,0,w,h);
+  // vạch chia
+  c.strokeStyle=css("--line");c.fillStyle=css("--muted");c.font="12px system-ui,sans-serif";c.lineWidth=1;
+  const tick=zoom?0.2:2;
+  for(let z=Math.ceil(z0/tick)*tick;z<=z1+1e-9;z+=tick){const x=X(z);c.beginPath();c.moveTo(x,h-14);c.lineTo(x,h-8);c.stroke();
+    if(!zoom||Math.abs(Math.round(z*10)%2)===0){const t=zoom?fmt(z,1):String(Math.round(z));c.fillText(t,x-c.measureText(t).width/2,h-0);}}
+  // tường
+  const wx=X(WALL0), ww=Math.max(4,(WALL1-WALL0)*sc);
+  c.fillStyle=css("--wall");c.fillRect(wx,8,ww,h-30);
+  const shown=steps.slice(0,cur+1), s=steps[cur], rr=Math.max(zoom?4:5,R*sc);
+  // hộp bao Speculative / đoạn quét Continuous của bước hiện tại
+  if(cur>0&&s.box){c.strokeStyle=css("--spec");c.lineWidth=2;c.setLineDash([6,4]);const a=X(Math.max(z0-1,s.box[0])),b=X(Math.min(z1+1,s.box[1]));const bh=zoom?rr+3:rr+6;c.strokeRect(a,cy-bh,b-a,2*bh);c.setLineDash([]);}
+  if(cur>0&&MODES[mode].id==="Continuous"){const a=X(s.from),b=X(s.raw!==undefined?s.raw:s.z);c.strokeStyle=css("--sweep");c.lineWidth=2*rr;c.globalAlpha=.22;c.lineCap="round";c.beginPath();c.moveTo(a,cy);c.lineTo(b,cy);c.stroke();c.globalAlpha=1;c.lineCap="butt";}
+  // vết các bước trước
+  c.lineWidth=2;
+  for(let i=0;i<shown.length-1;i++){const x=X(shown[i].z);if(x<-20||x>w+20)continue;c.strokeStyle=css("--ghost");c.beginPath();c.arc(x,cy,rr,0,7);c.stroke();}
+  // vị trí "lẽ ra" (bị engine sửa)
+  if(cur>0&&s.raw!==undefined){const x=X(s.raw);if(x>-20&&x<w+20){c.strokeStyle=s.kind==="pushBack"?css("--bad"):css("--ghost");c.setLineDash([3,3]);c.beginPath();c.arc(x,cy,rr,0,7);c.stroke();c.setLineDash([]);}}
+  // bước nhảy hiện tại
+  if(cur>0){const a=X(s.from),b=X(s.z);if(Math.abs(b-a)>2*rr+6){c.strokeStyle=s.kind==="tunnel"||s.kind==="pushBack"?css("--bad"):css("--muted");c.lineWidth=2;
+    const y=cy-rr-12;c.beginPath();c.moveTo(a,y);c.quadraticCurveTo((a+b)/2,y-(zoom?10:14),b,y);c.stroke();
+    c.beginPath();c.moveTo(b,y);c.lineTo(b-7*Math.sign(b-a),y-5);c.lineTo(b-7*Math.sign(b-a),y+3);c.closePath();c.fillStyle=c.strokeStyle;c.fill();}}
+  // quả cầu
+  const bx=X(s.z);
+  if(bx>-20&&bx<w+20){c.fillStyle=css("--ball");c.beginPath();c.arc(bx,cy,rr,0,7);c.fill();}
+}
+function code(){
+  const m=MODES[mode].id;
+  return '<span class="ty">Time</span>.fixedDeltaTime = <span class="num">'+String(dt.toFixed(3)).replace(/0+$/,"")+'f</span>;\n'+
+    'rb.useGravity = <span class="kw">false</span>;\n'+
+    'rb.collisionDetectionMode =\n  <span class="ty">CollisionDetectionMode</span>.'+m+';\n'+
+    'rb.linearVelocity = <span class="kw">new</span> <span class="ty">Vector3</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">'+v+'f</span>);';
+}
+function render(){
+  $("ov").textContent=v+" m/s";$("od").textContent=fmt(dt,3)+" s";
+  const tabs=$("tabs");tabs.innerHTML="";
+  MODES.forEach((m,k)=>{const b=document.createElement("button");b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-selected",k===mode);b.textContent=m.label;b.onclick=()=>{mode=k;reset();};tabs.appendChild(b);});
+  drawStrip($("cvA"),-0.5,END+0.5,64,false);
+  drawStrip($("cvB"),8.9,11.3,84,true);
+  const s=steps[cur],[k,msg]=message(s),st=$("status");
+  st.className="status"+(k?" "+k:"");st.innerHTML='<b class="h">Bước '+cur+' / '+(steps.length-1)+'</b>'+msg;
+  const last=steps[steps.length-1], d=v*dt;
+  let res;
+  if(cur<steps.length-1) res="đang bay";
+  else res=last.moving?'<span class="bad">xuyên tường</span>':'<span class="ok">bị chặn</span>';
+  $("tbl").innerHTML='<tr><td>Bước nhảy d = v × Δt</td><td'+(d>0.4?' class="bad"':'')+'>'+fmt(d)+' m</td></tr>'+
+    '<tr><td>Tường + đường kính cầu</td><td>0,40 m</td></tr>'+
+    '<tr><td>Vị trí quả cầu z</td><td>'+fmt(s.z)+' m</td></tr>'+
+    '<tr><td>Kết quả</td><td>'+res+'</td></tr>';
+  $("code").innerHTML=code();
+  $("bBack").disabled=cur===0;$("bNext").disabled=$("bAll").disabled=cur>=steps.length-1;
+}
+function reset(){build();cur=0;render();}
+$("bNext").onclick=()=>{if(cur<steps.length-1){cur++;render();}};
+$("bBack").onclick=()=>{if(cur>0){cur--;render();}};
+$("bAll").onclick=()=>{cur=steps.length-1;render();};
+$("bReset").onclick=reset;
+$("sv").oninput=e=>{v=+e.target.value;reset();};
+$("sd").oninput=e=>{dt=Math.round(+e.target.value*1000)/1000;reset();};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("bNext").click();if(e.key==="ArrowLeft")$("bBack").click();});
+window.addEventListener("resize",render);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
+const P=new URLSearchParams(location.search);
+if(P.has("v"))v=+P.get("v");if(P.has("dt"))dt=+P.get("dt");if(P.has("mode"))mode=Math.max(0,Math.min(2,+P.get("mode")));
+$("sv").value=v;$("sd").value=dt;
+build();cur=P.has("buoc")?Math.min(steps.length-1,Math.max(0,+P.get("buoc"))):0;render();
+</script>
+</body>
+</html>

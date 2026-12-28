@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng: gimbal lock của góc Euler và Quaternion</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#a15c00;--warn-soft:#fff4d6;--code-bg:#f3f5f8;
+--ax-x:#dc2626;--ax-y:#16a34a;--ax-z:#2563eb;--obj:#f59e0b;--obj2:#b45309;--grid:#d7dbe2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2e10;--code-bg:#11151c;
+--ax-x:#f87171;--ax-y:#4ade80;--ax-z:#60a5fa;--obj:#fbbf24;--obj2:#f59e0b;--grid:#2f3644}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 16px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}.grid>*{min-width:0}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+canvas{display:block;width:100%;touch-action:none;cursor:grab;border-radius:8px}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
+.pt{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+.sl{display:grid;grid-template-columns:92px 1fr 56px;gap:8px;align-items:center;margin:6px 0}
+.sl label{font-weight:600;font-size:14px}
+.sl output{font:600 14px ui-monospace,Menlo,Consolas,monospace;text-align:right}
+input[type=range]{width:100%}
+.lx{color:var(--ax-x)}.ly{color:var(--ax-y)}.lz{color:var(--ax-z)}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px;min-height:58px}
+.status b.h{display:block;font-size:12.5px;color:var(--accent)}
+.status.warn{border-color:var(--bad);background:var(--bad-soft)}.status.warn b.h{color:var(--bad)}
+.status.good{border-color:var(--ok);background:var(--ok-soft)}.status.good b.h{color:var(--ok)}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.solid{background:var(--accent);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.code{background:var(--code-bg);border-radius:8px;padding:7px 10px;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.kw{color:#7c3aed;font-weight:600}.num{color:#c2410c}
+@media (prefers-color-scheme:dark){.kw{color:#c4a1ff}.num{color:#fdba74}}
+.q{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);margin-top:6px}
+.axbtns{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center;margin:6px 0}
+.axbtns span{font-weight:700;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Kéo ba thanh trượt để xoay theo thứ tự Unity (Z, rồi X, rồi Y); đặt X = 90° rồi kéo Y và Z để thấy hai vòng trùng nhau. Kéo trên hình để đổi góc nhìn.</p>
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tE" aria-selected="true">Góc Euler (3 vòng)</button>
+  <button class="tab" role="tab" id="tQ" aria-selected="false">Quaternion</button>
+</div>
+<div class="grid">
+  <div class="card">
+    <canvas id="cv" aria-label="Hình 3D ba vòng xoay và chiếc máy bay"></canvas>
+    <p class="hint" id="legend"></p>
+  </div>
+  <div class="card">
+    <div id="paneE">
+      <p class="pt">transform.eulerAngles</p>
+      <div class="sl"><label for="sx" class="lx">X (pitch)</label><input type="range" id="sx" min="-180" max="180" step="1" value="30"><output id="ox"></output></div>
+      <div class="sl"><label for="sy" class="ly">Y (yaw)</label><input type="range" id="sy" min="-180" max="180" step="1" value="40"><output id="oy"></output></div>
+      <div class="sl"><label for="sz" class="lz">Z (roll)</label><input type="range" id="sz" min="-180" max="180" step="1" value="0"><output id="oz"></output></div>
+      <div class="row">
+        <button class="btn solid" id="b90">Đặt X = 90°</button>
+        <button class="btn" id="bm90">Đặt X = −90°</button>
+        <button class="btn" id="b0">Về (30, 40, 0)</button>
+      </div>
+      <div class="status" id="stE" aria-live="polite"></div>
+      <div class="code" id="codeE"></div>
+      <div class="q" id="qE"></div>
+    </div>
+    <div id="paneQ" hidden>
+      <p class="pt">Xoay thêm 15° quanh trục cục bộ</p>
+      <div class="axbtns">
+        <span class="lx">X</span><button class="btn" data-ax="0" data-s="-1">− 15°</button><button class="btn" data-ax="0" data-s="1">+ 15°</button>
+        <span class="ly">Y</span><button class="btn" data-ax="1" data-s="-1">− 15°</button><button class="btn" data-ax="1" data-s="1">+ 15°</button>
+        <span class="lz">Z</span><button class="btn" data-ax="2" data-s="-1">− 15°</button><button class="btn" data-ax="2" data-s="1">+ 15°</button>
+      </div>
+      <div class="row"><button class="btn solid" id="bFromE">Bắt đầu từ hướng X = 90° (bị khoá bên Euler)</button></div>
+      <div class="status good" id="stQ" aria-live="polite"></div>
+      <div class="code" id="codeQ"></div>
+      <div class="q" id="qQ"></div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+// ---------- Toán Quaternion (cùng công thức với UnityEngine.Quaternion) ----------
+const D2R=Math.PI/180;
+function qAxis(ax,deg){const h=deg*D2R/2,s=Math.sin(h);return [ax[0]*s,ax[1]*s,ax[2]*s,Math.cos(h)];}
+function qMul(a,b){return [
+  a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
+  a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
+  a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
+  a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];}
+function qNorm(q){const l=Math.hypot(...q);return q.map(v=>v/l);}
+// Quaternion.Euler(x,y,z): áp Z trước, rồi X, rồi Y  =>  qY * qX * qZ
+function qEuler(x,y,z){return qMul(qAxis([0,1,0],y),qMul(qAxis([1,0,0],x),qAxis([0,0,1],z)));}
+function qRot(q,v){const [x,y,z,w]=q;
+  const tx=2*(y*v[2]-z*v[1]),ty=2*(z*v[0]-x*v[2]),tz=2*(x*v[1]-y*v[0]);
+  return [v[0]+w*tx+(y*tz-z*ty),v[1]+w*ty+(z*tx-x*tz),v[2]+w*tz+(x*ty-y*tx)];}
+const E=[[1,0,0],[0,1,0],[0,0,1]];
+
+// ---------- Trạng thái ----------
+let mode="E", ex=30, ey=40, ez=0;
+let qObj=qEuler(ex,ey,ez), lastAx=-1;
+let vyaw=-40, vpitch=18; // góc nhìn
+
+const $=id=>document.getElementById(id);
+const cv=$("cv"), ctx=cv.getContext("2d");
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+
+// ---------- Chiếu phối cảnh ----------
+let W=0,H=0,DPR=1;
+function resize(){DPR=window.devicePixelRatio||1;W=cv.clientWidth;H=Math.round(Math.min(W*0.82,420));
+  cv.style.height=H+"px";cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);draw();}
+function view(p){ // thế giới -> không gian camera (trái tay, z nhìn vào màn hình)
+  let c=Math.cos(-vyaw*D2R),s=Math.sin(-vyaw*D2R);
+  let x=p[0]*c+p[2]*s, z=-p[0]*s+p[2]*c, y=p[1];
+  c=Math.cos(vpitch*D2R);s=Math.sin(vpitch*D2R);
+  const y2=y*c-z*s, z2=y*s+z*c;
+  return [x,y2,z2+6];
+}
+function proj(p){const v=view(p);const f=Math.min(W,H)*1.55;return [W/2+f*v[0]/v[2],H/2-f*v[1]/v[2]+H*0.02,v[2]];}
+
+// ---------- Vẽ ----------
+let items=[];
+function seg(a,b,color,w,dash){items.push({z:(a[2]+b[2])/2,k:"s",a,b,color,w,dash});}
+function poly(pts,fill,stroke){items.push({z:pts.reduce((s,p)=>s+p[2],0)/pts.length,k:"p",pts,fill,stroke});}
+function dot(p,r,color){items.push({z:p[2]-0.01,k:"d",p,r,color});}
+function label(p,t,color){items.push({z:-99,k:"t",p,t,color});}
+function ring(q,R,plane,color,w){ // plane: 'xz','yz','xy'
+  const N=72;let prev=null;
+  for(let i=0;i<=N;i++){const t=i/N*2*Math.PI,c=Math.cos(t)*R,s=Math.sin(t)*R;
+    const loc=plane==="xz"?[c,0,s]:plane==="yz"?[0,c,s]:[c,s,0];
+    const p=proj(qRot(q,loc)); if(prev) seg(prev,p,color,w); prev=p;}
+  const mk=plane==="xz"?[0,0,R]:plane==="yz"?[0,R,0]:[0,R,0];
+  dot(proj(qRot(q,mk)),5,color);
+}
+function axisPin(q,ax,len,color){const a=qRot(q,ax.map(v=>v*len)),b=qRot(q,ax.map(v=>-v*len));seg(proj(a),proj(b),color,2,[6,5]);}
+function plane3(q,color,color2){
+  const P=v=>proj(qRot(q,v.map(c=>c*1.4)));
+  // thân
+  seg(P([0,0,-0.55]),P([0,0,0.62]),color2,6);
+  poly([P([0,0,0.62]),P([0.06,0,0.45]),P([0,0.06,0.45]),P([-0.06,0,0.45])],color2,color2);
+  // cánh
+  poly([P([-0.62,0,-0.02]),P([0.62,0,-0.02]),P([0,0,0.3])],color,color2);
+  // đuôi ngang
+  poly([P([-0.24,0,-0.52]),P([0.24,0,-0.52]),P([0,0,-0.36])],color,color2);
+  // đuôi đứng (hướng lên cục bộ)
+  poly([P([0,0,-0.55]),P([0,0.32,-0.6]),P([0,0,-0.34])],color2,color2);
+}
+function arrow(q,ax,len,color,name){
+  const a=proj(qRot(q,[0,0,0])),b=proj(qRot(q,ax.map(v=>v*len)));seg(a,b,color,3);dot(b,4,color);label(b,name,color);
+}
+function draw(){
+  if(!W) return;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  items=[];
+  const cx=css("--ax-x"),cy=css("--ax-y"),cz=css("--ax-z");
+  if(mode==="E"){
+    const qY=qAxis([0,1,0],ey), qYX=qMul(qY,qAxis([1,0,0],ex)), qAll=qMul(qYX,qAxis([0,0,1],ez));
+    ring(qY,1.75,"xz",cy,6); axisPin(qY,[0,1,0],2.05,cy);
+    ring(qYX,1.45,"yz",cx,6); axisPin(qYX,[1,0,0],1.75,cx);
+    ring(qAll,1.15,"xy",cz,6); axisPin(qAll,[0,0,1],1.35,cz);
+    plane3(qAll,css("--obj"),css("--obj2"));
+  }else{
+    plane3(qObj,css("--obj"),css("--obj2"));
+    arrow(qObj,[1,0,0],1.45,cx,"X"); arrow(qObj,[0,1,0],1.45,cy,"Y"); arrow(qObj,[0,0,1],1.45,cz,"Z");
+    if(lastAx>=0){ // vòng chỉ trục vừa xoay
+      const col=[cx,cy,cz][lastAx], pl=["yz","xz","xy"][lastAx];
+      ring(qObj,1.2,pl,col,2);
+    }
+  }
+  items.sort((a,b)=>b.z-a.z);
+  ctx.lineCap="round";ctx.lineJoin="round";
+  for(const it of items){
+    if(it.k==="s"){ctx.strokeStyle=it.color;ctx.lineWidth=it.w;ctx.setLineDash(it.dash||[]);ctx.beginPath();ctx.moveTo(it.a[0],it.a[1]);ctx.lineTo(it.b[0],it.b[1]);ctx.stroke();ctx.setLineDash([]);}
+    else if(it.k==="p"){ctx.fillStyle=it.fill;ctx.strokeStyle=it.stroke;ctx.lineWidth=1.5;ctx.beginPath();it.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.stroke();}
+    else if(it.k==="d"){ctx.fillStyle=it.color;ctx.beginPath();ctx.arc(it.p[0],it.p[1],it.r,0,7);ctx.fill();}
+    else if(it.k==="t"){ctx.fillStyle=it.color;ctx.font="bold 15px system-ui,sans-serif";ctx.fillText(it.t,it.p[0]+6,it.p[1]-6);}
+  }
+}
+
+// ---------- Giao diện ----------
+const f1=v=>(Math.abs(v)<5e-5?0:v).toFixed(4);
+function qText(q){return "x = "+f1(q[0])+"  y = "+f1(q[1])+"  z = "+f1(q[2])+"  w = "+f1(q[3]);}
+function wrap(a){a=((a+180)%360+360)%360-180;return a===-180?180:a;}
+function updE(){
+  $("ox").textContent=ex+"°";$("oy").textContent=ey+"°";$("oz").textContent=ez+"°";
+  const sinX=Math.sin(ex*D2R), ang=Math.acos(Math.min(1,Math.abs(sinX)))/D2R;
+  const st=$("stE");
+  if(ang<0.5){
+    const plus=sinX>0, comb=plus?wrap(ey-ez):wrap(ey+ez);
+    st.className="status warn";
+    st.innerHTML='<b class="h">Gimbal lock: mất một bậc tự do</b>Vòng <b class="lz">Z</b> đã nằm trùng mặt phẳng vòng <b class="ly">Y</b>: kéo Y hay kéo Z đều chỉ quay máy bay quanh trục đứng. Hướng giờ chỉ phụ thuộc <b>'+(plus?"Y − Z":"Y + Z")+' = '+comb+'°</b>, không còn cách nào nghiêng máy bay sang bên bằng hai thanh này.';
+  }else{
+    st.className="status";
+    st.innerHTML='<b class="h">Ba vòng độc lập</b>Trục vòng <b class="ly">Y</b> và trục vòng <b class="lz">Z</b> lệch nhau <b>'+ang.toFixed(0)+'°</b>. Càng kéo X gần ±90°, góc này càng nhỏ; tới 0° thì hai trục trùng nhau.';
+  }
+  $("codeE").innerHTML='transform.rotation = <span class="kw">Quaternion</span>.Euler(<span class="num">'+ex+'f</span>, <span class="num">'+ey+'f</span>, <span class="num">'+ez+'f</span>);';
+  $("qE").textContent="Quaternion: "+qText(qEuler(ex,ey,ez));
+  $("legend").innerHTML='Vòng ngoài <b class="ly">Y</b> mang vòng giữa <b class="lx">X</b>, vòng giữa mang vòng trong <b class="lz">Z</b>, vòng trong mang máy bay. Nét đứt là trục quay của mỗi vòng.';
+}
+function updQ(){
+  const st=$("stQ"), names=["X","Y","Z"], vec=["Vector3.right","Vector3.up","Vector3.forward"];
+  st.innerHTML='<b class="h">Không có gimbal lock</b>'+(lastAx<0?'Mỗi nút xoay máy bay quanh một trục <b>của chính nó</b>. Ba trục cục bộ luôn vuông góc với nhau, nên dù máy bay đang chúc thẳng xuống, ba nút vẫn cho ba kiểu xoay khác nhau.':'Vừa xoay quanh trục <b>'+names[lastAx]+'</b> cục bộ (vòng mảnh). Ba trục vẫn vuông góc, không trục nào trùng trục nào.');
+  const ax=lastAx<0?1:lastAx;
+  $("codeQ").innerHTML='<span class="kw">Quaternion</span> step = <span class="kw">Quaternion</span>.AngleAxis(\n    <span class="num">15f</span>, '+vec[ax]+');\ntransform.rotation = transform.rotation * step;';
+  $("qQ").textContent="Quaternion: "+qText(qObj)+"  (độ dài "+Math.hypot(...qObj).toFixed(4)+")";
+  $("legend").innerHTML='Mũi tên là ba trục cục bộ của máy bay: <b class="lx">X</b> (cánh), <b class="ly">Y</b> (lên), <b class="lz">Z</b> (mũi, forward).';
+}
+function upd(){mode==="E"?updE():updQ();draw();}
+["sx","sy","sz"].forEach(id=>$(id).addEventListener("input",e=>{const v=+e.target.value;if(id==="sx")ex=v;else if(id==="sy")ey=v;else ez=v;upd();}));
+function setE(x,y,z){ex=x;ey=y;ez=z;$("sx").value=x;$("sy").value=y;$("sz").value=z;upd();}
+$("b90").onclick=()=>setE(90,ey,ez);$("bm90").onclick=()=>setE(-90,ey,ez);$("b0").onclick=()=>setE(30,40,0);
+function setMode(m){mode=m;$("tE").setAttribute("aria-selected",m==="E");$("tQ").setAttribute("aria-selected",m==="Q");
+  $("paneE").hidden=m!=="E";$("paneQ").hidden=m!=="Q";
+  if(m==="Q"){qObj=qEuler(ex,ey,ez);lastAx=-1;}
+  upd();}
+$("tE").onclick=()=>setMode("E");$("tQ").onclick=()=>setMode("Q");
+$("bFromE").onclick=()=>{qObj=qEuler(90,ey,ez);lastAx=-1;upd();};
+document.querySelectorAll("[data-ax]").forEach(b=>b.onclick=()=>{const a=+b.dataset.ax,s=+b.dataset.s;
+  qObj=qNorm(qMul(qObj,qAxis(E[a],15*s)));lastAx=a;upd();});
+// Kéo để đổi góc nhìn
+let drag=null;
+cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,a:vyaw,b:vpitch};cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing";});
+cv.addEventListener("pointermove",e=>{if(!drag)return;vyaw=drag.a-(e.clientX-drag.x)*0.5;vpitch=Math.max(-80,Math.min(80,drag.b+(e.clientY-drag.y)*0.4));draw();});
+cv.addEventListener("pointerup",()=>{drag=null;cv.style.cursor="grab";});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",draw);
+window.addEventListener("resize",resize);
+// ?x=&y=&z=&tab=q để mở thẳng một trạng thái
+const P=new URLSearchParams(location.search);
+if(P.has("x"))ex=+P.get("x");if(P.has("y"))ey=+P.get("y");if(P.has("z"))ez=+P.get("z");
+$("sx").value=ex;$("sy").value=ey;$("sz").value=ez;
+resize();
+if(P.get("tab")==="q")setMode("Q");else upd();
+</script>
+</body>
+</html>
