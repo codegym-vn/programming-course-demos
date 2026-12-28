@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="780">
+<title>Bàn thử API TaskHub</title>
+<style>
+/*ENGINE_CSS*/
+.list{display:flex;flex-direction:column;gap:3px;max-height:520px;overflow:auto}
+.it{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:4px 6px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:var(--text)}
+.it.on{border-color:var(--accent);background:var(--accent-soft)}
+.m{font:700 11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-width:50px}
+.m.GET{color:var(--ok)}.m.POST{color:var(--accent)}.m.PATCH{color:var(--warn)}.m.DELETE{color:var(--bad)}
+.it .nm{font-size:12.5px;flex:1;min-width:0}
+.it .st{font-size:11.5px;color:var(--muted)}
+.hd{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:2px 0;word-break:break-all}
+pre.code{white-space:pre-wrap;word-break:break-word;max-height:330px}
+@media (max-width:640px){.list{max-height:260px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn một request tới API <code>/api/v1</code> của TaskHub, bấm <b>Gửi</b> và xem response. Mọi status, header và JSON là kết quả chạy thật (đăng nhập tài khoản An, giả sử hôm nay là 28/12/2026); token trên máy bạn sẽ khác.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Request mẫu</h3>
+    <div class="list" id="list"></div>
+  </div>
+  <div class="card" aria-live="polite">
+    <h3>Request</h3>
+    <pre class="code" id="req"></pre>
+    <div class="row"><button class="btn" id="send">Gửi</button><button class="btn ghost" id="http">Xem dạng file .http</button></div>
+    <div id="res" style="margin-top:8px"></div>
+  </div>
+</div>
+</div>
+<script>
+/*DATA_JS*/
+var NOTES = {
+  login_ok:'Đăng nhập đúng: trả token Sanctum dạng "id|chuỗi ngẫu nhiên". App lưu token này và gửi trong header Authorization ở mọi request sau.',
+  login_bad:'Sai mật khẩu: ValidationException nên trả 422 kèm errors.email. Không nói rõ sai email hay mật khẩu.',
+  tasks_401:'Route nằm trong auth:sanctum mà không có header Authorization: 401 Unauthenticated. Không chuyển hướng tới /login như trang web.',
+  tasks_badtoken:'Token không tồn tại trong bảng personal_access_tokens: cũng 401.',
+  tasks_an:'TaskResource::collection trên kết quả paginate(10): data, links, meta. An được xem 9 công việc (visibleTo).',
+  tasks_todo:'Lọc ?status=todo: 4 công việc An được xem đang ở trạng thái Cần làm.',
+  tasks_422:'Giá trị status không thuộc enum TaskStatus: 422.',
+  show_3:'Chi tiết có thêm tags vì show() nạp quan hệ tags; whenLoaded chỉ trả khoá khi quan hệ đã nạp.',
+  show_403:'Công việc 5 thuộc dự án của Bình, An không phụ trách: TaskPolicy::view trả false, 403.',
+  show_404:'Route model binding không tìm thấy công việc 99: 404 dạng JSON.',
+  store_201:'Tạo thành công: 201 Created và JSON của công việc mới. status lấy từ giá trị mặc định của database.',
+  store_422:'Thiếu title và priority sai: 422 với câu lỗi tiếng Việt của StoreTaskRequest.',
+  store_403:'An không làm chủ dự án 2: TaskPolicy::create trả false, 403.',
+  status_200:'An phụ trách công việc 6 nên được đổi trạng thái (updateStatus) dù không làm chủ dự án 2.',
+  status_422:'"xong" không phải giá trị của TaskStatus: 422.',
+  delete_403:'Phụ trách không có quyền xoá: 403.',
+  delete_204:'Xoá thành công: 204 No Content, body rỗng.',
+  delete_again_404:'Công việc 13 đã bị xoá mềm nên route model binding không tìm thấy: 404.',
+  login_cuong:'Đăng nhập tài khoản Cường để thử quyền của một người khác.',
+  cuong_show_403:'Cường không làm chủ dự án 1 và không phụ trách công việc 1: 403.',
+  cuong_tasks:'Cường chỉ được xem 3 công việc mình phụ trách.',
+  logout_204:'Thu hồi token hiện tại: xoá dòng trong personal_access_tokens, trả 204.',
+  after_logout_401:'Token đã thu hồi không còn dùng được: 401.',
+  throttle_4:'Lần đăng nhập thứ 4 trong phút từ cùng IP (giới hạn login: 5 lần mỗi phút). X-RateLimit-Remaining giảm dần.',
+  throttle_5:'Lần thứ 5: Remaining về 0.',
+  throttle_6:'Lần thứ 6: 429 Too Many Requests, header Retry-After cho biết số giây phải chờ.'
+};
+var cur = 0, sent = false, showHttp = false;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function cls(st){var c=+st.split(' ')[0];return c<300?'ok':(c<500&&c!==429&&c>=400?'bad':'warn');}
+function list(){
+  var h='';
+  CASES.forEach(function(c,i){
+    h+='<button class="it'+(i===cur?' on':'')+'" data-i="'+i+'"><span class="m '+c.method+'">'+c.method+'</span><span class="nm">'+esc(c.name)+'<div class="st mono">'+esc(c.path)+'</div></span></button>';
+  });
+  $('list').innerHTML=h;
+  Array.prototype.forEach.call($('list').querySelectorAll('.it'),function(b){b.addEventListener('click',function(){cur=+b.getAttribute('data-i');sent=false;showHttp=false;render();});});
+}
+function reqText(c, http){
+  var t=c.method+' '+(http?'{{base}}':'http://127.0.0.1:8000')+c.path+(http?'':' HTTP/1.1')+'\n';
+  c.req_headers.forEach(function(h){
+    if (http && h.indexOf('Authorization: Bearer ')===0) h='Authorization: Bearer {{token}}';
+    t+=h+'\n';
+  });
+  if (c.body) t+='\n'+JSON.stringify(c.body,null,2);
+  return http ? '@base = http://127.0.0.1:8000\n@token = (dán token lấy từ /login)\n\n### '+c.name+'\n'+t : t;
+}
+function render(){
+  list();
+  var c=CASES[cur];
+  $('req').textContent=reqText(c, showHttp);
+  $('http').textContent=showHttp?'Xem dạng request thô':'Xem dạng file .http';
+  if(!sent){$('res').innerHTML='<p class="small muted">Bấm Gửi để xem response.</p>';return;}
+  var r='<p style="margin:0 0 4px"><span class="pill '+cls(c.status)+'">'+esc(c.status)+'</span></p>';
+  Object.keys(c.headers).forEach(function(k){r+='<div class="hd">'+esc(k)+': '+esc(c.headers[k])+'</div>';});
+  r+= c.json!==null ? '<pre class="code">'+esc(JSON.stringify(c.json,null,2))+'</pre><p class="small muted" style="margin:0">Đã định dạng lại cho dễ đọc. Response thật của API Resource viết liền một dòng và mã hoá chữ có dấu dạng \\u....</p>' : '<p class="small muted">Body rỗng.</p>';
+  r+='<div class="note">'+esc(NOTES[c.key]||'')+'</div>';
+  $('res').innerHTML=r;
+}
+$('send').addEventListener('click',function(){sent=true;render();});
+$('http').addEventListener('click',function(){showHttp=!showHttp;render();});
+var qs=new URLSearchParams(location.search);
+if(qs.get('k')){CASES.forEach(function(c,i){if(c.key===qs.get('k'))cur=i;});sent=true;}
+render();
+</script>
+</body>
+</html>

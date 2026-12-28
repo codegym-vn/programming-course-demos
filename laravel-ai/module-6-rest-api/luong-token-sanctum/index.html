@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Luồng token Sanctum của API TaskHub</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#a15c00;--warn-soft:#fff4dc;
+--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--cmt:#6b7280}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c0b;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;--kw:#c4a1ff;--str:#6ee7b7;--cmt:#8b93a1}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:13.5px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.card h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+label.f{display:block;font-weight:600;font-size:13px;margin:6px 0 2px}
+select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}
+.tab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+pre.code{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
+pre.code .hl{background:var(--cur);box-shadow:inset 3px 0 var(--cur-bar);display:inline-block;min-width:100%}
+pre.code .bad{background:var(--bad-soft);box-shadow:inset 3px 0 var(--bad);display:inline-block;min-width:100%}
+pre.code .good{background:var(--ok-soft);box-shadow:inset 3px 0 var(--ok);display:inline-block;min-width:100%}
+pre.con{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:8px;margin:6px 0;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.err{color:var(--bad);font-size:13px;margin:2px 0}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.note{background:var(--accent-soft);border-radius:8px;padding:6px 8px;font-size:13px;margin-top:6px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+
+.steps{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.steps button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:2px 9px;cursor:pointer;font:inherit;font-size:12.5px}
+.steps button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:4px;align-items:center;margin:0 0 8px}
+.node{border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:12.5px;background:var(--card)}
+.node b{display:block;font-size:13px}
+.node.ok{border-color:var(--ok);background:var(--ok-soft)}.node.bad{border-color:var(--bad);background:var(--bad-soft)}.node.on{border-color:var(--accent);background:var(--accent-soft)}
+.arr{color:var(--muted);font-size:12px;text-align:center;min-width:40px}
+pre.code{white-space:pre-wrap;word-break:break-all;max-height:260px}
+.tk td{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">App di động của chị Lan gọi API TaskHub bằng token Sanctum. Đi từng bước: lấy token, gọi có và không có token, bị Policy chặn, rồi thu hồi token. Status, JSON và bảng <code>personal_access_tokens</code> là kết quả chạy thật; token trên máy bạn sẽ khác.</p>
+<div class="steps" id="steps"></div>
+<div class="flow" aria-hidden="true">
+  <div class="node on"><b>App di động</b>chị Lan</div>
+  <div class="arr">→</div>
+  <div class="node" id="n-auth"><b>auth:sanctum</b>token hợp lệ?</div>
+  <div class="arr">→</div>
+  <div class="node" id="n-pol"><b>TaskPolicy</b>có quyền?</div>
+</div>
+<div class="grid">
+  <div class="card">
+    <h3>Request</h3>
+    <pre class="code" id="req"></pre>
+    <p class="small" id="what" style="margin:4px 0 0"></p>
+  </div>
+  <div class="card" aria-live="polite">
+    <h3>Response</h3>
+    <div id="res"></div>
+    <h3 style="margin-top:8px">Bảng personal_access_tokens sau bước này</h3>
+    <table class="t tk" id="tk"></table>
+  </div>
+</div>
+<div class="row" style="margin-top:8px">
+  <button class="btn ghost" id="prev">Quay lại</button>
+  <button class="btn" id="next">Bước tiếp</button>
+</div>
+</div>
+<script>
+var FLOW = {"token": "1|vyvl9BL35T09KX91k98CcXQdGdnjMEEHmYzV3qm2cb20fb35", "steps": [{"desc": "Chị Lan đăng nhập bằng tài khoản An từ app di động", "method": "POST", "path": "/api/v1/login", "token": null, "body": {"email": "an@example.com", "password": "Task@2026", "device_name": "app-lan"}, "status": "200 OK", "json": {"token": "1|vyvl9BL35T09KX91k98CcXQdGdnjMEEHmYzV3qm2cb20fb35", "user": {"id": 2, "name": "Nguyễn Văn An", "email": "an@example.com", "role": "member"}}, "tokens": [{"id": 1, "user_id": 2, "name": "app-lan", "token_hash": "79b0e13b42a3…", "abilities": "[\"*\"]", "last_used_at": null}]}, {"desc": "Gọi danh sách mà quên gửi token", "method": "GET", "path": "/api/v1/tasks", "token": null, "body": null, "status": "401 Unauthorized", "json": {"message": "Unauthenticated."}, "tokens": [{"id": 1, "user_id": 2, "name": "app-lan", "token_hash": "79b0e13b42a3…", "abilities": "[\"*\"]", "last_used_at": null}]}, {"desc": "Gọi danh sách kèm token của An", "method": "GET", "path": "/api/v1/tasks", "token": "1|vyvl9BL35T09KX91k98CcXQdGdnjMEEHmYzV3qm2cb20fb35", "body": null, "status": "200 OK", "json": {"data": [{"id": 1, "title": "Thiết kế giao diện trang chủ", "description": "Bố cục trang chủ theo nhận diện CodeGym, bản cho máy tính và điện thoại.", "status": "done", "status_label": "Đã xong", "priority": "high", "due_date": "2026-12-10", "project": {"id": 1, "name": "Website tuyển sinh 2027"}, "assignee": {"id": 3, "name": "Trần Thị Bình"}}, {"id": 2, "title": "Viết nội dung trang ngành học", "description": "Mỗi ngành một trang: giới thiệu, chương trình học, học phí, câu hỏi thường gặp.", "status": "doing", "status_label": "Đang làm", "priority": "medium", "due_date": "2027-01-05", "project": {"id": 1, "name": "Website tuyển sinh 2027"}, "assignee": {"id": 4, "name": "Lê Hoàng Cường"}}, {"id": 3, "title": "Tích hợp form đăng ký tư vấn", "description": "Form gồm họ tên, số điện thoại, ngành quan tâm; gửi email cho phòng tuyển sinh; chặn gửi trùng trong 5 phút.", "status": "todo", "status_label": "Cần làm", "priority": "high", "due_date": "2027-01-10", "project": {"id": 1, "name": "Website tuyển sinh 2027"}, "assignee": {"id": 2, "name": "Nguyễn Văn An"}}, {"id": 4, "title": "Tối ưu tốc độ tải trang", "description": "Nén ảnh, bật cache, đo lại điểm tốc độ trước và sau.", "status": "todo", "status_label": "Cần làm", "priority": "low", "due_date": "2027-01-25", "project": {"id": 1, "name": "Website tuyển sinh 2027"}, "assignee": null}, {"id": 6, "title": "API lấy bộ từ theo chủ đề", "description": "Endpoint trả bộ từ theo chủ đề, có phân trang, cho app di động gọi.", "status": "doing", "status_label": "Đang làm", "priority": "high", "due_date": "2026-12-30", "project": {"id": 2, "name": "App học từ vựng"}, "assignee": {"id": 2, "name": "Nguyễn Văn An"}}, {"id": 9, "title": "Khảo sát quy trình duyệt chi", "description": "Phỏng vấn 3 bộ phận về các bước duyệt chi hiện tại.", "status": "done", "status_label": "Đã xong", "priority": "medium", "due_date": "2026-12-01", "project": {"id": 3, "name": "Chuyển đổi số phòng kế toán"}, "assignee": {"id": 4, "name": "Lê Hoàng Cường"}}, {"id": 10, "title": "Số hoá mẫu đề nghị thanh toán", "description": "Chuyển mẫu giấy sang form điện tử, có bước duyệt của trưởng phòng và kế toán.", "status": "doing", "status_label": "Đang làm", "priority": "high", "due_date": "2026-12-20", "project": {"id": 3, "name": "Chuyển đổi số phòng kế toán"}, "assignee": {"id": 2, "name": "Nguyễn Văn An"}}, {"id": 11, "title": "Báo cáo chi phí theo phòng ban", "description": "Tổng hợp chi phí theo tháng và phòng ban, xuất ra Excel.", "status": "todo", "status_label": "Cần làm", "priority": "medium", "due_date": "2027-02-15", "project": {"id": 3, "name": "Chuyển đổi số phòng kế toán"}, "assignee": {"id": 3, "name": "Trần Thị Bình"}}, {"id": 12, "title": "Đào tạo nhân viên dùng hệ thống", "description": "Hai buổi hướng dẫn, kèm tài liệu và video ngắn.", "status": "todo", "status_label": "Cần làm", "priority": "low", "due_date": "2027-03-10", "project": {"id": 3, "name": "Chuyển đổi số phòng kế toán"}, "assignee": null}], "links": {"first": "http://127.0.0.1:8000/api/v1/tasks?page=1", "last": "http://127.0.0.1:8000/api/v1/tasks?page=1", "prev": null, "next": null}, "meta": {"current_page": 1, "from": 1, "last_page": 1, "links": [{"url": null, "label": "&laquo; Previous", "page": null, "active": false}, {"url": "http://127.0.0.1:8000/api/v1/tasks?page=1", "label": "1", "page": 1, "active": true}, {"url": null, "label": "Next &raquo;", "page": null, "active": false}], "path": "http://127.0.0.1:8000/api/v1/tasks", "per_page": 10, "to": 9, "total": 9}}, "tokens": [{"id": 1, "user_id": 2, "name": "app-lan", "token_hash": "79b0e13b42a3…", "abilities": "[\"*\"]", "last_used_at": "2026-12-28 09:16:42"}]}, {"desc": "Xem công việc 5 (dự án của Bình, An không phụ trách)", "method": "GET", "path": "/api/v1/tasks/5", "token": "1|vyvl9BL35T09KX91k98CcXQdGdnjMEEHmYzV3qm2cb20fb35", "body": null, "status": "403 Forbidden", "json": {"message": "This action is unauthorized."}, "tokens": [{"id": 1, "user_id": 2, "name": "app-lan", "token_hash": "79b0e13b42a3…", "abilities": "[\"*\"]", "last_used_at": "2026-12-28 09:16:42"}]}, {"desc": "Đổi trạng thái công việc 6 (An phụ trách)", "method": "PATCH", "path": "/api/v1/tasks/6/status", "token": "1|vyvl9BL35T09KX91k98CcXQdGdnjMEEHmYzV3qm2cb20fb35", "body": {"status": "done"}, "status": "200 OK", "json": {"data": {"id": 6, "title": "API lấy bộ từ theo chủ đề", "description": "Endpoint trả bộ từ theo chủ đề, có phân trang, cho app di động gọi.", "status": "done", "status_label": "Đã xong", "priority": "high", "due_date": "2026-12-30", "project": {"id": 2, "name": "App học từ vựng"}, "assignee": {"id": 2, "name": "Nguyễn Văn An"}}}, "tokens": [{"id": 1, "user_id": 2, "name": "app-lan", "token_hash": "79b0e13b42a3…", "abilities": "[\"*\"]", "last_used_at": "2026-12-28 09:16:42"}]}, {"desc": "Gửi token bị gõ sai một ký tự", "method": "GET", "path": "/api/v1/tasks", "token": "1|vyvl9BL35T09KX91k98CcXQdGdnjMEEHmYzV3qm2cb20fb3x", "body": null, "status": "401 Unauthorized", "json": {"message": "Unauthenticated."}, "tokens": [{"id": 1, "user_id": 2, "name": "app-lan", "token_hash": "79b0e13b42a3…", "abilities": "[\"*\"]", "last_used_at": "2026-12-28 09:16:42"}]}, {"desc": "Đăng xuất: thu hồi token hiện tại", "method": "POST", "path": "/api/v1/logout", "token": "1|vyvl9BL35T09KX91k98CcXQdGdnjMEEHmYzV3qm2cb20fb35", "body": null, "status": "204 No Content", "json": null, "tokens": []}, {"desc": "Dùng lại token vừa thu hồi", "method": "GET", "path": "/api/v1/tasks", "token": "1|vyvl9BL35T09KX91k98CcXQdGdnjMEEHmYzV3qm2cb20fb35", "body": null, "status": "401 Unauthorized", "json": {"message": "Unauthenticated."}, "tokens": []}]};
+
+var WHAT = [
+  'POST /api/v1/login kiểm email, mật khẩu bằng Hash::check rồi gọi $user->createToken("app-lan"). Database chỉ lưu bản băm SHA-256 của phần sau dấu |; chuỗi đầy đủ chỉ trả về đúng một lần này.',
+  'Không có header Authorization: middleware auth:sanctum trả 401 ngay, controller không chạy.',
+  'Có token hợp lệ: Sanctum tìm dòng theo id trước dấu |, so bản băm, nạp User 2 (An), cập nhật last_used_at. Controller trả 9 công việc An được xem.',
+  'Token hợp lệ (qua auth:sanctum) nhưng Gate::authorize("view") gọi TaskPolicy::view trả false: 403. 401 là "chưa biết bạn là ai", 403 là "biết rồi nhưng không cho".',
+  'An phụ trách công việc 6 nên TaskPolicy::updateStatus cho phép, dù dự án 2 là của Bình. Cùng Policy với trang web.',
+  'Một ký tự sai làm bản băm không khớp: 401.',
+  'POST /api/v1/logout gọi $request->user()->currentAccessToken()->delete(): dòng token bị xoá, trả 204.',
+  'Token đã bị xoá khỏi bảng nên không còn dùng được: 401. App phải đăng nhập lại để lấy token mới.'
+];
+var i = 0;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function short(j){
+  if (j === null) return null;
+  if (j && j.data && Array.isArray(j.data)) {
+    return {data: j.data.map(function(t){return {id:t.id,title:t.title,status:t.status};}), meta: {total: j.meta.total, per_page: j.meta.per_page}, '…': 'rút gọn'};
+  }
+  return j;
+}
+function render(){
+  var s = FLOW.steps[i];
+  var b=''; FLOW.steps.forEach(function(x,k){ b+='<button data-k="'+k+'" class="'+(k===i?'on':'')+'">'+(k+1)+'</button>'; });
+  $('steps').innerHTML=b;
+  Array.prototype.forEach.call($('steps').querySelectorAll('button'),function(el){el.addEventListener('click',function(){i=+el.getAttribute('data-k');render();});});
+  var t = s.method+' http://127.0.0.1:8000'+s.path+'\nAccept: application/json';
+  if (s.body) t += '\nContent-Type: application/json';
+  if (s.token) t += '\nAuthorization: Bearer '+s.token;
+  if (s.body) t += '\n\n'+JSON.stringify(s.body,null,2);
+  $('req').textContent = t;
+  $('what').innerHTML = '<b>Bước '+(i+1)+'.</b> '+esc(s.desc)+'. '+esc(WHAT[i]);
+  var code = +s.status.split(' ')[0];
+  var c = code<300?'ok':'bad';
+  var j = short(s.json);
+  $('res').innerHTML = '<p style="margin:0 0 4px"><span class="pill '+c+'">'+esc(s.status)+'</span></p>' + (j===null ? '<p class="small muted">Body rỗng.</p>' : '<pre class="code">'+esc(JSON.stringify(j,null,2))+'</pre>');
+  var tk = '<tr><th>id</th><th>user_id</th><th>name</th><th>token (băm)</th><th>last_used_at</th></tr>';
+  if (!s.tokens.length) tk += '<tr><td colspan="5">(trống)</td></tr>';
+  s.tokens.forEach(function(r){ tk += '<tr><td>'+r.id+'</td><td>'+r.user_id+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.token_hash)+'</td><td>'+esc(r.last_used_at||'NULL')+'</td></tr>'; });
+  $('tk').innerHTML = tk;
+  var login = i===0, logout = s.path.indexOf('logout')>=0;
+  $('n-auth').className = 'node ' + (login ? '' : (code===401 ? 'bad' : 'ok'));
+  $('n-pol').className = 'node ' + (login||logout||code===401 ? '' : (code===403 ? 'bad' : 'ok'));
+  $('prev').disabled = i===0; $('next').disabled = i===FLOW.steps.length-1;
+}
+$('prev').addEventListener('click',function(){if(i>0){i--;render();}});
+$('next').addEventListener('click',function(){if(i<FLOW.steps.length-1){i++;render();}});
+var qs=new URLSearchParams(location.search); if(qs.get('b')) i=Math.min(FLOW.steps.length-1,Math.max(0,+qs.get('b')-1));
+render();
+</script>
+</body>
+</html>

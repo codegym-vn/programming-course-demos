@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="740">
+<title>Mô phỏng luồng đăng nhập bằng session của TaskHub</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#a15c00;--warn-soft:#fff4dc;
+--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--con-bg:#111827;--con-text:#e5e7eb;--kw:#7c3aed;--str:#047857;--cmt:#6b7280}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c0b;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--con-bg:#05070b;--kw:#c4a1ff;--str:#6ee7b7;--cmt:#8b93a1}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:13.5px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.card h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+label.f{display:block;font-weight:600;font-size:13px;margin:6px 0 2px}
+select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}
+.tab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+pre.code{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
+pre.code .hl{background:var(--cur);box-shadow:inset 3px 0 var(--cur-bar);display:inline-block;min-width:100%}
+pre.code .bad{background:var(--bad-soft);box-shadow:inset 3px 0 var(--bad);display:inline-block;min-width:100%}
+pre.code .good{background:var(--ok-soft);box-shadow:inset 3px 0 var(--ok);display:inline-block;min-width:100%}
+pre.con{background:var(--con-bg);color:var(--con-text);border-radius:8px;padding:8px;margin:6px 0;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.err{color:var(--bad);font-size:13px;margin:2px 0}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.note{background:var(--accent-soft);border-radius:8px;padding:6px 8px;font-size:13px;margin-top:6px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+
+.lane{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:4px;margin:4px 0 8px}
+.node{border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:12.5px;background:var(--card)}
+.node b{display:block;font-size:13px}
+.node.on{border-color:var(--accent);background:var(--accent-soft)}
+.arrow{font-size:12px;color:var(--muted);text-align:center;min-width:44px}
+.arrow.on{color:var(--accent);font-weight:700}
+.steps{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.steps button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:2px 9px;cursor:pointer;font:inherit;font-size:12.5px}
+.steps button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.kv{font-size:13px;margin:3px 0}
+.kv .k{color:var(--muted);display:inline-block;min-width:92px}
+.sess td{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+.chg{background:var(--warn-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Đi từng bước một lượt đăng nhập của Nguyễn Văn An (an@example.com) vào TaskHub. Mọi status, header, bảng <code>sessions</code> và dòng log là kết quả chạy thật; id phiên và cookie trên máy bạn sẽ khác.</p>
+<div class="steps" id="steps"></div>
+<div class="lane" aria-hidden="true">
+  <div class="node on" id="nb"><b>Trình duyệt</b>giữ cookie</div>
+  <div class="arrow on" id="a1">→</div>
+  <div class="node on" id="ns"><b>Laravel</b>middleware, controller</div>
+  <div class="arrow on" id="a2">↔</div>
+  <div class="node" id="nd"><b>Database</b>users, sessions</div>
+</div>
+<div class="grid">
+  <div class="card">
+    <h3>Request</h3>
+    <pre class="code" id="req" style="white-space:pre-wrap;word-break:break-all"></pre>
+    <p class="small" id="desc" style="margin:4px 0"></p>
+    <h3 style="margin-top:8px">Laravel làm gì</h3>
+    <div class="small" id="what"></div>
+  </div>
+  <div class="card" aria-live="polite">
+    <h3>Response</h3>
+    <div id="res"></div>
+    <h3 style="margin-top:8px">Bảng sessions sau bước này</h3>
+    <table class="t sess" id="sess"></table>
+    <h3 style="margin-top:8px">Dòng log (middleware LogRequestDuration)</h3>
+    <pre class="con" id="log"></pre>
+  </div>
+</div>
+<div class="row" style="margin-top:8px">
+  <button class="btn ghost" id="prev">Quay lại</button>
+  <button class="btn" id="next">Bước tiếp</button>
+</div>
+</div>
+<script>
+var STEPS = [
+{
+"n": 1,
+"method": "GET",
+"path": "/tasks",
+"body": null,
+"desc": "Khách chưa đăng nhập mở trang Công việc.",
+"status": "HTTP/1.1 302 Found",
+"location": "http://127.0.0.1:8000/login",
+"cookies": [
+"XSRF-TOKEN=eyJpdiI6ImZrVUhFUUhoS1E0…",
+"laravel-session=eyJpdiI6InNHdmdvSUJiTnYw…"
+],
+"sessions": [
+[
+"8i0JHxoI2Q2EPj561DSoqnmLaJeIWsJKuaOxipM1",
+"NULL"
+]
+],
+"log": "local.INFO: GET tasks -> 302 (4 ms)",
+"page": [
+"Redirecting to http://127.0.0.1:8000/login"
+]
+},
+{
+"n": 2,
+"method": "GET",
+"path": "/login",
+"body": null,
+"desc": "Trình duyệt đi theo Location tới trang đăng nhập.",
+"status": "HTTP/1.1 200 OK",
+"location": null,
+"cookies": [
+"XSRF-TOKEN=eyJpdiI6ImdGNGsrOUgzR3lk…",
+"laravel-session=eyJpdiI6IkthN08xKzdCT2FK…"
+],
+"sessions": [
+[
+"8i0JHxoI2Q2EPj561DSoqnmLaJeIWsJKuaOxipM1",
+"NULL"
+]
+],
+"log": "local.INFO: GET login -> 200 (3 ms)",
+"page": [
+"Đăng nhập · CodeGym TaskHub"
+]
+},
+{
+"n": 3,
+"method": "POST",
+"path": "/login",
+"body": "_token=…&email=an@example.com&password=sai123",
+"desc": "Gửi form với mật khẩu sai.",
+"status": "HTTP/1.1 302 Found",
+"location": "http://127.0.0.1:8000/login",
+"cookies": [
+"XSRF-TOKEN=eyJpdiI6InlyT3VKayt0cmhv…",
+"laravel-session=eyJpdiI6IlQxaGRhWlhzUTFY…"
+],
+"sessions": [
+[
+"8i0JHxoI2Q2EPj561DSoqnmLaJeIWsJKuaOxipM1",
+"NULL"
+]
+],
+"log": "local.INFO: POST login -> 302 (273 ms)",
+"page": [
+"Redirecting to http://127.0.0.1:8000/login"
+]
+},
+{
+"n": 4,
+"method": "GET",
+"path": "/login",
+"body": null,
+"desc": "Quay lại form, đọc lỗi từ session (flash).",
+"status": "HTTP/1.1 200 OK",
+"location": null,
+"cookies": [
+"XSRF-TOKEN=eyJpdiI6ImtYRzhYWmRNL0g2…",
+"laravel-session=eyJpdiI6IlpFQUt4RFR1aWhF…"
+],
+"sessions": [
+[
+"8i0JHxoI2Q2EPj561DSoqnmLaJeIWsJKuaOxipM1",
+"NULL"
+]
+],
+"log": "local.INFO: GET login -> 200 (2 ms)",
+"page": [
+"Đăng nhập · CodeGym TaskHub",
+"Email hoặc mật khẩu không đúng."
+]
+},
+{
+"n": 5,
+"method": "POST",
+"path": "/login",
+"body": "_token=…&email=an@example.com&password=Task@2026",
+"desc": "Gửi form với mật khẩu đúng.",
+"status": "HTTP/1.1 302 Found",
+"location": "http://127.0.0.1:8000/tasks",
+"cookies": [
+"XSRF-TOKEN=eyJpdiI6Im43elppVWczYTVa…",
+"laravel-session=eyJpdiI6IklWM0VJUVdwRyt0…"
+],
+"sessions": [
+[
+"1h1rAg84xNXXs5xIznaRi9vumh9aw58oSTLR0EaG",
+"2"
+]
+],
+"log": "local.INFO: POST login -> 302 (256 ms)",
+"page": [
+"Redirecting to http://127.0.0.1:8000/tasks"
+]
+},
+{
+"n": 6,
+"method": "GET",
+"path": "/tasks",
+"body": null,
+"desc": "Trình duyệt đi theo Location, mang cookie phiên mới.",
+"status": "HTTP/1.1 200 OK",
+"location": null,
+"cookies": [
+"XSRF-TOKEN=eyJpdiI6IkV3MC8xOVJ4OC9J…",
+"laravel-session=eyJpdiI6IlMrZDZja1IrRWFK…"
+],
+"sessions": [
+[
+"1h1rAg84xNXXs5xIznaRi9vumh9aw58oSTLR0EaG",
+"2"
+]
+],
+"log": "local.INFO: GET tasks -> 200 (5 ms)",
+"page": [
+"Công việc · CodeGym TaskHub",
+"Tìm thấy 9 công việc"
+]
+},
+{
+"n": 7,
+"method": "POST",
+"path": "/logout",
+"body": "_token=…",
+"desc": "Bấm Đăng xuất.",
+"status": "HTTP/1.1 302 Found",
+"location": "http://127.0.0.1:8000/login",
+"cookies": [
+"XSRF-TOKEN=eyJpdiI6ImowSWVBcjNtaXlt…",
+"laravel-session=eyJpdiI6Ik1GcU56VkpaeFcr…"
+],
+"sessions": [
+[
+"vPuJzF7nFpK5B1LFehVwDbF9NBsgIsUpeJ7ESA83",
+"NULL"
+]
+],
+"log": "local.INFO: POST logout -> 302 (3 ms)",
+"page": [
+"Redirecting to http://127.0.0.1:8000/login"
+]
+},
+{
+"n": 8,
+"method": "GET",
+"path": "/tasks",
+"body": null,
+"desc": "Mở lại trang Công việc sau khi đăng xuất.",
+"status": "HTTP/1.1 302 Found",
+"location": "http://127.0.0.1:8000/login",
+"cookies": [
+"XSRF-TOKEN=eyJpdiI6InNZWFFqR3NTK1FR…",
+"laravel-session=eyJpdiI6InhhbTdZdkRSVm9P…"
+],
+"sessions": [
+[
+"vPuJzF7nFpK5B1LFehVwDbF9NBsgIsUpeJ7ESA83",
+"NULL"
+]
+],
+"log": "local.INFO: GET tasks -> 302 (2 ms)",
+"page": [
+"Redirecting to http://127.0.0.1:8000/login"
+]
+},
+{
+"n": 9,
+"method": "POST",
+"path": "/login",
+"body": "_token=(token cũ trước khi đăng xuất)&email=an@example.com&password=Task@2026",
+"desc": "Gửi lại form bằng token CSRF cũ.",
+"status": "HTTP/1.1 419 unknown status",
+"location": null,
+"cookies": [
+"laravel-session=eyJpdiI6IlMwN0J3N0dXZld2…"
+],
+"sessions": [
+[
+"vPuJzF7nFpK5B1LFehVwDbF9NBsgIsUpeJ7ESA83",
+"NULL"
+]
+],
+"log": "local.INFO: POST login -> 419 (4 ms)",
+"page": [
+"Page Expired"
+]
+}
+];
+var HASH = "$2y$12$MQiAcf2W1AaTBk85VWUiJOSYrlHs0D6DN74HnFr6pbAYvGXdaQ4P6";
+
+var WHAT = {
+  1: 'Chưa có cookie phiên hợp lệ nên Laravel tạo phiên mới (user_id NULL). Middleware <span class="mono">auth</span> thấy chưa đăng nhập, lưu URL /tasks vào phiên (để quay lại sau) rồi chuyển hướng tới route có tên <span class="mono">login</span>.',
+  2: 'Cùng phiên cũ (cookie gửi kèm). Trang đăng nhập in form có ô ẩn <span class="mono">_token</span> lấy từ phiên.',
+  3: 'Auth::attempt tìm người dùng theo email rồi so mật khẩu bằng Hash::check với chuỗi băm trong bảng users. Không khớp: RateLimiter::hit, ném ValidationException, chuyển hướng về form. Lượt này mất khoảng 270 ms vì bcrypt cố tình chậm.',
+  4: 'Form đọc câu lỗi từ phiên (flash một lần) và in ra. Phiên vẫn chưa có user_id.',
+  5: 'Hash::check khớp. Laravel ghi id người dùng vào phiên và <b>đổi id phiên</b> (dòng cũ trong bảng sessions bị thay bằng dòng mới có user_id = 2). <span class="mono">$request->session()->regenerate()</span> đổi luôn token CSRF. redirect()->intended() đưa An về đúng /tasks đã định mở ở bước 1.',
+  6: 'Cookie laravel-session mang id phiên mới. Laravel đọc dòng sessions, thấy user_id 2, nạp User 2: auth()->user() là Nguyễn Văn An. Trang hiện 9 công việc An được xem.',
+  7: 'Auth::logout xoá người dùng khỏi phiên; session()->invalidate() bỏ phiên cũ, tạo id mới rỗng; regenerateToken() đổi token CSRF.',
+  8: 'Phiên mới không có user_id nên middleware auth lại chuyển hướng về /login.',
+  9: 'Token CSRF cũ đã bị đổi khi đăng xuất, nên request bị chặn với 419 Page Expired trước khi tới controller.'
+};
+var i = 0;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function render(){
+  var s = STEPS[i], prev = i > 0 ? STEPS[i-1] : null;
+  var b = '';
+  STEPS.forEach(function(x, k){ b += '<button data-k="' + k + '" class="' + (k === i ? 'on' : '') + '">' + (k+1) + '</button>'; });
+  $('steps').innerHTML = b;
+  Array.prototype.forEach.call($('steps').querySelectorAll('button'), function(el){
+    el.addEventListener('click', function(){ i = +el.getAttribute('data-k'); render(); });
+  });
+  var req = s.method + ' ' + s.path + ' HTTP/1.1\nHost: 127.0.0.1:8000\nCookie: ' + (s.n === 1 ? '(chưa có)' : 'laravel-session=…; XSRF-TOKEN=…');
+  if (s.body) req += '\nContent-Type: application/x-www-form-urlencoded\n\n' + s.body;
+  $('req').textContent = req;
+  $('desc').textContent = 'Bước ' + s.n + '. ' + s.desc;
+  $('what').innerHTML = WHAT[s.n] + (s.n === 3 || s.n === 5 ? '<div class="note small">Mật khẩu của An trong bảng users (chuỗi băm bcrypt, cost 12):<br><span class="mono" style="word-break:break-all">' + esc(HASH) + '</span></div>' : '');
+  var code = s.status.split(' ')[1];
+  var cls = code === '200' ? 'ok' : (code === '302' ? 'warn' : 'bad');
+  var r = '<p class="kv"><span class="pill ' + cls + '">' + esc(s.status.replace('HTTP/1.1 ','')) + '</span></p>';
+  if (s.location) r += '<p class="kv"><span class="k">Location</span><span class="mono">' + esc(s.location) + '</span></p>';
+  s.cookies.forEach(function(c){ r += '<p class="kv"><span class="k">Set-Cookie</span><span class="mono" style="word-break:break-all">' + esc(c) + '</span></p>'; });
+  if (s.page.length) r += '<p class="kv"><span class="k">Trang hiện</span>' + s.page.map(esc).join(' · ') + '</p>';
+  $('res').innerHTML = r;
+  var old = prev ? prev.sessions.map(function(x){return x[0];}) : [];
+  var t = '<tr><th>id</th><th>user_id</th></tr>';
+  s.sessions.forEach(function(x){
+    var changed = old.indexOf(x[0]) < 0;
+    t += '<tr class="' + (changed ? 'chg' : '') + '"><td>' + esc(x[0]) + (changed && prev ? ' <span class="pill warn">mới</span>' : '') + '</td><td>' + esc(x[1]) + '</td></tr>';
+  });
+  $('sess').innerHTML = t;
+  $('log').textContent = s.log;
+  $('nd').className = 'node' + ([3,5,6].indexOf(s.n) >= 0 ? ' on' : '');
+  $('prev').disabled = i === 0; $('next').disabled = i === STEPS.length - 1;
+}
+$('prev').addEventListener('click', function(){ if (i > 0) { i--; render(); } });
+$('next').addEventListener('click', function(){ if (i < STEPS.length - 1) { i++; render(); } });
+var qs = new URLSearchParams(location.search);
+if (qs.get('b')) i = Math.min(STEPS.length - 1, Math.max(0, +qs.get('b') - 1));
+render();
+</script>
+</body>
+</html>

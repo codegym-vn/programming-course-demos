@@ -1,0 +1,90 @@
+<!-- out: module-2-laravel-dau-tien/vong-doi-request | title: Vòng đời một request trong Laravel | height: 640 -->
+<style>
+  .layers{display:flex;flex-direction:column;gap:6px}
+  .layer{border:1.5px solid var(--node-line);background:var(--node);border-radius:8px;padding:5px 10px;display:flex;justify-content:space-between;gap:8px;align-items:center;transition:all .25s}
+  .layer b{font:700 12.5px ui-monospace,Menlo,Consolas,monospace}
+  .layer small{color:var(--muted);font-size:11.5px;text-align:right}
+  .layer.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .layer.done{border-color:var(--true);background:var(--true-soft)}
+  .layer.stop{border-color:var(--false);background:var(--false-soft)}
+  .layer.skip{opacity:.38;border-style:dashed}
+  .resp .st{font:700 13px ui-monospace,Menlo,Consolas,monospace}
+</style>
+<p class="lead">Chọn một request rồi bấm "Bước tiếp" để xem nó đi qua từng tầng của TaskHub. Response ở cuối là kết quả chạy thật.</p>
+<div class="controls"><div class="tabs" id="tabs"></div></div>
+<div class="controls"><div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div></div>
+<div class="status" id="status"></div>
+<div class="grid">
+  <div class="card"><div class="panel-title">Các tầng</div><div class="layers" id="layers"></div></div>
+  <div class="col">
+    <div class="card"><div class="panel-title" id="ctitle">Code</div><div class="code" id="code"></div></div>
+    <div class="card resp"><div class="panel-title">Response</div><div class="console" id="resp"></div></div>
+  </div>
+</div>
+<script>
+  var L = [['public/index.php','cửa vào'],['Route','routes/web.php'],['Middleware','session, CSRF'],['Controller','ProjectController'],['Dữ liệu','taskhub-mau.php'],['View','Blade'],['Response','trả về trình duyệt']];
+  var CODE = {
+    index: ['public/index.php (trích)', ["// Nạp autoload của Composer", "require __DIR__.'/../vendor/autoload.php';", "", "// Khởi động Laravel và xử lý request", "$app = require_once __DIR__.'/../bootstrap/app.php';", "$app->handleRequest(Request::capture());"]],
+    route: ['routes/web.php', ["Route::get('/projects', [ProjectController::class, 'index'])", "    ->name('projects.index');", "", "Route::get('/projects/{id}', [ProjectController::class, 'show'])", "    ->whereNumber('id')", "    ->name('projects.show');"]],
+    mw: ['Nhóm middleware web của Laravel 13', ["EncryptCookies", "AddQueuedCookiesToResponse", "StartSession", "ShareErrorsFromSession", "PreventRequestForgery   // kiểm mã CSRF", "SubstituteBindings"]],
+    show: ['app/Http/Controllers/ProjectController.php', ["public function show(int $id): View", "{", "    $data = $this->data();", "    $project = collect($data['projects'])", "        ->firstWhere('id', $id);", "    if ($project === null) {", "        abort(404);", "    }", "    // ... lọc công việc của dự án", "    return view('projects.show',", "        compact('project', 'tasks', 'users'));", "}"]],
+    view: ['resources/views/projects/show.blade.php', ["<x-layout :title=\"$project['name']\">", "    <h1>{{ $project['name'] }}</h1>", "    @foreach ($tasks as $task)", "        <x-task-card :task=\"$task\" ... />", "    @endforeach", "</x-layout>"]]
+  };
+  var SC = [
+    {k:'get2', req:'GET /projects/2', steps:[
+      [0,'on','index',null,'Request vào public/index.php','Mọi request, dù URL nào, đều vào tệp này. Nó nạp autoload của Composer và khởi động ứng dụng.'],
+      [1,'on','route',[3,5],'Router tìm route khớp','<code>GET /projects/2</code> khớp <code>/projects/{id}</code>; <code>2</code> là số nên qua được <code>whereNumber</code>. Laravel lấy <code>id = 2</code>.'],
+      [2,'on','mw',null,'Middleware chạy trước controller','Nhóm middleware <code>web</code> mã hoá cookie, bật session, kiểm mã CSRF (chỉ với POST, PUT, DELETE...). Request GET đi tiếp.'],
+      [3,'on','show',[0,0],'Controller nhận id = 2','Laravel gọi <code>ProjectController@show(2)</code>.'],
+      [4,'on','show',[2,4],'Lấy dữ liệu dự án 2','Controller đọc mảng mẫu và tìm được "App học từ vựng" (ở Module 3 phần này là model Eloquent).'],
+      [5,'on','view',[0,4],'View Blade sinh HTML','Controller trả <code>view(\'projects.show\', ...)</code>. Blade đổ dữ liệu vào layout và 4 thẻ công việc.'],
+      [6,'done','view',null,'Response 200','Laravel gói HTML thành response, đi ngược qua middleware để gắn cookie, rồi trả về trình duyệt.',true]]},
+    {k:'get9', req:'GET /projects/9', steps:[
+      [0,'on','index',null,'Request vào public/index.php','Giống mọi request khác.'],
+      [1,'on','route',[3,5],'Router tìm route khớp','<code>9</code> là số nên khớp <code>/projects/{id}</code>, <code>id = 9</code>.'],
+      [2,'on','mw',null,'Middleware','Request GET đi qua nhóm <code>web</code>.'],
+      [3,'on','show',[2,4],'Controller tìm dự án 9','Dữ liệu mẫu chỉ có dự án 1, 2, 3, nên <code>firstWhere</code> trả <code>null</code>.'],
+      [3,'stop','show',[5,7],'abort(404)','Controller dừng ngay tại <code>abort(404)</code>. View <code>projects.show</code> không chạy; Laravel dùng view <code>errors/404.blade.php</code>.'],
+      [6,'stop','show',null,'Response 404','Trang "Không tìm thấy trang" có layout chung.',true]]},
+    {k:'abc', req:'GET /projects/abc', steps:[
+      [0,'on','index',null,'Request vào public/index.php','Giống mọi request khác.'],
+      [1,'stop','route',[4,4],'Không route nào khớp','<code>abc</code> không phải số nên <code>whereNumber(\'id\')</code> loại route <code>projects.show</code>. Không còn route nào khớp URL này.'],
+      [6,'stop','route',null,'Response 404 ngay ở tầng route','Controller không chạy dòng nào. Đây là lợi ích của ràng buộc route: chặn URL rác từ sớm.',true]]},
+    {k:'post', req:'POST /projects', steps:[
+      [0,'on','index',null,'Request vào public/index.php','Giống mọi request khác.'],
+      [1,'stop','route',[0,1],'URL có route nhưng sai method','<code>/projects</code> chỉ khai báo <code>Route::get</code>. Router biết URL tồn tại nhưng không nhận <code>POST</code>.'],
+      [6,'stop','route',null,'Response 405','Header <code>allow: GET, HEAD</code> cho biết method nào được nhận. Khác 404: URL có thật, chỉ sai method.',true]]}
+  ];
+  var cur = 0;
+  $('tabs').innerHTML = SC.map(function(s, i){ return '<button class="tab mono" aria-selected="' + (i === 0) + '" data-i="' + i + '">' + esc(s.req) + '</button>'; }).join('');
+  function build(){
+    return SC[cur].steps.map(function(s){ return {layer:s[0], st:s[1], code:s[2], cur:s[3], title:s[4], body:s[5], resp:!!s[6]}; });
+  }
+  function render(sn, i, n){
+    var steps = build(), reached = {};
+    for (var j = 0; j <= i; j++) reached[steps[j].layer] = steps[j].st;
+    var stopAt = sn.st === 'stop' ? sn.layer : -1;
+    $('layers').innerHTML = L.map(function(l, k){
+      var c = 'layer';
+      if (k === sn.layer) c += sn.resp ? (sn.st === 'stop' ? ' stop' : ' done') : (sn.st === 'stop' ? ' stop' : ' on');
+      else if (reached[k]) c += ' done';
+      else if (i === n - 1 && !reached[k]) c += ' skip';
+      return '<div class="' + c + '"><b>' + esc(l[0]) + '</b><small>' + esc(l[1]) + '</small></div>';
+    }).join('');
+    var cd = CODE[sn.code];
+    $('ctitle').textContent = cd[0];
+    $('code').innerHTML = codeHtml(cd[1], {cur: sn.cur, bad: sn.st === 'stop'});
+    scrollToCur($('code'));
+    if (sn.resp) {
+      var d = DATA[SC[cur].k];
+      $('resp').innerHTML = esc(d.head.join('\n')) + '\n\n' + esc('<title>' + d.title + '</title>');
+    } else $('resp').innerHTML = '<span class="ph">Chưa có response.</span>';
+  }
+  var st = Stepper({build: build, render: render});
+  $('tabs').addEventListener('click', function(e){
+    var b = e.target.closest('.tab'); if (!b) return; cur = +b.dataset.i;
+    $('tabs').querySelectorAll('.tab').forEach(function(x){ x.setAttribute('aria-selected', x === b); });
+    st.reset();
+  });
+  st.reset();
+</script>

@@ -1,0 +1,55 @@
+<!-- out: module-1-php-hien-dai/ham-mang-tung-buoc | title: Hàm mảng từng bước: array_filter, usort, array_map | height: 680 -->
+<style>
+  .rows{display:flex;flex-direction:column;gap:3px}
+  .r{display:grid;grid-template-columns:34px 34px 1fr 54px 86px;gap:6px;align-items:center;border:1.5px solid var(--node-line);background:var(--node);border-radius:7px;padding:2px 8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace}
+  .r .k{color:var(--accent);font-weight:700}
+  .r .t{font-family:system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r.out{opacity:.35;text-decoration:line-through;border-style:dashed}
+  .r.hi{border-color:var(--cur-bar);background:var(--cur)}
+  .r.str{grid-template-columns:34px 1fr}
+  .hdr{display:grid;grid-template-columns:34px 34px 1fr 54px 86px;gap:6px;padding:0 10px;font:600 11px system-ui,sans-serif;color:var(--muted)}
+  .st-done{color:var(--true)} .st-doing{color:var(--accent)} .st-todo{color:var(--muted)}
+  @media (max-width:600px){.r,.hdr{grid-template-columns:28px 28px 1fr 46px;font-size:11px}.r .d,.hdr .d{display:none}}
+</style>
+<p class="lead">Bấm "Bước tiếp" để chạy từng hàm trên 12 công việc mẫu. Cột <b>khoá</b> là chỉ số của phần tử trong mảng hiện tại; kết quả in ra là output thật của PHP 8.6.</p>
+<div class="controls"><div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div></div>
+<div class="status" id="status"></div>
+<div class="grid">
+  <div class="card"><div class="panel-title" id="vt">Mảng $tasks</div><div class="hdr"><span>khoá</span><span>id</span><span>tên</span><span>status</span><span class="d">due_date</span></div><div class="rows host" id="rows"></div></div>
+  <div class="col">
+    <div class="card"><div class="panel-title">Code</div><div class="code" id="code"></div></div>
+    <div class="card"><div class="panel-title">Output</div><div class="console" id="con"></div></div>
+  </div>
+</div>
+<script>
+  var SRC = ["$open = array_filter(", "    $tasks,", "    fn (array $t) => $t['status'] !== 'done',", ");", "echo 'Chưa xong: ' . count($open) . \"\\n\";", "echo 'Khoá của phần tử đầu: ' . array_key_first($open) . \"\\n\";", "", "usort(", "    $open,", "    fn (array $a, array $b) => $a['due_date'] <=> $b['due_date'],", ");", "$titles = array_map(", "    fn (array $t) => \"{$t['due_date']} {$t['title']}\",", "    array_slice($open, 0, 3),", ");", "print_r($titles);"];
+  var S = [
+    {v:'Mảng $tasks (12 phần tử)', cur:null, title:'Dữ liệu ban đầu', body:'12 công việc từ <code>taskhub-mau.php</code>, khoá từ 0 tới 11. Ba việc có status <code>done</code>.', out:0},
+    {v:'Mảng $open sau array_filter', cur:[0,3], title:'array_filter giữ việc chưa xong', body:'Hàm ngắn trả <code>true</code> với việc chưa xong. Ba việc <code>done</code> (khoá 0, 4, 8) bị loại. Chú ý: các phần tử còn lại <b>giữ nguyên khoá cũ</b>.', out:0},
+    {v:'Mảng $open sau array_filter', cur:[4,5], title:'In số lượng và khoá đầu tiên', body:'Còn 9 việc. Khoá của phần tử đầu là <code>1</code>, không phải 0, vì <code>array_filter</code> không đánh lại khoá.', out:2},
+    {v:'Mảng $open sau usort', cur:[7,10], title:'usort sắp theo hạn tăng dần', body:'<code>$a[\'due_date\'] &lt;=&gt; $b[\'due_date\']</code> trả số âm khi <code>$a</code> có hạn sớm hơn. <code>usort</code> sắp <b>tại chỗ</b> và đánh lại khoá từ 0.', out:2},
+    {v:'Mảng $titles sau array_map', cur:[11,15], title:'array_slice lấy 3 việc đầu, array_map đổi thành chuỗi', body:'Mỗi công việc biến thành một chuỗi "hạn tên". <code>print_r</code> in mảng kết quả.', out:9}
+  ];
+  function build(){ return S.map(function(s, i){ return {i: i, title: s.title, body: s.body}; }); }
+  function row(t, cls){
+    return '<div class="r' + (cls || '') + '" data-k="' + t.id + '"><span class="k">' + t.k + '</span><span>#' + t.id + '</span><span class="t">' + esc(t.title) + '</span><span class="st-' + t.status + '">' + t.status + '</span><span class="d">' + t.due + '</span></div>';
+  }
+  function render(sn){
+    var s = S[sn.i], h = '';
+    $('vt').textContent = s.v;
+    if (sn.i === 0) h = DATA.tasks.map(function(t){ return row(t, t.status === 'done' ? ' hi' : ''); }).join('');
+    else if (sn.i <= 2) {
+      var keep = {}; DATA.filter.forEach(function(t){ keep[t.id] = t; });
+      h = DATA.tasks.map(function(t){ return keep[t.id] ? row(keep[t.id], sn.i === 2 && t.k === 1 ? ' hi' : '') : row(t, ' out'); }).join('');
+    }
+    else if (sn.i === 3) h = DATA.usort.map(function(t, i){ return row(t, i < 3 ? ' hi' : ''); }).join('');
+    else h = DATA.map.map(function(x, i){ return '<div class="r str" data-k="s' + i + '"><span class="k">' + i + '</span><span class="t">' + esc(x) + '</span></div>'; }).join('');
+    flip($('rows'), function(){ $('rows').innerHTML = h; });
+    $('code').innerHTML = codeHtml(SRC, {cur: s.cur});
+    scrollToCur($('code'));
+    var lines = DATA.filterLines.slice(0, Math.min(s.out, 2)).concat(s.out > 2 ? DATA.printr : []);
+    $('con').innerHTML = conNew(lines, sn.i === 2 ? 2 : sn.i === 4 ? DATA.printr.length : 0, 'Chưa in gì.');
+  }
+  var st = Stepper({build: build, render: render});
+  st.reset();
+</script>

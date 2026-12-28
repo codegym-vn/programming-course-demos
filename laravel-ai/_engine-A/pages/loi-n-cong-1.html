@@ -1,0 +1,67 @@
+<!-- out: module-3-eloquent/loi-n-cong-1 | title: Lỗi N+1: đếm câu SQL thật | height: 660 -->
+<style>
+  .counter{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}
+  .counter strong{font:700 30px ui-monospace,Menlo,Consolas,monospace;color:var(--accent);transition:color .2s}
+  .counter.big strong{color:var(--false)}
+  .counter span{color:var(--muted);font-size:13px}
+  .sql{max-height:250px;overflow:auto;font-size:11.5px}
+  .out{max-height:170px;overflow:auto}
+</style>
+<p class="lead">Vòng lặp in 12 công việc kèm tên dự án và người phụ trách. Chọn cách lấy dữ liệu, bấm "Bước tiếp" để chạy từng vòng và xem câu SQL nào được gửi tới database (ghi thật bằng <code>DB::listen</code>).</p>
+<div class="controls"><span id="segbox"></span></div>
+<div class="controls"><div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div></div>
+<div class="status" id="status"></div>
+<div class="grid">
+  <div class="col">
+    <div class="card"><div class="panel-title">Code</div><div class="code" id="code"></div></div>
+    <div class="card"><div class="panel-title">Output</div><div class="console out" id="out"></div></div>
+  </div>
+  <div class="card"><div class="panel-title">Câu SQL đã chạy</div>
+    <div class="counter" id="cnt"><strong id="num">0</strong><span>câu SQL</span></div>
+    <div class="console sql" id="sql"></div></div>
+</div>
+<script>
+  var mode = 'lazy';
+  var SRC = {
+    lazy: ["$tasks = Task::all();", "", "foreach ($tasks as $task) {", "    echo \"#{$task->id} {$task->project->name} | \"", "        . ($task->assignee?->name ?? 'chưa giao');", "}"],
+    with: ["$tasks = Task::with(['project', 'assignee'])->get();", "", "foreach ($tasks as $task) {", "    echo \"#{$task->id} {$task->project->name} | \"", "        . ($task->assignee?->name ?? 'chưa giao');", "}"]
+  };
+  $('segbox').innerHTML = seg('mode', [['lazy', 'Task::all() (lazy)'], ['with', 'Task::with(...) (eager)']], mode);
+  function build(){
+    var steps = DATA[mode].steps, total = 0;
+    return steps.map(function(s, i){
+      total += s.sql.length;
+      var title, body;
+      if (i === 0) {
+        title = mode === 'lazy' ? 'Lấy danh sách công việc' : 'Lấy công việc và tải trước quan hệ';
+        body = mode === 'lazy' ? '<code>Task::all()</code> chạy 1 câu SQL lấy 12 công việc. Dự án và người phụ trách chưa được lấy.'
+          : '<code>with()</code> chạy 3 câu: công việc, rồi mọi dự án cần dùng, rồi mọi người phụ trách cần dùng, mỗi loại một câu <code>where ... in (...)</code>.';
+      } else {
+        var n = s.sql.length;
+        title = 'Vòng ' + i + ': công việc #' + i;
+        body = n === 0 ? 'Không có câu SQL mới: dự án và người phụ trách đã nằm sẵn trong bộ nhớ.'
+          : 'Chạm <code>$task->project</code>' + (n > 1 ? ' và <code>$task->assignee</code>' : '') + ': thêm <b>' + n + '</b> câu SQL.' + (n === 1 && /chưa giao/.test(s.line) ? ' Việc chưa giao (<code>assignee_id</code> là null) nên không cần lấy người phụ trách.' : '');
+        if (i === steps.length - 1) body += ' Tổng cộng <b>' + total + '</b> câu SQL.';
+      }
+      return {i: i, title: title, body: body, total: total};
+    });
+  }
+  function render(sn){
+    var steps = DATA[mode].steps;
+    $('code').innerHTML = codeHtml(SRC[mode], {cur: sn.i === 0 ? 0 : [3, 4]});
+    var out = [], sql = [], nNew = 0;
+    for (var j = 0; j <= sn.i; j++) {
+      if (steps[j].line) out.push(steps[j].line);
+      steps[j].sql.forEach(function(q){ sql.push(q); });
+      if (j === sn.i) nNew = steps[j].sql.length;
+    }
+    $('out').innerHTML = conNew(out, sn.i > 0 ? 1 : 0, 'Chưa in dòng nào.');
+    $('sql').innerHTML = conNew(sql, nNew, 'Chưa có câu SQL nào.');
+    $('num').textContent = sn.total;
+    $('cnt').classList.toggle('big', sn.total > 3);
+    var o = $('out'); o.scrollTop = o.scrollHeight; var q = $('sql'); q.scrollTop = q.scrollHeight;
+  }
+  var st = Stepper({build: build, render: render});
+  onSeg('mode', function(v){ mode = v; st.reset(); });
+  st.reset();
+</script>

@@ -1,0 +1,58 @@
+<!-- out: module-3-eloquent/migration-tung-buoc | title: Migration từng bước: migrate, rollback, fresh | height: 640 -->
+<style>
+  .tbls{display:flex;flex-wrap:wrap;gap:6px}
+  .tb{border:1.5px solid var(--node-line);background:var(--node);border-radius:7px;padding:2px 8px;font:12.5px ui-monospace,Menlo,Consolas,monospace;transition:all .25s}
+  .tb.app{border-color:var(--accent)}
+  .tb.new{background:var(--true-soft);border-color:var(--true)}
+  .tb.gone{background:var(--false-soft);border-color:var(--false);text-decoration:line-through;opacity:.75}
+  .tb small{color:var(--muted);font-family:system-ui,sans-serif;margin-left:4px}
+  .cmd{font:700 13px ui-monospace,Menlo,Consolas,monospace;color:#facc15}
+  .console{max-height:330px;overflow:auto}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  .legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1.5px solid var(--node-line)}
+  .legend .l1::before{border-color:var(--accent)} .legend .l2::before{background:var(--true-soft);border-color:var(--true)} .legend .l3::before{background:var(--false-soft);border-color:var(--false)}
+</style>
+<p class="lead">Bốn migration của TaskHub đã viết xong nhưng chưa chạy. Bấm "Bước tiếp" để chạy lần lượt từng lệnh Artisan; output và danh sách bảng là kết quả chạy thật.</p>
+<div class="controls"><div class="btns"><button class="btn" id="next">Bước tiếp</button><button class="btn ghost" id="prev">Lùi lại</button><button class="btn ghost" id="all">Chạy hết</button><button class="btn ghost" id="reset">Làm lại</button></div></div>
+<div class="status" id="status"></div>
+<div class="grid">
+  <div class="card"><div class="panel-title">Terminal</div><div class="console" id="con"></div></div>
+  <div class="card"><div class="panel-title">Bảng trong database.sqlite</div><div class="tbls" id="tbls"></div>
+    <div class="legend"><span class="l1">bảng của TaskHub</span><span class="l2">vừa tạo</span><span class="l3">vừa xoá</span></div></div>
+</div>
+<script>
+  var APP = ['projects', 'tasks', 'tags', 'task_tag'];
+  var NOTE = [
+    'Xem trạng thái trước khi chạy: ba migration mặc định của Laravel đã chạy ở đợt [1], bốn migration TaskHub còn <code>Pending</code>.',
+    '<code>migrate</code> chỉ chạy các migration <code>Pending</code>. Bốn bảng mới xuất hiện.',
+    'Bốn migration TaskHub giờ là <code>Ran</code> và cùng thuộc đợt <code>[2]</code>.',
+    '<code>migrate:rollback</code> gọi <code>down()</code> của đợt gần nhất (đợt 2), theo thứ tự ngược: <code>task_tag</code> bị xoá đầu tiên.',
+    'Sau rollback, bốn migration quay về <code>Pending</code>; ba migration của đợt 1 không bị đụng tới.',
+    'Chạy lại <code>migrate</code>: bốn bảng được tạo lại (vẫn rỗng).',
+    '<code>migrate:fresh</code> xoá <b>mọi</b> bảng (kể cả users) rồi chạy lại toàn bộ migration. Danh sách bảng giống trước, nhưng dữ liệu đã mất hết.',
+    'Thêm <code>--seed</code> để chạy seeder sau khi tạo bảng: database có đúng dữ liệu mẫu TaskHub. Đây là lệnh dùng nhiều nhất khi phát triển.'
+  ];
+  function build(){
+    return DATA.map(function(d, i){ return {i: i, title: d.cmd.replace('php artisan ', ''), body: NOTE[i]}; });
+  }
+  function render(sn){
+    var d = DATA[sn.i], prev = sn.i > 0 ? DATA[sn.i - 1].tables : DATA[0].tables;
+    $('con').innerHTML = '<span class="cmd">$ ' + esc(d.cmd) + '</span>\n' + d.out.map(function(l){
+      var c = /DONE|Ran/.test(l) ? 'ok' : /Pending/.test(l) ? 'nw' : '';
+      return c ? '<span class="' + c + '">' + esc(l) + '</span>' : esc(l);
+    }).join('\n');
+    var all = d.tables.slice();
+    prev.forEach(function(t){ if (all.indexOf(t) < 0) all.push(t); });
+    all.sort();
+    var fresh = /fresh/.test(d.cmd);
+    $('tbls').innerHTML = all.map(function(t){
+      var c = 'tb' + (APP.indexOf(t) >= 0 ? ' app' : '');
+      if (d.tables.indexOf(t) < 0) c += ' gone';
+      else if (sn.i > 0 && (prev.indexOf(t) < 0 || fresh)) c += ' new';
+      var r = d.rows && d.rows[t] !== undefined ? '<small>' + d.rows[t] + ' dòng</small>' : '';
+      return '<span class="' + c + '">' + esc(t) + r + '</span>';
+    }).join('');
+  }
+  var st = Stepper({build: build, render: render});
+  st.reset();
+</script>

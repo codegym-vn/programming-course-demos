@@ -1,0 +1,57 @@
+<!-- out: module-1-php-hien-dai/so-do-taskhub | title: Sơ đồ CodeGym TaskHub và lộ trình 8 module | height: 720 -->
+<style>
+  .map{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;align-items:stretch;padding:4px}
+  .nd{border:1.5px solid var(--node-line);background:var(--node);border-radius:10px;padding:7px 8px;cursor:pointer;text-align:center;font:inherit;color:var(--text);transition:all .2s;display:flex;flex-direction:column;gap:2px;justify-content:center}
+  .nd b{font-size:13px}
+  .nd small{color:var(--muted);font-size:11px}
+  .nd:hover{border-color:var(--accent)}
+  .nd[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);background:var(--accent-soft)}
+  .nd.ai{border-style:dashed;border-color:#a855f7}
+  .nd .m{display:inline-block;margin:2px auto 0;font:700 10.5px system-ui,sans-serif;border-radius:999px;padding:0 7px;background:var(--code-bg);color:var(--muted)}
+  .nd[aria-pressed="true"] .m{background:var(--accent);color:#fff}
+  .zone{grid-column:1/-1;font:600 11px system-ui,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-top:1px dashed var(--line);padding-top:6px}
+  .info{min-height:118px}
+  .info b{display:block;color:var(--accent);font-size:13px;margin-bottom:2px}
+  .info p{margin:3px 0}
+  .mods{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .mods span{font-size:11.5px;border-radius:999px;padding:1px 8px;background:var(--code-bg);color:var(--muted)}
+  .mods span.on{background:var(--accent);color:#fff}
+  @media (max-width:600px){.map{grid-template-columns:repeat(2,1fr)}}
+</style>
+<p class="lead">Bấm vào từng khối để xem nó làm gì trong TaskHub và module nào của khoá dạy bạn viết nó. Request đi từ khối người dùng xuống ứng dụng và dữ liệu, response quay ngược lên.</p>
+<div class="status info" id="info"></div>
+<div class="card"><div class="map" id="map"></div>
+  <div class="mods" id="mods"></div></div>
+<script>
+  var MODS = ['M1 PHP hiện đại', 'M2 Route, controller, Blade', 'M3 Eloquent', 'M4 Form và CRUD', 'M5 Đăng nhập, phân quyền', 'M6 REST API', 'M7 Đưa AI vào web app', 'M8 Kiểm thử, triển khai'];
+  var N = [
+    {z:'Người dùng'},
+    {id:'web', t:'Trình duyệt', s:'anh Tùng, các phòng ban', m:[2,4], d:'Người dùng mở trang TaskHub, xem dự án, thêm và sửa công việc qua form.', ex:'Mở http://127.0.0.1:8000/projects thấy 3 dự án và tiến độ 25%.'},
+    {id:'app', t:'App di động', s:'chị Lan', m:[6], d:'Gọi REST API của TaskHub, nhận JSON thay vì HTML, xác thực bằng token.', ex:'Gọi API công việc kèm token, nhận về danh sách công việc dạng JSON.'},
+    {z:'Ứng dụng Laravel'},
+    {id:'route', t:'Route', s:'routes/web.php, api.php', m:[2,6], d:'Ánh xạ method và URL tới controller. Chặn URL sai bằng ràng buộc như whereNumber.', ex:'GET /projects/{id} → ProjectController@show.'},
+    {id:'mw', t:'Middleware', s:'auth, CSRF', m:[4,5], d:'Lọc request trước controller: bật session, kiểm mã CSRF của form, chặn người chưa đăng nhập.', ex:'Form thiếu @csrf bị trả 419; người chưa đăng nhập bị chuyển sang trang đăng nhập.'},
+    {id:'ctrl', t:'Controller', s:'điều phối', m:[2,4,5], d:'Nhận request, kiểm dữ liệu (validation), kiểm quyền (Policy), gọi model, trả view hoặc JSON.', ex:'TaskController@store kiểm dữ liệu rồi tạo công việc mới.'},
+    {id:'view', t:'View Blade', s:'HTML', m:[2,4], d:'Sinh HTML từ dữ liệu: layout chung, component thẻ công việc, {{ }} chống XSS.', ex:'<x-task-card> tô viền đỏ công việc quá hạn.'},
+    {z:'Dữ liệu và dịch vụ'},
+    {id:'model', t:'Model Eloquent', s:'Project, Task, Tag, User', m:[3], d:'Đọc ghi database bằng đối tượng PHP, khai báo quan hệ, tránh lỗi N+1.', ex:'$project->tasks; Task::with([\'assignee\'])->get().'},
+    {id:'db', t:'Database', s:'SQLite', m:[3,8], d:'Lưu người dùng, dự án, công việc, thẻ. Cấu trúc tạo bằng migration, dữ liệu mẫu nạp bằng seeder.', ex:'migrate:fresh --seed tạo 4 người dùng, 3 dự án, 12 công việc.'},
+    {id:'ai2', t:'Dịch vụ AI', s:'mô hình ngôn ngữ lớn', ai:true, m:[7], d:'Vai thứ hai của AI: tính năng của sản phẩm. Laravel gọi mô hình qua một lớp dịch vụ, có giới hạn chi phí, có thể kiểm thử bằng bản giả.', ex:'Tóm tắt công việc, gợi ý độ ưu tiên kèm checklist, "Hỏi TaskHub".'},
+    {z:'Nền tảng và công cụ'},
+    {id:'php', t:'PHP 8', s:'nền tảng', m:[1], d:'Ngôn ngữ chạy mọi phần phía server: biến, mảng, hàm, lớp, enum, namespace, Composer.', ex:'Lớp Task có isOverdue(); enum TaskStatus có label() trả "Đang làm".'},
+    {id:'ai1', t:'Trợ lý AI lập trình', s:'hỏi, giao việc, kiểm', ai:true, m:[1,2,8], d:'Vai thứ nhất của AI: giúp bạn hiểu lỗi, sinh code nhanh. Bạn luôn chạy thử và kiểm trước khi nhận.', ex:'Hỏi đủ 4 phần: vai trò, ngữ cảnh, yêu cầu, ràng buộc.'},
+    {id:'test', t:'Kiểm thử và triển khai', s:'test, máy chủ', m:[8], d:'Viết test tự động cho các tính năng chính, rồi đưa TaskHub lên máy chủ thật.', ex:'php artisan test chạy xanh trước khi triển khai.'}
+  ];
+  var sel = 'web';
+  function draw(){
+    $('map').innerHTML = N.map(function(n){
+      if (n.z) return '<div class="zone">' + esc(n.z) + '</div>';
+      return '<button type="button" class="nd' + (n.ai ? ' ai' : '') + '" data-id="' + n.id + '" aria-pressed="' + (n.id === sel) + '"><b>' + esc(n.t) + '</b><small>' + esc(n.s) + '</small><span class="m">' + n.m.map(function(x){ return 'M' + x; }).join(', ') + '</span></button>';
+    }).join('');
+    var n = N.filter(function(x){ return x.id === sel; })[0];
+    $('info').innerHTML = '<b>' + esc(n.t) + '</b><p>' + esc(n.d) + '</p><p><i>Ví dụ trong TaskHub:</i> ' + esc(n.ex) + '</p>';
+    $('mods').innerHTML = MODS.map(function(m, i){ return '<span class="' + (n.m.indexOf(i + 1) >= 0 ? 'on' : '') + '">' + esc(m) + '</span>'; }).join('');
+  }
+  $('map').addEventListener('click', function(e){ var b = e.target.closest('.nd'); if (!b) return; sel = b.dataset.id; draw(); });
+  draw();
+</script>

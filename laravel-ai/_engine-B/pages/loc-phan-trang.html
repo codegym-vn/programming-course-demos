@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="920">
+<title>Mô phỏng tìm kiếm, lọc và phân trang công việc TaskHub</title>
+<style>
+/*ENGINE_CSS*/
+.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+.urlbar{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code-bg);border:1px solid var(--line);border-radius:999px;padding:4px 10px;word-break:break-all}
+.pager{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.pager button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:6px;padding:3px 9px;cursor:pointer;font:inherit}
+.pager button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sql{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin:3px 0;word-break:break-word}
+.sql b{color:var(--kw)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Đổi bộ lọc rồi bấm <b>Lọc</b>: xem URL query, câu SQL Laravel chạy và kết quả thật của trang <code>/tasks</code> (12 công việc mẫu, 10 dòng mỗi trang). Giả sử hôm nay là 28/12/2026.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Bộ lọc</h3>
+    <div class="filters">
+      <div><label class="f" for="q">Từ khoá (q)</label>
+        <select id="q"><option value="">(trống)</option><option value="trang">trang</option><option value="API">API</option><option value="n">n</option></select></div>
+      <div><label class="f" for="status">Trạng thái</label>
+        <select id="status"><option value="">Mọi trạng thái</option><option value="todo">Cần làm</option><option value="doing">Đang làm</option><option value="done">Đã xong</option></select></div>
+      <div><label class="f" for="priority">Độ ưu tiên</label>
+        <select id="priority"><option value="">Mọi độ ưu tiên</option><option value="low">Thấp</option><option value="medium">Trung bình</option><option value="high">Cao</option></select></div>
+      <div><label class="f" for="asg">Người phụ trách</label>
+        <select id="asg"><option value="">Mọi người</option><option value="2">Nguyễn Văn An</option><option value="3">Trần Thị Bình</option><option value="4">Lê Hoàng Cường</option></select></div>
+    </div>
+    <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="overdue"> Chỉ việc quá hạn (scope <span class="mono">overdue</span>)</label>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="go">Lọc</button>
+      <button class="btn ghost" id="reset">Làm lại</button>
+    </div>
+    <p class="small muted" id="hint" style="margin:6px 0 0"></p>
+    <h3 style="margin-top:10px">SQL đã chạy</h3>
+    <div id="sql"></div>
+  </div>
+  <div class="card" aria-live="polite">
+    <h3>Trình duyệt</h3>
+    <div class="urlbar" id="url"></div>
+    <p class="small" id="total" style="margin:6px 0"></p>
+    <table class="t" id="tbl"></table>
+    <div class="pager" id="pager"></div>
+    <div class="note small" id="note"></div>
+  </div>
+</div>
+</div>
+<script>
+/*DATA_JS*/
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var page = 1;
+function key(p){
+  return [$('q').value, $('status').value, $('priority').value, $('asg').value, $('overdue').checked ? '1' : '', p].join('|');
+}
+function hlsql(s){
+  return esc(s).replace(/\b(select|from|where|and|order by|limit|offset|like|in|asc|count)\b/g,'<b>$1</b>');
+}
+function render(){
+  var r = DATA[key(page)];
+  if (!r) { page = 1; r = DATA[key(1)]; }
+  $('url').textContent = 'http://127.0.0.1:8000' + r.uri;
+  $('total').innerHTML = 'Tìm thấy <b>' + r.total + '</b> công việc' + (r.last > 1 ? ' · trang ' + page + '/' + r.last : '');
+  var rows = '<tr><th>#</th><th>Công việc</th><th>Trạng thái</th><th>Phụ trách</th></tr>';
+  if (!r.ids.length) rows += '<tr><td colspan="4">Không có công việc nào.</td></tr>';
+  r.ids.forEach(function(id){
+    var t = TASKS[id];
+    rows += '<tr><td>' + id + '</td><td>' + esc(t.title) + '<div class="small muted">' + esc(t.project) + ' · ' + esc(t.priority) + (t.due ? ' · hạn ' + t.due : '') + '</div></td><td>' + esc(t.status) + '</td><td>' + esc(t.assignee || 'Chưa giao') + '</td></tr>';
+  });
+  $('tbl').innerHTML = rows;
+  var pg = '';
+  r.links.forEach(function(l, i){
+    pg += '<button data-p="' + (i + 1) + '" class="' + (i + 1 === page ? 'on' : '') + '" title="' + esc(l) + '">' + (i + 1) + '</button>';
+  });
+  $('pager').innerHTML = pg;
+  Array.prototype.forEach.call($('pager').querySelectorAll('button'), function(b){
+    b.addEventListener('click', function(){ page = +b.getAttribute('data-p'); render(); });
+  });
+  $('sql').innerHTML = r.sql.map(function(s, i){ return '<div class="sql">' + (i + 1) + '. ' + hlsql(s) + '</div>'; }).join('') +
+    '<div class="small muted">' + r.sql.length + ' câu. Câu 1 đếm tổng cho phân trang; câu 2 lấy đúng 10 dòng; các câu "in (...)" là eager loading with([\'project\', \'assignee\']); câu cuối lấy danh sách người cho ô lọc.</div>';
+  if (r.links.length) {
+    $('note').innerHTML = 'Link trang giữ nguyên bộ lọc nhờ <span class="mono">withQueryString()</span>: ' + r.links.map(function(l){ return '<span class="mono">' + esc(l) + '</span>'; }).join(', ');
+  } else {
+    $('note').innerHTML = 'Chỉ có một trang nên <span class="mono">{{ $tasks->links() }}</span> không in gì. Thử bỏ hết bộ lọc, hoặc từ khoá "n" (11 kết quả), để thấy trang 2.';
+  }
+}
+function hint(){
+  $('hint').textContent = 'Request sẽ gửi: GET ' + DATA[key(1)].uri;
+}
+['q','status','priority','asg','overdue'].forEach(function(id){ $(id).addEventListener('change', hint); });
+$('go').addEventListener('click', function(){ page = 1; render(); });
+$('reset').addEventListener('click', function(){
+  $('q').value=''; $('status').value=''; $('priority').value=''; $('asg').value=''; $('overdue').checked=false; page=1; hint(); render();
+});
+var qs = new URLSearchParams(location.search);
+if (qs.get('vd') === 'n2') { $('q').value = 'n'; page = 2; }
+hint(); render();
+</script>
+</body>
+</html>
