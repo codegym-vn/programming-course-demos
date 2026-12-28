@@ -8,7 +8,7 @@ MOD = {'module-1': 'Module 1. Một câu lệnh, máy tự làm', 'module-2': 'M
 BAI = {'nap-lisp': '1.2', 'ai-lam-duoc-gi': '1.1', 'bang-moc-thoi-gian': '1.1', 'tao-cau-lenh': '1.2', 'sua-loi': '1.2',
        'chuan-hoa-layer': '2.1', 'dem-block': '2.2'}
 rows = []
-for f in sorted(here.glob('module-*/*/index.html')):
+for f in sorted(list(here.glob('module-*/*/index.html')) + list(here.glob('module-*/*/*/index.html'))):
     t = re.search(r'<title>(.*?)</title>', f.read_text(encoding='utf-8'), re.S)
     m = f.parts[-3]; slug = f.parts[-2]
     rows.append(f"| {MOD.get(m[:8], m)} | {BAI.get(slug, '')} | [{slug}]({m}/{slug}/) | {t.group(1).strip() if t else ''} |")
