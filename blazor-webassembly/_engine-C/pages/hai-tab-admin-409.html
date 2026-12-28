@@ -1,0 +1,101 @@
+<!-- out: module-6-trang-quan-tri/hai-tab-admin-409 | title: Hai tab Admin cùng sửa một sản phẩm: tab lưu sau nhận 409 | height: 640 -->
+<style>
+.tabs2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:600px){.tabs2{grid-template-columns:1fr}}
+.tabcard{border:2px solid var(--line);border-radius:10px;background:var(--card);padding:8px;min-width:0;transition:border-color .25s,box-shadow .25s}
+.tabcard.act{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tabhead{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;margin-bottom:6px}
+.url{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);background:var(--code-bg);border-radius:6px;padding:2px 6px}
+.frm{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:13px;margin-bottom:6px}
+.frm .v{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.frm .v.chg{background:var(--cur);border-color:var(--cur-bar)}
+.msg{font-size:12.5px;border-radius:6px;padding:4px 8px;margin-bottom:6px;min-height:26px}
+.msg.ok{background:var(--true-soft);color:var(--true)}
+.msg.err{background:var(--false-soft);color:var(--false)}
+.msg.none{background:transparent}
+.http{max-height:150px}
+.srv{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.srv .var{min-width:110px}
+</style>
+<p class="lead">Hai tab cùng mở trang sửa Nồi chiên không dầu 5L. Bấm <b>Bước tiếp</b> (hoặc phím →) để xem ai lưu trước, ai nhận 409.</p>
+<div class="controls">
+  <div class="btns">
+    <button class="btn" id="next">Bước tiếp</button>
+    <button class="btn ghost" id="prev">Lùi lại</button>
+    <button class="btn ghost" id="all">Chạy hết</button>
+    <button class="btn ghost" id="reset">Làm lại</button>
+  </div>
+  <span class="hint" id="pos"></span>
+</div>
+<div class="status" id="status"></div>
+<div class="tabs2">
+  <div class="tabcard" id="cardA"></div>
+  <div class="tabcard" id="cardB"></div>
+</div>
+<div class="srv">
+  <span class="lbl">Máy chủ (bảng Products, Id = 2):</span>
+  <div class="var" id="sPrice"><small>Price</small><strong></strong></div>
+  <div class="var" id="sVer"><small>Version</small><strong></strong></div>
+</div>
+<script>
+const D = window.DATA;
+const vnd = n => n.toLocaleString('vi-VN') + ' đ';
+const S0 = {A:{price:null,ver:null,msg:'',kind:'none',http:''}, B:{price:null,ver:null,msg:'',kind:'none',http:''}, srv:{price:1490000,ver:0}};
+function reqText(r){
+  let t = r.method + ' ' + r.path + '\nAuthorization: Bearer eyJhbGciOi... (rút gọn)';
+  if (r.body) t += '\nContent-Type: application/json\n\n' + JSON.stringify(r.body, null, 1).replace(/\n\s*/g,' ');
+  const st = r.status === 200 ? '<span class="st ok2">HTTP/1.1 200 OK</span>' : '<span class="st bad2">HTTP/1.1 409 Conflict</span>';
+  return esc(t) + '\n\n' + st + '\n' + esc(JSON.stringify(r.response, null, 1));
+}
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+const steps = [
+  {t:null, text:'<b>Bắt đầu</b>Trong CSDL, Nồi chiên không dầu 5L có giá 1.490.000 đ và <code>Version = 0</code>. Hai tab chưa nạp gì.'},
+  {t:'A', key:'getA', text:'<b>Tab 1 mở /admin/products/2/edit</b>Trang sửa nạp sản phẩm từ API, nhận <code>version: 0</code> và giữ nó trong model form.',
+   f:s=>{s.A.price=1490000;s.A.ver=0;}},
+  {t:'B', key:'getB', text:'<b>Tab 2 cũng mở trang đó</b>Tab 2 nhận đúng dữ liệu ấy: <code>version: 0</code>. Hai tab không biết nhau.',
+   f:s=>{s.B.price=1490000;s.B.ver=0;}},
+  {t:'A', key:'putA', text:'<b>Tab 1 sửa giá 1.390.000 đ và bấm Lưu</b>PUT gửi kèm <code>version: 0</code>. Khớp với CSDL nên API lưu, tăng Version lên 1, trả 200. Trang về bảng sản phẩm.',
+   f:s=>{s.A.price=1390000;s.A.msg='Đã lưu. Về bảng sản phẩm.';s.A.kind='ok';s.srv={price:1390000,ver:1};}},
+  {t:'B', key:'putB', text:'<b>Tab 2 sửa giá 1.450.000 đ và bấm Lưu</b>PUT vẫn gửi <code>version: 0</code>, nhưng CSDL đã là 1. API từ chối với <strong>409 Conflict</strong>, không ghi đè giá của tab 1. <code>MartApiClient</code> ném <code>ApiException</code>, nhánh <code>when (e.IsConflict)</code> hiện thông báo.',
+   f:s=>{s.B.price=1450000;s.B.msg='Sản phẩm 2 vừa được người khác sửa. Hãy tải lại rồi thử lại.';s.B.kind='err';}},
+  {t:'B', key:'reload', text:'<b>Tab 2 bấm "Tải lại dữ liệu mới"</b>Trang gọi lại GET, form nhận giá 1.390.000 đ (của tab 1) và <code>version: 1</code>. Người dùng thấy rõ ai đã đổi gì.',
+   f:s=>{s.B.price=1390000;s.B.ver=1;s.B.msg='';s.B.kind='none';}},
+  {t:'B', key:'putB2', text:'<b>Tab 2 quyết định vẫn đặt 1.450.000 đ, bấm Lưu</b>Lần này gửi <code>version: 1</code>, khớp CSDL. API lưu, Version lên 2. Không có thay đổi nào bị mất mà không ai biết.',
+   f:s=>{s.B.price=1450000;s.B.msg='Đã lưu. Về bảng sản phẩm.';s.B.kind='ok';s.srv={price:1450000,ver:2};}}
+];
+let cur = 0;
+function state(n){
+  const s = JSON.parse(JSON.stringify(S0));
+  for (let i=1;i<=n;i++){ const st=steps[i]; if(st.f) st.f(s); if(st.key) s[st.t].http = reqText(D[st.key]); }
+  return s;
+}
+function card(id, name, s, act, prev){
+  const v = (x)=> x==null ? '—' : x;
+  return `<div class="tabhead"><span>${name}</span><span class="url">/admin/products/2/edit</span></div>
+  <div class="frm"><span>Giá bán</span><span class="v ${prev && prev.price!==s.price?'chg':''}">${s.price==null?'—':vnd(s.price)}</span>
+  <span>Version (ẩn)</span><span class="v ${prev && prev.ver!==s.ver?'chg':''}">${v(s.ver)}</span></div>
+  <div class="msg ${s.kind}">${s.msg}</div>
+  <pre class="http">${s.http || '<span class="ph">Chưa gửi request.</span>'}</pre>`;
+}
+function render(){
+  const s = state(cur), p = cur>0 ? state(cur-1) : null, st = steps[cur];
+  document.getElementById('status').innerHTML = st.text;
+  document.getElementById('status').className = 'status' + (st.key==='putB' ? ' warn' : '');
+  document.getElementById('cardA').innerHTML = card('A','Tab 1', s.A, st.t==='A', p&&p.A);
+  document.getElementById('cardB').innerHTML = card('B','Tab 2', s.B, st.t==='B', p&&p.B);
+  document.getElementById('cardA').classList.toggle('act', st.t==='A');
+  document.getElementById('cardB').classList.toggle('act', st.t==='B');
+  const sp=document.getElementById('sPrice'), sv=document.getElementById('sVer');
+  sp.querySelector('strong').textContent = vnd(s.srv.price); sv.querySelector('strong').textContent = s.srv.ver;
+  sp.classList.toggle('chg', !!p && p.srv.price!==s.srv.price); sv.classList.toggle('chg', !!p && p.srv.ver!==s.srv.ver);
+  document.getElementById('pos').textContent = 'Bước ' + cur + '/' + (steps.length-1);
+  document.getElementById('prev').disabled = cur===0; document.getElementById('next').disabled = cur===steps.length-1;
+}
+function go(n){ cur = Math.max(0, Math.min(steps.length-1, n)); render(); }
+document.getElementById('next').onclick=()=>go(cur+1);
+document.getElementById('prev').onclick=()=>go(cur-1);
+document.getElementById('all').onclick=()=>go(steps.length-1);
+document.getElementById('reset').onclick=()=>go(0);
+document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight') go(cur+1); if(e.key==='ArrowLeft') go(cur-1); });
+const q = new URLSearchParams(location.search).get('buoc'); go(q ? +q : 0);
+</script>

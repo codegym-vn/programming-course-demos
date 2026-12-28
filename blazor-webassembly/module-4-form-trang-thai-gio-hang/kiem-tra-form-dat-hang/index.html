@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="780">
+<title>Kiểm tra dữ liệu form đặt hàng với DataAnnotationsValidator</title>
+<link rel="stylesheet" href="../../_engine-B/base.css">
+<style>
+.f{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.f .full{grid-column:1/3}
+@media (max-width:420px){.f{grid-template-columns:1fr}.f .full{grid-column:auto}}
+pre.code{white-space:pre-wrap;font-size:11.5px;max-height:360px}pre.code .ln{padding-left:2.2em;text-indent:-1.6em}
+.cls{font:11.5px ui-monospace,Menlo,monospace;color:var(--muted)}
+.sum{margin:4px 0;padding-left:18px;color:#e50000;font-size:12.5px}.sum:empty{display:none}
+</style></head><body><div class="wrap">
+<p class="lead">Gõ vào từng ô rồi bấm ra ngoài (sự kiện change), hoặc bấm <b>Xác nhận đặt hàng</b>. Xem luật nào trong <code>CheckoutModel</code> chạy và lúc nào form bị chặn.</p>
+<div class="status" id="status">Form chưa gửi. Mọi ô có class <span class="pill">valid</span> vì chưa kiểm.</div>
+<div class="grid">
+ <div class="card">
+  <div class="pt">Trang /checkout (EditForm)</div>
+  <form class="f" id="form" novalidate>
+   <div class="full"><label for="FullName">Họ tên người nhận</label><input id="FullName" maxlength="120"><div class="vmsg" data-for="FullName"></div><div class="cls" data-cls="FullName"></div></div>
+   <div><label for="Phone">Điện thoại</label><input id="Phone" maxlength="20"><div class="vmsg" data-for="Phone"></div><div class="cls" data-cls="Phone"></div></div>
+   <div><label for="Province">Tỉnh/thành</label><select id="Province"><option value="">-- Chọn --</option><option>Hà Nội</option><option>Đà Nẵng</option><option>TP. Hồ Chí Minh</option></select><div class="vmsg" data-for="Province"></div><div class="cls" data-cls="Province"></div></div>
+   <div class="full"><label for="Address">Địa chỉ</label><input id="Address" maxlength="220"><div class="vmsg" data-for="Address"></div><div class="cls" data-cls="Address"></div></div>
+   <div class="full"><label for="Note">Ghi chú</label><textarea id="Note" rows="1" maxlength="320"></textarea><div class="vmsg" data-for="Note"></div></div>
+  </form>
+  <div class="btns"><button class="btn" id="submit">Xác nhận đặt hàng</button><button class="btn ghost" id="fill">Điền mẫu hợp lệ</button><button class="btn ghost" id="reset">Làm lại</button></div>
+ </div>
+ <div class="card">
+  <div class="pt">Models/CheckoutModel.cs</div>
+  <pre class="code" id="code"></pre>
+  <div class="pt" style="margin-top:8px">Nhật ký</div>
+  <div class="con" id="con"></div>
+ </div>
+</div>
+</div>
+<script src="data.js"></script>
+<script>
+(function(){
+const D=window.BLZ_DATA, fields=["FullName","Phone","Province","Address","Note"];
+const modified={}, errs={};
+const $=id=>document.getElementById(id);
+function renderCode(hl){ $("code").innerHTML=D.model.map((l,i)=>'<span class="ln'+(hl.includes(i)?' hl':'')+'">'+esc(l||' ')+'</span>').join('');
+  const h=document.querySelector('#code .hl'); if(h){ const c=$("code"); c.scrollTop=h.offsetTop-c.offsetTop-8; } }
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function log(html){ const c=$("con"); c.innerHTML+=html+"\n"; c.scrollTop=c.scrollHeight; }
+// Giong Validator cua .NET: Required sai thi bo qua luat khac cua o do.
+function validate(f){
+  const v=$(f).value, out=[];
+  for(const r of D.rules[f]){
+    if(r.kind==="required"){ if(v.trim()===""){ out.push(r); break; } }
+    else if(r.kind==="len"){ if(v!=="" && (v.length<r.min||v.length>r.max)) out.push(r); }
+    else if(r.kind==="regex"){ if(v!=="" && !new RegExp(r.re).test(v)) out.push(r); }
+  }
+  return out;
+}
+function paint(){
+  for(const f of fields){
+    const el=$(f), e=errs[f]||[];
+    el.className=(modified[f]?"modified ":"")+(e.length?"invalid":"valid");
+    if(e.length) el.setAttribute("aria-invalid","true"); else el.removeAttribute("aria-invalid");
+    document.querySelector('[data-for="'+f+'"]').textContent=e.map(r=>r.msg).join(" ");
+    const c=document.querySelector('[data-cls="'+f+'"]'); if(c) c.textContent='class="'+el.className+'"';
+  }
+}
+function onChange(f){
+  modified[f]=true; errs[f]=validate(f);
+  const e=errs[f];
+  renderCode(e.map(r=>r.line));
+  log('<span class="dim">OnFieldChanged('+f+')</span> → kiểm riêng ô '+f+': '+(e.length?'<span class="bad">'+esc(e.map(r=>r.msg).join(" "))+'</span>':'<span class="ok">hợp lệ</span>'));
+  $("status").innerHTML="Ô <b>"+f+"</b> vừa đổi. Blazor chỉ kiểm <b>ô này</b>, ô khác giữ nguyên.";
+  paint();
+}
+fields.forEach(f=>$(f).addEventListener("change",()=>onChange(f)));
+$("submit").onclick=()=>{
+  fields.forEach(f=>errs[f]=validate(f));
+  const bad=fields.filter(f=>errs[f].length);
+  renderCode(bad.flatMap(f=>errs[f].map(r=>r.line)));
+  log('<span class="dim">Bấm submit → EditContext.Validate()</span> kiểm cả 5 ô');
+  if(bad.length){
+    log('<span class="bad">'+bad.length+' ô sai → OnValidSubmit KHÔNG chạy, không có request nào gửi đi</span>');
+    $("status").innerHTML='<b>Bị chặn.</b> '+bad.length+' ô sai, nên <code>OnValidSubmit</code> không chạy và API không nhận request nào.';
+  } else {
+    log('<span class="ok">Hợp lệ → OnValidSubmit = PlaceOrderAsync()</span>');
+    log('POST http://localhost:5080/api/orders\n'+esc(D.requestBody));
+    log('<span class="ok">'+esc(D.response201)+'</span>');
+    $("status").innerHTML='<b>Hợp lệ.</b> <code>PlaceOrderAsync</code> chạy và gửi <code>POST /api/orders</code>. Ghi chú để trống vẫn hợp lệ vì không có [Required].';
+  }
+  paint();
+};
+$("fill").onclick=()=>{ $("FullName").value="Nguyễn Văn An"; $("Phone").value="0901000001"; $("Province").value="Hà Nội"; $("Address").value="12 Nguyễn Trãi, Thanh Xuân"; $("Note").value=""; fields.forEach(f=>{modified[f]=true;errs[f]=validate(f);}); renderCode([]); log('<span class="dim">Điền mẫu hợp lệ</span>'); paint(); };
+$("reset").onclick=()=>{ fields.forEach(f=>{$(f).value="";delete modified[f];delete errs[f];}); $("con").innerHTML=""; renderCode([]); $("status").innerHTML='Form chưa gửi. Mọi ô có class <span class="pill">valid</span> vì chưa kiểm.'; paint(); };
+renderCode([]); paint();
+})();
+</script></body></html>

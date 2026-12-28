@@ -1,0 +1,134 @@
+<!-- out: module-6-trang-quan-tri/may-trang-thai-don | title: Máy trạng thái đơn hàng: chuyển hợp lệ và response lỗi thật | height: 560 -->
+<style>
+.pick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.pick .btn{font-size:13px}
+.pick .btn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.card2{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px;min-width:0}
+.card2 h3{font-size:13px;margin:0 0 6px}
+svg.sm{width:100%;height:auto;display:block}
+svg.sm .node rect{fill:var(--code-bg);stroke:var(--line);stroke-width:2}
+svg.sm .node text{fill:var(--text);font:600 13px system-ui,sans-serif;text-anchor:middle;dominant-baseline:middle}
+svg.sm .node.cur rect{fill:var(--accent-soft);stroke:var(--accent)}
+svg.sm .node.tgt rect{stroke:var(--true);stroke-width:3}
+svg.sm .node.tgtbad rect{stroke:var(--false);stroke-width:3;stroke-dasharray:5 3}
+svg.sm .edge{stroke:var(--muted);stroke-width:2;fill:none;marker-end:url(#ah)}
+svg.sm .edge.on{stroke:var(--true);stroke-width:3.5;marker-end:url(#ahg)}
+svg.sm .edge.from{stroke:var(--accent)}
+svg.sm .bad{stroke:var(--false);stroke-width:2.5;stroke-dasharray:6 4;fill:none;marker-end:url(#ahr)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}
+.acts .btn{font-size:12.5px;padding:5px 9px}
+.acts .btn.ok{border:2px solid var(--true);color:var(--true);background:var(--true-soft)}
+.acts .btn.no{border:1px dashed var(--muted);color:var(--text);background:var(--card)}
+.legend{font-size:12px;color:var(--muted);margin-bottom:4px}
+.http{max-height:210px;font-size:12px}
+.ph{color:var(--muted)}
+</style>
+<p class="lead">Chọn một đơn mẫu, rồi bấm nút trạng thái muốn chuyển sang. Nút viền xanh là nút trang Admin hiện ra; nút viền đứt là nút bị ẩn, nhưng bạn vẫn gửi thử được như khi gọi API trực tiếp.</p>
+<div class="pick" id="pick"></div>
+<div class="status" id="status"></div>
+<div class="grid2">
+  <div class="card2">
+    <h3>Sơ đồ trạng thái</h3>
+    <svg class="sm" id="sm" viewBox="0 0 420 230" role="img" aria-label="Pending sang Paid hoặc Cancelled; Paid sang Shipped hoặc Cancelled">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8a94a6"/></marker>
+        <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#16a34a"/></marker>
+        <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#dc2626"/></marker>
+      </defs>
+      <g id="edges"></g>
+      <g id="nodes"></g>
+    </svg>
+    <div class="legend">Mũi tên liền: chuyển hợp lệ. Mũi tên đỏ đứt: lần thử bị API từ chối.</div>
+  </div>
+  <div class="card2">
+    <h3>Gửi PUT /api/orders/{id}/status</h3>
+    <div class="acts" id="acts"></div>
+    <pre class="http" id="http"><span class="ph">Chưa gửi request.</span></pre>
+  </div>
+</div>
+<script>
+const D = window.DATA;
+const POS = {Pending:[70,60], Paid:[230,60], Shipped:[360,60], Cancelled:[230,180]};
+const EDGES = [['Pending','Paid'],['Pending','Cancelled'],['Paid','Shipped'],['Paid','Cancelled']];
+const ORDERS = [
+  {id:7, st:'Pending', who:'đơn #7 (Đang chờ)'},
+  {id:1, st:'Paid', who:'đơn #1 (Đã thanh toán)'},
+  {id:3, st:'Shipped', who:'đơn #3 (Đã giao)'},
+  {id:5, st:'Cancelled', who:'đơn #5 (Đã huỷ)'}];
+const ALL = ['Pending','Paid','Shipped','Cancelled'];
+const next = s => EDGES.filter(e=>e[0]===s).map(e=>e[1]);
+let cur = ORDERS[0], last = null;
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+const STT = {200:'200 OK',400:'400 Bad Request',403:'403 Forbidden',409:'409 Conflict'};
+function line(x1,y1,x2,y2){ // cat bot phan nam trong o
+  const dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy), ux=dx/L, uy=dy/L;
+  const pad = v => Math.min(52/Math.abs(ux||1e-9), 20/Math.abs(uy||1e-9));
+  const p = pad(); return [x1+ux*p, y1+uy*p, x2-ux*p, y2-uy*p];
+}
+function drawSvg(){
+  let e='';
+  for (const [a,b] of EDGES){
+    const [x1,y1,x2,y2] = line(...POS[a],...POS[b]);
+    const on = last && last.status===200 && last.from===a && last.to===b;
+    e += `<line class="edge${on?' on':''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }
+  if (last && last.status===409 && last.from!==last.to){
+    const [x1,y1,x2,y2] = line(...POS[last.from],...POS[last.to]);
+    const mx=(x1+x2)/2, my=(y1+y2)/2 + (y1===y2 ? 34 : 0) + (x1===x2 ? 0 : 0);
+    const cx = x1===x2 ? mx+40 : mx;
+    e += `<path class="bad" d="M${x1},${y1+ (y1===y2?8:0)} Q${cx},${my} ${x2},${y2+(y1===y2?8:0)}"/>`;
+  }
+  document.getElementById('edges').innerHTML = e;
+  let n='';
+  for (const s of ALL){
+    const [x,y] = POS[s];
+    let c = s===cur.st ? ' cur' : '';
+    if (last && last.to===s) c += last.status===200 ? ' tgt' : (last.status===409 ? ' tgtbad' : '');
+    n += `<g class="node${c}"><rect x="${x-52}" y="${y-20}" width="104" height="40" rx="10"/><text x="${x}" y="${y}">${s}</text></g>`;
+  }
+  document.getElementById('nodes').innerHTML = n;
+}
+function render(){
+  document.getElementById('pick').innerHTML = ORDERS.map((o,i)=>
+    `<button class="btn ghost${o===cur?' sel':''}" data-i="${i}">${o.who}</button>`).join('');
+  document.querySelectorAll('#pick .btn').forEach(b=>b.onclick=()=>{cur=ORDERS[+b.dataset.i]; last=null; render();});
+  const ok = next(cur.st);
+  let a = ALL.map(s=>`<button class="btn ${ok.includes(s)?'ok':'no'}" data-k="${cur.st}->${s}" data-to="${s}">${s}</button>`).join('');
+  if (cur.st==='Pending') a += `<button class="btn no" data-k="bad-value" data-to="">"Done" (giá trị sai)</button>`;
+  if (cur.st==='Pending') a += `<button class="btn no" data-k="customer" data-to="">Gửi bằng token Customer</button>`;
+  document.getElementById('acts').innerHTML = a;
+  document.querySelectorAll('#acts .btn').forEach(b=>b.onclick=()=>send(b.dataset.k, b.dataset.to));
+  const st = document.getElementById('status');
+  if (!last){
+    st.className='status';
+    st.innerHTML = `<b>Đang chọn ${cur.who}</b>` + (ok.length
+      ? `Trang Admin chỉ hiện nút: <code>${ok.join('</code>, <code>')}</code>. Thử cả nút viền đứt để xem API chặn thế nào.`
+      : `Đây là trạng thái cuối. Trang Admin không hiện nút nào, và API cũng từ chối mọi lần chuyển.`);
+  }
+  drawSvg();
+}
+function send(k, to){
+  const r = D[k];
+  last = {status:r.status, from:cur.st, to: to || null};
+  let t = r.method + ' ' + r.path + '\nAuthorization: Bearer ' + (k==='customer'?'(token Customer)':'(token Admin)') +
+    '\nContent-Type: application/json\n\n' + JSON.stringify(r.body);
+  const cls = r.status===200 ? 'ok2':'bad2';
+  let body = JSON.stringify(r.response, null, 1);
+  document.getElementById('http').innerHTML = esc(t) + '\n\n<span class="st '+cls+'">HTTP/1.1 '+STT[r.status]+'</span>\n' + esc(body);
+  const st = document.getElementById('status');
+  const msg = {
+    200: `<b>200: chuyển hợp lệ</b>API lưu trạng thái mới và trả lại cả đơn. Trang Admin nạp lại bảng để thấy <code>${to}</code>.`,
+    409: `<b>409: API chặn lần chuyển này</b>${esc(r.response.detail || "")} Dù trang Admin đã ẩn nút, API vẫn phải tự kiểm tra, vì ai cũng gọi thẳng được bằng curl hay Postman.`,
+    400: `<b>400: giá trị không hợp lệ</b>"Done" không có trong enum <code>OrderStatus</code>, nên lỗi xảy ra ngay lúc đọc JSON, trước khi tới luật chuyển trạng thái.`,
+    403: `<b>403: không đủ quyền</b>Token Customer hợp lệ nhưng không có vai trò Admin. Ẩn link "Quản trị" chỉ là giao diện; quyền thật nằm ở API.`}[r.status];
+  st.className = 'status' + (r.status===200 ? '' : ' warn');
+  st.innerHTML = msg;
+  drawSvg();
+}
+const q = new URLSearchParams(location.search);
+if (q.get('don')) cur = ORDERS.find(o=>o.id===+q.get('don')) || cur;
+render();
+if (q.get('gui')) send(cur.st + '->' + q.get('gui'), q.get('gui'));
+</script>
