@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Màn hình Sản phẩm: tìm kiếm, lọc và lưới</title>
+<link rel="stylesheet" href="../../engine/rn-playground.css">
+</head>
+<body>
+<div class="rnpg" data-title="Màn hình Sản phẩm: tìm kiếm, lọc và lưới" data-hint="Gõ &#x27;ao&#x27; hoặc &#x27;ĐỘI&#x27; vào ô tìm, chạm chip danh mục, thử từ khoá không có kết quả. Sửa code rồi bấm ▶ Chạy."></div>
+<script type="text/plain" id="rnpg-code">
+import { useMemo, useState } from 'react';
+import {
+  View, Text, Image, TextInput, Pressable, FlatList, StyleSheet,
+} from 'react-native';
+
+const ANH = 'https://codegym-vn.github.io/programming-course-demos'
+  + '/react-native-ai/data/anh/sp';
+const DS = [
+  [1, 'Áo thun CodeGym', 'ao', 150000, 24],
+  [2, 'Áo hoodie Lập trình viên', 'ao', 420000, 8],
+  [3, 'Áo polo Đội kỹ thuật', 'ao', 260000, 0],
+  [4, 'Cốc sứ Hello World', 'phu-kien', 90000, 40],
+  [5, 'Bình giữ nhiệt CodeGym', 'phu-kien', 180000, 15],
+  [6, 'Sổ tay Dot Grid', 'van-phong-pham', 65000, 60],
+  [7, 'Bút ký Bug Free', 'van-phong-pham', 35000, 120],
+  [8, 'Balo laptop 15 inch', 'phu-kien', 590000, 5],
+  [9, 'Bàn phím cơ mini', 'thiet-bi', 890000, 3],
+  [10, 'Chuột không dây im lặng', 'thiet-bi', 250000, 0],
+].map(([id, ten, danhMuc, gia, tonKho]) =>
+  ({ id, ten, danhMuc, gia, tonKho, anh: ANH + id + '.png' }));
+
+const DANH_MUC = [
+  { ma: 'tat-ca', ten: 'Tất cả' }, { ma: 'ao', ten: 'Áo' },
+  { ma: 'phu-kien', ten: 'Phụ kiện' },
+  { ma: 'van-phong-pham', ten: 'Văn phòng phẩm' },
+  { ma: 'thiet-bi', ten: 'Thiết bị' },
+];
+
+function boDau(s) {
+  return s.normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+function TheSanPham({ sanPham }) {
+  const het = sanPham.tonKho <= 0;
+  return (
+    <View style={[styles.the, het && { opacity: 0.5 }]}>
+      <Image source={{ uri: sanPham.anh }} style={styles.anh} />
+      <Text style={styles.ten} numberOfLines={2}>{sanPham.ten}</Text>
+      <Text style={styles.gia}>
+        {sanPham.gia.toLocaleString('vi-VN')} ₫
+      </Text>
+      {het && <Text style={styles.het}>Hết hàng</Text>}
+    </View>
+  );
+}
+
+export default function App() {
+  const [tuKhoa, setTuKhoa] = useState('');
+  const [danhMuc, setDanhMuc] = useState('tat-ca');
+
+  const ketQua = useMemo(() => {
+    const tu = boDau(tuKhoa);
+    return DS.filter((sp) =>
+      (danhMuc === 'tat-ca' || sp.danhMuc === danhMuc)
+      && boDau(sp.ten).includes(tu));
+  }, [tuKhoa, danhMuc]);
+
+  return (
+    <View style={styles.manHinh}>
+      <TextInput
+        value={tuKhoa}
+        onChangeText={setTuKhoa}
+        placeholder="Tìm sản phẩm..."
+        autoCapitalize="none"
+        style={styles.o}
+      />
+      <FlatList
+        horizontal
+        data={DANH_MUC}
+        keyExtractor={(item) => item.ma}
+        showsHorizontalScrollIndicator={false}
+        style={styles.chips}
+        contentContainerStyle={{ gap: 8 }}
+        renderItem={({ item }) => {
+          const chon = item.ma === danhMuc;
+          return (
+            <Pressable
+              onPress={() => setDanhMuc(item.ma)}
+              style={[styles.chip, chon && styles.chipChon]}
+            >
+              <Text style={chon && styles.chuChon}>{item.ten}</Text>
+            </Pressable>
+          );
+        }}
+      />
+      <FlatList
+        data={ketQua}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={({ item }) => <TheSanPham sanPham={item} />}
+        numColumns={2}
+        columnWrapperStyle={{ gap: 12 }}
+        contentContainerStyle={{ gap: 12, paddingBottom: 16 }}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          <Text style={styles.trong}>Không có sản phẩm phù hợp.</Text>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  manHinh: {
+    flex: 1, padding: 12, paddingTop: 40, backgroundColor: '#f6f8fa',
+  },
+  o: {
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#d0d7de',
+    borderRadius: 10, padding: 10,
+  },
+  chips: { flexGrow: 0, flexShrink: 0, marginVertical: 10 },
+  chip: {
+    paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16,
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#d0d7de',
+  },
+  chipChon: { backgroundColor: '#1f6feb', borderColor: '#1f6feb' },
+  chuChon: { color: '#fff', fontWeight: '600' },
+  the: {
+    flex: 1, backgroundColor: '#fff', borderRadius: 12, padding: 8,
+  },
+  anh: { width: '100%', aspectRatio: 4 / 3, borderRadius: 8 },
+  ten: { fontWeight: '600', marginTop: 6, minHeight: 36 },
+  gia: { color: '#d1242f', fontWeight: '700' },
+  het: { color: '#d1242f', fontSize: 12 },
+  trong: { textAlign: 'center', color: '#57606a', marginTop: 40 },
+});
+</script>
+<script src="../../engine/rn-runtime.js"></script>
+<script src="../../engine/rn-playground.js"></script>
+</body>
+</html>

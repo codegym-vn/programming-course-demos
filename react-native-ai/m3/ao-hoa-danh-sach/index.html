@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>ScrollView và FlatList: vẽ bao nhiêu phần tử</title>
+<style>
+:root{--bg:#f6f8fa;--card:#fff;--ink:#1f2328;--muted:#57606a;--line:#d0d7de;--blue:#1f6feb;--blue-s:#ddf4ff;--green:#1a7f37;--green-s:#dafbe1;--red:#cf222e;--red-s:#ffebe9;--amber:#bf8700}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--muted:#8d96a0;--line:#30363d;--blue:#4493f8;--blue-s:#0c2d6b;--green:#3fb950;--green-s:#033a16;--red:#f85149;--red-s:#490202;--amber:#d29922}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:14px}
+.hint{color:var(--muted);margin:0 0 10px}
+.wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:260px;height:500px;border:10px solid #1f2328;border-radius:34px;background:var(--card);overflow:hidden;position:relative;flex:none}
+.phone .top{height:30px;background:var(--blue);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.vp{position:absolute;top:30px;bottom:0;left:0;right:0;overflow-y:auto}
+.item{position:absolute;left:8px;right:8px;height:52px;border:1px solid var(--line);border-radius:10px;background:var(--card);display:flex;align-items:center;padding:0 10px;gap:8px;font-size:13px}
+.item .anh{width:34px;height:34px;border-radius:6px;background:var(--blue-s);flex:none}
+.item b{display:block}
+.side{flex:1;min-width:260px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;font:600 15px system-ui;cursor:pointer}
+.tabs button.on{border-color:var(--blue);background:var(--blue-s)}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.box .n{font-size:26px;font-weight:700}
+.box .l{color:var(--muted);font-size:13px}
+.bad .n{color:var(--red)} .good .n{color:var(--green)}
+.map{position:relative;height:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.map canvas{width:100%;height:100%;display:block}
+.legend{font-size:13px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 4px 0 10px}
+.expl{margin-top:10px;background:var(--card);border-left:4px solid var(--blue);border-radius:8px;padding:8px 12px;font-size:14px}
+.note{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<p class="hint">Chọn ScrollView hoặc FlatList rồi cuộn danh sách 1.000 sản phẩm trong khung điện thoại. Xem có bao nhiêu thẻ đang thật sự được vẽ.</p>
+<div class="wrap">
+  <div class="phone"><div class="top">CodeGym Shop · 1.000 sản phẩm</div><div class="vp" id="vp"><div id="inner" style="position:relative"></div></div></div>
+  <div class="side">
+    <div class="tabs"><button id="bSV">ScrollView</button><button id="bFL" class="on">FlatList</button></div>
+    <div class="stat">
+      <div class="box" id="boxVe"><div class="n" id="nVe">0</div><div class="l">thẻ đang được vẽ (có trong bộ nhớ)</div></div>
+      <div class="box"><div class="n" id="nThay">0</div><div class="l">thẻ đang nằm trong khung nhìn</div></div>
+    </div>
+    <div class="map"><canvas id="cv" width="600" height="150"></canvas></div>
+    <div class="legend">Cả 1.000 phần tử, mỗi vạch một sản phẩm:<i style="background:var(--line)"></i>chưa vẽ<i style="background:var(--green)"></i>đã vẽ<i style="background:var(--blue)"></i>khung nhìn</div>
+    <div class="expl" id="expl"></div>
+    <div class="note">Mô hình đơn giản hoá: FlatList thật vẽ theo từng đợt và giữ một vùng đệm quanh khung nhìn (windowSize mặc định 21: khoảng 10 màn hình phía trên và 10 màn hình phía dưới); ở đây vùng đệm thu nhỏ còn 2 màn hình để dễ quan sát.</div>
+  </div>
+</div>
+<script>
+const N=1000, H=60, vp=document.getElementById('vp'), inner=document.getElementById('inner');
+inner.style.height=(N*H+8)+'px';
+let mode='FL'; const nodes=new Map();
+const TEN=['Áo thun CodeGym','Cốc sứ Hello World','Sổ tay Dot Grid','Bút ký Bug Free','Balo laptop','Bàn phím cơ mini','Lót chuột cỡ lớn','Sticker JavaScript'];
+function mk(i){const d=document.createElement('div');d.className='item';d.style.top=(i*H+4)+'px';d.innerHTML='<div class="anh"></div><div><b>#'+(i+1)+' '+TEN[i%TEN.length]+'</b>'+((i%7+1)*25)+'.000 ₫</div>';return d;}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function render(){
+  const top=vp.scrollTop, h=vp.clientHeight;
+  const first=Math.floor(top/H), last=Math.min(N-1,Math.floor((top+h)/H));
+  let a=0,b=N-1;
+  if(mode==='FL'){const buf=Math.ceil(h/H)*2; a=Math.max(0,first-buf); b=Math.min(N-1,last+buf);}
+  for(const [i,d] of nodes){ if(i<a||i>b){d.remove();nodes.delete(i);} }
+  for(let i=a;i<=b;i++){ if(!nodes.has(i)){const d=mk(i);nodes.set(i,d);inner.appendChild(d);} }
+  document.getElementById('nVe').textContent=nodes.size.toLocaleString('vi-VN');
+  document.getElementById('nThay').textContent=(last-first+1);
+  document.getElementById('boxVe').className='box '+(mode==='SV'?'bad':'good');
+  document.getElementById('expl').innerHTML = mode==='SV'
+    ? '<b>ScrollView</b> vẽ <b>tất cả 1.000 thẻ</b> ngay khi màn hình mở, dù bạn chỉ thấy vài thẻ. Danh sách càng dài, app mở càng chậm và tốn bộ nhớ.'
+    : '<b>FlatList</b> chỉ vẽ các thẻ trong khung nhìn và một vùng đệm quanh đó. Cuộn tới đâu, thẻ mới được vẽ tới đó; thẻ đã đi xa thì được gỡ khỏi bộ nhớ.';
+  const cv=document.getElementById('cv'),c=cv.getContext('2d'),W=cv.width,HH=cv.height,cols=100,rows=10,cw=W/cols,rh=HH/rows;
+  c.clearRect(0,0,W,HH);
+  for(let i=0;i<N;i++){const x=(i%cols)*cw,y=Math.floor(i/cols)*rh;
+    c.fillStyle=(i>=first&&i<=last)?css('--blue'):(nodes.has(i)?css('--green'):css('--line'));
+    c.fillRect(x+0.5,y+1,cw-1,rh-2);}
+}
+function setMode(m){mode=m;document.getElementById('bSV').classList.toggle('on',m==='SV');document.getElementById('bFL').classList.toggle('on',m==='FL');render();}
+document.getElementById('bSV').onclick=()=>setMode('SV');
+document.getElementById('bFL').onclick=()=>setMode('FL');
+vp.addEventListener('scroll',()=>requestAnimationFrame(render));
+const q=new URLSearchParams(location.search); if(q.get('mode')==='sv') mode='SV';
+setMode(mode); if(q.get('cuon')) vp.scrollTop=+q.get('cuon');
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Mô phỏng ngăn xếp màn hình: push, back, replace</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--code-bg:#f3f5f8;--cur:#fff1b8;--cur-bar:#e0a800;--phone:#111827;--scr:#ffffff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--code-bg:#11151c;--cur:#3d3412;--cur-bar:#e0b400;--phone:#000;--scr:#1d222c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 16px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.grid{display:grid;grid-template-columns:250px 1fr;gap:14px}
+@media (max-width:620px){.grid{grid-template-columns:1fr}.phone{margin:0 auto}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.pt{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+.phone{width:240px;height:440px;background:var(--phone);border-radius:30px;padding:12px 10px;position:relative}
+.scr{background:var(--scr);border-radius:20px;height:100%;overflow:hidden;position:relative}
+.layer{position:absolute;inset:0;background:var(--scr);display:flex;flex-direction:column;transition:transform .28s ease,opacity .28s}
+.layer.modal{top:26px;border-radius:14px 14px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.25)}
+.hdr{height:44px;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--line);font-weight:700;font-size:14px}
+.hdr .bk{color:var(--accent);font-size:20px;line-height:1;width:16px}
+.body{flex:1;padding:12px;font-size:13px;color:var(--muted)}
+.body .big{font-size:30px;text-align:center;margin:18px 0 6px}
+.body .nm{color:var(--text);font-weight:600;text-align:center}
+.tabs{height:44px;border-top:1px solid var(--line);display:flex;font-size:11px;color:var(--muted)}
+.tabs span{flex:1;text-align:center;padding-top:12px}.tabs span.on{color:var(--accent);font-weight:700}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 10px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600;font-size:13px}
+.btn.ghost{background:transparent;color:var(--accent)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.warn{background:#b45309;border-color:#b45309}
+.code{background:var(--code-bg);border-radius:8px;padding:8px 10px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:36px;white-space:pre-wrap;word-break:break-all}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:8px 12px;margin:8px 0;min-height:52px;font-size:14px}
+.stack{display:flex;flex-direction:column-reverse;gap:5px;min-height:120px}
+.it{border:2px solid var(--line);border-radius:8px;padding:5px 10px;font:600 13px ui-monospace,Menlo,Consolas,monospace;display:flex;justify-content:space-between;background:var(--card)}
+.it.top{border-color:var(--cur-bar);background:var(--cur)}
+.it.new{animation:pop .35s}
+.it small{font-family:system-ui,sans-serif;font-weight:500;color:var(--muted)}
+@keyframes pop{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:620px){.row{grid-template-columns:1fr}}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+.kb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.kb .no{margin-left:auto;font-size:12px;color:var(--muted)}
+</style></head><body><div class="wrap">
+<p class="lead">Bấm các lệnh điều hướng (hoặc chạy kịch bản đặt hàng bằng <b>Bước tiếp</b>) để xem ngăn xếp màn hình thay đổi. Mô hình đơn giản hoá.</p>
+<div class="grid">
+ <div class="card"><div class="pt">Điện thoại</div><div class="phone"><div class="scr" id="scr"></div></div></div>
+ <div class="card">
+  <div class="pt">Lệnh điều hướng</div>
+  <div class="btns" id="btns"></div>
+  <div class="btns">
+   <button class="btn ghost" id="undo">Lùi lại</button>
+   <button class="btn ghost" id="reset">Làm lại</button>
+  </div>
+  <div class="pt">Kịch bản đặt hàng</div>
+  <div class="kb"><button class="btn ghost" id="next">Bước tiếp</button><button class="btn ghost" id="all">Chạy hết</button><span class="no" id="kbno"></span></div>
+  <div class="status" id="status"></div>
+  <div class="row">
+   <div><div class="pt">Lệnh vừa gọi</div><div class="code" id="code">(chưa có)</div></div>
+   <div><div class="pt">Ngăn xếp (trên cùng là màn hình đang thấy)</div><div class="stack" id="stack"></div></div>
+  </div>
+  <div class="note">Mỗi ô là một màn hình còn nằm trong bộ nhớ. Nút quay lại (hoặc vuốt từ mép trái trên iPhone) chỉ lấy ô trên cùng ra.</div>
+ </div>
+</div></div>
+<script>
+const MH={
+ '/':{t:'Sản phẩm',i:'🛍️',d:'Lưới sản phẩm CodeGym Shop',tab:true},
+ '/san-pham/3':{t:'Áo polo Đội kỹ thuật',i:'👕',d:'Màn hình chi tiết, id = "3"'},
+ '/san-pham/7':{t:'Bút ký Bug Free',i:'🖊️',d:'Màn hình chi tiết, id = "7"'},
+ '/gio-hang':{t:'Giỏ hàng',i:'🛒',d:'2 món trong giỏ'},
+ '/dat-hang':{t:'Đặt hàng',i:'📝',d:'Form họ tên, số điện thoại, địa chỉ'},
+ '/xac-nhan':{t:'Đã đặt hàng',i:'✅',d:'Mã đơn DH001. Cảm ơn bạn!',modal:true}
+};
+const LENH=[
+ {id:'p3',lb:'push /san-pham/3',f:s=>[...s,'/san-pham/3'],c:"router.push('/san-pham/3')",x:'Thêm màn hình chi tiết lên đỉnh ngăn xếp. Màn hình Sản phẩm vẫn còn bên dưới.'},
+ {id:'p7',lb:'push /san-pham/7',f:s=>[...s,'/san-pham/7'],c:"router.push('/san-pham/7')",x:'push luôn thêm một màn hình mới, kể cả khi đang ở một màn hình chi tiết khác.'},
+ {id:'pg',lb:'push /gio-hang',f:s=>[...s,'/gio-hang'],c:"router.push('/gio-hang')",x:'Mở giỏ hàng lên trên màn hình hiện tại.'},
+ {id:'pd',lb:'push /dat-hang',f:s=>[...s,'/dat-hang'],c:"router.push('/dat-hang')",x:'Mở form đặt hàng.'},
+ {id:'rx',lb:'replace /xac-nhan',cls:'warn',f:s=>[...s.slice(0,-1),'/xac-nhan'],c:"router.replace('/xac-nhan')",x:'replace THAY màn hình trên cùng: form đặt hàng bị bỏ, quay lại sẽ không về form nữa.'},
+ {id:'px',lb:'push /xac-nhan',cls:'warn',f:s=>[...s,'/xac-nhan'],c:"router.push('/xac-nhan')",x:'push màn hình xác nhận: form vẫn nằm bên dưới, bấm quay lại sẽ về form đã gửi (dễ đặt trùng đơn).'},
+ {id:'bk',lb:'back',f:s=>s.length>1?s.slice(0,-1):s,c:'router.back()',x:'Lấy màn hình trên cùng ra, màn hình bên dưới hiện lại với trạng thái cũ.'},
+ {id:'da',lb:'dismissAll',f:s=>s.slice(0,1),c:'router.dismissAll()',x:'Đóng hết, về màn hình đầu tiên của ngăn xếp.'}
+];
+const KB=['p3','pg','pd','rx','bk','bk'];
+let stack=['/'],hist=[],kb=0,last=null,lastNote='Bắt đầu: ngăn xếp chỉ có màn hình Sản phẩm (src/app/(tabs)/index.js, đường dẫn /).';
+const $=id=>document.getElementById(id);
+function can(l){if(l.id==='bk')return stack.length>1;if(l.id==='da')return stack.length>1;
+ const top=stack[stack.length-1];if(l.id==='rx'||l.id==='px')return top==='/dat-hang';if(l.id==='pd')return top==='/gio-hang';
+ if(top==='/xac-nhan')return false;return true}
+function apply(l,fromKb){hist.push({stack,kb,last,lastNote});const before=stack.length;stack=l.f(stack);last=l;lastNote=l.x;
+ if(l.id==='bk'&&before===1)lastNote='Đang ở màn hình đầu: back không còn gì để lấy ra.';if(!fromKb)kb=KB.length+1;render(true)}
+function render(anim){const s=$('scr');s.innerHTML='';
+ stack.forEach((p,i)=>{const m=MH[p];const d=document.createElement('div');d.className='layer'+(m.modal?' modal':'');
+  d.style.zIndex=i;d.innerHTML=`<div class="hdr">${i>0&&!m.modal?'<span class="bk">‹</span>':''}${m.modal?'<span class="bk">✕</span>':''}<span>${m.t}</span></div><div class="body"><div class="big">${m.i}</div><div class="nm">${p}</div><div style="text-align:center;margin-top:6px">${m.d}</div></div>${m.tab?'<div class="tabs"><span class="on">Sản phẩm</span><span>Giỏ hàng</span><span>Tư vấn</span></div>':''}`;
+  if(i<stack.length-1&&!MH[stack[i+1]].modal)d.style.transform='translateX(-30%)';s.appendChild(d)});
+ const b=$('btns');b.innerHTML='';LENH.forEach(l=>{const e=document.createElement('button');e.className='btn'+(l.cls?' '+l.cls:'');e.textContent=l.lb;e.disabled=!can(l);e.onclick=()=>apply(l,false);b.appendChild(e)});
+ const st=$('stack');st.innerHTML='';stack.forEach((p,i)=>{const e=document.createElement('div');e.className='it'+(i===stack.length-1?' top':'')+(anim&&i===stack.length-1&&last&&last.id!=='bk'&&last.id!=='da'?' new':'');e.innerHTML=`<span>${p}</span><small>${MH[p].t}</small>`;st.appendChild(e)});
+ $('code').textContent=last?last.c:'(chưa có)';$('status').textContent=lastNote;
+ $('undo').disabled=!hist.length;const kbOn=kb<KB.length;$('next').disabled=!kbOn;$('all').disabled=!kbOn;
+ $('kbno').textContent=kb<=KB.length?`Bước ${kb}/${KB.length}`:'Đang bấm tự do';}
+function kbNext(){if(kb>=KB.length)return;const l=LENH.find(x=>x.id===KB[kb]);kb++;apply(l,true);hist[hist.length-1].kb=kb-1}
+$('next').onclick=kbNext;$('all').onclick=()=>{while(kb<KB.length)kbNext()};
+$('undo').onclick=()=>{const h=hist.pop();if(!h)return;({stack,kb,last,lastNote}=h);render(false)};
+$('reset').onclick=()=>{stack=['/'];hist=[];kb=0;last=null;lastNote='Bắt đầu: ngăn xếp chỉ có màn hình Sản phẩm (src/app/(tabs)/index.js, đường dẫn /).';render(false)};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')kbNext();if(e.key==='ArrowLeft')$('undo').click()});
+const q=new URLSearchParams(location.search);const n=+q.get('buoc')||0;render(false);for(let i=0;i<n;i++)kbNext();
+</script></body></html>
