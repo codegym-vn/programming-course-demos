@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Mô phỏng: IDOR khi xem đơn hàng</title>
+<style>:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;--code-bg:#f3f5f8;
+--svc:#2563eb;--svc-s:#dbeafe;--db:#16a34a;--db-s:#dcfce7;--cache:#d97706;--cache-s:#fef3c7;--q:#7c3aed;--q-s:#ede9fe;--lb:#0d9488;--lb-s:#ccfbf1;--idle:#d6dae2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;--code-bg:#11151c;
+--svc-s:#1f3358;--db-s:#13301f;--cache-s:#3a2c10;--q-s:#35244f;--lb-s:#0f3330;--idle:#343b48}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 18px}
+h1{font-size:17px;margin:0 0 2px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.slider{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.slider input{width:120px}
+.slider b{font-variant-numeric:tabular-nums;min-width:48px;display:inline-block}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 12px;margin-bottom:8px;min-height:50px;font-size:14px}
+.status.bad{border-color:var(--bad);background:var(--bad-soft)}
+.status.ok{border-color:var(--ok);background:var(--ok-soft)}
+.status.warn{border-color:var(--warn);background:var(--warn-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--code-bg);border-radius:8px;padding:4px 10px;font-size:12.5px;min-width:92px}
+.chip small{display:block;color:var(--muted);font-size:12px}
+.chip strong{font:700 15px ui-monospace,Menlo,Consolas,monospace}
+.chip.ok strong{color:var(--ok)}.chip.bad strong{color:var(--bad)}.chip.warn strong{color:var(--warn)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:var(--text)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.muted{color:var(--muted)}
+@media (max-width:600px){.slider input{width:90px}h1{font-size:15.5px}}
+
+
+.lbl{font-size:13.5px;min-width:118px}
+pre.code{background:var(--code-bg);border-radius:8px;padding:8px 10px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;margin:6px 0 8px;white-space:pre}
+textarea,input.t{width:100%;font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:600px){.grid2{grid-template-columns:1fr}}
+.small{font-size:13px}
+</style></head><body>
+<div class="wrap">
+<p class="lead">Hai khách cùng dùng CodeGym Shop. Chọn người đang đăng nhập, sửa số đơn trong đường dẫn rồi bấm <b>Gửi</b>. So sánh bản lỗi và bản đã vá.</p>
+<div class="card">
+<div class="controls"><span class="muted lbl">Đăng nhập là:</span><div class="tabs" id="tU">
+ <button class="tab" data-v="1" aria-selected="true">An (id 1)</button>
+ <button class="tab" data-v="2" aria-selected="false">Bình (id 2)</button>
+</div></div>
+<div class="controls"><span class="muted lbl">Máy chủ:</span><div class="tabs" id="tV">
+ <button class="tab" data-v="bug" aria-selected="true">Bản lỗi</button>
+ <button class="tab" data-v="fix" aria-selected="false">Bản đã vá</button>
+</div></div>
+<div class="controls"><span class="mono" style="font-size:14px">GET /api/orders/</span><input class="t" id="oid" value="1001" inputmode="numeric" style="width:90px">
+<div class="btns"><button class="btn" id="bSend">Gửi</button><button class="btn ghost" id="bNext">Thử id kế tiếp</button></div></div>
+<div class="grid2">
+<div><div class="muted small">Máy chủ chạy truy vấn:</div><pre class="code" id="sql"></pre></div>
+<div><div class="muted small">Phản hồi:</div><pre class="code" id="resp"></pre></div>
+</div>
+<div class="status" id="status"></div>
+<div class="muted small">Đơn của An: 1001, 1003. Đơn của Bình: 1002, 1004.</div>
+</div></div>
+
+<script>
+const ORDERS={1001:{id:1001,customerId:1,total:450000,status:'paid',address:'12 Tran Phu, Ha Noi'},1002:{id:1002,customerId:2,total:1290000,status:'pending',address:'8 Le Loi, Hue'},1003:{id:1003,customerId:1,total:150000,status:'shipped',address:'12 Tran Phu, Ha Noi'},1004:{id:1004,customerId:2,total:320000,status:'paid',address:'8 Le Loi, Hue'}};
+const NAME={1:'An',2:'Bình'};
+const S={u:1,v:'bug'};
+function tabs(id,key){document.querySelectorAll('#'+id+' .tab').forEach(b=>b.onclick=()=>{S[key]=b.dataset.v;document.querySelectorAll('#'+id+' .tab').forEach(x=>x.setAttribute('aria-selected',x===b));send()})}
+tabs('tU','u');tabs('tV','v');
+function send(){
+ const id=parseInt(document.getElementById('oid').value,10),u=+S.u;
+ const sql=document.getElementById('sql'),resp=document.getElementById('resp'),st=document.getElementById('status');
+ if(!(id>0)){st.className='status warn';st.textContent='Nhập một số đơn hợp lệ.';return}
+ let o;
+ if(S.v==='bug'){sql.textContent='SELECT * FROM orders\nWHERE id = ?\n-- tham so: ['+id+']';o=ORDERS[id];}
+ else{sql.textContent='SELECT * FROM orders\nWHERE id = ?\n  AND customer_id = ?\n-- tham so: ['+id+', '+u+']';o=ORDERS[id]&&ORDERS[id].customerId===u?ORDERS[id]:null;}
+ if(o){resp.textContent='200 OK\n'+JSON.stringify(o,null,1);
+  if(o.customerId!==u){st.className='status bad';st.innerHTML='<b>IDOR!</b> '+NAME[u]+' vừa đọc đơn '+id+' của '+NAME[o.customerId]+', thấy cả địa chỉ và số tiền. Máy chủ chỉ kiểm "đã đăng nhập", không kiểm đơn thuộc về ai.'}
+  else{st.className='status ok';st.textContent='Đơn của chính '+NAME[u]+': trả về bình thường.'}}
+ else{resp.textContent='404 Not Found\n{"error":"Khong tim thay don"}';
+  st.className='status '+(S.v==='fix'&&ORDERS[id]?'ok':'');
+  st.textContent=S.v==='fix'&&ORDERS[id]?'Đơn '+id+' có tồn tại nhưng không thuộc '+NAME[u]+'. Truy vấn lọc theo chủ sở hữu nên trả 404, y như đơn không tồn tại: kẻ tấn công không biết id nào có thật.':'Không có đơn này.';}
+}
+document.getElementById('bSend').onclick=send;
+document.getElementById('bNext').onclick=()=>{const i=document.getElementById('oid');i.value=(parseInt(i.value,10)||1000)+1;send()};
+document.getElementById('oid').onkeydown=e=>{if(e.key==='Enter')send()};
+const q=new URLSearchParams(location.search);if(q.get('id'))document.getElementById('oid').value=q.get('id');if(q.get('v')){S.v=q.get('v');document.querySelectorAll('#tV .tab').forEach(x=>x.setAttribute('aria-selected',x.dataset.v===S.v))}
+send();
+
+</script></body></html>

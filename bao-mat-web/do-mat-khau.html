@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="520">
+<title>Mô phỏng: thời gian dò mật khẩu theo hàm băm</title>
+<style>:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;--code-bg:#f3f5f8;
+--svc:#2563eb;--svc-s:#dbeafe;--db:#16a34a;--db-s:#dcfce7;--cache:#d97706;--cache-s:#fef3c7;--q:#7c3aed;--q-s:#ede9fe;--lb:#0d9488;--lb-s:#ccfbf1;--idle:#d6dae2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;--code-bg:#11151c;
+--svc-s:#1f3358;--db-s:#13301f;--cache-s:#3a2c10;--q-s:#35244f;--lb-s:#0f3330;--idle:#343b48}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 18px}
+h1{font-size:17px;margin:0 0 2px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.slider{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.slider input{width:120px}
+.slider b{font-variant-numeric:tabular-nums;min-width:48px;display:inline-block}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 12px;margin-bottom:8px;min-height:50px;font-size:14px}
+.status.bad{border-color:var(--bad);background:var(--bad-soft)}
+.status.ok{border-color:var(--ok);background:var(--ok-soft)}
+.status.warn{border-color:var(--warn);background:var(--warn-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--code-bg);border-radius:8px;padding:4px 10px;font-size:12.5px;min-width:92px}
+.chip small{display:block;color:var(--muted);font-size:12px}
+.chip strong{font:700 15px ui-monospace,Menlo,Consolas,monospace}
+.chip.ok strong{color:var(--ok)}.chip.bad strong{color:var(--bad)}.chip.warn strong{color:var(--warn)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:var(--text)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.muted{color:var(--muted)}
+@media (max-width:600px){.slider input{width:90px}h1{font-size:15.5px}}
+
+
+.lbl{font-size:13.5px;min-width:118px}
+pre.code{background:var(--code-bg);border-radius:8px;padding:8px 10px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;margin:6px 0 8px;white-space:pre}
+textarea,input.t{width:100%;font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px}
+table.m{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:8px}
+table.m th,table.m td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right}
+table.m th:first-child,table.m td:first-child{text-align:left}
+table.m tr.sel td{background:var(--accent-soft);font-weight:700}
+td.bad{color:var(--bad)}td.ok{color:var(--ok)}
+</style></head><body>
+<div class="wrap">
+<p class="lead">Kẻ tấn công lấy được bảng <span class="mono">users</span> và dò mật khẩu bằng <b>một card RTX 4090</b>. Tốc độ lấy từ benchmark hashcat công khai, làm tròn; thời gian là ước lượng để so sánh, không phải con số chính xác.</p>
+<div class="card">
+<div class="controls"><span class="muted lbl">Hàm băm:</span><div class="tabs" id="tH"></div></div>
+<div class="controls"><span class="muted lbl">Kiểu mật khẩu:</span><div class="tabs" id="tP">
+ <button class="tab" data-v="leak" aria-selected="true">Có trong danh sách lộ</button>
+ <button class="tab" data-v="lower" aria-selected="false">Chữ thường</button>
+ <button class="tab" data-v="mix" aria-selected="false">Chữ hoa, thường, số</button>
+ <button class="tab" data-v="all" aria-selected="false">Thêm ký hiệu</button>
+</div></div>
+<div class="controls"><label class="slider">Độ dài <input type="range" id="len" min="6" max="16" value="8"><b id="lenv">8</b></label>
+<label class="slider">Số tài khoản <input type="range" id="acc" min="0" max="6" value="3"><b id="accv">1.000</b></label>
+<label class="slider"><input type="checkbox" id="salt" style="width:auto"> MD5/SHA-256 có muối riêng mỗi tài khoản</label></div>
+<div class="status" id="status"></div>
+<table class="m"><thead><tr><th>Hàm băm</th><th>Tốc độ (băm/giây)</th><th>Dò 1 tài khoản</th><th>Dò cả bảng</th></tr></thead><tbody id="tb"></tbody></table>
+</div></div>
+
+<script>
+const H=[
+ {k:'md5',n:'MD5',r:164e9,fast:true},
+ {k:'sha',n:'SHA-256',r:22e9,fast:true},
+ {k:'bc10',n:'bcrypt, chi phí 10',r:5750},
+ {k:'bc12',n:'bcrypt, chi phí 12',r:1440},
+ {k:'scrypt',n:'scrypt N=16384',r:7100}];
+const CS={lower:26,mix:62,all:95};
+const S={h:'md5',p:'leak'};
+const tH=document.getElementById('tH');
+H.forEach((h,i)=>{const b=document.createElement('button');b.className='tab';b.dataset.v=h.k;b.textContent=h.n;b.setAttribute('aria-selected',i===0);tH.appendChild(b)});
+function tabs(id,key){document.querySelectorAll('#'+id+' .tab').forEach(b=>b.onclick=()=>{S[key]=b.dataset.v;document.querySelectorAll('#'+id+' .tab').forEach(x=>x.setAttribute('aria-selected',x===b));draw()})}
+tabs('tH','h');tabs('tP','p');
+['len','acc','salt'].forEach(id=>document.getElementById(id).oninput=draw);
+function fmtN(x){if(x>=1e9)return (x/1e9).toLocaleString('vi-VN',{maximumFractionDigits:0})+' tỉ';if(x>=1e6)return (x/1e6).toLocaleString('vi-VN',{maximumFractionDigits:0})+' triệu';return Math.round(x).toLocaleString('vi-VN')}
+function fmtT(s){if(s<1)return 'dưới 1 giây';const u=[[31557600e9,'tỉ năm'],[31557600e6,'triệu năm'],[31557600,'năm'],[86400,'ngày'],[3600,'giờ'],[60,'phút'],[1,'giây']];for(const [v,n] of u)if(s>=v){const q=s/v;return (q>=1000?q.toExponential(1).replace('e+',' × 10^'):q.toLocaleString('vi-VN',{maximumFractionDigits:q<10?1:0}))+' '+n}return ''}
+function draw(){
+ const len=+document.getElementById('len').value,acc=Math.pow(10,+document.getElementById('acc').value),salt=document.getElementById('salt').checked;
+ document.getElementById('lenv').textContent=len;document.getElementById('accv').textContent=acc.toLocaleString('vi-VN');
+ document.getElementById('len').disabled=S.p==='leak';
+ const space=S.p==='leak'?1e7:Math.pow(CS[S.p],len);
+ const tb=document.getElementById('tb');tb.innerHTML='';
+ let cur;
+ H.forEach(h=>{const one=space/h.r;const salted=salt||!h.fast;const all=salted?one*acc:one;const tr=document.createElement('tr');if(h.k===S.h){tr.className='sel';cur={h,one,all}}
+  tr.innerHTML='<td>'+h.n+'</td><td>'+fmtN(h.r)+'</td><td class="'+(one<86400*30?'bad':'ok')+'">'+fmtT(one)+'</td><td class="'+(all<86400*30?'bad':'ok')+'">'+fmtT(all)+'</td>';tb.appendChild(tr)});
+ const st=document.getElementById('status');
+ const what=S.p==='leak'?'thử hết 10 triệu mật khẩu phổ biến đã lộ':'thử mọi chuỗi '+len+' ký tự ('+fmtN(space)+' khả năng)';
+ st.className='status '+(cur.all<86400*30?'bad':'ok');
+ st.innerHTML='Với <b>'+cur.h.n+'</b>, '+what+' mất khoảng <b>'+fmtT(cur.one)+'</b>. '+((salt||!cur.h.fast)?(cur.h.fast?'':'bcrypt và scrypt luôn tự sinh muối riêng. ')+'Có muối riêng nên phải dò lại từ đầu cho từng tài khoản: cả bảng mất <b>'+fmtT(cur.all)+'</b>.':'Không muối: một lần dò áp dụng cho <b>mọi</b> tài khoản cùng lúc (và bảng cầu vồng tính sẵn dùng được), nên cả bảng cũng chỉ mất chừng đó.')+(S.p==='leak'?' Mật khẩu nằm trong danh sách lộ thì hàm băm chậm chỉ kéo dài thời gian, không cứu được hẳn.':'');}
+draw();
+
+</script></body></html>
