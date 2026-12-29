@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: SSRF qua tính năng nhập ảnh từ URL</title>
+<style>:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;--code-bg:#f3f5f8;--idle:#c9ced8;--term:#11151c;--termt:#d7dde8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;--code-bg:#11151c;--idle:#3a4250;--term:#0a0d12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 10px 14px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:8px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab.v[aria-selected="true"]{background:var(--bad);border-color:var(--bad)}
+.tab.f[aria-selected="true"]{background:var(--ok);border-color:var(--ok)}
+.urls{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px}
+.u{text-align:left;border:1px solid var(--line);background:var(--code-bg);color:var(--text);border-radius:8px;padding:5px 8px;cursor:pointer;font:12.5px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.u small{display:block;font:12px system-ui,sans-serif;color:var(--muted)}
+.u[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:var(--text)}
+.steps{margin:6px 0 0;font-size:13px;padding:0;list-style:none;font-size:13.5px}
+.steps li{padding:3px 8px;border-left:3px solid var(--idle);margin-bottom:3px}
+.steps li.ok{border-color:var(--ok)}.steps li.bad{border-color:var(--bad);background:var(--bad-soft)}.steps li.stop{border-color:var(--ok);background:var(--ok-soft)}
+.resp{background:var(--term);color:var(--termt);border-radius:8px;padding:7px 10px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;margin-top:6px;min-height:52px}
+.resp b{color:#fff}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.out{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+@media (max-width:560px){.urls,.out{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<p class="lead">Nhân viên kho dán URL ảnh, máy chủ CodeGym Shop tự tải về. Chọn phiên bản máy chủ, rồi chọn một URL kẻ tấn công gửi lên.</p>
+<div class="card">
+<div class="row">
+ <button class="tab v" data-m="vuln" aria-selected="true">Bản lỗi: fetch(url)</button>
+ <button class="tab f" data-m="fix" aria-selected="false">Bản đã vá</button>
+</div>
+<div class="urls" id="urls"></div>
+<svg id="svg" viewBox="0 0 720 210" role="img" aria-label="Sơ đồ máy chủ gọi tới đâu"></svg>
+<div class="out"><ul class="steps" id="steps"></ul>
+<div class="resp" id="resp"></div></div>
+</div></div>
+<script>
+const ALLOWED=['cdn.codegym.vn','img.codegym.vn','images.supplier.vn'];
+const CASES=[
+ {url:'https://cdn.codegym.vn/p/ao-thun.png',note:'URL hợp lệ',ip:'203.0.113.10',target:'cdn',
+  vuln:{body:'200 OK\nĐã lưu ảnh ao-thun.png (48 KB)'}},
+ {url:'http://127.0.0.1:3000/internal/admin-stats',note:'Gọi vào chính máy chủ',ip:'127.0.0.1',target:'admin',
+  vuln:{body:'200 OK\n{"revenueToday":182500000,"users":1204,\n "dbHost":"10.0.0.7","adminEmail":"admin@codegym.vn"}',bad:'Endpoint nội bộ chỉ tin 127.0.0.1, mà yêu cầu lại đến từ chính máy chủ.'}},
+ {url:'http://169.254.169.254/latest/meta-data/iam/',note:'Dịch vụ metadata của máy ảo đám mây',ip:'169.254.169.254',target:'meta',
+  vuln:{body:'200 OK\nsecurity-credentials/\n  codegym-shop-role',bad:'Từ đây kẻ tấn công có thể đọc tiếp khoá tạm của máy chủ (IMDSv1 không đòi token).'}},
+ {url:'http://10.0.0.5:6379/',note:'Dò cổng trong mạng nội bộ',ip:'10.0.0.5',target:'redis',
+  vuln:{body:'500 Internal Server Error\nError: socket hang up\n  at fetchImage (/app/src/import.js:14)',bad:'Cổng đóng sẽ trả ECONNREFUSED. Lỗi khác nhau cho kẻ tấn công biết cổng 6379 (Redis) đang mở.'}},
+ {url:'https://images.supplier.vn/r?to=http://169.254.169.254/latest/meta-data/',note:'Host được phép, nhưng trả 302 chuyển hướng',ip:'198.51.100.20',target:'meta',redirect:true,
+  vuln:{body:'200 OK\nami-id\ninstance-id\niam/\n...',bad:'fetch mặc định tự đi theo chuyển hướng tới địa chỉ metadata.'}},
+ {url:'https://img.codegym.vn/a.png',note:'Host được phép, DNS lại trỏ về 127.0.0.1',ip:'127.0.0.1',target:'admin',port443:true,
+  vuln:{body:'500 Internal Server Error\nError: connect ECONNREFUSED 127.0.0.1:443',bad:'Máy chủ gọi vào chính nó; thông báo lỗi còn lộ IP và cổng.'}}
+];
+const T={cdn:{x:620,y:32,l:'CDN ảnh (Internet)',ip:'203.0.113.10'},admin:{x:620,y:80,l:'/internal/admin-stats',ip:'127.0.0.1'},meta:{x:620,y:128,l:'Metadata đám mây',ip:'169.254.169.254'},redis:{x:620,y:176,l:'Redis nội bộ',ip:'10.0.0.5:6379'}};
+let mode='vuln',cur=0;
+function isInternal(ip){const p=ip.split('.').map(Number);return p[0]===0||p[0]===10||p[0]===127||(p[0]===169&&p[1]===254)||(p[0]===172&&p[1]>=16&&p[1]<=31)||(p[0]===192&&p[1]===168)}
+function evalCase(c,m){ // tra ve {steps:[[text,cls]], resp, reached}
+ const st=[];
+ if(m==='vuln'){
+  st.push(['Máy chủ gọi fetch("'+c.url+'") không kiểm gì.','bad']);
+  st.push(['DNS / địa chỉ đích: '+c.ip+(c.redirect?' → nhận 302, tự đi theo tới 169.254.169.254':''),'bad']);
+  st.push([c.vuln.bad||'Tải ảnh bình thường.',c.vuln.bad?'bad':'ok']);
+  return{steps:st,resp:c.vuln.body,reached:c.target,bad:!!c.vuln.bad};
+ }
+ let u;try{u=new URL(c.url)}catch(e){st.push(['URL không hợp lệ → chặn','stop']);return{steps:st,resp:'400 Bad Request\n{"error":"Không tải được ảnh"}',reached:null}}
+ const block=(why)=>{st.push([why,'stop']);return{steps:st,resp:'400 Bad Request\n{"error":"Không tải được ảnh"}\n(lý do chi tiết chỉ ghi vào log máy chủ)',reached:null}};
+ if(u.protocol!=='https:')return block('Giao thức '+u.protocol+' không phải https: → chặn');
+ st.push(['https: hợp lệ','ok']);
+ if(u.port!=='')return block('Cổng '+u.port+' không phải 443 → chặn');
+ if(!ALLOWED.includes(u.hostname))return block('Host '+u.hostname+' không nằm trong danh sách cho phép → chặn');
+ st.push(['Host '+u.hostname+' nằm trong danh sách cho phép','ok']);
+ if(isInternal(c.ip))return block('Phân giải DNS: '+c.ip+' thuộc dải nội bộ → chặn');
+ st.push(['DNS: '+c.ip+' là IP công khai, kết nối đúng IP này','ok']);
+ if(c.redirect)return block('Nhận 302; redirect: "manual" nên không đi theo → chặn');
+ st.push(['Phản hồi 200, đúng kiểu image/png','ok']);
+ return{steps:st,resp:'200 OK\nĐã lưu ảnh ao-thun.png (48 KB)',reached:c.target};
+}
+function draw(r){
+ const NS='http://www.w3.org/2000/svg';const s=[];
+ const bad=getComputedStyle(document.body).getPropertyValue('--bad'),ok=getComputedStyle(document.body).getPropertyValue('--ok'),idle=getComputedStyle(document.body).getPropertyValue('--idle'),line=getComputedStyle(document.body).getPropertyValue('--line'),muted=getComputedStyle(document.body).getPropertyValue('--muted');
+ s.push(`<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>`);
+ s.push(`<rect x="250" y="6" width="466" height="200" rx="10" fill="none" stroke="${muted}" stroke-width="1.5" stroke-dasharray="6 5"/>`);
+ s.push(`<text x="262" y="200" style="font-size:12px;fill:${muted}">Ranh giới tin cậy: mạng của máy chủ</text>`);
+ s.push(`<rect x="8" y="78" width="120" height="50" rx="6" fill="none" stroke="${bad}" stroke-width="2"/><text x="68" y="100" text-anchor="middle" style="font-size:13px;font-weight:600">Kẻ tấn công</text><text x="68" y="117" text-anchor="middle" style="font-size:11.5px;fill:${muted}">POST url</text>`);
+ s.push(`<rect x="290" y="74" width="140" height="58" rx="6" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="360" y="98" text-anchor="middle" style="font-size:13px;font-weight:600">API CodeGym Shop</text><text x="360" y="116" text-anchor="middle" style="font-size:11.5px;fill:${muted}">import-image</text>`);
+ s.push(`<line x1="130" y1="103" x2="286" y2="103" stroke="${r.reached||r.steps.length?(mode==='vuln'&&r.bad?bad:'var(--accent)'):idle}" stroke-width="2.5" marker-end="url(#a)"/>`);
+ s.push(`<line x1="130" y1="150" x2="520" y2="150" stroke="${idle}" stroke-width="1.5" stroke-dasharray="3 4"/><text x="200" y="166" style="font-size:11.5px;fill:${muted}">gọi thẳng từ Internet: tường lửa chặn</text>`);
+ for(const k in T){const t=T[k];const hit=r.reached===k;const isInt=k!=='cdn';const col=hit?(isInt?bad:ok):line;
+  s.push(`<rect x="${t.x-95}" y="${t.y-21}" width="190" height="42" rx="6" fill="var(--card)" stroke="${col}" stroke-width="${hit?2.5:1.5}"/>`);
+  s.push(`<text x="${t.x}" y="${t.y-3}" text-anchor="middle" style="font-size:12.5px;font-weight:600">${t.l}</text><text x="${t.x}" y="${t.y+13}" text-anchor="middle" class="mono" style="font-size:11.5px;fill:${muted}">${t.ip}</text>`);
+  if(hit)s.push(`<line x1="432" y1="103" x2="${t.x-98}" y2="${t.y}" stroke="${col}" stroke-width="2.5" marker-end="url(#a)"/>`);
+ }
+ if(!r.reached&&mode==='fix'){s.push(`<text x="470" y="100" style="font-size:22px;font-weight:700;fill:${ok}">✕</text><text x="452" y="122" style="font-size:12px;fill:${ok}">không gọi đi</text>`)}
+ document.getElementById('svg').innerHTML=s.join('');
+}
+function render(){
+ document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.m===mode));
+ document.querySelectorAll('.u').forEach((b,i)=>b.setAttribute('aria-pressed',i===cur));
+ const r=evalCase(CASES[cur],mode);
+ document.getElementById('steps').innerHTML=r.steps.map(([t,c])=>`<li class="${c}">${t.replace(/</g,'&lt;')}</li>`).join('');
+ document.getElementById('resp').textContent='Phản hồi kẻ tấn công nhận được:\n'+r.resp;
+ draw(r);
+}
+document.getElementById('urls').innerHTML=CASES.map((c,i)=>`<button class="u" data-i="${i}">${c.url}<small>${i+1}. ${c.note}</small></button>`).join('');
+document.querySelectorAll('.u').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;render()});
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{mode=b.dataset.m;render()});
+const q=new URLSearchParams(location.search);if(q.get('vd'))cur=Math.max(0,Math.min(CASES.length-1,+q.get('vd')-1));if(q.get('ban')==='va')mode='fix';
+render();
+</script></body></html>
