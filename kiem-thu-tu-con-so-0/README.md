@@ -6,6 +6,10 @@ Trang mô phỏng và tệp mẫu nhúng vào bài đọc của khoá. Mỗi tra
 |---|---|---|---|
 | Chung | Mẫu tải về | [mau/mau-test-case.csv](mau/mau-test-case.csv) | Mẫu test case 9 cột, mở bằng Google Sheets hoặc Excel |
 | Chung | Mẫu tải về | [mau/mau-bao-loi.md](mau/mau-bao-loi.md) | Mẫu báo lỗi kèm danh sách tự soát |
+| 1 | 1.1 Bảy nguyên tắc kiểm thử | [bay-nguyen-tac-kiem-thu](module-1-nghe-tester-va-vong-doi/bay-nguyen-tac-kiem-thu/) | Ghép 7 tình huống CodeGym Shop với 7 nguyên tắc kiểm thử, chấm và giải thích |
+| 1 | 1.2 STLC | [stlc-sau-giai-doan](module-1-nghe-tester-va-vong-doi/stlc-sau-giai-doan/) | Sáu giai đoạn vòng đời kiểm thử: đầu vào, việc làm, đầu ra, ví dụ đợt 2.3, hoạt động ISTQB tương ứng |
+| 2 | 2.1 Loại kiểm thử | [phan-loai-ca-kiem-thu](module-2-cap-va-loai-kiem-thu/phan-loai-ca-kiem-thu/) | Phân loại 12 ca kiểm thử theo chức năng/phi chức năng, hộp đen/hộp trắng |
+| 2 | 2.2 Kiểm thử tĩnh | [ra-soat-dac-ta-gio-hang](module-2-cap-va-loai-kiem-thu/ra-soat-dac-ta-gio-hang/) | Rà soát mục 4 Giỏ hàng: tự tìm trước, rồi so chỗ mơ hồ, thiếu và câu hỏi gửi BA |
 | 3 | 3.1 Phân vùng tương đương | [phan-vung-tuong-duong](module-3-viet-test-case-co-ban/3-1-test-case-va-hai-ky-thuat/phan-vung-tuong-duong/) | Kéo khoảng hợp lệ, xem các vùng và bảng test case |
 | 3 | 3.2 Bảng quyết định | [bang-quyet-dinh-ma-giam-gia](module-3-viet-test-case-co-ban/3-2-bang-quyet-dinh-va-kinh-nghiem/bang-quyet-dinh-ma-giam-gia/) | Bật tắt điều kiện mã giảm giá, xem quy tắc khớp, bảng đầy đủ và rút gọn |
 | 4 | 4.1 Vòng đời lỗi | [vong-doi-loi](module-4-bao-loi-va-jira/4-1-bao-loi/vong-doi-loi/) | Sơ đồ trạng thái lỗi: ai chuyển, khi nào; đi theo một lỗi có mở lại |
