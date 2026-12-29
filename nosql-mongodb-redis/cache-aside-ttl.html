@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="660">
+<title>Mô phỏng: cache-aside cho trang sản phẩm</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.lbl{font-size:15px;font-weight:700}.sub{font-size:12px;fill:var(--muted)}
+label.ck{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
+.mono{font-family:var(--mono)}
+</style>
+</head><body><div class="wrap">
+<h1>Cache-aside cho trang sản phẩm CodeGym Shop</h1>
+<p class="lead">Mỗi yêu cầu xem một trong 12 sản phẩm (sản phẩm hot được xem nhiều hơn). Hỏi Redis trước; trượt thì đọc MongoDB rồi ghi cache với TTL. Đổi TTL, tốc độ yêu cầu và cách xử lý khi đổi giá để xem tỉ lệ trúng, độ trễ và số lần đọc giá cũ.</p>
+<div class="controls">
+<label class="sl">TTL <input type="range" id="ttl" min="0" max="600" step="10" value="60"><b id="ttlv">60 s</b></label>
+<label class="sl">Yêu cầu/giây <input type="range" id="rps" min="1" max="20" value="5"><b id="rpsv">5</b></label>
+<label class="ck"><input type="checkbox" id="inv" checked> Xoá cache khi đổi giá</label>
+</div>
+<div class="controls">
+<button class="btn primary" id="one">Gửi 1 yêu cầu</button>
+<button class="btn" id="run">Chạy 5 phút</button>
+<button class="btn" id="chg">Đổi giá áo hoodie</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="card"><svg id="sv" viewBox="0 0 760 250"></svg></div>
+<div class="metrics">
+<div class="metric"><div class="k">Yêu cầu</div><div class="v" id="mN">0</div></div>
+<div class="metric"><div class="k">Tỉ lệ trúng</div><div class="v" id="mH">-</div></div>
+<div class="metric"><div class="k">Độ trễ trung bình</div><div class="v" id="mL">-</div></div>
+<div class="metric"><div class="k">Đọc MongoDB / Giá cũ</div><div class="v" id="mD">0 / 0</div></div>
+</div>
+<div class="status" id="st"></div>
+<p class="note">Độ trễ giả định (mức tham khảo): trúng cache 1 ms; trượt = 1 ms Redis + 12 ms MongoDB + 1 ms ghi cache. Ngẫu nhiên có hạt giống: Đặt lại cho cùng một chuỗi yêu cầu. Giá áo hoodie tự đổi mỗi 2 phút khi chạy.</p>
+</div>
+<script>
+const P=[['p01','Áo Hello World'],['p02','Áo hoodie'],['p03','Áo polo'],['p04','Cốc git push'],['p05','Cốc 404'],['p06','Sticker JS'],['p07','Sticker C#'],['p08','Balo Debugger'],['p09','Balo Commit'],['p10','Clean Code'],['p11','Sổ Big O'],['p12','Áo Ctrl+Z']];
+const W=[5,9,1,6,2,4,1,2,1,3,1,2];const WS=W.reduce((a,b)=>a+b,0);
+let s,rnd,timer=null;
+function mul(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const $=id=>document.getElementById(id);
+function reset(){if(timer){clearInterval(timer);timer=null;$('run').textContent='Chạy 5 phút'}
+ rnd=mul(2026);s={t:0,cache:{},db:{},price:459000,n:0,hit:0,dbq:0,stale:0,lat:0,buckets:[],last:null,nextChg:120,
+ msg:'Bấm "Gửi 1 yêu cầu" vài lần: lần đầu xem một sản phẩm luôn trượt, các lần sau trúng cho tới khi hết TTL.',cls:''};
+ P.forEach(p=>s.db[p[0]]=p[0]==='p02'?459000:199000);draw()}
+function pick(){let r=rnd()*WS;for(let i=0;i<P.length;i++){r-=W[i];if(r<0)return i}return 0}
+function ttl(){return +$('ttl').value}
+function bucket(h){const b=Math.floor(s.t/30);while(s.buckets.length<=b)s.buckets.push({n:0,h:0});s.buckets[b].n++;if(h)s.buckets[b].h++}
+function request(verbose){const i=pick(),id=P[i][0],c=s.cache[id];s.n++;let hit=false,lat;
+ if(c&&c.exp>s.t){hit=true;s.hit++;lat=1;if(c.val!==s.db[id])s.stale++}
+ else{s.dbq++;lat=14;if(ttl()>0)s.cache[id]={val:s.db[id],exp:s.t+ttl()};else delete s.cache[id]}
+ s.lat+=lat;bucket(hit);s.last={i,hit,stale:hit&&c.val!==s.db[id]};
+ if(verbose){const k='shop:product:'+id;
+  if(hit){s.msg=(s.last.stale?'⚠ ':'')+'['+s.t.toFixed(1)+'s] GET '+k+' → trúng. Trả ngay trong khoảng 1 ms'+(s.last.stale?', nhưng là GIÁ CŨ: cache chưa bị xoá khi đổi giá.':'. Còn sống '+Math.ceil(c.exp-s.t)+' s.');s.cls=s.last.stale?'warn':'ok'}
+  else{s.msg='['+s.t.toFixed(1)+'s] GET '+k+' → (nil), trượt. Đọc MongoDB findOne({_id:"'+id+'"}) rồi '+(ttl()>0?'SET '+k+' ... EX '+ttl():'không ghi cache (TTL = 0)')+'. Khoảng 14 ms.';s.cls='err'}}}
+function changePrice(){s.price=s.price===459000?399000:459000;s.db.p02=s.price;
+ if($('inv').checked){delete s.cache.p02;return 'Đổi giá áo hoodie thành '+s.price.toLocaleString('vi-VN')+'đ trong MongoDB, rồi DEL shop:product:p02. Lần đọc sau trượt và nạp giá mới.'}
+ return 'Đổi giá áo hoodie thành '+s.price.toLocaleString('vi-VN')+'đ trong MongoDB nhưng KHÔNG xoá cache: khách tiếp tục thấy giá cũ tới khi hết TTL.'}
+function tick(sec){const rps=+$('rps').value;const step=1/rps;let t1=s.t+sec;
+ while(s.t+step<=t1+1e-9){s.t=+(s.t+step).toFixed(3);if(s.t>=s.nextChg){changePrice();s.nextChg+=120}request(false)}}
+function draw(){const sv=$('sv');let g='';
+ const box=(x,y,w,h,col,soft,t1,t2,on)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="var(${soft})" stroke="var(${col})" stroke-width="${on?3:1.5}"/><text x="${x+w/2}" y="${y+22}" text-anchor="middle" class="lbl">${t1}</text><text x="${x+w/2}" y="${y+40}" text-anchor="middle" class="sub">${t2}</text>`;
+ const L=s.last;const hit=L&&L.hit,miss=L&&!L.hit;
+ g+=box(10,20,120,52,'--accent','--accent-soft','App','Express / ASP.NET',!!L);
+ g+=box(190,20,130,52,'--err','--err-soft','Redis','cache, TTL '+ttl()+' s',!!L);
+ g+=box(190,100,130,52,'--ok','--ok-soft','MongoDB','products',miss);
+ const ar=(x1,y1,x2,y2,col,on,lab)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(${on?col:'--line'})" stroke-width="${on?3:2}" marker-end="url(#m${on?col.slice(2):'x'})"/>`+(lab?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" class="sub">${lab}</text>`:'');
+ g+=`<defs>${['ok','err','accent','x'].map(c=>`<marker id="m${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--${c==='x'?'line':c})"/></marker>`).join('')}</defs>`;
+ g+=ar(130,40,188,40,'--accent',!!L,'GET');
+ g+=ar(188,56,132,56,hit?'--ok':'--err',!!L,'');
+ g+=ar(255,74,255,98,'--ok',miss,'');
+ if(L)g+=`<text x="70" y="98" text-anchor="middle" class="lbl" fill="var(${hit?'--ok':'--err'})" style="fill:var(${hit?'--ok':'--err'})">${hit?'TRÚNG':'TRƯỢT'}</text><text x="70" y="116" text-anchor="middle" class="sub">${P[L.i][1]}</text>`;
+ // cache contents
+ g+=`<text x="345" y="18" class="sub">Khoá trong Redis (thanh = TTL còn lại)</text>`;
+ P.forEach((p,i)=>{const y=26+i*18,c=s.cache[p[0]],alive=c&&c.exp>s.t;const w=alive&&ttl()>0?Math.max(2,140*(c.exp-s.t)/Math.max(ttl(),1)):0;
+  g+=`<text x="345" y="${y+11}" class="sub mono" style="font-size:11px">${p[0]} ${p[1]}</text><rect x="470" y="${y+2}" width="140" height="11" rx="3" fill="var(--gray-soft)"/>`+(w?`<rect x="470" y="${y+2}" width="${w}" height="11" rx="3" fill="var(${alive&&c.val!==s.db[p[0]]?'--warn':'--err'})" opacity=".8"/>`:'')});
+ // hit-rate bars
+ g+=`<text x="10" y="176" class="sub">Tỉ lệ trúng theo từng 30 giây</text><line x1="10" y1="240" x2="330" y2="240" stroke="var(--line)"/>`;
+ const bs=s.buckets.slice(-10);bs.forEach((b,i)=>{const r=b.n?b.h/b.n:0,h=42*r;g+=`<rect x="${14+i*31}" y="${240-h}" width="24" height="${h}" fill="var(--ok)" opacity=".75"/><text x="${26+i*31}" y="${236-h}" text-anchor="middle" class="sub" style="font-size:10px">${Math.round(r*100)}</text>`});
+ g+=`<text x="620" y="240" class="sub">t = ${s.t.toFixed(1)} s</text>`;
+ sv.innerHTML=g;
+ $('ttlv').textContent=ttl()?ttl()+' s':'tắt';$('rpsv').textContent=$('rps').value;
+ $('mN').textContent=s.n;$('mH').textContent=s.n?Math.round(100*s.hit/s.n)+'%':'-';$('mL').textContent=s.n?(s.lat/s.n).toFixed(1)+' ms':'-';$('mD').textContent=s.dbq+' / '+s.stale;
+ const st=$('st');st.textContent=s.msg;st.className='status '+(s.cls||'')}
+$('one').onclick=()=>{s.t=+(s.t+1/(+$('rps').value)).toFixed(3);request(true);draw()};
+$('chg').onclick=()=>{s.msg=changePrice();s.cls=$('inv').checked?'ok':'warn';draw()};
+$('run').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('run').textContent='Chạy 5 phút';return}
+ let left=300;$('run').textContent='Dừng';s.last=null;
+ timer=setInterval(()=>{tick(10);left-=10;const hr=s.n?Math.round(100*s.hit/s.n):0;
+  s.msg='Đang chạy: '+s.n+' yêu cầu, tỉ lệ trúng '+hr+'%, MongoDB bị đọc '+s.dbq+' lần'+(s.stale?', '+s.stale+' lần khách thấy giá cũ.':'.');s.cls=s.stale?'warn':'';
+  if(left<=0){clearInterval(timer);timer=null;$('run').textContent='Chạy 5 phút';
+   s.msg='Xong 5 phút: tỉ lệ trúng '+hr+'%. TTL dài thì trúng nhiều, ít đọc MongoDB; nhưng nếu tắt "Xoá cache khi đổi giá", TTL càng dài thì giá cũ càng sống lâu. Thử TTL 10 s, 60 s, 600 s.';s.cls='ok'}
+  draw()},120)};
+$('reset').onclick=reset;['ttl','rps'].forEach(id=>$(id).oninput=draw);
+reset();
+</script></body></html>

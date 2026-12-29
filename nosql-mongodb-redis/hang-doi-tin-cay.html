@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Mô phỏng: hàng đợi email bằng Redis List</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>.lbl{font-size:14px;font-weight:700}.sub{font-size:12px;fill:var(--muted)}.job{font-size:12px;font-weight:700;font-family:var(--mono)}
+select{padding:5px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px}</style>
+</head><body><div class="wrap">
+<h1>Hàng đợi gửi email xác nhận đơn</h1>
+<p class="lead">API đẩy mã đơn vào List <span class="mono">q:email</span>, worker lấy ra gửi email. So sánh lấy việc bằng <span class="mono">LPOP</span> với <span class="mono">LMOVE</span> sang List đang xử lý, khi worker chết giữa chừng.</p>
+<div class="controls">
+<select id="mode"><option value="pop">Cách 1: LPOP (List thường)</option><option value="move" selected>Cách 2: LMOVE (hàng đợi tin cậy)</option></select>
+<button class="btn primary" id="new">Đơn mới</button>
+<button class="btn" id="take">Worker lấy việc</button>
+<button class="btn" id="done">Gửi xong</button>
+<button class="btn on" id="die">Worker chết</button>
+<button class="btn" id="check">Kiểm quá hạn</button>
+<button class="btn" id="demo">Kịch bản mẫu: Bước tiếp</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="card"><svg id="sv" viewBox="0 0 760 284"></svg></div>
+<div class="metrics">
+<div class="metric"><div class="k">Đơn đã nhận</div><div class="v" id="mA">0</div></div>
+<div class="metric"><div class="k">Email đã gửi</div><div class="v" id="mB">0</div></div>
+<div class="metric"><div class="k">Hàng đợi lỗi</div><div class="v" id="mC">0</div></div>
+<div class="metric"><div class="k">Email bị mất</div><div class="v" id="mD">0</div></div>
+</div>
+<div class="status" id="st"></div>
+<p class="note">Thử lại tối đa 3 lần: lần thất bại thứ 3 thì việc vào hàng đợi lỗi <span class="mono">q:email:dead</span> để người kiểm tra. "Kiểm quá hạn" giả định việc đã nằm trong List đang xử lý quá 30 giây.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);let s,seq,demoI;
+const DEMO=[()=>act('new'),()=>act('new'),()=>act('take'),()=>act('die'),()=>act('take'),()=>act('done'),()=>act('check'),()=>act('take'),()=>act('done')];
+function reset(){seq=1000;demoI=0;s={q:[],proc:[],dead:[],sent:[],worker:null,alive:true,lost:0,tries:{},n:0,msg:'Bấm "Đơn mới" vài lần, rồi "Worker lấy việc" và "Worker chết" ở mỗi cách để so sánh. Hoặc bấm "Kịch bản mẫu".',cls:''};draw()}
+function mode(){return $('mode').value}
+function act(a){const M=mode();
+ if(a==='new'){const id='o'+(++seq);s.q.push(id);s.n++;s.msg='RPUSH q:email '+id+': đơn mới vào cuối hàng đợi. API trả lời khách ngay, không chờ gửi email.';s.cls='';return}
+ if(a==='take'){if(s.worker){s.msg='Worker đang bận với '+s.worker+'. Bấm "Gửi xong" hoặc "Worker chết" trước.';s.cls='warn';return}
+  if(!s.q.length){s.msg='Hàng đợi rỗng: worker không có việc (trên máy thật worker sẽ chờ bằng BRPOP/BLMOVE).';s.cls='';return}
+  const j=s.q.shift();s.worker=j;s.alive=true;
+  if(M==='move'){s.proc.push(j);s.msg='LMOVE q:email q:email:processing LEFT RIGHT → "'+j+'". Một lệnh nguyên tử: việc rời hàng đợi và vào List đang xử lý cùng lúc.'}
+  else s.msg='LPOP q:email → "'+j+'". Từ giờ việc này CHỈ còn trong bộ nhớ của worker.';s.cls='';return}
+ if(a==='done'){if(!s.worker){s.msg='Worker chưa cầm việc nào.';s.cls='warn';return}
+  const j=s.worker;s.worker=null;s.sent.push(j);
+  if(M==='move'){s.proc=s.proc.filter(x=>x!==j);s.msg='Gửi email '+j+' xong, rồi LREM q:email:processing 1 '+j+'. Việc chỉ rời Redis khi đã làm xong.'}else s.msg='Gửi email '+j+' xong.';s.cls='ok';return}
+ if(a==='die'){if(!s.worker){s.msg='Worker chưa cầm việc nào: hãy cho worker lấy việc trước.';s.cls='warn';return}
+  const j=s.worker;s.worker=null;
+  if(M==='move'){s.msg='Worker chết khi đang gửi '+j+'. Nhưng '+j+' vẫn nằm trong q:email:processing, chưa mất. Bấm "Kiểm quá hạn".';s.cls='warn'}
+  else{s.lost++;s.msg='Worker chết khi đang gửi '+j+'. Việc đã bị LPOP khỏi Redis nên MẤT HẲN: khách không bao giờ nhận email xác nhận.';s.cls='err'}return}
+ if(a==='check'){if(M!=='move'){s.msg='Cách 1 không có List đang xử lý nên không có gì để kiểm: việc mất là mất.';s.cls='err';return}
+  const stuck=s.proc.filter(x=>x!==s.worker);if(!stuck.length){s.msg='Không có việc nào kẹt trong q:email:processing.';s.cls='';return}
+  const out=[];stuck.forEach(j=>{s.proc=s.proc.filter(x=>x!==j);s.tries[j]=(s.tries[j]||0)+1;
+   if(s.tries[j]>=3){s.dead.push(j);out.push(j+' quá hạn lần '+s.tries[j]+' → q:email:dead')}else{s.q.push(j);out.push(j+' quá hạn lần '+s.tries[j]+' → trả lại cuối q:email')}});
+  s.msg=out.join('; ')+'.';s.cls='ok';return}}
+function lane(y,title,sub,items,col,soft){let g=`<text x="12" y="${y+17}" class="lbl">${title}</text><text x="12" y="${y+34}" class="sub">${sub}</text><rect x="170" y="${y}" width="580" height="44" rx="8" fill="var(--gray-soft)" opacity=".5"/>`;
+ items.slice(-9).forEach((j,i)=>{g+=`<rect x="${178+i*63}" y="${y+7}" width="56" height="30" rx="6" fill="var(${soft})" stroke="var(${col})" stroke-width="1.5"/><text x="${206+i*63}" y="${y+27}" text-anchor="middle" class="job">${j}</text>`});
+ if(!items.length)g+=`<text x="185" y="${y+27}" class="sub">(rỗng)</text>`;return g}
+function draw(){const M=mode();let g='';
+ g+=lane(6,'q:email','hàng đợi (lấy từ trái)',s.q,'--accent','--accent-soft');
+ g+=`<text x="12" y="85" class="lbl">Worker</text><text x="12" y="102" class="sub">đang gửi email</text>`;
+ g+=`<rect x="170" y="66" width="140" height="44" rx="8" fill="var(${s.worker?'--warn-soft':'--gray-soft'})" stroke="var(${s.worker?'--warn':'--line'})" stroke-width="2"/><text x="240" y="93" text-anchor="middle" class="job">${s.worker||'rảnh'}</text>`;
+ g+=`<text x="330" y="93" class="sub">${M==='move'?'Việc vẫn có bản trong Redis khi worker cầm':'Việc chỉ nằm trong RAM của worker'}</text>`;
+ g+=M==='move'?lane(126,'q:email:processing','đang xử lý',s.proc,'--warn','--warn-soft'):`<text x="12" y="150" class="lbl" style="fill:var(--muted)">(không có List đang xử lý)</text>`;
+ g+=lane(186,'Đã gửi','',s.sent,'--ok','--ok-soft');
+ g+=M==='move'?lane(232,'q:email:dead','lỗi 3 lần',s.dead,'--err','--err-soft'):'';
+ $('sv').innerHTML=g;$('mA').textContent=s.n;$('mB').textContent=s.sent.length;$('mC').textContent=s.dead.length;$('mD').textContent=s.lost;
+ $('check').disabled=M!=='move';const st=$('st');st.textContent=s.msg;st.className='status '+(s.cls||'')}
+['new','take','done','die','check'].forEach(a=>$(a).onclick=()=>{act(a);draw()});
+$('demo').onclick=()=>{if(demoI>=DEMO.length){reset();return}DEMO[demoI++]();if(demoI>=DEMO.length)s.msg+=' (Hết kịch bản. Đổi sang cách còn lại và chạy lại để so sánh.)';draw()};
+$('mode').onchange=()=>{const m=$('mode').value;reset();s.msg=m==='move'?'Cách 2: lấy việc bằng LMOVE sang q:email:processing.':'Cách 1: lấy việc bằng LPOP. Thử "Worker chết" để thấy việc mất.';draw()};
+$('reset').onclick=reset;reset();
+</script></body></html>
