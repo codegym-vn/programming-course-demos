@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng: giao dịch đặt hàng ba bước</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.g3{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:8px}
+@media (max-width:600px){.g3{grid-template-columns:1fr}}
+.box h3{margin:0 0 6px;font-size:13.5px}
+.step{border:2px solid var(--line);border-radius:8px;padding:6px 8px;margin:5px 0;font-family:var(--mono);font-size:12px;background:var(--card)}
+.step.cur{border-color:var(--accent);background:var(--accent-soft)}
+.step.done{border-color:var(--ok);background:var(--ok-soft)}
+.step.fail{border-color:var(--err);background:var(--err-soft)}
+.step.undo{border-color:var(--line);background:var(--gray-soft);text-decoration:line-through;color:var(--muted)}
+.kv{display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.kv .chg{color:var(--warn);font-weight:700}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:999px;background:var(--warn-soft);border:1px solid var(--warn);color:var(--warn);margin-left:4px}
+select{padding:5px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px}
+</style>
+</head><body><div class="wrap">
+<h1>Giao dịch đặt hàng: trừ kho hai sản phẩm và tạo đơn</h1>
+<p class="lead">Đơn o2002: 1 cốc sứ p04-STD và 1 balo p08-17. Chọn bước bị lỗi rồi chạy từng bước. Thay đổi trong giao dịch chỉ phiên đó thấy; lỗi ở bất kỳ bước nào thì mọi thay đổi bị huỷ.</p>
+<div class="controls">
+<label class="sl">Làm lỗi ở: <select id="fail"><option value="0">không lỗi</option><option value="1">bước 1</option><option value="2">bước 2</option><option value="3">bước 3</option></select></label>
+<label class="sl"><input type="checkbox" id="notx"> Không dùng giao dịch</label>
+<button class="btn primary" id="start">Bắt đầu</button>
+<button class="btn" id="next" disabled>Bước tiếp</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="g3">
+<div class="card box"><h3>Code đặt hàng (Node.js)</h3>
+<div class="step" id="s0">session.startTransaction()</div>
+<div class="step" id="s1">1. updateOne p04-STD stock -1</div>
+<div class="step" id="s2">2. updateOne p08-17 stock -1</div>
+<div class="step" id="s3">3. insertOne order o2002</div>
+<div class="step" id="s4">commitTransaction()</div></div>
+<div class="card box"><h3>Phiên đặt hàng thấy</h3><div id="inside"></div></div>
+<div class="card box"><h3>Khách khác đọc cùng lúc thấy</h3><div id="outside"></div></div>
+</div>
+<div class="metrics">
+<div class="metric"><div class="k">Trạng thái</div><div class="v" id="mState">-</div></div>
+<div class="metric"><div class="k">Kho p04-STD</div><div class="v" id="m1">40</div></div>
+<div class="metric"><div class="k">Kho p08-17</div><div class="v" id="m2">2</div></div>
+<div class="metric"><div class="k">Số đơn o2002</div><div class="v" id="m3">0</div></div>
+</div>
+<div class="status" id="msg">Chọn bước bị lỗi (hoặc "không lỗi") rồi bấm Bắt đầu.</div>
+<div class="note">Mô phỏng hành vi của MongoDB 8.0 trên replica set (đã chạy thật kịch bản tương tự với driver Node): readConcern snapshot trong giao dịch, khách khác đọc bản đã commit.</div>
+</div>
+<script>
+const INIT={a:40,b:2,o:0};
+let db,tx,i,fail,notx,ended,log;
+function reset(){db={...INIT};tx=null;i=-1;ended=false;document.getElementById('next').disabled=true;draw('-');msg('Chọn bước bị lỗi (hoặc "không lỗi") rồi bấm Bắt đầu.','')}
+function msg(t,c){const m=document.getElementById('msg');m.textContent=t;m.className='status'+(c?' '+c:'')}
+function view(v,ref){const r=[['p04-STD',v.a,ref&&v.a!==ref.a],['p08-17',v.b,ref&&v.b!==ref.b],['đơn o2002',v.o?'có':'chưa có',ref&&v.o!==ref.o]];return r.map(([k,x,c])=>'<div class="kv"><span>'+k+'</span><span class="'+(c?'chg':'')+'">'+x+(c?'<span class="tag">chưa commit</span>':'')+'</span></div>').join('')}
+function draw(state){
+ const ins=tx?tx:db;document.getElementById('inside').innerHTML=view(ins,tx?db:null);
+ document.getElementById('outside').innerHTML=view(db,null);
+ document.getElementById('m1').textContent=db.a;document.getElementById('m2').textContent=db.b;document.getElementById('m3').textContent=db.o;
+ if(state)document.getElementById('mState').textContent=state;
+ for(let k=0;k<5;k++){const e=document.getElementById('s'+k);e.className='step'+(k<i?' done':k===i?' cur':'');if(notx&&(k===0||k===4))e.className='step undo'}
+}
+function start(){reset();fail=+document.getElementById('fail').value;notx=document.getElementById('notx').checked;
+ if(notx){i=0;draw('không giao dịch');msg('Không dùng giao dịch: mỗi lệnh ghi thẳng vào dữ liệu thật ngay khi chạy. Bấm Bước tiếp.','warn')}
+ else{tx={...db};i=0;draw('đang giao dịch');msg('startTransaction: phiên đặt hàng có một ảnh chụp (snapshot) dữ liệu riêng. Bấm Bước tiếp.','')}
+ document.getElementById('next').disabled=false}
+function next(){if(ended)return;i++;
+ const tgt=notx?db:tx;
+ if(i>=1&&i<=3){
+  if(fail===i){document.getElementById('s'+i).className='step fail';
+   if(notx){ended=true;document.getElementById('next').disabled=true;draw('lỗi giữa chừng');document.getElementById('s'+i).className='step fail';
+     msg('Lỗi ở bước '+i+'. Không có giao dịch nên '+(i===1?'chưa có gì bị ghi.':'các bước trước ĐÃ ghi thật: '+(i>=2?'kho p04-STD bị trừ':'')+(i===3?', kho p08-17 bị trừ':'')+' mà không có đơn hàng. Kho lệch, phải tự viết code bù.'),i===1?'warn':'err');return}
+   tx=null;ended=true;document.getElementById('next').disabled=true;draw('đã huỷ (abort)');
+   for(let k=1;k<i;k++)document.getElementById('s'+k).className='step undo';document.getElementById('s'+i).className='step fail';
+   msg('Lỗi ở bước '+i+' (ví dụ '+(i===2?'hết hàng p08-17':i===1?'hết hàng p04-STD':'trùng mã đơn')+'): withTransaction gọi abortTransaction. Mọi thay đổi của các bước trước bị huỷ, kho về 40 và 2, không có đơn. Khách khác chưa từng thấy dữ liệu dở dang.','ok');return}
+  if(i===1)tgt.a-=1;if(i===2)tgt.b-=1;if(i===3)tgt.o=1;
+  draw(notx?'không giao dịch':'đang giao dịch');
+  msg(notx?'Bước '+i+' đã ghi thật: khách khác thấy ngay.':'Bước '+i+' xong trong giao dịch: phiên đặt hàng thấy thay đổi, khách khác vẫn thấy dữ liệu cũ.',notx?'warn':'');
+  if(notx&&i===3){ended=true;document.getElementById('next').disabled=true;msg('Xong 3 bước không giao dịch. Lần này may mắn không lỗi; thử chọn "Làm lỗi ở bước 3" để xem kho bị lệch.','warn')}
+  return}
+ if(i===4){db={...tx};tx=null;ended=true;document.getElementById('next').disabled=true;draw('đã commit');document.getElementById('s4').className='step done';
+  msg('commitTransaction: cả ba thay đổi cùng lúc trở thành thật. Khách khác giờ thấy kho 39 và 1 cùng đơn o2002, không bao giờ thấy trạng thái nửa vời.','ok')}
+}
+document.getElementById('start').onclick=start;document.getElementById('next').onclick=next;document.getElementById('reset').onclick=reset;
+reset();
+const h=location.hash.slice(1);if(h){const [f,n,steps]=h.split(',');document.getElementById('fail').value=f;document.getElementById('notx').checked=n==='1';start();for(let k=0;k<+steps;k++)next()}
+</script>
+</body></html>
