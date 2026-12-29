@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Mô phỏng: chọn index cho truy vấn trang danh mục</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+@media (max-width:560px){.row2{grid-template-columns:1fr}}
+.pick{display:flex;flex-direction:column;gap:4px}
+.pick .h{font-size:12.5px;font-weight:700;color:var(--muted)}
+.opt{display:block;text-align:left;font-family:var(--mono);font-size:12px;padding:5px 8px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+.opt.on{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.plan{font-family:var(--mono);font-size:13px;margin:4px 0 6px}
+.plan span{display:inline-block;padding:2px 7px;border-radius:6px;margin-right:4px;border:1px solid var(--line)}
+.plan .COLLSCAN,.plan .SORT{background:var(--err-soft);border-color:var(--err);color:var(--err);font-weight:700}
+.plan .IXSCAN{background:var(--ok-soft);border-color:var(--ok);color:var(--ok);font-weight:700}
+.bar{display:grid;grid-template-columns:130px 1fr 70px;gap:6px;align-items:center;font-size:12.5px;margin:3px 0}
+.bar .t{height:16px;background:var(--gray-soft);border-radius:4px;overflow:hidden}
+.bar .f{height:100%;border-radius:4px}
+.bar .n{font-family:var(--mono);text-align:right}
+</style>
+</head><body><div class="wrap">
+<h1>Chọn index cho truy vấn trang danh mục</h1>
+<p class="lead">Collection có 20.000 sản phẩm (giả định). Chọn một truy vấn và một index: số khoá index và số tài liệu MongoDB phải duyệt là số đo explain('executionStats') thật trên mongod 8.0.</p>
+<div class="row2">
+<div class="pick" id="qs"><div class="h">1. Truy vấn</div></div>
+<div class="pick" id="is"><div class="h">2. Index duy nhất trên collection (ngoài _id)</div></div>
+</div>
+<div class="card">
+<div class="plan" id="plan"></div>
+<div class="bar"><div>Khoá index duyệt</div><div class="t"><div class="f" id="bK" style="background:var(--accent)"></div></div><div class="n" id="nK"></div></div>
+<div class="bar"><div>Tài liệu duyệt</div><div class="t"><div class="f" id="bD" style="background:var(--warn)"></div></div><div class="n" id="nD"></div></div>
+<div class="bar"><div>Tài liệu trả về</div><div class="t"><div class="f" id="bN" style="background:var(--ok)"></div></div><div class="n" id="nN"></div></div>
+</div>
+<div class="metrics">
+<div class="metric"><div class="k">Stage chính</div><div class="v" id="mS">-</div></div>
+<div class="metric"><div class="k">Sắp xếp trong bộ nhớ</div><div class="v" id="mSort">-</div></div>
+<div class="metric"><div class="k">Duyệt / trả về</div><div class="v" id="mR">-</div></div>
+<div class="metric"><div class="k">Đánh giá</div><div class="v" id="mE">-</div></div>
+</div>
+<div class="status" id="msg"></div>
+<div class="controls" style="margin-top:8px"><button class="btn" id="best">Gợi ý index tốt nhất cho truy vấn này</button><button class="btn" id="reset">Đặt lại</button></div>
+<div class="note">Tỉ lệ duyệt/trả về càng gần 1 càng tốt. Thanh dài nhất ứng với 20.000. Số đo trên máy khác có thể lệch đôi chút, xu hướng giữ nguyên.</div>
+</div>
+<script>
+const G={"q1|none":{"stages":"SORT>COLLSCAN","keys":0,"docs":20000,"n":20},"q2|none":{"stages":"COLLSCAN","keys":0,"docs":20000,"n":655},"q3|none":{"stages":"SORT>COLLSCAN","keys":0,"docs":20000,"n":20},"q4|none":{"stages":"COLLSCAN","keys":0,"docs":20000,"n":2059},"q1|cat":{"stages":"SORT>FETCH>IXSCAN","keys":4078,"docs":4078,"n":20},"q2|cat":{"stages":"FETCH>IXSCAN","keys":4078,"docs":4078,"n":655},"q3|cat":{"stages":"SORT>FETCH>IXSCAN","keys":4078,"docs":4078,"n":20},"q4|cat":{"stages":"COLLSCAN","keys":0,"docs":20000,"n":2059},"q1|price":{"stages":"LIMIT>FETCH>IXSCAN","keys":90,"docs":90,"n":20},"q2|price":{"stages":"FETCH>IXSCAN","keys":3153,"docs":3153,"n":655},"q3|price":{"stages":"LIMIT>FETCH>IXSCAN","keys":317,"docs":317,"n":20},"q4|price":{"stages":"FETCH>IXSCAN","keys":2059,"docs":2059,"n":2059},"q1|cat_price":{"stages":"LIMIT>FETCH>IXSCAN","keys":20,"docs":20,"n":20},"q2|cat_price":{"stages":"FETCH>IXSCAN","keys":655,"docs":655,"n":655},"q3|cat_price":{"stages":"LIMIT>FETCH>IXSCAN","keys":67,"docs":67,"n":20},"q4|cat_price":{"stages":"COLLSCAN","keys":0,"docs":20000,"n":2059},"q1|cat_rating_price":{"stages":"SORT>FETCH>IXSCAN","keys":4078,"docs":4078,"n":20},"q2|cat_rating_price":{"stages":"FETCH>IXSCAN","keys":698,"docs":655,"n":655},"q3|cat_rating_price":{"stages":"FETCH>SORT>IXSCAN","keys":1090,"docs":20,"n":20},"q4|cat_rating_price":{"stages":"COLLSCAN","keys":0,"docs":20000,"n":2059},"q1|cat_price_rating":{"stages":"LIMIT>FETCH>IXSCAN","keys":20,"docs":20,"n":20},"q2|cat_price_rating":{"stages":"FETCH>IXSCAN","keys":655,"docs":655,"n":655},"q3|cat_price_rating":{"stages":"LIMIT>FETCH>IXSCAN","keys":22,"docs":20,"n":20},"q4|cat_price_rating":{"stages":"COLLSCAN","keys":0,"docs":20000,"n":2059}};
+const QS={q1:["Áo đang bán, rẻ nhất trước, 20 sp","find({ 'category._id': 'ao', active: true })\n.sort({ price: 1 }).limit(20)"],
+q2:["Áo giá 200–300 nghìn","find({ 'category._id': 'ao',\n  price: { $gte: 200000, $lte: 300000 } })"],
+q3:["Áo đánh giá ≥ 4,5, rẻ nhất trước","find({ 'category._id': 'ao',\n  'rating.avg': { $gte: 4.5 } })\n.sort({ price: 1 }).limit(20)"],
+q4:["Mọi sản phẩm dưới 100 nghìn","find({ price: { $lt: 100000 } })"]};
+const IS={none:"(không có)",cat:"{ 'category._id': 1 }",price:"{ price: 1 }",cat_price:"{ 'category._id': 1, price: 1 }",cat_rating_price:"{ 'category._id': 1, 'rating.avg': 1, price: 1 }",cat_price_rating:"{ 'category._id': 1, price: 1, 'rating.avg': 1 }"};
+let q,ix;
+function mk(id,obj,cb,lab){const box=document.getElementById(id);Object.entries(obj).forEach(([k,v])=>{const b=document.createElement('button');b.className='opt';b.dataset.k=k;b.textContent=lab?v[0]:v;b.title=lab?v[1]:v;b.onclick=()=>cb(k);box.appendChild(b)})}
+mk('qs',QS,k=>{q=k;draw()},true);mk('is',IS,k=>{ix=k;draw()});
+function fmt(n){return n.toLocaleString('vi-VN')}
+function draw(){
+ document.querySelectorAll('#qs .opt').forEach(b=>b.classList.toggle('on',b.dataset.k===q));
+ document.querySelectorAll('#is .opt').forEach(b=>b.classList.toggle('on',b.dataset.k===ix));
+ const r=G[q+'|'+ix];const st=r.stages.split('>');
+ document.getElementById('plan').innerHTML='<b style="font-family:var(--sans)">Kế hoạch thắng: </b>'+st.map(s=>'<span class="'+s+'">'+s+'</span>').join('← ').replace(/← /g,'← ');
+ const W=v=>Math.max(v?0.6:0,v/20000*100)+'%';
+ [['K',r.keys],['D',r.docs],['N',r.n]].forEach(([k,v])=>{document.getElementById('b'+k).style.width=W(v);document.getElementById('n'+k).textContent=fmt(v)});
+ const main=st.includes('IXSCAN')?'IXSCAN':'COLLSCAN';const sort=st.includes('SORT');
+ document.getElementById('mS').textContent=main;
+ document.getElementById('mSort').textContent=sort?'Có':'Không';
+ const ratio=r.docs/r.n;document.getElementById('mR').textContent=(Math.round(ratio*10)/10).toLocaleString('vi-VN');
+ const good=main==='IXSCAN'&&!sort&&r.keys<=r.n*1.2&&r.docs<=r.n*1.2;const ok=main==='IXSCAN'&&!sort&&ratio<5;
+ document.getElementById('mE').textContent=good?'Tốt':ok?'Tạm':'Kém';
+ let m='';
+ if(main==='COLLSCAN')m=ix==='none'?'Không có index: MongoDB đọc cả 20.000 tài liệu để tìm '+fmt(r.n)+' tài liệu khớp.':'Index '+IS[ix]+' có trường đầu không nằm trong bộ lọc, nên không dùng được: vẫn quét cả collection. Index kép chỉ dùng được khi truy vấn có tiền tố (các trường đầu) của nó.';
+ else{m='Dùng index, duyệt '+fmt(r.keys)+' khoá và '+fmt(r.docs)+' tài liệu để trả '+fmt(r.n)+'.';
+  if(sort)m+=' Index không cho sẵn thứ tự theo price nên còn bước SORT trong bộ nhớ: phải gom đủ tài liệu khớp rồi mới sắp xếp, $limit không giúp dừng sớm.';
+  else if(q==='q1'||q==='q3')m+=' Không có SORT: khoá index đã xếp theo price, đọc đủ 20 tài liệu là dừng.';
+  if(ix==='price'&&(q==='q1'||q==='q3'))m+=' Index { price: 1 } chỉ giúp sắp xếp: MongoDB đi theo giá tăng dần và bỏ qua mọi sản phẩm không phải áo.';
+  if(ix==='cat_rating_price'&&q==='q3')m+=' Trường khoảng (rating.avg) đứng trước trường sắp xếp làm hỏng thứ tự price. Đổi thứ tự thành category, price, rating: đó là quy tắc ESR ở bài sau.';
+  if(good)m+=' Gần như duyệt bao nhiêu trả bấy nhiêu: index phù hợp.'}
+ const el=document.getElementById('msg');el.textContent=m;el.className='status '+(good?'ok':main==='COLLSCAN'||sort?'err':'warn');
+}
+const BEST={q1:'cat_price',q2:'cat_price',q3:'cat_price_rating',q4:'price'};
+document.getElementById('best').onclick=()=>{ix=BEST[q];draw()};
+document.getElementById('reset').onclick=()=>{q='q1';ix='none';draw()};
+q='q1';ix='none';
+const h=location.hash.slice(1).split(',');if(h.length===2&&G[h[0]+'|'+h[1]]){q=h[0];ix=h[1]}
+draw();
+</script>
+</body></html>
