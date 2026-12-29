@@ -15,3 +15,6 @@ Trang mô phỏng và tệp mẫu nhúng vào bài đọc của khoá. Mỗi tra
 | 4 | 4.1 Vòng đời lỗi | [vong-doi-loi](module-4-bao-loi-va-jira/4-1-bao-loi/vong-doi-loi/) | Sơ đồ trạng thái lỗi: ai chuyển, khi nào; đi theo một lỗi có mở lại |
 | 4 | 4.2 Jira cho tester | [bang-scrum-mo-phong](module-4-bao-loi-va-jira/4-2-jira-cho-tester/bang-scrum-mo-phong/) | Bảng mô phỏng kiểu Jira (trung tính): kéo thẻ qua các cột của sprint |
 | 4 | 4.2 JQL | [thu-jql](module-4-bao-loi-va-jira/4-2-jira-cho-tester/thu-jql/) | Trình thử JQL mô phỏng trên 20 thẻ mẫu |
+| 5 | 5.1 GROUP BY, HAVING | [gom-nhom-group-by](module-5-sql-cho-tester/gom-nhom-group-by/) | Xem từng bước FROM, GROUP BY, hàm gộp, HAVING trên 12 đơn CodeGym Shop |
+| 5 | 5.1 Truy vấn kiểm lỗi dữ liệu | [quy-tac-thanh-truy-van](module-5-sql-cho-tester/quy-tac-thanh-truy-van/) | Sáu quy tắc nghiệp vụ, câu SQL tìm vi phạm, bấm chạy thấy hàng vi phạm tô đỏ |
+| 6 | 6.1 Câu hỏi phỏng vấn | [the-cau-hoi-phong-van](module-6-cv-phong-van/the-cau-hoi-phong-van/) | Bộ thẻ 20 câu hỏi phỏng vấn tester fresher, lọc theo nhóm, lật xem gợi ý |
