@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng CAP: cắt mạng giữa hai bản sao, chọn CP hoặc AP</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fefce8;
+  --err:#dc2626; --err-soft:#fef2f2; --pur:#7c3aed; --pur-soft:#f5f3ff;
+  --teal:#0d9488; --teal-soft:#f0fdfa; --code-bg:#f1f5f9;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --accent:#3b82f6; --accent-soft:#172554;
+    --ok:#22c55e; --ok-soft:#052e16; --warn:#f59e0b; --warn-soft:#3b2405;
+    --err:#f87171; --err-soft:#3f0d0d; --pur:#a78bfa; --pur-soft:#2e1065;
+    --teal:#2dd4bf; --teal-soft:#042f2e; --code-bg:#0b1220;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.4}
+.wrap{max-width:900px;margin:0 auto;padding:8px 10px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 6px}
+.controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:6px}
+.btn{padding:5px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.btn.cut{background:var(--err);border-color:var(--err);color:#fff}
+.lbl{font-size:12px;color:var(--muted);font-weight:700;margin-right:2px}
+.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.side{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.side h3{margin:0 0 4px;font-size:13px;display:flex;justify-content:space-between}
+.side .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+svg{width:100%;height:auto;display:block}
+.metrics{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.metrics td,.metrics th{border:1px solid var(--line);padding:3px 6px;text-align:left}
+.metrics th{background:var(--code-bg);font-weight:700}
+.metrics td.n{font-family:var(--mono);text-align:right;width:70px}
+.status{margin-top:6px;padding:7px 9px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.hist{font-family:var(--mono);font-size:11.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:4px 6px;height:74px;overflow:auto;margin-top:6px}
+.hist div{white-space:pre-wrap}
+.grid2{display:grid;grid-template-columns:1.15fr 1fr;gap:8px}.grid2>div{min-width:0}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}.stage{grid-template-columns:1fr}}
+.mono{font-family:var(--mono)}
+</style></head><body><div class="wrap">
+<p class="lead">Hai bản sao dữ liệu của CodeGym Shop ở hai trung tâm dữ liệu: <b>A</b> (chủ) và <b>B</b>. Còn <b>3 áo Flash Sale</b>. Bấm <b>Cắt mạng</b>, cho hai khách cùng mua, rồi <b>Nối lại mạng</b>: so sánh khi chọn CP và khi chọn AP. Mô hình đơn giản hoá.</p>
+<div class="controls">
+<span class="lbl">Chế độ:</span>
+<button class="btn" id="mCP">Tất cả CP</button>
+<button class="btn" id="mAP">Tất cả AP</button>
+<button class="btn" id="mMix">Kết hợp: kho CP, thích AP</button>
+<span class="sep"></span>
+<button class="btn cut" id="net">Cắt mạng</button>
+<button class="btn primary" id="next">Kịch bản mẫu: Bước tiếp</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="grid2">
+<div>
+<svg id="svg" viewBox="0 0 420 200" role="img" aria-label="Hai bản sao A và B"></svg>
+<div class="stage">
+<div class="side"><h3><span>Khách 1 (gần A)</span></h3>
+<div class="acts"><button class="btn" data-c="0" data-a="buy">Mua 1 áo</button><button class="btn" data-c="0" data-a="like">Thích</button><button class="btn" data-c="0" data-a="read">Xem kho</button></div></div>
+<div class="side"><h3><span>Khách 2 (gần B)</span></h3>
+<div class="acts"><button class="btn" data-c="1" data-a="buy">Mua 1 áo</button><button class="btn" data-c="1" data-a="like">Thích</button><button class="btn" data-c="1" data-a="read">Xem kho</button></div></div>
+</div>
+</div>
+<div>
+<table class="metrics">
+<tr><th>Số đo</th><th>Giá trị</th></tr>
+<tr><td>Yêu cầu thành công / tổng</td><td class="n" id="mAv"></td></tr>
+<tr><td>Bị từ chối (503, mất sẵn sàng)</td><td class="n" id="mRej"></td></tr>
+<tr><td>Lần đọc thấy dữ liệu cũ</td><td class="n" id="mStale"></td></tr>
+<tr><td>Đơn đã nhận / số áo có</td><td class="n" id="mOrd"></td></tr>
+<tr><td>Áo bán vượt (phải huỷ đơn)</td><td class="n" id="mOver"></td></tr>
+<tr><td>Độ trễ ghi khi mạng thông</td><td class="n" id="mLat"></td></tr>
+</table>
+<div class="hist" id="hist"></div>
+</div>
+</div>
+<div class="status" id="st"></div>
+</div>
+<script>
+const STOCK0=3, RTT=30, LOCAL=2;
+let S, mode={stock:'CP',like:'AP'}, scriptI=0;
+const $=id=>document.getElementById(id);
+function init(keepMode){
+  S={cut:false, wid:0,
+     rep:[{orders:new Set(),likes:new Set()},{orders:new Set(),likes:new Set()}],
+     all:{orders:new Set(),likes:new Set()},
+     ok:0,total:0,rej:0,stale:0,over:0,hist:[]};
+  if(!keepMode) mode={stock:'CP',like:'CP'};
+  scriptI=0;
+  draw('Mạng đang thông. Chọn chế độ, rồi bấm <b>Kịch bản mẫu: Bước tiếp</b> hoặc tự bấm các nút của hai khách.');
+}
+function stockOf(r){ return STOCK0 - S.rep[r].orders.size; }
+function sync(){ // khi mạng thông: hai bản sao trao đổi mọi thay đổi
+  for(const k of ['orders','likes']){
+    const u=new Set([...S.rep[0][k],...S.rep[1][k]]);
+    S.rep[0][k]=new Set(u); S.rep[1][k]=new Set(u);
+  }
+}
+function log(t){ S.hist.push(t); }
+function act(c,a){
+  const r=c; // khách 1 vào A, khách 2 vào B
+  const name='Khách '+(c+1)+' → '+(r?'B':'A');
+  const kind=a==='like'?'like':'stock';
+  const m=mode[kind];
+  S.total++;
+  // CP: phía không chắc có bản mới nhất (B, mất liên lạc với chủ A) thì từ chối
+  if(S.cut && m==='CP' && r===1){
+    S.rej++;
+    log(name+': '+label(a)+' → 503 (B không liên lạc được chủ A)');
+    return draw(`${name}: <b>bị từ chối 503</b>. Ở chế độ CP, B không chắc mình có dữ liệu mới nhất nên không trả lời. Đổi lại: không ai thấy số sai, không bán vượt.`,'err');
+  }
+  if(a==='read'){
+    const v=stockOf(r), truth=STOCK0-S.all.orders.size;
+    S.ok++;
+    if(v!==truth){ S.stale++; log(name+': xem kho → '+v+' (thật ra còn '+Math.max(0,truth)+')');
+      return draw(`${name}: thấy còn <b>${v}</b> áo, nhưng thật ra ${truth<0?'đã bán vượt '+(-truth)+' áo':'chỉ còn <b>'+truth+'</b>'}. Đây là <b>đọc dữ liệu cũ</b>: cái giá của AP khi mạng bị cắt.`,'warn'); }
+    log(name+': xem kho → '+v);
+    return draw(`${name}: còn <b>${v}</b> áo. Dữ liệu đúng.`,'ok');
+  }
+  if(a==='buy'){
+    if(stockOf(r)<=0){ S.ok++; log(name+': mua → hết hàng'); return draw(`${name}: bản sao ${r?'B':'A'} báo <b>hết hàng</b>. Đây là câu trả lời nghiệp vụ, không phải lỗi sẵn sàng.`,'warn'); }
+    const id='o'+(++S.wid);
+    S.rep[r].orders.add(id); S.all.orders.add(id); S.ok++;
+    if(!S.cut) sync();
+    const lat = (!S.cut && m==='CP') ? LOCAL+RTT : LOCAL;
+    log(name+': mua 1 áo → OK ('+lat+' ms)'+(S.cut?' [chỉ '+(r?'B':'A')+' biết]':''));
+    if(S.cut) return draw(`${name}: <b>mua thành công</b>. Mạng đang cắt nên chỉ ${r?'B':'A'} ghi nhận đơn này; ${r?'A':'B'} vẫn tưởng còn ${stockOf(1-r)} áo.`,'warn');
+    return draw(`${name}: mua thành công trong <b>${lat} ms</b>. ${m==='CP'?'CP chờ bản sao kia xác nhận rồi mới trả lời (thêm '+RTT+' ms): đó là chữ L/C trong PACELC.':'AP trả lời ngay, bản sao kia nhận sau.'}`,'ok');
+  }
+  if(a==='like'){
+    const id='l'+(++S.wid);
+    S.rep[r].likes.add(id); S.all.likes.add(id); S.ok++;
+    if(!S.cut) sync();
+    log(name+': thích → OK');
+    return draw(`${name}: thích thành công. A thấy ${S.rep[0].likes.size} lượt, B thấy ${S.rep[1].likes.size} lượt.${S.cut?' Lệch một chút cũng không sao: nối mạng lại sẽ cộng dồn.':''}`,'ok');
+  }
+}
+function label(a){ return a==='buy'?'mua':a==='like'?'thích':'xem kho'; }
+function toggleNet(){
+  if(!S.cut){ S.cut=true; log('--- Cắt mạng giữa A và B ---');
+    return draw('Mạng giữa A và B bị cắt (<b>phân vùng</b>). Mỗi bên không biết bên kia chết hay chỉ mất liên lạc. Giờ cho khách 2 (ở phía B) thử mua.','warn'); }
+  S.cut=false;
+  const before=S.all.orders.size; sync();
+  const over=Math.max(0,before-STOCK0); S.over=over;
+  log('--- Nối lại mạng, đồng bộ ---');
+  if(over>0){ log('Xung đột: '+before+' đơn cho '+STOCK0+' áo'); return draw(`Nối lại mạng. Hai bên gộp dữ liệu: <b>${before} đơn cho ${STOCK0} áo</b>, bán vượt <b>${over}</b>. Phải huỷ đơn và xin lỗi khách. Lượt thích thì cộng dồn được: ${S.rep[0].likes.size} lượt, không mất lượt nào.`,'err'); }
+  draw(`Nối lại mạng. Hai bên đồng bộ: ${S.all.orders.size} đơn, ${S.rep[0].likes.size} lượt thích, không bán vượt.`,'ok');
+}
+const SCRIPT=[
+  ()=>act(0,'buy'),
+  ()=>toggleNet(),
+  ()=>act(0,'buy'),
+  ()=>act(1,'read'),
+  ()=>act(1,'buy'),
+  ()=>act(1,'buy'),
+  ()=>act(1,'like'),
+  ()=>act(0,'like'),
+  ()=>{ if(S.cut) toggleNet(); }
+];
+function draw(msg,kind){
+  const svg=$('svg'); const cut=S.cut;
+  const node=(x,r)=>`<g><rect x="${x}" y="60" width="140" height="110" rx="6" fill="var(--card)" stroke="${r?'var(--pur)':'var(--accent)'}" stroke-width="2.5"/>
+   <text x="${x+70}" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="var(--text)">Bản sao ${r?'B':'A (chủ)'}</text>
+   <text x="${x+70}" y="110" text-anchor="middle" font-size="13" fill="var(--text)">Kho áo: ${stockOf(r)<0?'0 (vượt '+(-stockOf(r))+')':stockOf(r)}</text>
+   <text x="${x+70}" y="132" text-anchor="middle" font-size="13" fill="var(--text)">Đơn biết: ${S.rep[r].orders.size}</text>
+   <text x="${x+70}" y="154" text-anchor="middle" font-size="13" fill="var(--text)">Lượt thích: ${S.rep[r].likes.size}</text></g>`;
+  svg.innerHTML=`
+   <text x="10" y="20" font-size="12.5" fill="var(--muted)">Kho: ${mode.stock} · Thích: ${mode.like}</text>
+   <text x="410" y="20" text-anchor="end" font-size="12.5" font-weight="700" fill="${cut?'var(--err)':'var(--ok)'}">${cut?'MẠNG BỊ CẮT':'Mạng thông'}</text>
+   ${node(10,0)}${node(270,1)}
+   <line x1="150" y1="115" x2="270" y2="115" stroke="${cut?'var(--err)':'var(--ok)'}" stroke-width="3" ${cut?'stroke-dasharray="6 6"':''}/>
+   ${cut?'<text x="210" y="108" text-anchor="middle" font-size="20" fill="var(--err)">✕</text><text x="210" y="140" text-anchor="middle" font-size="12" fill="var(--err)">phân vùng</text>':'<text x="210" y="106" text-anchor="middle" font-size="12" fill="var(--muted)">nhân bản</text>'}
+   <text x="80" y="190" text-anchor="middle" font-size="12" fill="var(--muted)">Khách 1 ↑</text>
+   <text x="340" y="190" text-anchor="middle" font-size="12" fill="var(--muted)">Khách 2 ↑</text>`;
+  $('mAv').textContent=S.ok+' / '+S.total;
+  $('mRej').textContent=S.rej;
+  $('mStale').textContent=S.stale;
+  $('mOrd').textContent=S.all.orders.size+' / '+STOCK0;
+  $('mOver').textContent=S.over;
+  $('mLat').textContent=(mode.stock==='CP'?(LOCAL+RTT):LOCAL)+' ms';
+  $('net').textContent=cut?'Nối lại mạng':'Cắt mạng';
+  $('net').className='btn '+(cut?'primary':'cut');
+  $('mCP').className='btn'+(mode.stock==='CP'&&mode.like==='CP'?' on':'');
+  $('mAP').className='btn'+(mode.stock==='AP'&&mode.like==='AP'?' on':'');
+  $('mMix').className='btn'+(mode.stock==='CP'&&mode.like==='AP'?' on':'');
+  $('next').disabled=scriptI>=SCRIPT.length;
+  $('next').textContent=scriptI>=SCRIPT.length?'Hết kịch bản: Đặt lại':'Kịch bản mẫu: Bước tiếp ('+scriptI+'/'+SCRIPT.length+')';
+  const h=$('hist'); h.innerHTML=''; S.hist.forEach(x=>{const d=document.createElement('div');d.textContent=x;h.append(d);}); h.scrollTop=h.scrollHeight;
+  const s=$('st'); s.className='status'+(kind?' '+kind:''); s.innerHTML=msg;
+}
+function setMode(st,lk){ mode={stock:st,like:lk}; init(true);
+  draw(`Đã chọn: kho <b>${st}</b>, lượt thích <b>${lk}</b>. Dữ liệu được đặt lại. Bấm <b>Kịch bản mẫu: Bước tiếp</b> để chạy từng bước.`); }
+$('mCP').onclick=()=>setMode('CP','CP');
+$('mAP').onclick=()=>setMode('AP','AP');
+$('mMix').onclick=()=>setMode('CP','AP');
+$('net').onclick=toggleNet;
+$('reset').onclick=()=>init(true);
+$('next').onclick=()=>{ if(scriptI<SCRIPT.length){ SCRIPT[scriptI++](); draw($('st').innerHTML,$('st').className.replace('status','').trim()); } };
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>act(+b.dataset.c,b.dataset.a));
+init(false);
+(function(){ const q=new URLSearchParams(location.search);
+  const m=q.get('che-do'); if(m==='AP') setMode('AP','AP'); else if(m==='MIX') setMode('CP','AP');
+  const k=+q.get('buoc')||0; for(let i=0;i<k;i++) $('next').click(); })();
+window.addEventListener('error',e=>{document.title='JSERR '+e.message;});
+</script></body></html>
