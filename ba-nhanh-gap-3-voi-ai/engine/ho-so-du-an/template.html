@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine ho-so-du-an (thư mục ảo xem tệp), khoá BA nhanh gấp 3 với AI -->
+<style>/*BASE*/
+.goal{border:1px solid var(--blue);background:var(--blue-s);border-radius:10px;padding:7px 10px;font-size:13.5px;margin-bottom:8px}
+.goal b{display:block;margin-bottom:2px}
+.wrap{display:grid;grid-template-columns:230px 1fr;gap:10px;height:430px}
+.tree{border:1px solid var(--line);border-radius:10px;overflow:auto;padding:4px 0;font-size:13px}
+.tree .f{padding:4px 10px;font-weight:700;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.3px;margin-top:4px}
+.tree a{display:flex;gap:6px;align-items:center;padding:3px 10px 3px 18px;color:var(--ink);text-decoration:none;cursor:pointer}
+.tree a:hover{background:var(--soft)}.tree a.on{background:var(--blue);color:#fff}.tree a.seen::after{content:'✓';margin-left:auto;color:var(--green);font-size:12px}.tree a.on.seen::after{color:#fff}
+.tree a.lock{color:var(--muted)}
+.view{border:1px solid var(--line);border-radius:10px;overflow:auto;padding:8px 12px;font-size:13.5px;line-height:1.5}
+.view h1,.view h2,.view h3{font-size:15px;margin:8px 0 4px}.view p{margin:4px 0}.view ul{margin:4px 0;padding-left:20px}
+.view pre{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;background:var(--soft);padding:6px;border-radius:6px}
+.view table{border-collapse:collapse;font-size:12px;margin:4px 0}.view td,.view th{border:1px solid var(--line);padding:2px 5px;text-align:left}.view table.c td{white-space:nowrap}.view th{background:var(--soft)}
+.path{font:12px ui-monospace,Menlo,monospace;color:var(--muted);margin-bottom:4px}
+.prog{font-size:12.5px;margin:6px 0}
+textarea{width:100%;height:58px;font:13px/1.4 system-ui,sans-serif;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--bg);color:var(--ink)}
+@media (max-width:640px){.wrap{grid-template-columns:1fr;height:auto}.tree{max-height:170px}.view{height:330px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="goal" id="goal"></div>
+<div class="wrap"><nav class="tree" id="tree" aria-label="Các tệp trong hồ sơ"></nav><div class="view" id="view" tabindex="0"></div></div>
+<div class="prog" id="prog"></div>
+<label for="note" class="small"><b>3 điều chưa rõ của bạn</b> (lưu trên trình duyệt này)</label>
+<textarea id="note" placeholder="1. ...&#10;2. ...&#10;3. ..."></textarea>
+<script>
+var D=/*DATA*/;var cur=-1,seen={};
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+document.getElementById('goal').innerHTML=D.goal;
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function inl(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>')}
+function md(t){var L=t.split('\n'),h='',inList=false,inCode=false,code='',tbl=[];
+ function flushT(){if(!tbl.length)return;var r=tbl.filter(function(x){return !/^\|[\s\-:|]+\|$/.test(x)});h+='<table>'+r.map(function(x,i){var c=x.replace(/^\||\|$/g,'').split('|');return '<tr>'+c.map(function(v){return (i?'<td>':'<th>')+inl(v.trim())+(i?'</td>':'</th>')}).join('')+'</tr>'}).join('')+'</table>';tbl=[]}
+ L.forEach(function(l){
+  if(/^```/.test(l)){if(inCode){h+='<pre>'+esc(code)+'</pre>';code='';inCode=false}else inCode=true;return}
+  if(inCode){code+=l+'\n';return}
+  if(/^\|/.test(l)){tbl.push(l);return}else flushT();
+  if(/^\s*[-*] /.test(l)){if(!inList){h+='<ul>';inList=true}h+='<li>'+inl(l.replace(/^\s*[-*] /,''))+'</li>';return}
+  if(inList){h+='</ul>';inList=false}
+  var m=/^(#{1,3}) (.*)/.exec(l);if(m){h+='<h3>'+inl(m[2])+'</h3>';return}
+  if(l.trim()==='---'){h+='<hr>';return}
+  if(l.trim())h+='<p>'+inl(l)+'</p>'});
+ flushT();if(inList)h+='</ul>';return h}
+function csv(t,more){var rows=t.trim().split('\n').map(function(r){var out=[],cur='',q=false;for(var i=0;i<r.length;i++){var c=r[i];if(c=='"'){q=!q}else if(c==','&&!q){out.push(cur);cur=''}else cur+=c}out.push(cur);return out});
+ return '<table class="c">'+rows.map(function(r,i){return '<tr>'+r.map(function(v){return (i?'<td>':'<th>')+esc(v)+(i?'</td>':'</th>')}).join('')+'</tr>'}).join('')+'</table><p class="small muted">'+more+'</p>'}
+function tree(){var h='',f='';D.files.forEach(function(x,i){if(x.folder!==f){f=x.folder;h+='<div class="f">'+esc(f)+'</div>'}h+='<a data-i="'+i+'" class="'+(i==cur?'on ':'')+(seen[i]?'seen ':'')+(x.lock?'lock':'')+'">'+(x.lock?'🔒 ':'📄 ')+esc(x.name)+'</a>'});
+ document.getElementById('tree').innerHTML=h;[].forEach.call(document.querySelectorAll('.tree a'),function(a){a.onclick=function(){open(+a.dataset.i)}});
+ var need=D.files.filter(function(x){return x.must}).length,got=D.files.filter(function(x,i){return x.must&&seen[i]}).length;
+ document.getElementById('prog').innerHTML='Đã mở <b>'+got+'/'+need+'</b> tệp cần đọc trong bài này'+(got>=need?' <span class="ok">✓ Đủ rồi, ghi 3 điều chưa rõ ở ô dưới.</span>':'')}
+function open(i){cur=i;var x=D.files[i];if(!x.lock)seen[i]=1;var v=document.getElementById('view');
+ v.innerHTML='<div class="path">'+esc(x.folder+x.name)+'</div>'+(x.lock?'<div class="warn">'+x.text+'</div>':(x.kind=='csv'?csv(x.text,x.more):md(x.text)));v.scrollTop=0;tree()}
+var note=document.getElementById('note');try{note.value=localStorage.getItem('baai-3-dieu')||''}catch(e){}
+note.oninput=function(){try{localStorage.setItem('baai-3-dieu',note.value)}catch(e){}};
+var q=/[?&]tep=(\d+)/.exec(location.search);tree();open(q?+q[1]:0);
+</script></body></html>

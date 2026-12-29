@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine grid (lưới ảnh hưởng–quan tâm), khoá BA nhanh gấp 3 với AI -->
+<style>/*BASE*/
+.pool{display:flex;flex-wrap:wrap;gap:6px;min-height:40px;border:1px dashed var(--line);border-radius:10px;padding:6px;margin-bottom:8px}
+.card{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 9px;font-size:13.5px;cursor:grab;user-select:none}
+.card.sel{outline:3px solid var(--blue)}.card.ok{border-color:var(--green);background:var(--green-s)}.card.no{border-color:var(--red);background:var(--red-s)}
+.gridw{display:grid;grid-template-columns:22px 1fr 1fr;grid-template-rows:1fr 1fr 22px;gap:6px}
+.ax{font-size:12px;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.ax.y{writing-mode:vertical-rl;transform:rotate(180deg);grid-row:1/3}
+.ax.x{grid-column:2/4}
+.q{border:2px solid var(--line);border-radius:10px;padding:6px;min-height:120px;display:flex;flex-direction:column;gap:5px}
+.q h4{margin:0;font-size:13.5px}.q h4 small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.q.hl{border-color:var(--blue);background:var(--blue-s)}
+.q .cards{display:flex;flex-wrap:wrap;gap:5px}
+#fb{margin-top:8px}
+@media (max-width:520px){.q{min-height:96px}.card{font-size:12.5px;padding:4px 7px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="pool" id="pool" aria-label="Thẻ chưa xếp"></div>
+<div class="gridw">
+ <div class="ax y">Ảnh hưởng ↑</div>
+ <div class="q" data-q="giu"><h4></h4><div class="cards"></div></div>
+ <div class="q" data-q="chat"><h4></h4><div class="cards"></div></div>
+ <div class="q" data-q="theo-doi"><h4></h4><div class="cards"></div></div>
+ <div class="q" data-q="thong-tin"><h4></h4><div class="cards"></div></div>
+ <div></div><div class="ax x">Quan tâm →</div>
+</div>
+<div class="btns"><button class="on" id="chk">Kiểm tra</button><button id="ans">Xem đáp án tham khảo</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb"></div>
+<script>
+var D=/*DATA*/;var place={},sel=null;
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+D.quads.forEach(function(q){var el=document.querySelector('.q[data-q="'+q.id+'"] h4');el.innerHTML=q.name+'<small>'+q.how+'</small>'});
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cardHTML(c,i,mark){return '<div class="card'+(sel===i?' sel':'')+(mark?' '+mark:'')+'" draggable="true" data-i="'+i+'" tabindex="0" title="'+esc(c.role)+'">'+esc(c.name)+'</div>'}
+function draw(marks){marks=marks||{};
+ document.getElementById('pool').innerHTML=D.cards.map(function(c,i){return place[i]?'':cardHTML(c,i,marks[i])}).join('')||'<span class="small muted">Đã xếp hết thẻ. Bấm "Kiểm tra".</span>';
+ [].forEach.call(document.querySelectorAll('.q'),function(q){q.querySelector('.cards').innerHTML=D.cards.map(function(c,i){return place[i]==q.dataset.q?cardHTML(c,i,marks[i]):''}).join('')});
+ [].forEach.call(document.querySelectorAll('.card'),function(el){var i=+el.dataset.i;
+  el.onclick=function(e){e.stopPropagation();sel=(sel===i?null:i);draw()};
+  el.onkeydown=function(e){if(e.key=='Enter'||e.key==' '){e.preventDefault();sel=i;draw()}};
+  el.ondragstart=function(e){e.dataTransfer.setData('text/plain',i);sel=i}});
+ document.getElementById('st').textContent='Đã xếp '+Object.keys(place).length+'/'+D.cards.length;
+}
+[].forEach.call(document.querySelectorAll('.q'),function(q){
+ q.onclick=function(){if(sel!==null){place[sel]=q.dataset.q;sel=null;document.getElementById('fb').innerHTML='';draw()}};
+ q.ondragover=function(e){e.preventDefault();q.classList.add('hl')};q.ondragleave=function(){q.classList.remove('hl')};
+ q.ondrop=function(e){e.preventDefault();q.classList.remove('hl');var i=+e.dataTransfer.getData('text/plain');place[i]=q.dataset.q;sel=null;draw()}});
+document.getElementById('pool').onclick=function(){if(sel!==null){delete place[sel];sel=null;draw()}};
+function qname(id){return D.quads.filter(function(q){return q.id==id})[0].name}
+document.getElementById('chk').onclick=function(){var m={},ok=0,n=Object.keys(place).length;
+ D.cards.forEach(function(c,i){if(place[i]){m[i]=place[i]==c.q?'ok':'no';if(place[i]==c.q)ok++}});draw(m);
+ var wrong=D.cards.map(function(c,i){return place[i]&&place[i]!=c.q?'• <b>'+esc(c.name)+'</b>: tham khảo đặt ở "'+qname(c.q)+'". '+c.why:''}).filter(Boolean);
+ document.getElementById('fb').innerHTML='<div class="'+(ok==D.cards.length?'rev':'warn')+'">Khớp đáp án tham khảo '+ok+'/'+D.cards.length+(n<D.cards.length?' (còn '+(D.cards.length-n)+' thẻ chưa xếp)':'')+'.'+(wrong.length?'<br>'+wrong.join('<br>'):'')+'<br><span class="small">Đặt khác vẫn được nếu bạn có lý do; đây là một đáp án tham khảo.</span></div>'};
+document.getElementById('ans').onclick=function(){D.cards.forEach(function(c,i){place[i]=c.q});var m={};D.cards.forEach(function(c,i){m[i]='ok'});draw(m);
+ document.getElementById('fb').innerHTML='<div class="rev"><b>Cách làm việc gợi ý với từng bên:</b><br>'+D.cards.map(function(c){return '• <b>'+esc(c.name)+'</b> ('+qname(c.q)+'): '+c.tip}).join('<br>')+'</div>'+(D.missed?'<div class="warn">'+D.missed+'</div>':'')};
+document.getElementById('rs').onclick=function(){place={};sel=null;document.getElementById('fb').innerHTML='';draw()};
+draw();if(/[?&]dapan=1/.test(location.search))document.getElementById('ans').click();
+</script></body></html>

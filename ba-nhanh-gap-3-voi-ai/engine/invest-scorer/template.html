@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine invest-scorer (chấm user story theo INVEST) -->
+<style>/*BASE*/
+.nav{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.nav .dot{min-width:34px;padding:5px 8px;font-weight:600}
+.nav .dot.done{border-color:var(--green)}
+.story{font-size:16px;font-weight:600;margin:0 0 4px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.lt{text-align:left;padding:7px 9px;line-height:1.3}
+.lt b{font-size:18px;margin-right:4px}.lt .q{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.lt .v{display:block;font-size:12.5px;font-weight:600;margin-top:3px}
+.lt.y{border-color:var(--green);background:var(--green-s)}.lt.n{border-color:var(--red);background:var(--red-s)}
+.lt.y .q,.lt.n .q{color:inherit}
+.lt.wrong{outline:3px solid var(--amber);outline-offset:-1px}
+.cmp{margin:6px 0 0;padding-left:18px;font-size:14px}.cmp li{margin:3px 0}
+@media (max-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="nav" id="nav"></div>
+<div class="card">
+ <p class="story" id="txt"></p>
+ <div class="small muted" id="src"></div>
+ <div class="grid" id="grid"></div>
+ <div class="btns"><button id="cmp">So với chấm mẫu</button><button id="fix">Cách viết lại</button><button id="nx">Story tiếp</button><span class="st" id="sum"></span></div>
+ <div id="out" aria-live="polite"></div>
+</div>
+<script>
+var D=/*DATA*/,L=D.letters,S=D.stories,cur=0,ans=S.map(function(){return L.map(function(){return -1})}),seen=S.map(function(){return false});
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+var m=location.search.match(/[?&]s=(\d+)/);if(m)cur=Math.min(S.length-1,Math.max(0,+m[1]-1));
+var LB={'-1':'Chưa chấm','1':'Đạt','0':'Chưa đạt'};
+function nav(){document.getElementById('nav').innerHTML='<span class="small muted" style="margin-right:4px">Story:</span>'+S.map(function(s,i){
+ return '<button class="dot'+(i===cur?' on':'')+(seen[i]?' done':'')+'" data-i="'+i+'" aria-label="Story '+s.id+'">'+s.id+'</button>'}).join('');
+ [].forEach.call(document.querySelectorAll('.dot'),function(b){b.onclick=function(){cur=+b.dataset.i;render()}})}
+function grid(showWrong){var a=ans[cur],k=S[cur].key;document.getElementById('grid').innerHTML=L.map(function(l,i){
+ var c=a[i]===1?' y':a[i]===0?' n':'',w=showWrong&&a[i]!==k[i]?' wrong':'';
+ return '<button class="lt'+c+w+'" data-i="'+i+'" aria-pressed="'+(a[i]!==-1)+'"><b>'+l.k+'</b>'+l.name+'<span class="q">'+l.q+'</span><span class="v">'+LB[a[i]]+'</span></button>'}).join('');
+ [].forEach.call(document.querySelectorAll('.lt'),function(b){b.onclick=function(){var i=+b.dataset.i;a[i]=a[i]===-1?1:a[i]===1?0:-1;grid(false);document.getElementById('out').innerHTML=''}})}
+function sum(){var ok=0,tot=0;S.forEach(function(s,j){if(!seen[j])return;s.key.forEach(function(v,i){tot++;if(ans[j][i]===v)ok++})});
+ document.getElementById('sum').textContent=tot?('Khớp chấm mẫu: '+ok+'/'+tot+' ô'):''}
+function render(){var s=S[cur];document.getElementById('txt').textContent='Story '+s.id+'. '+s.text;
+ document.getElementById('src').innerHTML='<b>Nguồn:</b> '+s.src;document.getElementById('out').innerHTML='';
+ document.getElementById('nx').disabled=cur===S.length-1;nav();grid(false);sum()}
+document.getElementById('cmp').onclick=function(){var s=S[cur],a=ans[cur];
+ if(a.indexOf(-1)>=0){document.getElementById('out').innerHTML='<div class="warn">Chấm đủ 6 chữ trước đã (bấm mỗi ô: Đạt → Chưa đạt → Chưa chấm).</div>';return}
+ seen[cur]=true;var miss=0,h='';L.forEach(function(l,i){var good=a[i]===s.key[i];if(!good)miss++;
+  if(!good||s.key[i]===0)h+='<li><b>'+l.k+'</b> mẫu chấm <b class="'+(s.key[i]?'ok':'no')+'">'+LB[s.key[i]]+'</b>'+(good?' (bạn khớp)':' <b>(bạn chấm khác)</b>')+(s.why[l.k]?': '+s.why[l.k]:'')+'</li>'});
+ var fails=s.key.filter(function(v){return v===0}).length;
+ document.getElementById('out').innerHTML='<div class="'+(miss?'warn':'rev')+'">'+(miss?'Bạn chấm khác mẫu '+miss+'/6 chữ (viền vàng).':'Bạn chấm khớp cả 6 chữ.')+' Mẫu: '+(fails?fails+' chữ chưa đạt.':'story đạt đủ 6 chữ.')+(h?'<ul class="cmp">'+h+'</ul>':'')+'</div>';
+ grid(true);nav();sum()};
+document.getElementById('fix').onclick=function(){var o=document.getElementById('out');o.innerHTML=o.innerHTML.replace(/<div class="rev fx">[\s\S]*$/,'')+'<div class="rev fx"><b>Cách viết lại:</b> '+S[cur].fix+'</div>'};
+document.getElementById('nx').onclick=function(){if(cur<S.length-1){cur++;render()}};
+render();
+</script></body></html>

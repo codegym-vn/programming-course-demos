@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine email-sorter, khoá BA nhanh gấp 3 với AI -->
+<style>/*BASE*/
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.box{position:relative;border:1px solid var(--line);border-radius:10px;overflow:auto;height:250px}
+.box h3{position:sticky;top:0;margin:0;background:var(--soft);font-size:13px;padding:5px 9px;border-bottom:1px solid var(--line);z-index:1}
+.em{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 6px;margin:4px 6px;font-size:12.5px;cursor:grab;background:var(--bg);user-select:none}
+.em .id{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:11.5px}
+.em .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.em .rd{font-size:11px;padding:2px 7px;border-radius:999px}
+.em.sel{outline:3px solid var(--blue)}.em.ok{border-color:var(--green);background:var(--green-s)}.em.no{border-color:var(--red);background:var(--red-s)}
+.em.cur{box-shadow:inset 3px 0 0 var(--amber)}
+#reader{padding:7px 10px;font-size:13px;white-space:pre-wrap}
+#reader .meta{white-space:normal;color:var(--muted);font-size:12px;margin-bottom:4px}
+.ideas{white-space:normal;margin-top:6px;border-top:1px dashed var(--line);padding-top:5px;font-size:12.5px}
+.ideas s{color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.col{border:2px solid var(--line);border-radius:10px;min-height:150px;padding:3px 0}
+.col h4{margin:0 6px 2px;font-size:13px}.col h4 small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+.col.hl{border-color:var(--blue);background:var(--blue-s)}
+@media (max-width:640px){.top{grid-template-columns:1fr}.box{height:200px}.cols{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="top">
+ <div class="box" id="poolbox"><h3>Hộp thư (chưa xếp)</h3><div id="pool"></div></div>
+ <div class="box"><h3>Nội dung email</h3><div id="reader"><span class="muted">Bấm "Đọc" ở một email để xem nội dung.</span></div></div>
+</div>
+<div class="cols" id="cols"></div>
+<div class="btns"><button class="on" id="chk">Kiểm tra</button><button id="ans">Xem đáp án và đếm ý</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb"></div>
+<script>
+var D=/*DATA*/;var place={},sel=null,cur=null,marks={},showIdeas=false;
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cname(id){return D.cols.filter(function(c){return c.id==id})[0].name}
+document.getElementById('cols').innerHTML=D.cols.map(function(c){return '<div class="col" data-c="'+c.id+'"><h4>'+c.name+'<small>'+c.how+'</small></h4><div class="list"></div></div>'}).join('');
+function card(e,i){return '<div class="em'+(sel===i?' sel':'')+(cur===i?' cur':'')+(marks[i]?' '+marks[i]:'')+'" draggable="true" data-i="'+i+'" tabindex="0"><span class="id">'+e.id+'</span><span class="tt" title="'+esc(e.title)+'">'+esc(e.from)+': '+esc(e.title)+'</span><button class="rd" data-r="'+i+'">Đọc</button></div>'}
+function read(i){cur=i;var e=D.emails[i];
+ var h='<div class="meta"><b>'+e.id+'</b> · Từ: '+esc(e.from)+' · Ngày '+e.date+'<br><b>'+esc(e.title)+'</b></div>'+esc(e.body);
+ if(showIdeas)h+='<div class="ideas"><b>Đáp án: '+cname(e.loai)+', '+e.ideas.length+' ý.</b> '+esc(e.note)+'<br>'+e.ideas.map(function(x){var d=D.dup.indexOf(x.id)>=0;return (d?'<s>':'')+'<b>'+x.id+'</b> '+esc(x.text)+' → '+esc(x.to)+(d?'</s> <span class="no">(trùng, gộp)</span>':'')}).join('<br>')+'</div>';
+ document.getElementById('reader').innerHTML=h;draw();var I=document.querySelector('.ideas');if(I){var B=I.parentNode.parentNode;B.scrollTop=I.offsetTop-30}}
+function draw(){
+ document.getElementById('pool').innerHTML=D.emails.map(function(e,i){return place[i]?'':card(e,i)}).join('')||'<p class="small muted" style="padding:0 9px">Đã xếp hết. Bấm "Kiểm tra".</p>';
+ [].forEach.call(document.querySelectorAll('.col'),function(c){c.querySelector('.list').innerHTML=D.emails.map(function(e,i){return place[i]==c.dataset.c?card(e,i):''}).join('')});
+ [].forEach.call(document.querySelectorAll('.em'),function(el){var i=+el.dataset.i;
+  el.onclick=function(ev){ev.stopPropagation();sel=(sel===i?null:i);draw()};
+  el.onkeydown=function(ev){if(ev.key=='Enter'||ev.key==' '){ev.preventDefault();sel=i;draw()}};
+  el.ondragstart=function(ev){ev.dataTransfer.setData('text/plain',i);sel=i}});
+ [].forEach.call(document.querySelectorAll('.rd'),function(b){b.onclick=function(ev){ev.stopPropagation();read(+b.dataset.r)}});
+ document.getElementById('st').textContent='Đã xếp '+Object.keys(place).length+'/'+D.emails.length;
+}
+[].forEach.call(document.querySelectorAll('.col'),function(c){
+ c.onclick=function(){if(sel!==null){place[sel]=c.dataset.c;delete marks[sel];sel=null;draw()}};
+ c.ondragover=function(ev){ev.preventDefault();c.classList.add('hl')};c.ondragleave=function(){c.classList.remove('hl')};
+ c.ondrop=function(ev){ev.preventDefault();c.classList.remove('hl');var i=+ev.dataTransfer.getData('text/plain');place[i]=c.dataset.c;delete marks[i];sel=null;draw()}});
+document.getElementById('poolbox').onclick=function(){if(sel!==null){delete place[sel];delete marks[sel];sel=null;draw()}};
+document.getElementById('chk').onclick=function(){var ok=0,n=0;marks={};
+ D.emails.forEach(function(e,i){if(place[i]){n++;marks[i]=place[i]==e.loai?'ok':'no';if(place[i]==e.loai)ok++}});draw();
+ var wrong=D.emails.map(function(e,i){return place[i]&&place[i]!=e.loai?'• <b>'+e.id+'</b>: đáp án là "'+cname(e.loai)+'". '+esc(e.note):''}).filter(Boolean);
+ document.getElementById('fb').innerHTML='<div class="'+(ok==D.emails.length?'rev':'warn')+'">Đúng '+ok+'/'+D.emails.length+(n<D.emails.length?' (còn '+(D.emails.length-n)+' email chưa xếp)':'')+'.'+(wrong.length?'<br>'+wrong.join('<br>'):'')+'<br><span class="small">Loại của email là loại của ý chính; từng ý bên trong có thể khác loại.</span></div>'};
+document.getElementById('ans').onclick=function(){showIdeas=true;marks={};D.emails.forEach(function(e,i){place[i]=e.loai;marks[i]='ok'});
+ var cnt={};D.emails.forEach(function(e){cnt[e.loai]=(cnt[e.loai]||0)+1});
+ document.getElementById('fb').innerHTML='<div class="rev">'+D.cols.map(function(c){return c.name+': '+cnt[c.id]}).join(' · ')+'.<br>'+esc(D.summary)+'<br><span class="small">Bấm "Đọc" ở từng email để xem các ý đã tách và ý nào bị gộp.</span></div>';
+ read(cur===null?0:cur)};
+document.getElementById('rs').onclick=function(){place={};marks={};sel=null;cur=null;showIdeas=false;document.getElementById('reader').innerHTML='<span class="muted">Bấm "Đọc" ở một email để xem nội dung.</span>';document.getElementById('fb').innerHTML='';draw()};
+draw();var m=location.search.match(/[?&]doc=(\d+)/);if(m)read(+m[1]-1);
+if(/[?&]dapan=1/.test(location.search))document.getElementById('ans').click();
+</script></body></html>

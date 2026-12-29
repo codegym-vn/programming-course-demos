@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine redactor, khoá BA nhanh gấp 3 với AI -->
+<style>/*BASE*/
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+textarea,.out{width:100%;font:12.5px/1.5 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);color:var(--ink)}
+textarea{height:150px;resize:vertical}.out{min-height:150px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;background:var(--soft)}
+.m{background:var(--green-s);border-radius:3px;padding:0 2px;font-weight:600}.left{background:var(--red-s);outline:2px solid var(--red);border-radius:3px}
+.cnt{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.cnt span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+label.h{font-size:13px;font-weight:600;display:block;margin:4px 0 3px}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<label class="h" for="src">Văn bản gốc (sửa hoặc dán văn bản của bạn vào đây; trang chạy hoàn toàn trên trình duyệt, không gửi đi đâu)</label>
+<textarea id="src" spellcheck="false"></textarea>
+<div class="btns"><button class="on" id="mask">Che dữ liệu</button><button id="eye" disabled>Rà lại bằng mắt</button><button id="cp" disabled>Sao chép bản đã che</button><button id="rs">Dùng lại văn bản mẫu</button></div>
+<div class="cnt" id="cnt"></div>
+<div class="out" id="out" aria-live="polite">Bấm "Che dữ liệu" để xem kết quả.</div>
+<div id="note"></div>
+<script>
+var D=/*DATA*/;var t=0;
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+var src=document.getElementById('src');var masked='',map={},n={};
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function key(kind,val){var k=kind+'|'+val.replace(/\s+/g,'');if(!map[k]){n[kind]=(n[kind]||0)+1;map[k]='['+kind+'_'+n[kind]+']'}return map[k]}
+var RULES=[
+ ['EMAIL',/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g],
+ ['MÃ_ĐƠN',/\bCGS-\d{6}-\d{3}\b/g],
+ ['SĐT',/\b0\d{2,3}[\s.]?\d{3}[\s.]?\d{3}\b/g],
+ ['ĐỊA_CHỈ',/[Ss]ố \d+[^,;\n"]*?(ngõ|ngách|đường|phố)[^,;\n"]+(, (quận|huyện|phường|xã) [^,;\n"]+)?/g]
+];
+function draw(){
+ document.getElementById('tabs').innerHTML=D.sc.map(function(s,k){return '<button class="'+(k==t?'on':'')+'" data-k="'+k+'">'+s.name+'</button>'}).join('');
+ [].forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){t=+b.dataset.k;reset()}});
+}
+function reset(){draw();src.value=D.sc[t].text;document.getElementById('out').textContent='Bấm "Che dữ liệu" để xem kết quả.';document.getElementById('cnt').innerHTML='';document.getElementById('note').innerHTML='';document.getElementById('eye').disabled=true;document.getElementById('cp').disabled=true}
+function run(){
+ map={};n={};var S=D.sc[t];var s=src.value;
+ (S.names||[]).forEach(function(nm){s=s.split(nm).join('\u0001'+key('KHÁCH',nm)+'\u0002')});
+ RULES.forEach(function(r){s=s.replace(r[1],function(m){return '\u0001'+key(r[0],m)+'\u0002'})});
+ masked=s.replace(/[\u0001\u0002]/g,'');
+ document.getElementById('out').innerHTML=esc(s).replace(/\u0001/g,'<span class="m">').replace(/\u0002/g,'</span>');
+ var c={};Object.keys(map).forEach(function(k){var x=k.split('|')[0];c[x]=(c[x]||0)+1});
+ document.getElementById('cnt').innerHTML=Object.keys(c).map(function(k){return '<span>'+k+': '+c[k]+'</span>'}).join('')||'<span>Không tìm thấy gì để che</span>';
+ document.getElementById('eye').disabled=false;document.getElementById('cp').disabled=false;
+ document.getElementById('note').innerHTML='<div class="warn">'+S.after+'</div>';
+}
+document.getElementById('mask').onclick=run;
+document.getElementById('eye').onclick=function(){
+ var o=document.getElementById('out');var h=o.innerHTML;var found=[];
+ (D.sc[t].missed||[]).forEach(function(m){var e=esc(m.text);if(h.indexOf(e)>=0){found.push(m);h=h.split(e).join('<span class="left" title="'+esc(m.why)+'">'+e+'</span>')}});
+ o.innerHTML=h;
+ document.getElementById('note').innerHTML=found.length?'<div class="bad"><b>Máy còn sót '+found.length+' chỗ (tô đỏ):</b><br>'+found.map(function(m){return '• <b>'+esc(m.text)+'</b>: '+m.why}).join('<br>')+'</div>':'<div class="rev">Không thấy chỗ sót trong danh sách kiểm. Vẫn đọc lại một lượt trước khi dán cho AI.</div>';
+};
+document.getElementById('cp').onclick=function(){try{navigator.clipboard.writeText(masked);this.textContent='Đã sao chép'}catch(e){}};
+document.getElementById('rs').onclick=reset;
+var q=/[?&]vd=(\d+)/.exec(location.search);if(q)t=Math.min(+q[1]-1,D.sc.length-1);reset();
+if(/[?&]che=1/.test(location.search))run();
+</script></body></html>

@@ -1,0 +1,132 @@
+# CodeGym (giả định) – tài liệu học tập.
+# Tài liệu API rút gọn của đối tác vận chuyển GiaoVui Logistics (công ty giả định).
+# Dùng ở bài 20293 "Đọc tài liệu API và tích hợp ở mức BA". Mọi tên, địa chỉ là giả định.
+openapi: 3.0.3
+info:
+  title: GiaoVui Return Pickup API (rút gọn, giả định)
+  version: "1.2"
+  description: >
+    Tạo phiếu lấy hàng trả tại địa chỉ khách và tra trạng thái phiếu.
+    Chưa hỗ trợ tự báo trạng thái (webhook): shop phải gọi GET để tra.
+servers:
+  - url: https://api.giaovui.vidu.vn/v1
+security:
+  - apiKey: []
+paths:
+  /return-pickups:
+    post:
+      summary: Tạo phiếu lấy hàng trả
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickupRequest'
+            example:
+              order_ref: "CGS-261124-017"
+              sender_name: "Nguyen Van A"
+              sender_phone: "0900000000"
+              pickup_address: "So 1 duong Mau, phuong Mau"
+              province: "Ha Noi"
+              weight_gram: 1200
+              note: "Goi hang de o bao ve"
+      responses:
+        "201":
+          description: Đã tạo phiếu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pickup'
+        "400":
+          description: Thiếu trường bắt buộc hoặc sai định dạng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {code: "INVALID_PHONE", message: "sender_phone không hợp lệ"}
+        "401":
+          description: Sai hoặc thiếu khoá API
+        "409":
+          description: Đã có phiếu đang mở cho order_ref này
+          content:
+            application/json:
+              example: {code: "DUPLICATE_ORDER_REF", message: "Phiếu đã tồn tại"}
+        "422":
+          description: Địa chỉ ngoài vùng phục vụ hoặc gói quá nặng
+          content:
+            application/json:
+              example: {code: "OUT_OF_SERVICE_AREA", message: "Không phục vụ địa chỉ này"}
+        "429":
+          description: Gọi quá nhiều lần (tối đa 60 lần mỗi phút)
+        "503":
+          description: Hệ thống đối tác tạm ngưng, thử lại sau
+  /return-pickups/{pickup_id}:
+    get:
+      summary: Tra trạng thái phiếu lấy hàng trả
+      parameters:
+        - name: pickup_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Thông tin phiếu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pickup'
+        "404":
+          description: Không tìm thấy phiếu
+          content:
+            application/json:
+              example: {code: "NOT_FOUND", message: "pickup_id không tồn tại"}
+    delete:
+      summary: Huỷ phiếu (chỉ khi trạng thái CREATED hoặc ASSIGNED)
+      parameters:
+        - name: pickup_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "204": {description: Đã huỷ}
+        "409":
+          description: Phiếu đã lấy hàng, không huỷ được
+          content:
+            application/json:
+              example: {code: "ALREADY_PICKED_UP", message: "Không huỷ được"}
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    PickupRequest:
+      type: object
+      required: [order_ref, sender_name, sender_phone, pickup_address, province, weight_gram]
+      properties:
+        order_ref: {type: string, maxLength: 30, description: Mã tham chiếu đơn của shop}
+        sender_name: {type: string, maxLength: 100}
+        sender_phone: {type: string, pattern: "^0[0-9]{9}$"}
+        pickup_address: {type: string, maxLength: 255}
+        province: {type: string}
+        weight_gram: {type: integer, minimum: 1, maximum: 3000}
+        note: {type: string, maxLength: 100, description: Ghi chú cho bưu tá}
+    Pickup:
+      type: object
+      properties:
+        pickup_id: {type: string, example: "GV-RP-000123"}
+        order_ref: {type: string}
+        status:
+          type: string
+          enum: [CREATED, ASSIGNED, PICKED_UP, IN_TRANSIT, DELIVERED_TO_SHOP, FAILED, CANCELLED]
+          description: >
+            FAILED = bưu tá đến 3 lần không lấy được hàng.
+        fee_vnd: {type: integer, example: 22000}
+        expected_pickup_date: {type: string, format: date}
+        updated_at: {type: string, format: date-time}
+    Error:
+      type: object
+      properties:
+        code: {type: string}
+        message: {type: string}

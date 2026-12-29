@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine doc-review (rà tài liệu bằng bảng kiểm) -->
+<style>/*BASE*/
+.chk{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.chk button{font-size:13.5px;padding:6px 10px}.chk button .c{font-size:11.5px;margin-left:5px;opacity:.8}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+.doc{border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-height:470px;overflow:auto;font-size:13.5px;line-height:1.45}
+.doc h4{margin:0 0 6px;font-size:14.5px}.doc h5{margin:8px 0 3px;font-size:13px;color:var(--muted)}
+.ln{padding:3px 6px;border-radius:6px;border-left:4px solid transparent;margin:2px 0;cursor:default}
+.ln.ok{background:var(--green-s);border-color:var(--green)}.ln.fix{background:var(--amber-s);border-color:var(--amber);font-weight:600}
+.notes{font-size:14px;max-height:470px;overflow:auto}.notes .q{font-weight:600;margin:0 0 6px}
+.nt{border-left:4px solid var(--line);padding:5px 8px;border-radius:6px;margin:5px 0;background:var(--soft)}
+.nt.ok{border-color:var(--green);background:var(--green-s)}.nt.fix{border-color:var(--amber);background:var(--amber-s)}
+.nt b{display:block;font-size:12.5px;margin-bottom:2px}
+@media (max-width:600px){.cols{grid-template-columns:1fr}.doc{max-height:320px}.notes{max-height:none}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="chk" id="chk"></div>
+<div class="cols">
+ <div class="doc" id="doc"></div>
+ <div class="notes" id="notes" aria-live="polite"></div>
+</div>
+<script>
+var D=/*DATA*/,cur=-1,all=false;
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+var LINE={},SEC={};D.sections.forEach(function(s){s.lines.forEach(function(l){LINE[l.id]=l;SEC[l.id]=s.h})});
+function code(l){var m=l.t.match(/^(L-\d+|US-\d+|NF-\d+|MT\d+)/);return m?m[1]:'mục '+SEC[l.id]}
+function go(id){var e=document.getElementById('L'+id),d=document.getElementById('doc');if(e)d.scrollTop=Math.max(0,e.offsetTop-d.offsetTop-30)}
+function nfix(c){var n=0;for(var k in c.marks)if(c.marks[k][0]==='fix')n++;return n}
+function chk(){var h=D.checks.map(function(c,i){return '<button data-i="'+i+'" class="'+(i===cur&&!all?'on':'')+'">'+(i+1)+'. '+c.name+'</button>'}).join('');
+ h+='<button id="all" class="'+(all?'on':'')+'">Mọi chỗ cần sửa</button>';
+ document.getElementById('chk').innerHTML=h;
+ [].forEach.call(document.querySelectorAll('.chk button[data-i]'),function(b){b.onclick=function(){cur=+b.dataset.i;all=false;render()}});
+ document.getElementById('all').onclick=function(){all=true;cur=-1;render()}}
+function marksNow(){var m={};if(all){D.checks.forEach(function(c,i){for(var k in c.marks)if(c.marks[k][0]==='fix')m[k]=['fix',c.marks[k][1],i]})}
+ else if(cur>=0){var c=D.checks[cur];for(var k in c.marks)m[k]=[c.marks[k][0],c.marks[k][1],cur]}return m}
+function render(){chk();var m=marksNow();
+ var h='<h4>'+D.docTitle+'</h4>';D.sections.forEach(function(s){h+='<h5>'+s.h+'</h5>'+s.lines.map(function(l){var k=m[l.id];
+  return '<div class="ln'+(k?' '+k[0]:'')+'" id="L'+l.id+'">'+l.t+'</div>'}).join('')});
+ document.getElementById('doc').innerHTML=h;
+ var n=document.getElementById('notes');
+ if(cur<0&&!all){var tot=0;D.checks.forEach(function(c){tot+=nfix(c)});
+  n.innerHTML='<div class="warn">Đọc hết bản đặc tả. Bạn thấy mấy chỗ cần sửa? Ghi ra giấy, rồi bấm từng mục bảng kiểm ở trên để so.</div><div class="small muted" style="margin-top:6px">Bảng kiểm 6 điểm: '+D.checks.map(function(c,i){return (i+1)+'. '+c.name}).join('; ')+'.</div>';return}
+ var items=[];D.sections.forEach(function(s){s.lines.forEach(function(l){if(m[l.id])items.push([l,m[l.id]])})});
+ items.sort(function(a,b){return (a[1][0]==='fix'?0:1)-(b[1][0]==='fix'?0:1)});
+ var head=all?'<p class="q">Mọi chỗ cần sửa: '+items.length+' chỗ, mỗi chỗ trượt một mục bảng kiểm.</p>':'<p class="q">'+(cur+1)+'. '+D.checks[cur].name+': '+D.checks[cur].q+'</p>';
+ n.innerHTML=head+items.map(function(x){var l=x[0],k=x[1];
+  return '<div class="nt '+k[0]+'" data-l="'+l.id+'" style="cursor:pointer" title="Bấm để xem dòng này"><b>'+(k[0]==='fix'?'Cần sửa':'Đạt')+' · '+code(l)+(all?' · mục '+(k[2]+1)+' '+D.checks[k[2]].name:'')+'</b>'+k[1]+'</div>'}).join('');
+ [].forEach.call(document.querySelectorAll('.nt[data-l]'),function(e){e.onclick=function(){go(e.dataset.l)}});
+ var f=document.querySelector('.ln.ok,.ln.fix');if(f)go(f.id.slice(1))}
+render();
+</script></body></html>

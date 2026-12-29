@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Engine transcript-highlighter, khoá BA nhanh gấp 3 với AI -->
+<style>/*BASE*/
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px}
+.pane{position:relative;border:1px solid var(--line);border-radius:10px;overflow:auto;height:520px}
+.pane h3{position:sticky;top:0;margin:0;background:var(--soft);font-size:13.5px;padding:6px 10px;border-bottom:1px solid var(--line);z-index:1}
+.turn{padding:5px 10px;font-size:13px;border-bottom:1px dashed var(--line);transition:background .2s}
+.turn b.id{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--muted);margin-right:4px}
+.turn.ba{color:var(--muted)}
+.turn.on{background:var(--amber-s)}
+.turn mark{background:#fbbf24;color:#111;font-weight:600}
+.row{padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:var(--soft)}.row.cur{background:var(--blue-s)}
+.row .tx{font-size:13.5px}.row .ty{font-size:11.5px;color:var(--muted)}
+.row .src{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
+.vd{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.vd button{font-size:12px;padding:3px 8px;border-radius:999px}
+.vd button.pick{background:var(--blue);border-color:var(--blue);color:#fff}
+.row.r-ok .vd button.pick{background:var(--green);border-color:var(--green)}
+.row.r-no .vd button.pick{background:var(--red);border-color:var(--red)}
+.ai{display:inline-block;background:var(--red);color:#fff;border-radius:6px;font-size:11.5px;padding:1px 7px;font-weight:600}
+.why{font-size:12.5px;margin-top:5px}
+@media (max-width:700px){.wrap{grid-template-columns:1fr}.pane{height:300px}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="wrap">
+ <div class="pane" id="left"><h3>Bản ghi phỏng vấn chị Hằng (16/12, [H01]–[H39])</h3><div id="turns"></div></div>
+ <div class="pane" id="right"><h3>Bảng yêu cầu AI trích (bản nháp)</h3><div id="rows"></div></div>
+</div>
+<div class="btns"><button class="on" id="chk">Kiểm tra nhận định</button><button id="ans">Xem đáp án</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb"></div>
+<script>
+var D=/*DATA*/;var pick={},shown={},checked=false,cur=null;
+var K={'nguon':'Có nguồn','suy-ra':'AI suy ra','giai-phap':'Giải pháp lẫn vào'};
+document.getElementById('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function drawTurns(hl){hl=hl||{};
+ document.getElementById('turns').innerHTML=D.turns.map(function(t){var tx=esc(t.text);
+  (hl[t.id]||[]).forEach(function(q){tx=tx.replace(esc(q),'<mark>'+esc(q)+'</mark>')});
+  return '<div class="turn'+(t.who=='Ngọc'?' ba':'')+(hl[t.id]?' on':'')+'" id="t-'+t.id+'"><b class="id">['+t.id+']</b><b>'+esc(t.who)+':</b> '+tx+'</div>'}).join('')}
+function drawRows(){
+ document.getElementById('rows').innerHTML=D.rows.map(function(r,i){var cls='row'+(cur===i?' cur':'');
+  if(checked&&pick[i])cls+=pick[i]==r.kind?' r-ok':' r-no';
+  var src=shown[i]?(r.src.length?'<span class="src">Nguồn: '+r.src.map(function(s){return '['+s.id+']'}).join(', ')+'</span>':'<span class="ai">AI suy ra: không có câu gốc</span>'):'<span class="src muted">Bấm vào dòng để xem câu gốc</span>';
+  var vd='<div class="vd">'+Object.keys(K).map(function(k){return '<button data-i="'+i+'" data-k="'+k+'" class="'+(pick[i]==k?'pick':'')+'">'+K[k]+'</button>'}).join('')+'</div>';
+  var why=(checked&&pick[i])||shown['a'+i]?'<div class="why '+(pick[i]?(pick[i]==r.kind?'ok':'no'):'')+'"><b>'+K[r.kind]+'.</b> <span style="color:var(--ink)">'+esc(r.why)+'</span></div>':'';
+  return '<div class="'+cls+'" data-i="'+i+'"><div class="tx"><b>'+(i+1)+'.</b> '+esc(r.text)+'</div><div class="ty">Loại AI ghi: '+esc(r.type)+' · '+src+'</div>'+vd+why+'</div>'}).join('');
+ [].forEach.call(document.querySelectorAll('.row'),function(el){el.onclick=function(){show(+el.dataset.i)}});
+ [].forEach.call(document.querySelectorAll('.vd button'),function(b){b.onclick=function(e){e.stopPropagation();pick[+b.dataset.i]=b.dataset.k;checked=false;drawRows()}});
+ document.getElementById('st').textContent='Đã chọn '+Object.keys(pick).length+'/'+D.rows.length;
+}
+function show(i){cur=i;shown[i]=true;var r=D.rows[i],hl={};r.src.forEach(function(s){(hl[s.id]=hl[s.id]||[]).push(s.q)});drawTurns(hl);drawRows();
+ if(r.src.length){var el=document.getElementById('t-'+r.src[0].id),L=document.getElementById('left');L.scrollTop=el.offsetTop-L.querySelector('h3').offsetHeight-6}}
+document.getElementById('chk').onclick=function(){checked=true;drawRows();var ok=0,n=0;
+ D.rows.forEach(function(r,i){if(pick[i]){n++;if(pick[i]==r.kind)ok++}});
+ var cnt={};D.rows.forEach(function(r){cnt[r.kind]=(cnt[r.kind]||0)+1});
+ document.getElementById('fb').innerHTML='<div class="'+(ok==D.rows.length?'rev':'warn')+'">Đúng '+ok+'/'+D.rows.length+(n<D.rows.length?' (còn '+(D.rows.length-n)+' dòng chưa chọn)':'')+'. Bảng có '+cnt['nguon']+' dòng có nguồn, '+cnt['suy-ra']+' dòng AI suy ra, '+cnt['giai-phap']+' dòng là giải pháp lẫn vào. Đọc giải thích dưới từng dòng.</div>'};
+document.getElementById('ans').onclick=function(){D.rows.forEach(function(r,i){shown['a'+i]=true;shown[i]=true});drawRows();
+ document.getElementById('fb').innerHTML='<div class="rev">Sau khi kiểm: xoá 3 dòng AI suy ra (hoặc ghi "giả định cần xác nhận"), chuyển 2 dòng giải pháp sang cột ghi chú hoặc danh sách "để sau", giữ 8 dòng có nguồn. Hai dòng có nguồn nhưng mâu thuẫn với Linh (ai duyệt, hạn đổi trả) ghi "chờ chốt".</div>'};
+document.getElementById('rs').onclick=function(){pick={};shown={};checked=false;cur=null;document.getElementById('fb').innerHTML='';drawTurns();drawRows();document.getElementById('left').scrollTop=0};
+drawTurns();drawRows();
+var m=location.search.match(/[?&]dong=(\d+)/);if(m)show(+m[1]-1);
+if(/[?&]dapan=1/.test(location.search))document.getElementById('ans').click();
+</script></body></html>
