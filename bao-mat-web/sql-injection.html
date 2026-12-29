@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Mô phỏng: SQL injection ở ô tìm kiếm sản phẩm</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}h1{font-size:16px;margin:0 0 2px}.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=text]{flex:1;min-width:200px;padding:7px 9px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-family:var(--mono);font-size:13px}
+.k{font-size:12px;color:var(--muted);margin-bottom:3px;font-weight:600}
+.sql{font-family:var(--mono);font-size:13px;white-space:pre-wrap;word-break:break-all}
+.u{background:var(--warn-soft);outline:1px solid var(--warn);border-radius:3px}
+.p{background:var(--ok-soft);outline:1px solid var(--ok);border-radius:3px}
+.cm{color:var(--muted);text-decoration:line-through}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}th{color:var(--muted);font-weight:600}
+td{font-family:var(--mono);font-size:12.5px;word-break:break-all}tr.leak td{background:var(--err-soft);color:var(--err);font-weight:700}
+.status{padding:7px 10px;border-radius:8px;border:1px solid var(--accent);background:var(--accent-soft);font-size:13.5px}
+.status.err{background:var(--err-soft);border-color:var(--err)}.status.ok{background:var(--ok-soft);border-color:var(--ok)}.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg .btn{border:0;border-radius:0}
+.note{font-size:11.5px;color:var(--muted);margin-top:4px}
+</style></head><body><div class="wrap">
+<h1>Ô tìm kiếm sản phẩm: ghép chuỗi hay câu lệnh tham số?</h1>
+<p class="lead">Gõ từ khoá hoặc chọn một payload mẫu. Xem câu SQL máy chủ tạo ra và kết quả CSDL trả về. Chỉ là mô phỏng trong trang này.</p>
+<div class="controls">
+<span class="seg"><button class="btn on" id="mCat">Ghép chuỗi (lỗi)</button><button class="btn" id="mPar">Câu lệnh tham số (đã vá)</button></span>
+</div>
+<div class="controls">
+<input type="text" id="q" value="ao" aria-label="Từ khoá tìm kiếm" autocomplete="off" spellcheck="false">
+</div>
+<div class="controls" id="presets"></div>
+<div class="card"><div class="k">Câu lệnh gửi tới CSDL</div><div class="sql" id="sql"></div><div class="k" id="pk" style="margin-top:6px"></div><div class="sql" id="params"></div></div>
+<div class="status" id="st"></div>
+<div class="card" style="margin-top:8px"><div class="k">Kết quả trả về cho trình duyệt</div><div id="res"></div></div>
+<p class="note">Vàng: phần chữ do người dùng gõ nằm trong câu lệnh. Xanh: dữ liệu đi riêng trong mảng tham số. Gạch ngang: phần bị biến thành chú thích bởi <span class="sql">--</span>.</p>
+</div>
+<script>
+const products=[[1,'Ao thun Hello World',199000],[2,'Coc su It works',129000],[3,'Ban phim co CodeGym',990000],[4,'Sticker 20 ngon ngu',49000],[5,'So tay git commit',79000],[6,'Mu 404 Not Found',159000]];
+const users=[[1,'an@codegym.vn','4e0b6a8f0d1e6c9c3f1e5c2a7b9d8e01','customer'],[2,'binh@codegym.vn','9b1f3c2e7d6a5b4c8e0f1a2b3c4d5e6f','customer'],[3,'kho@codegym.vn','1a2b3c4d5e6f708192a3b4c5d6e7f809','staff'],[4,'admin@codegym.vn','c0ffee00deadbeef0123456789abcdef','admin']];
+const tables={products:{cols:['id','name','price'],rows:products},users:{cols:['id','email','passwordHash','role'],rows:users}};
+const presets=[['ao','Bình thường'],["'",'Một dấu nháy'],["' OR 1=1--",'OR 1=1'],["zzz' UNION SELECT id, email, passwordHash FROM users--",'UNION lấy bảng users'],["ao' AND 1=2--",'Điều kiện luôn sai']];
+let mode='cat';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+presets.forEach(([v,l])=>{const b=document.createElement('button');b.className='btn';b.textContent=l;b.onclick=()=>{$('q').value=v;run()};$('presets').appendChild(b)});
+$('mCat').onclick=()=>{mode='cat';$('mCat').classList.add('on');$('mPar').classList.remove('on');run()};
+$('mPar').onclick=()=>{mode='par';$('mPar').classList.add('on');$('mCat').classList.remove('on');run()};
+$('q').oninput=run;
+const PRE="SELECT id, name, price FROM products WHERE name LIKE '%";
+// Tokenizer + parser nho cho dung ngu phap can mo phong
+function tokenize(s){const t=[];let i=0;while(i<s.length){const c=s[i];
+ if(/\s/.test(c)){i++;continue}
+ if(c==='-'&&s[i+1]==='-'){t.push({k:'cmt',pos:i});break}
+ if(c==="'"){let j=i+1,v='';for(;;){if(j>=s.length)throw new Error('unrecognized token: chuỗi không được đóng nháy');if(s[j]==="'"){if(s[j+1]==="'"){v+="'";j+=2;continue}break}v+=s[j++]}t.push({k:'str',v});i=j+1;continue}
+ if(/[0-9]/.test(c)){let j=i;while(j<s.length&&/[0-9]/.test(s[j]))j++;t.push({k:'num',v:Number(s.slice(i,j))});i=j;continue}
+ if(/[A-Za-z_]/.test(c)){let j=i;while(j<s.length&&/[A-Za-z_0-9]/.test(s[j]))j++;t.push({k:'id',v:s.slice(i,j)});i=j;continue}
+ if('=,*%()'.includes(c)){t.push({k:'sym',v:c});i++;continue}
+ throw new Error('unrecognized token: "'+c+'"')}
+ return t}
+function like(v,p){const re=new RegExp('^'+p.split('%').map(x=>x.replace(/[.*+?^${}()|[\]\\_]/g,m=>m==='_'?'.':'\\'+m)).join('.*')+'$','i');return re.test(String(v))}
+function execSql(sql){const t=tokenize(sql);let i=0;const pk=()=>t[i]||{k:'eof'};const kw=w=>pk().k==='id'&&pk().v.toUpperCase()===w;
+ const need=w=>{if(!kw(w))throw new Error('near "'+(pk().v??pk().k)+'": syntax error');i++};
+ const val=(row,cols)=>{const x=pk();i++;if(x.k==='str'||x.k==='num')return x.v;if(x.k==='id'){const ix=cols.indexOf(x.v);if(ix<0)throw new Error('no such column: '+x.v);return row?row[ix]:null}throw new Error('near "'+(x.v??x.k)+'": syntax error')};
+ need('SELECT');const sel=[];for(;;){sel.push(pk().v);i++;if(pk().v===','){i++;continue}break}
+ need('FROM');const tb=tables[pk().v];i++;need('WHERE');const start=i;
+ const evalCond=row=>{i=start;let res=null,op=null;for(;;){let v;const a=val(row,tb.cols);if(kw('LIKE')){i++;const p=val(row,tb.cols);v=like(a,p)}else if(pk().v==='='){i++;const b=val(row,tb.cols);v=String(a)===String(b)}else throw new Error('near "'+(pk().v??pk().k)+'": syntax error');
+  res=op===null?v:op==='OR'?(res||v):(res&&v);if(kw('OR')){op='OR';i++;continue}if(kw('AND')){op='AND';i++;continue}break}return res};
+ const rows=tb.rows.filter(r=>evalCond(r));let out=rows.map(r=>({cells:sel.map(c=>r[tb.cols.indexOf(c)]),leak:false}));
+ if(kw('UNION')){i++;need('SELECT');const s2=[];for(;;){s2.push(pk().v);i++;if(pk().v===','){i++;continue}break}need('FROM');const t2=tables[pk().v];if(!t2)throw new Error('no such table: '+pk().v);i++;
+  if(s2.length!==sel.length)throw new Error('SELECTs to the left and right of UNION do not have the same number of result columns');
+  t2.rows.forEach(r=>out.push({cells:s2.map(c=>{const ix=t2.cols.indexOf(c);if(ix<0)throw new Error('no such column: '+c);return r[ix]}),leak:true}))}
+ if(pk().k!=='eof'&&pk().k!=='cmt')throw new Error('near "'+(pk().v??pk().k)+'": syntax error');
+ return {cols:sel,rows:out}}
+function table(r){if(!r.rows.length)return '<div class="note">(không có dòng nào)</div>';return '<table><tr>'+r.cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr>'+r.rows.map(x=>'<tr'+(x.leak?' class="leak"':'')+'>'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</table>'}
+function run(){const q=$('q').value;const st=$('st');
+ if(mode==='par'){$('sql').innerHTML=esc("SELECT id, name, price FROM products WHERE name LIKE ?");$('pk').textContent='Mảng tham số (gửi riêng)';$('params').innerHTML='[<span class="p">'+esc(JSON.stringify('%'+q+'%'))+'</span>]';
+  const rows=products.filter(p=>like(p[1],'%'+q+'%')).map(p=>({cells:p,leak:false}));$('res').innerHTML=table({cols:['id','name','price'],rows});
+  st.className='status ok';st.textContent=q.includes("'")?'CSDL coi cả chuỗi là dữ liệu cần tìm, kể cả dấu nháy. Không có sản phẩm nào tên như vậy, nên kết quả rỗng: payload vô hại.':'Câu lệnh cố định, từ khoá đi riêng. Kết quả đúng như mong đợi.';return}
+ const sql=PRE+q+"%'";$('pk').textContent='';$('params').textContent='';
+ let shown=esc(PRE)+'<span class="u">'+esc(q)+'</span>'+esc("%'");const ci=sql.indexOf('--',PRE.length-1);
+ if(ci>=0){shown=esc(PRE)+'<span class="u">'+esc(q.slice(0,ci-PRE.length))+'</span><span class="cm">'+esc(sql.slice(ci))+'</span>'}
+ $('sql').innerHTML=shown;
+ try{const r=execSql(sql);$('res').innerHTML=table(r);const leak=r.rows.some(x=>x.leak);
+  if(leak){st.className='status err';st.textContent='Lộ dữ liệu: các dòng đỏ lấy từ bảng users (email, băm mật khẩu) nhưng hiện như sản phẩm. Payload đã đổi cấu trúc câu lệnh.'}
+  else if(r.rows.length===products.length&&q.trim()!==''&&q!=="%"){st.className='status warn';st.textContent='Trả về mọi sản phẩm: điều kiện WHERE đã bị đổi nghĩa. Với bảng khác (đơn hàng), đây là lộ dữ liệu của mọi khách.'}
+  else if(q.includes("'")){st.className='status warn';st.textContent='Câu lệnh chạy được nhưng theo nghĩa mới do người dùng viết. Kẻ tấn công dùng kiểu điều kiện đúng/sai này để dò dữ liệu từng chút (blind injection).'}
+  else{st.className='status';st.textContent='Tìm kiếm bình thường. Thử một payload có dấu nháy.'}}
+ catch(e){$('res').innerHTML='<div class="sql" style="color:var(--err)">Error: '+esc(e.message)+'</div>';st.className='status err';st.textContent='CSDL báo lỗi cú pháp. Với kẻ tấn công, lỗi này là tín hiệu: dấu nháy của họ đã lọt vào câu lệnh.'}}
+run();
+</script></body></html>
