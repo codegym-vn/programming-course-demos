@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: phân trang bằng skip và bằng con trỏ</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.lbl{font-size:14px;font-weight:700}
+.sub{font-size:12px;fill:var(--muted)}
+label.sl input[type=range]{width:170px}
+.q{font-family:var(--mono);font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.q b{font-family:var(--sans);font-size:11.5px;color:var(--muted);font-weight:600;display:block}
+.qq{display:grid;grid-template-columns:1fr 1.6fr;gap:6px}@media (max-width:560px){.qq{grid-template-columns:1fr}}
+</style>
+</head><body><div class="wrap">
+<h1>Phân trang danh mục: skip hay con trỏ?</h1>
+<p class="lead">Collection có 100.000 sản phẩm, index {price: 1, _id: 1}, mỗi trang 20 sản phẩm. Chọn trang để so số khoá index MongoDB phải duyệt.</p>
+<div class="controls">
+<button class="btn" data-p="1">Trang 1</button><button class="btn" data-p="10">Trang 10</button><button class="btn" data-p="100">Trang 100</button><button class="btn" data-p="1000">Trang 1.000</button>
+<label class="sl">Trang <input type="range" id="pg" min="0" max="1000" value="0"> <b id="pv">1</b></label>
+</div>
+<div class="controls">
+<button class="btn primary" id="start">Bắt đầu</button>
+<button class="btn" id="next">Bước tiếp: trang kế</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="card"><svg id="sv" viewBox="0 0 760 200"></svg></div>
+<div class="metrics">
+<div class="metric"><div class="k">Khoá duyệt: skip</div><div class="v" id="mS" style="color:var(--err)">0</div></div>
+<div class="metric"><div class="k">Khoá duyệt: con trỏ</div><div class="v" id="mC" style="color:var(--ok)">0</div></div>
+<div class="metric"><div class="k">Thời gian ước tính: skip</div><div class="v" id="mTS">0</div></div>
+<div class="metric"><div class="k">Thời gian ước tính: con trỏ</div><div class="v" id="mTC">0</div></div>
+</div>
+<div class="qq"><div class="q" id="qs"></div><div class="q" id="qc"></div></div>
+<div class="status" id="st"></div>
+<div class="note">Số khoá duyệt khớp totalKeysExamined đo trên mongod 8.0 (skip 19.980 → 20.000 khoá; con trỏ → 20 khoá). Thời gian là ước tính, mức tham khảo (khoảng 0,5 micro giây mỗi khoá + 1 ms), đo trên máy bạn sẽ khác.</div>
+</div>
+<script>
+const N=100000,PS=20,MAXP=N/PS;
+const $=id=>document.getElementById(id);
+const price=i=>39000+Math.floor(i/7)*100; // cứ 7 sản phẩm trùng một giá
+const pid=i=>'sp'+String(i).padStart(6,'0');
+const fmt=n=>n.toLocaleString('vi-VN');
+const ms=k=>(1+k*0.0005).toFixed(1).replace('.',',')+' ms';
+let p=1;
+function draw(){
+ $('pv').textContent=fmt(p);$('pg').value=Math.round(1000*Math.log(p)/Math.log(MAXP));
+ const skip=(p-1)*PS,kS=skip+PS,kC=PS;
+ $('mS').textContent=fmt(kS);$('mC').textContent=fmt(kC);$('mTS').textContent=ms(kS);$('mTC').textContent=ms(kC);
+ const VW=innerWidth<560?420:760,sm=VW<500,X0=sm?72:120,W=VW-X0-20,AX=[1000,10000,100000].find(a=>a>=skip+PS),x=i=>X0+W*i/AX,g=[];
+ const lane=(y,title,sub,isSkip)=>{
+  g.push('<text class="lbl" x="8" y="'+(y+14)+'">'+title+'</text>'+(sm?'':'<text class="sub" x="8" y="'+(y+31)+'">'+sub+'</text>'));
+  g.push('<rect x="'+X0+'" y="'+y+'" width="'+W+'" height="34" rx="4" fill="var(--gray-soft)" stroke="var(--line)"/>');
+  if(isSkip&&skip>0)g.push('<rect x="'+X0+'" y="'+y+'" width="'+Math.max(1,x(skip)-X0)+'" height="34" fill="var(--err)" opacity=".35"/><rect x="'+X0+'" y="'+y+'" width="'+Math.max(1,x(skip)-X0)+'" height="34" fill="none" stroke="var(--err)" stroke-dasharray="4 3"/>');
+  if(!isSkip&&skip>0){const xx=x(skip);g.push('<path d="M'+X0+','+(y-4)+' Q'+((X0+xx)/2)+','+(y-26)+' '+xx+','+(y-4)+'" fill="none" stroke="var(--ok)" stroke-width="2" marker-end="url(#ah)"/>')}
+  const xs=x(skip);g.push('<rect x="'+xs+'" y="'+(y-3)+'" width="'+Math.max(5,x(skip+PS)-xs)+'" height="40" fill="var(--ok)"/>');
+ };
+ g.push('<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--ok)"/></marker></defs>');
+ g.push('<text class="sub" x="'+X0+'" y="14">'+(sm?'Index {price:1, _id:1}, giá tăng dần →':'Index {price:1, _id:1}: 100.000 khoá, giá tăng dần từ trái sang phải')+'</text>');
+ lane(40,'skip','duyệt rồi bỏ',true);
+ lane(120,'con trỏ','nhảy thẳng',false);
+ g.push('<text class="sub" x="'+X0+'" y="192">khoá 0</text><text class="sub" x="'+(X0+W)+'" y="192" text-anchor="end">'+(AX<N?'khoá '+fmt(AX)+' (phóng to phần đầu index)':'khoá 100.000')+'</text>');
+ $('sv').setAttribute('viewBox','0 0 '+VW+' 200');$('sv').innerHTML=g.join('');
+ $('qs').innerHTML='<b>Cách 1: skip</b>db.products.find({})\n  .sort({ price: 1, _id: 1 })\n  .skip('+skip+').limit(20)';
+ if(p==1)$('qc').innerHTML='<b>Cách 2: con trỏ (trang đầu chưa có con trỏ)</b>db.products.find({})\n  .sort({ price: 1, _id: 1 }).limit(20)';
+ else{const l=skip-1,pr=price(l),id=pid(l);
+  $('qc').innerHTML='<b>Cách 2: con trỏ = sản phẩm cuối trang trước (price '+pr+', _id "'+id+'")</b>db.products.find({ $or: [\n  { price: { $gt: '+pr+' } },\n  { price: '+pr+', _id: { $gt: "'+id+'" } }\n]}).sort({ price: 1, _id: 1 }).limit(20)'}
+ let m,c='';
+ if(p==1){m='Trang 1: hai cách như nhau, đều duyệt 20 khoá. Bấm Bước tiếp hoặc chọn Trang 100 để thấy khác biệt.'}
+ else if(kS<=1000){m='Trang '+fmt(p)+': skip duyệt '+fmt(kS)+' khoá rồi bỏ '+fmt(skip)+' khoá đầu; con trỏ chỉ duyệt 20. Chênh còn nhỏ, nhưng tăng theo số trang.';c='warn'}
+ else{m='Trang '+fmt(p)+': skip phải đi qua '+fmt(skip)+' khoá chỉ để vứt đi, gấp '+fmt(Math.round(kS/kC))+' lần con trỏ. Trang càng sâu càng chậm; con trỏ luôn khoảng 20 khoá vì index nhảy thẳng tới giá của con trỏ.';c='err'}
+ if(p>1)m+=' Vì nhiều sản phẩm trùng giá, con trỏ phải gồm cả _id, nếu không sẽ sót hoặc lặp sản phẩm.';
+ $('st').textContent=m;$('st').className='status'+(c?' '+c:'');
+}
+const go=v=>{p=Math.max(1,Math.min(MAXP,v));draw()};
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(+b.dataset.p));
+$('pg').oninput=e=>go(Math.round(Math.pow(MAXP,+e.target.value/1000)));
+$('start').onclick=()=>go(1);$('next').onclick=()=>go(p+1);$('reset').onclick=()=>go(1);
+addEventListener('resize',draw);
+go(1);
+if(location.hash==='#p1000')go(1000);
+if(location.hash==='#p10')go(10);
+</script>
+</body></html>

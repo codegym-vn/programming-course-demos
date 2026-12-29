@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: còn 1 áo, hai khách bấm mua cùng lúc</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.lbl{font-size:14px;font-weight:700}
+.sub{font-size:12px;fill:var(--muted)}
+.val{font-size:15px;font-weight:800;font-family:var(--mono)}
+select{padding:5px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px}
+.code{font-family:var(--mono);font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+.code .hl{background:var(--warn-soft);outline:1px solid var(--warn);border-radius:3px}
+.dots{display:flex;flex-wrap:wrap;gap:2px;margin-top:6px}
+.dots i{width:9px;height:9px;border-radius:2px;display:inline-block}
+</style>
+</head><body><div class="wrap">
+<h1>Còn 1 áo, hai khách bấm mua cùng lúc</h1>
+<p class="lead">Áo hoodie Null Pointer size M còn đúng 1 cái, khách A và B gửi yêu cầu mua gần như cùng lúc: chọn cách trừ kho rồi xem ai mua được.</p>
+<div class="controls">
+<select id="mode">
+<option value="set">Đọc rồi ghi, ghi bằng $set</option>
+<option value="inc">Đọc rồi ghi, ghi bằng $inc</option>
+<option value="cond">Cập nhật có điều kiện (một lệnh)</option>
+</select>
+<label class="sl">Độ trễ giữa đọc và ghi <input type="range" id="d" min="0" max="200" step="5" value="20"> <b id="dv">20 ms</b></label>
+</div>
+<div class="controls">
+<button class="btn primary" id="start">Bắt đầu</button>
+<button class="btn" id="next" disabled>Bước tiếp</button>
+<button class="btn" id="run">Chạy 100 lần ngẫu nhiên</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="card"><svg id="sv" viewBox="0 0 760 210"></svg></div>
+<div class="code" id="code"></div>
+<div class="metrics">
+<div class="metric"><div class="k">stock trong CSDL</div><div class="v" id="mS">1</div></div>
+<div class="metric"><div class="k">Số áo đã bán</div><div class="v" id="mB">0</div></div>
+<div class="metric"><div class="k">Lần chạy ngẫu nhiên</div><div class="v" id="mR">0</div></div>
+<div class="metric"><div class="k">Lần bán quá</div><div class="v" id="mO" style="color:var(--err)">0</div></div>
+</div>
+<div class="dots" id="dots"></div>
+<div class="status" id="st"></div>
+<div class="note">Chạy ngẫu nhiên: B đến sau A từ 0 đến 100 ms (hạt giống 2026); bán quá khi B đọc trước lúc A kịp ghi. Thời gian là mức tham khảo.</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const CODE={
+ rw:['// Đọc rồi ghi (hai lệnh riêng)','const it = await inv.findOne({ _id: "p02-M" });','if (it.stock < 1) return "Hết hàng";','// ... tính tiền, khuyến mãi: vài ms','await inv.updateOne({ _id: "p02-M" },','  WRITE);','return "Mua thành công";'],
+ cond:['// Một lệnh: điều kiện nằm trong bộ lọc','const r = await inv.updateOne(','  { _id: "p02-M", stock: { $gte: 1 } },','  { $inc: { stock: -1 } });','if (r.modifiedCount === 0) return "Hết hàng";','return "Mua thành công";']};
+let s;
+function mode(){return $('mode').value}
+function init(){s={stock:1,sold:0,ev:[],i:-1,steps:null,hl:-1,msg:'',cls:'',seenA:null,seenB:null}}
+function stepsFor(m){
+ const d=+$('d').value;
+ if(m==='cond')return[
+  ()=>{s.ev.push(['A','updateOne có điều kiện']);s.hl=1;s.stock=0;s.sold=1;s.ev.push(['A','khớp → stock 0, modifiedCount 1']);s.msg='Khách A gửi một lệnh updateOne. MongoDB khoá tài liệu, thấy stock 1 ≥ 1, trừ còn 0. Đọc, kiểm và ghi diễn ra trong cùng một thao tác nguyên tử.';s.cls=''},
+  ()=>{s.ev.push(['B','updateOne có điều kiện']);s.hl=2;s.ev.push(['B','không khớp: matchedCount 0']);s.msg='Khách B gửi cùng lệnh, chỉ sau vài ms. Bộ lọc stock ≥ 1 không còn khớp (stock là 0), nên không có gì bị trừ: matchedCount 0, modifiedCount 0.';s.cls=''},
+  ()=>{s.hl=4;s.ev.push(['B','báo "Hết hàng"']);s.msg='Kết quả: một người mua được, một người nhận "Hết hàng", stock dừng ở 0. Độ trễ bao nhiêu cũng vậy, vì không có khoảng hở giữa đọc và ghi.';s.cls='ok'}];
+ const w=m==='set'?'{ $set: { stock: it.stock - 1 } }':'{ $inc: { stock: -1 } }';
+ return[
+  ()=>{s.seenA=s.stock;s.hl=1;s.ev.push(['A','findOne: stock '+s.seenA]);s.msg='Khách A đọc tài liệu: stock = 1. A còn phải tính tiền, kiểm khuyến mãi, mất khoảng '+d+' ms trước khi ghi.';s.cls=''},
+  ()=>{s.seenB=s.stock;s.hl=1;s.ev.push(['B','findOne: stock '+s.seenB]);s.msg='Trong lúc A chưa ghi, khách B cũng đọc: vẫn thấy stock = 1. Cả hai đều tin là còn hàng.';s.cls='warn'},
+  ()=>{s.hl=4;s.stock=m==='set'?s.seenA-1:s.stock-1;s.sold++;s.ev.push(['A',(m==='set'?'$set stock '+s.stock:'$inc -1 → '+s.stock)]);s.msg='A kiểm 1 ≥ 1, ghi: stock còn '+s.stock+'. A mua thành công.';s.cls=''},
+  ()=>{s.hl=4;s.stock=m==='set'?s.seenB-1:s.stock-1;s.sold++;s.ev.push(['B',(m==='set'?'$set stock '+s.stock:'$inc -1 → '+s.stock)]);
+   s.msg=m==='set'?'B kiểm bằng giá trị đã cũ (1 ≥ 1), ghi $set stock: 0. CSDL vẫn thấy stock 0, trông như bình thường, nhưng đã bán 2 áo trong khi kho chỉ có 1.':'B kiểm bằng giá trị đã cũ (1 ≥ 1), ghi $inc -1: stock thành -1. Kho âm.';s.cls='err'},
+  ()=>{s.hl=6;s.msg='Kết quả: cả hai "Mua thành công", bán 2 áo, kho chỉ có 1 (bán quá). '+(m==='set'?'Ghi bằng $set còn che giấu lỗi vì stock vẫn là 0.':'Ghi bằng $inc thì ít nhất bạn thấy stock âm.')+' Khoảng hở giữa đọc và ghi càng dài thì càng dễ trùng: thử Chạy 100 lần với độ trễ khác nhau.';s.cls='err'}];
+}
+// ngẫu nhiên có hạt giống
+let seed=2026;function rnd(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+let runs=[];
+function run100(){const d=+$('d').value,m=mode();
+ for(let k=0;k<100;k++){const off=rnd()*100;const over=m!=='cond'&&off<d+1;runs.push(over)}
+ if(runs.length>400)runs=runs.slice(-400);
+ const last=runs.slice(-100),o=last.filter(x=>x).length;
+ s.msg=(m==='cond'?'Cập nhật có điều kiện: 100 lần, 0 lần bán quá. Lệnh nguyên tử không có khoảng hở.':'Đọc rồi ghi, độ trễ '+d+' ms: '+o+'/100 lần bán quá (B đọc trước khi A kịp ghi). Tăng độ trễ để thấy số lần bán quá tăng theo.');
+ s.cls=o?'err':'ok';draw()}
+function draw(){
+ const m=mode(),VW=innerWidth<560?420:760,sm=VW<500,g=[];
+ const mid=VW/2,LX=sm?40:70,RX=VW-14;
+ g.push('<text class="lbl" x="8" y="34" style="fill:var(--accent)">A</text><text class="lbl" x="8" y="186" style="fill:var(--pur)">B</text>');
+ g.push('<line x1="'+LX+'" y1="30" x2="'+RX+'" y2="30" stroke="var(--line)" stroke-width="2"/><line x1="'+LX+'" y1="182" x2="'+RX+'" y2="182" stroke="var(--line)" stroke-width="2"/>');
+ // tài liệu ở giữa
+ const bad=s.stock<0||s.sold>1;
+ g.push('<rect x="'+(mid-(sm?150:190))+'" y="70" width="'+(sm?300:380)+'" height="72" rx="8" fill="var(--ok-soft)" stroke="'+(bad?'var(--err)':'var(--ok)')+'" stroke-width="2.5"/>');
+ g.push('<text class="sub" x="'+mid+'" y="88" text-anchor="middle">MongoDB · collection inventory</text>');
+ g.push('<text class="val" x="'+mid+'" y="112" text-anchor="middle" style="font-size:'+(sm?12:14)+'px">{ _id: "p02-M", stock: <tspan style="fill:'+(s.stock<0?'var(--err)':'var(--text)')+'">'+s.stock+'</tspan> }</text>');
+ g.push('<text class="sub" x="'+mid+'" y="132" text-anchor="middle" style="'+(bad?'fill:var(--err);font-weight:700':'')+'">đã bán '+s.sold+' / kho ban đầu 1'+(bad?' → bán quá!':'')+'</text>');
+ // sự kiện trên làn
+ const n=Math.max(4,s.ev.length),step=(RX-LX-20)/n;
+ s.ev.forEach((e,i)=>{const x=LX+14+i*step,y=e[0]=='A'?30:182,c=e[0]=='A'?'var(--accent)':'var(--pur)';
+  g.push('<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+c+'"/><line x1="'+x+'" y1="'+(e[0]=='A'?36:176)+'" x2="'+x+'" y2="'+(e[0]=='A'?68:144)+'" stroke="'+c+'" stroke-dasharray="3 3"/>');
+  g.push('<text x="'+(x+8)+'" y="'+(e[0]=='A'?(i%2?58:20):(i%2?160:204))+'" style="font-size:'+(sm?10.5:12)+'px;fill:'+c+';font-weight:600">'+(i+1)+'. '+e[1]+'</text>')});
+ $('sv').setAttribute('viewBox','0 0 '+VW+' 210');$('sv').innerHTML=g.join('');
+ const lines=(m==='cond'?CODE.cond:CODE.rw).map(l=>l.replace('WRITE',m==='set'?'{ $set: { stock: it.stock - 1 } }':'{ $inc: { stock: -1 } }'));
+ $('code').innerHTML=lines.map((l,i)=>'<span class="'+(i===s.hl?'hl':'')+'">'+l.replace(/</g,'&lt;')+'</span>').join('\n');
+ $('mS').textContent=s.stock;$('mS').style.color=s.stock<0?'var(--err)':'';$('mB').textContent=s.sold;
+ const last=runs.slice(-100);$('mR').textContent=runs.length;$('mO').textContent=last.filter(x=>x).length+(last.length?'/'+last.length:'');
+ $('dots').innerHTML=last.map(x=>'<i style="background:'+(x?'var(--err)':'var(--ok)')+'"></i>').join('');
+ $('st').textContent=s.msg;$('st').className='status'+(s.cls?' '+s.cls:'');
+ const inS=!!s.steps&&s.i<s.steps.length-1;$('next').disabled=!inS;$('next').className='btn'+(inS?' primary':'');
+}
+function start(){init();s.steps=stepsFor(mode());s.i=-1;s.msg='Hai yêu cầu đã tới máy chủ. Bấm Bước tiếp để đi từng bước.';draw()}
+function next(){if(!s.steps||s.i>=s.steps.length-1)return;s.steps[++s.i]();draw()}
+function reset(){init();runs=[];seed=2026;s.msg='Chọn cách trừ kho, bấm Bắt đầu rồi Bước tiếp.';draw()}
+$('start').onclick=start;$('next').onclick=next;$('reset').onclick=reset;$('run').onclick=run100;
+$('mode').onchange=()=>{init();s.msg='Đã đổi cách trừ kho. Bấm Bắt đầu.';draw()};
+$('d').oninput=e=>{$('dv').textContent=e.target.value+' ms'};
+addEventListener('resize',draw);
+reset();
+if(location.hash==='#inc'){$('mode').value='inc';start();next();next();next();next();next();run100()}
+if(location.hash==='#cond'){$('mode').value='cond';start();next();next();next();run100()}
+</script>
+</body></html>

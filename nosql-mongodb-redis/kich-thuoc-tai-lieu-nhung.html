@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng: kích thước tài liệu khi nhúng mảng</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.lbl{font-size:14px;font-weight:700}
+.sub{font-size:12px;fill:var(--muted)}
+.val{font-size:15px;font-weight:800;font-family:var(--mono)}
+select{padding:5px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px}
+label.sl input[type=range]{width:180px}
+</style>
+</head><body><div class="wrap">
+<h1>Nhúng mảng vào tài liệu product: tài liệu lớn tới đâu?</h1>
+<p class="lead">Kéo số phần tử nhúng trong tài liệu "Áo hoodie Null Pointer" để xem kích thước tài liệu, số byte phải đọc khi mở trang sản phẩm và trần 16 MB của MongoDB.</p>
+<div class="controls">
+<select id="kind">
+<option value="v">Biến thể (variants) ~120 byte/phần tử</option>
+<option value="r" selected>Đánh giá (reviews) ~400 byte/phần tử</option>
+<option value="e">Lượt xem / sự kiện ~150 byte/phần tử</option>
+</select>
+<label class="sl">Số phần tử <input type="range" id="n" min="0" max="100" value="20"> <b id="nv">10</b></label>
+</div>
+<div class="controls">
+<button class="btn primary" id="start">Bắt đầu</button>
+<button class="btn" id="next">Bước tiếp: ×10 phần tử</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="card"><svg id="sv" viewBox="0 0 760 196"></svg><div class="note" id="cap"></div></div>
+<div class="metrics">
+<div class="metric"><div class="k">Kích thước tài liệu</div><div class="v" id="mS">0</div></div>
+<div class="metric"><div class="k">So với trần 16 MB</div><div class="v" id="mP">0</div></div>
+<div class="metric"><div class="k">Đọc khi mở trang (nhúng)</div><div class="v" id="mE">0</div></div>
+<div class="metric"><div class="k">Đọc khi mở trang (tham chiếu)</div><div class="v" id="mR">0</div></div>
+</div>
+<div class="status" id="st"></div>
+<div class="note">Số liệu là ước tính, mức tham khảo: tài liệu gốc khoảng 1 KB, cộng số phần tử × cỡ một phần tử. Trang sản phẩm chỉ hiện 10 đánh giá mới nhất. Thiết kế tham chiếu: đọc tài liệu product 1 KB + 10 tài liệu từ collection riêng qua index.</div>
+</div>
+<script>
+const KIND={v:{sz:120,name:'biến thể',grow:false},r:{sz:400,name:'đánh giá',grow:true},e:{sz:150,name:'lượt xem',grow:true}};
+const BASE=1024,MAX=16*1024*1024,SHOW=10;
+const $=id=>document.getElementById(id);
+const nOf=s=>s<=0?0:Math.round(Math.pow(10,5*s/100));
+const sOf=n=>n<=0?0:Math.round(100*Math.log10(n)/5);
+function fmtB(b){if(b<1024)return b+' B';if(b<1024*1024)return (b/1024).toFixed(b<10240?1:0).replace('.',',')+' KB';return (b/1048576).toFixed(1).replace('.',',')+' MB'}
+const fmtN=n=>n.toLocaleString('vi-VN');
+let n=10;
+function lg(b){return Math.log10(Math.max(b,1))}
+function draw(){
+ const k=KIND[$('kind').value],size=BASE+n*k.sz,over=size>MAX,cap=Math.floor((MAX-BASE)/k.sz);
+ const readE=over?0:size,readR=BASE+Math.min(n,SHOW)*k.sz;
+ $('nv').textContent=fmtN(n);
+ $('mS').textContent=fmtB(size)+(over?' (vượt)':'');$('mP').textContent=(size*100/MAX).toFixed(size*100/MAX<1?2:0).replace('.',',')+'%';
+ $('mE').textContent=over?'không ghi được':fmtB(readE);$('mR').textContent=fmtB(readR);
+ const g=[];
+ // thanh kích thước so với 16 MB (thang log từ 1 KB đến 16 MB)
+ const VW=innerWidth<560?420:760,X0=VW<500?78:150,W=VW-X0-30,lo=lg(1024),hi=lg(MAX);const px=b=>X0+W*Math.min(1,(lg(b)-lo)/(hi-lo));
+ g.push('<text class="lbl" x="10" y="34">Tài liệu</text><text class="sub" x="10" y="52">thang log</text>');
+ g.push('<rect x="'+X0+'" y="20" width="'+W+'" height="34" rx="5" fill="var(--gray-soft)" stroke="var(--line)"/>');
+ const col=over?'var(--err)':size>1048576?'var(--warn)':'var(--ok)';
+ g.push('<rect x="'+X0+'" y="20" width="'+(px(size)-X0)+'" height="34" rx="5" fill="'+col+'" opacity=".85"/>');
+ [[1024,'1 KB'],[16384,'16 KB'],[262144,'256 KB'],[1048576,'1 MB'],[MAX,'16 MB']].forEach(([b,t])=>{const x=px(b);g.push('<line x1="'+x+'" y1="16" x2="'+x+'" y2="60" stroke="'+(b==MAX?'var(--err)':'var(--muted)')+'" stroke-width="'+(b==MAX?3:1)+'" stroke-dasharray="'+(b==MAX?'':'3 3')+'"/><text class="sub" x="'+x+'" y="74" text-anchor="'+(b==MAX?'end':'middle')+'">'+t+'</text>')});
+ g.push('<text x="'+(X0+W)+'" y="12" text-anchor="end" style="font-size:11.5px;fill:var(--err);font-weight:700">trần 16 MB'+(VW<500?'':' của một tài liệu BSON')+'</text>');
+ // hai cách đọc trang sản phẩm
+ const Y=110;g.push('<text class="lbl" x="10" y="'+(Y-6)+'">Mở trang sản phẩm (cần 10 '+k.name+' mới nhất)</text>');const sm=VW<500;
+ const bw=b=>Math.max(4,W*Math.min(1,(lg(b)-lo+0.15)/(hi-lo+0.15)));
+ g.push('<text class="sub" x="10" y="'+(Y+22)+'">Nhúng</text><rect x="'+X0+'" y="'+(Y+6)+'" width="'+(over?W:bw(readE))+'" height="26" rx="4" fill="'+(over?'var(--err-soft)':'var(--ok)')+'" stroke="'+(over?'var(--err)':'none')+'" opacity=".85"/>');
+ {const ex=X0+bw(readE),inside=!over&&ex>VW-280;g.push('<text class="val" x="'+(over?X0+10:inside?ex-8:ex+8)+'" y="'+(Y+25)+'" text-anchor="'+(inside?'end':'start')+'" style="font-size:13px'+(over?';fill:var(--err)':inside?';fill:#fff':'')+'">'+(over?(sm?'Quá 16 MB: lỗi':'BSONObjectTooLarge: ghi thất bại'):fmtB(readE)+(sm?'':' (nạp cả tài liệu)'))+'</text>')}
+ g.push('<text class="sub" x="10" y="'+(Y+62)+'">Tham chiếu</text><rect x="'+X0+'" y="'+(Y+46)+'" width="'+bw(readR)+'" height="26" rx="4" fill="var(--accent)" opacity=".8"/>');
+ g.push('<text class="val" x="'+(X0+8+bw(readR))+'" y="'+(Y+65)+'" style="font-size:13px">'+fmtB(readR)+' (1 KB + '+Math.min(n,SHOW)+' tài liệu)</text>');
+ $('cap').textContent='Với '+k.name+' ~'+k.sz+' byte, tài liệu chạm trần 16 MB ở khoảng '+fmtN(cap)+' phần tử. '+(k.grow?'Mảng này tăng không giới hạn theo thời gian: mỗi phần tử mới làm tài liệu to thêm.':'Mảng này có giới hạn tự nhiên: một sản phẩm thường chỉ có vài biến thể.');
+ $('sv').setAttribute('viewBox','0 0 '+VW+' 196');$('sv').innerHTML=g.join('');
+ let m,c;
+ if(over){m='Vượt 16 MB: MongoDB từ chối ghi (BSONObjectTooLarge). Không thể thêm '+k.name+' nào nữa vào tài liệu này. Phải tách '+k.name+' ra collection riêng (tham chiếu).';c='err'}
+ else if(size>1048576){m='Tài liệu đã hơn 1 MB. Mỗi lần mở trang, máy chủ nạp cả '+fmtB(size)+' chỉ để hiện 10 '+k.name+'. Mỗi lần ghi thêm cũng phải ghi lại tài liệu lớn. Đây là dấu hiệu nên tách ra (tham chiếu).';c='warn'}
+ else if(k.grow&&n>=1000){m='Mới '+fmtB(size)+' nhưng mảng '+k.name+' tăng không giới hạn: cứ để vậy thì sớm muộn sẽ chậm và chạm trần. Cân nhắc nhúng 10 cái mới nhất, phần còn lại tham chiếu.';c='warn'}
+ else if(k.grow){m='Tài liệu '+fmtB(size)+': còn nhỏ, đọc nguyên khối rất tiện. Nhưng hãy tự hỏi: một năm nữa mảng '+k.name+' dài bao nhiêu? Bấm Bước tiếp để tua.';c=''}
+ else{m='Biến thể là quan hệ một–ít, luôn đọc cùng sản phẩm: nhúng là hợp lý. '+fmtB(size)+' đọc một lần là đủ.';c='ok'}
+ $('st').textContent=m;$('st').className='status'+(c?' '+c:'');
+}
+function setN(v){n=v;$('n').value=sOf(n);draw()}
+$('n').oninput=e=>{n=nOf(+e.target.value);draw()};
+$('kind').onchange=draw;addEventListener('resize',draw);
+$('start').onclick=()=>setN(10);
+$('next').onclick=()=>setN(n<=0?1:Math.min(100000,n*10));
+$('reset').onclick=()=>{$('kind').value='r';setN(10)};
+setN(10);
+if(location.hash==='#warn')setN(10000);
+if(location.hash==='#over')setN(100000);
+</script>
+</body></html>
