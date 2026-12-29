@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="720"><title>Trình thử JQL mô phỏng: gõ câu JQL, lọc 20 thẻ mẫu</title>
+<!-- Khoá "Vào nghề tester từ con số 0 cùng AI" – tài liệu học tập. Trình thử vẽ lại trung tính, chỉ hỗ trợ một phần JQL. Thẻ là giả định. -->
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#3b82f6;--blue-s:#1e3a8a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+.rev{border-left:4px solid var(--green);background:var(--green-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.warn{border-left:4px solid var(--amber);background:var(--amber-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.bad{border-left:4px solid var(--red);background:var(--red-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+mark{background:var(--amber-s);color:inherit;padding:0 2px;border-radius:3px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.small{font-size:13px}.muted{color:var(--muted)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+.ok{color:var(--green)}.no{color:var(--red)}
+
+.q{display:flex;gap:6px}.q textarea{flex:1;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;resize:vertical}
+.ex{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.ex button{font-size:12px;padding:3px 8px}
+.wrap{max-height:360px;overflow:auto;margin-top:6px}
+table.t td:nth-child(1){white-space:nowrap}table.t td:nth-child(3){min-width:180px}
+.pr{font-size:12px;font-weight:600}.pr.Highest,.pr.High{color:var(--red)}.pr.Low,.pr.Lowest{color:var(--muted)}
+.err{border-left:4px solid var(--red);background:var(--red-s);padding:6px 9px;border-radius:6px;font-size:13.5px;margin-top:6px}
+.sum{font-size:13px;margin-top:6px}
+</style></head><body>
+<p class="hint">Gõ một câu JQL rồi bấm Chạy (hoặc Ctrl+Enter). Dữ liệu: 20 thẻ mẫu của dự án CGS (CodeGym Shop) và WEB. Trong trình thử này, "hôm nay" là 29/12/2026 và người đang đăng nhập (currentUser()) là Minh.<span class="tag">Giao diện mô phỏng</span></p>
+<div class="q"><textarea id="q" aria-label="Câu JQL" spellcheck="false">project = CGS AND issuetype = Bug ORDER BY priority DESC</textarea><button id="run" class="on">Chạy</button></div>
+<div class="ex" id="ex"></div>
+<div id="out" aria-live="polite"></div>
+<p class="muted small">Hỗ trợ: trường project, issuetype (type), status, priority, assignee, reporter, labels, sprint, created, updated, summary, text; toán tử = != &gt; &gt;= &lt; &lt;= ~ IN, NOT IN, IS EMPTY, IS NOT EMPTY; AND, OR, NOT, dấu ngoặc; ORDER BY ... ASC/DESC; hàm currentUser(), openSprints(), now(); ngày tương đối -7d, -2w. Jira thật có nhiều hơn và tên trạng thái theo quy trình của nhóm.</p>
+<script>
+var TODAY=new Date('2026-12-29T12:00:00');
+function d(n){var x=new Date(TODAY);x.setDate(x.getDate()-n);return x}
+var R=[
+['CGS-1','CGS','Story','US-01 Khách đăng ký tài khoản','Xong','Medium','Tuấn','Ngọc',19,3,''],
+['CGS-2','CGS','Story','US-03 Khách đổi số lượng trong giỏ','Đang kiểm','High','Tuấn','Ngọc',19,1,''],
+['CGS-3','CGS','Story','US-04 Khách dùng mã giảm giá','Đang làm','Highest','Tuấn','Ngọc',19,0,''],
+['CGS-4','CGS','Story','US-06 Khách huỷ đơn chưa giao','Cần làm','Medium','','Ngọc',18,18,''],
+['CGS-5','CGS','Epic','Giỏ hàng và thanh toán','Đang làm','High','Ngọc','Mai',25,2,''],
+['CGS-6','CGS','Bug','Trang chủ: chữ "khuyến mãi" sai chính tả trên biểu ngữ','Cần làm','Low','Tuấn','Minh',2,2,'giao-dien'],
+['CGS-7','CGS','Bug','Giỏ hàng: ảnh sản phẩm bị méo trên màn hình hẹp','Đang làm','Medium','Tuấn','Minh',6,1,'giao-dien'],
+['CGS-8','CGS','Bug','Đăng ký: thông báo lỗi số điện thoại bị che trên điện thoại','Đang kiểm','Medium','Minh','Minh',9,0,'giao-dien'],
+['CGS-9','CGS','Bug','Thanh toán: trang trắng khi mất mạng giữa chừng','Đang làm','High','Tuấn','Minh',4,1,''],
+['CGS-10','CGS','Bug','Đơn hàng: giờ đặt hàng hiển thị sai múi giờ','Đang kiểm','Medium','Minh','Lan',8,0,''],
+['CGS-11','CGS','Bug','Hỗ trợ: nút gửi câu hỏi không dùng được bằng bàn phím','Cần làm','Low','','Lan',1,1,''],
+['CGS-12','CGS','Bug','Thanh toán: báo lỗi khi địa chỉ có dấu gạch chéo','Đang kiểm','Highest','Minh','Minh',3,0,'hoi-quy'],
+['CGS-13','CGS','Bug','Sản phẩm: giá hiển thị thiếu dấu chấm phân cách','Xong','Low','Tuấn','Minh',15,5,''],
+['CGS-14','CGS','Bug','Đăng nhập: trang tải chậm hơn 5 giây giờ cao điểm','Cần làm','High','','Lan',0,0,''],
+['CGS-15','CGS','Task','Viết test case cho US-03 và US-04','Xong','Medium','Minh','Thảo',17,6,''],
+['CGS-16','CGS','Sub-task','Chạy test case US-03','Đang làm','Medium','Minh','Thảo',5,0,''],
+['CGS-17','CGS','Task','Chuẩn bị dữ liệu thử cho sprint 2','Cần làm','Low','Ngọc','Thảo',3,3,''],
+['CGS-18','CGS','Bug','Giỏ hàng: nút Xoá không hỏi xác nhận','Xong','Medium','Tuấn','Minh',12,4,'giao-dien'],
+['WEB-1','WEB','Task','Cập nhật trang giới thiệu công ty','Đang làm','Low','Hà','Mai',10,2,''],
+['WEB-2','WEB','Bug','Trang tuyển dụng: liên kết nộp hồ sơ bị hỏng','Cần làm','High','','Lan',2,2,'']
+].map(function(r){return {key:r[0],project:r[1],issuetype:r[2],summary:r[3],status:r[4],priority:r[5],assignee:r[6],reporter:r[7],created:d(r[8]),updated:d(r[9]),labels:r[10],sprint:r[1]=='CGS'?'Sprint 1':''}});
+var PR={Highest:5,High:4,Medium:3,Low:2,Lowest:1};
+var EX=[['Lỗi của dự án CGS','project = CGS AND issuetype = Bug'],['Lỗi chờ tôi kiểm lại','assignee = currentUser() AND status = "Đang kiểm"'],['Lỗi ưu tiên cao còn mở','project = CGS AND issuetype = Bug AND priority in (Highest, High) AND status != Xong'],['Báo trong 7 ngày','issuetype = Bug AND created >= -7d ORDER BY created DESC'],['Chưa giao ai','assignee is EMPTY'],['Tìm chữ "thanh toán"','summary ~ "thanh toán"'],['Thẻ trong sprint đang chạy','sprint in openSprints() AND status != Xong']];
+document.getElementById('ex').innerHTML=EX.map(function(e,i){return '<button data-i="'+i+'">'+e[0]+'</button>'}).join('');
+[].forEach.call(document.querySelectorAll('#ex button'),function(b){b.onclick=function(){document.getElementById('q').value=EX[+b.dataset.i][1];run()}});
+var FIELDS={project:1,issuetype:1,type:'issuetype',status:1,priority:1,assignee:1,reporter:1,labels:1,label:'labels',sprint:1,created:1,createddate:'created',updated:1,summary:1,text:'summary',key:1,issuekey:'key'};
+function lex(s){var t=[],i=0,m;while(i<s.length){var c=s[i];if(/\s/.test(c)){i++;continue}
+ if(c=='"'||c=="'"){var j=s.indexOf(c,i+1);if(j<0)throw 'Thiếu dấu ngoặc kép đóng.';t.push({t:'str',v:s.slice(i+1,j)});i=j+1;continue}
+ if('(),'.indexOf(c)>=0){t.push({t:c});i++;continue}
+ if(m=/^(!=|>=|<=|!~|=|>|<|~)/.exec(s.slice(i))){t.push({t:'op',v:m[1]});i+=m[1].length;continue}
+ if(m=/^[^\s(),=!<>~"']+/.exec(s.slice(i))){var w=m[0];i+=w.length;if(s[i]=='('&&s[i+1]==')'){t.push({t:'fn',v:w.toLowerCase()});i+=2;continue}t.push({t:'w',v:w});continue}
+ throw 'Ký tự không hiểu: '+c}return t}
+function parse(src){var T=lex(src),p=0;function pk(){return T[p]}function kw(k){var x=T[p];return x&&x.t=='w'&&x.v.toUpperCase()==k}
+ function eat(k){if(kw(k)){p++;return true}return false}
+ function val(){var x=T[p++];if(!x)throw 'Câu dừng giữa chừng: thiếu giá trị.';if(x.t=='str'||x.t=='w')return {v:x.v};if(x.t=='fn')return {fn:x.v};throw 'Thiếu giá trị sau toán tử.'}
+ function clause(){var f=T[p++];if(!f||f.t!='w')throw 'Thiếu tên trường.';var fn=f.v.toLowerCase();if(!FIELDS[fn])throw 'Trình thử không có trường "'+f.v+'". Thử: project, issuetype, status, priority, assignee, created...';if(FIELDS[fn]!==1)fn=FIELDS[fn];
+  if(eat('IS')){var neg=eat('NOT');if(!(eat('EMPTY')||eat('NULL')))throw 'Sau IS cần EMPTY (hoặc NOT EMPTY).';return {f:fn,op:neg?'notempty':'empty'}}
+  var neg2=false;if(kw('NOT')&&T[p+1]&&T[p+1].t=='w'&&T[p+1].v.toUpperCase()=='IN'){p++;neg2=true}
+  if(eat('IN')){var list=[];if(pk()&&pk().t=='fn'){list.push({fn:T[p++].v})}else{if(!pk()||pk().t!='(')throw 'Sau IN cần danh sách trong ngoặc, ví dụ (High, Highest).';p++;do{list.push(val())}while(pk()&&pk().t==','&&++p);if(!pk()||pk().t!=')')throw 'Thiếu dấu ")" đóng danh sách.';p++}return {f:fn,op:neg2?'notin':'in',list:list}}
+  var o=T[p++];if(!o||o.t!='op')throw 'Sau trường "'+f.v+'" cần toán tử như =, !=, ~, IN, IS.';return {f:fn,op:o.v,val:val()}}
+ function factor(){if(eat('NOT'))return {not:factor()};if(pk()&&pk().t=='('){p++;var e=expr();if(!pk()||pk().t!=')')throw 'Thiếu dấu ")".';p++;return e}return clause()}
+ function term(){var a=factor();while(eat('AND'))a={and:[a,factor()]};return a}
+ function expr(){var a=term();while(eat('OR'))a={or:[a,term()]};return a}
+ var e=null;if(!(kw('ORDER')))e=expr();var ord=[];
+ if(eat('ORDER')){if(!eat('BY'))throw 'Sau ORDER cần BY.';do{var f=T[p++];if(!f||f.t!='w')throw 'ORDER BY cần tên trường.';var fn=f.v.toLowerCase();if(FIELDS[fn]&&FIELDS[fn]!==1)fn=FIELDS[fn];if(!FIELDS[fn])throw 'Không sắp xếp được theo "'+f.v+'".';var dir=eat('DESC')?-1:(eat('ASC'),1);ord.push([fn,dir])}while(pk()&&pk().t==','&&++p)}
+ if(p<T.length){var x=T[p];throw 'Thừa phần "'+(x.v||x.t)+'". Có thể thiếu AND/OR giữa hai điều kiện, hoặc giá trị có dấu cách cần đặt trong ngoặc kép.'}
+ return {e:e,ord:ord}}
+function resolve(v,f){if(v.fn){if(v.fn=='currentuser')return 'Minh';if(v.fn=='now')return TODAY;if(v.fn=='opensprints')return 'Sprint 1';throw 'Trình thử chưa hỗ trợ hàm '+v.fn+'().'}
+ if(f=='created'||f=='updated'){var m=/^(-?)(\d+)([dwh])$/i.exec(v.v);if(m){var n=+m[2]*(m[3].toLowerCase()=='w'?7:m[3].toLowerCase()=='h'?1/24:1);var x=new Date(TODAY);x.setTime(x.getTime()+(m[1]?-1:1)*n*864e5);return x}
+  var dt=new Date(v.v.replace(/\//g,'-')+'T00:00:00');if(isNaN(dt))throw 'Ngày "'+v.v+'" không hiểu. Dùng dạng 2026-12-20 hoặc -7d.';return dt}
+ return v.v}
+function cmp(r,f,op,v){var a=r[f];
+ if(f=='created'||f=='updated'){var b=resolve(v,f);if(op=='>=')return a>=b;if(op=='<=')return a<=b;if(op=='>')return a>b;if(op=='<')return a<b;if(op=='=')return a.toDateString()==b.toDateString();if(op=='!=')return a.toDateString()!=b.toDateString();throw 'Toán tử '+op+' không dùng cho ngày.'}
+ var b=String(resolve(v,f)).toLowerCase(),s=String(a).toLowerCase();
+ if(op=='~'||op=='!~'){if(f!='summary')throw 'Toán tử ~ chỉ dùng cho trường chữ như summary hoặc text.';var ok=b.split(/\s+/).every(function(w){return s.indexOf(w)>=0});return op=='~'?ok:!ok}
+ if(op=='='){if(f=='labels')return s.split(' ').indexOf(b)>=0;return s==b}if(op=='!=')return a!==''&&s!=b;
+ if(f=='priority'&&/[<>]/.test(op)){var x=PR[a],y=PR[Object.keys(PR).filter(function(k){return k.toLowerCase()==b})[0]];if(!y)throw 'Không có mức ưu tiên "'+b+'".';return op=='>'?x>y:op=='>='?x>=y:op=='<'?x<y:x<=y}
+ throw 'Toán tử '+op+' không dùng được với trường '+f+'.'}
+function ev(n,r){if(!n)return true;if(n.and)return ev(n.and[0],r)&&ev(n.and[1],r);if(n.or)return ev(n.or[0],r)||ev(n.or[1],r);if(n.not)return !ev(n.not,r);
+ if(n.op=='empty')return !r[n.f];if(n.op=='notempty')return !!r[n.f];
+ if(n.op=='in'||n.op=='notin'){var hit=n.list.some(function(v){return cmp(r,n.f,'=',v)});return n.op=='in'?hit:(r[n.f]!==''&&!hit)}
+ return cmp(r,n.f,n.op,n.val)}
+function fmt(x){return ('0'+x.getDate()).slice(-2)+'/'+('0'+(x.getMonth()+1)).slice(-2)}
+function run(){var q=document.getElementById('q').value.trim(),O=document.getElementById('out');
+ try{var P=parse(q);var res=R.filter(function(r){return ev(P.e,r)});
+  if(P.ord.length)res.sort(function(a,b){for(var i=0;i<P.ord.length;i++){var f=P.ord[i][0],x=f=='priority'?PR[a[f]]:a[f],y=f=='priority'?PR[b[f]]:b[f];if(f=='key'){x=+a.key.split('-')[1]+(a.project=='WEB'?100:0);y=+b.key.split('-')[1]+(b.project=='WEB'?100:0)}if(x<y)return -P.ord[i][1];if(x>y)return P.ord[i][1]}return 0});
+  O.innerHTML='<div class="sum"><b>'+res.length+'</b> / '+R.length+' thẻ khớp.</div><div class="wrap"><table class="t"><tr><th>Mã</th><th>Loại</th><th>Tóm tắt</th><th>Trạng thái</th><th>Ưu tiên</th><th>Người làm</th><th>Tạo</th></tr>'+res.map(function(r){return '<tr><td>'+r.key+'</td><td>'+r.issuetype+'</td><td>'+r.summary+'</td><td>'+r.status+'</td><td><span class="pr '+r.priority+'">'+r.priority+'</span></td><td>'+(r.assignee||'<span class="muted">(chưa giao)</span>')+'</td><td>'+fmt(r.created)+'</td></tr>'}).join('')+'</table></div>'}
+ catch(e){O.innerHTML='<div class="err"><b>Câu JQL chưa đúng.</b> '+(typeof e=='string'?e:'Lỗi không xác định.')+'</div>'}}
+document.getElementById('run').onclick=run;document.getElementById('q').onkeydown=function(e){if(e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();run()}};run();
+</script></body></html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="700"><title>Bảng mô phỏng kiểu Jira: kéo thẻ Story, Bug qua các cột của sprint</title>
+<!-- Khoá "Vào nghề tester từ con số 0 cùng AI" – tài liệu học tập. Bảng vẽ lại trung tính, không phải sản phẩm thật. Tình huống và thẻ là giả định. -->
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#3b82f6;--blue-s:#1e3a8a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+.rev{border-left:4px solid var(--green);background:var(--green-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.warn{border-left:4px solid var(--amber);background:var(--amber-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.bad{border-left:4px solid var(--red);background:var(--red-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+mark{background:var(--amber-s);color:inherit;padding:0 2px;border-radius:3px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.small{font-size:13px}.muted{color:var(--muted)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+.ok{color:var(--green)}.no{color:var(--red)}
+
+.top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-bottom:6px}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.col{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:6px;min-height:230px}
+.col.over{outline:3px dashed var(--blue);outline-offset:-3px}
+.col h4{margin:2px 2px 6px;font-size:13px;display:flex;justify-content:space-between}
+.c{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 7px;margin-bottom:6px;font-size:13px;cursor:grab}
+.c .k{font-size:11.5px;color:var(--muted)}.c .ty{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:0 5px;margin-right:4px;border:1px solid var(--line)}
+.ty.Story{background:var(--green-s)}.ty.Bug{background:var(--red-s)}.ty.Task{background:var(--blue-s)}.ty.Sub-task{background:var(--amber-s)}
+.mv{display:flex;justify-content:space-between;margin-top:4px}.mv button{padding:1px 8px;font-size:12px}
+.who{font-size:11.5px;color:var(--muted)}
+#log{max-height:150px;overflow:auto}
+@media (max-width:620px){.board{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<p class="hint">Bảng mô phỏng kiểu Jira của sprint 1, dự án CodeGym Shop. Kéo thẻ sang cột khác (hoặc bấm ◀ ▶). Mỗi lần chuyển, khung dưới cho biết tester làm gì lúc đó.<span class="tag">Bảng mô phỏng kiểu Jira</span></p>
+<div class="top"><b>Sprint 1</b><span class="muted">· mục tiêu: khách đổi được số lượng và dùng được mã giảm giá</span><button id="reset" style="margin-left:auto">Đặt lại</button></div>
+<div class="board" id="board"></div>
+<div id="log" aria-live="polite"></div>
+<p class="muted small">Thẻ và lỗi trên bảng là giả định để luyện tập, không phải danh sách lỗi của CodeGym Shop. Tên cột ở bảng thật do nhóm tự đặt.</p>
+<script>
+var COLS=['Cần làm','Đang làm','Đang kiểm','Xong'];
+var INIT=[
+ {k:'CGS-1',ty:'Story',t:'US-03 Khách đổi số lượng trong giỏ',who:'Anh Tuấn',c:1},
+ {k:'CGS-2',ty:'Story',t:'US-04 Khách dùng mã giảm giá',who:'Anh Tuấn',c:0},
+ {k:'CGS-3',ty:'Task',t:'Viết test case cho US-03 và US-04',who:'Minh',c:1},
+ {k:'CGS-4',ty:'Sub-task',t:'Chạy test case US-03 (cha: CGS-1)',who:'Minh',c:0},
+ {k:'CGS-5',ty:'Bug',t:'Giỏ hàng: ảnh sản phẩm bị méo trên màn hình hẹp',who:'Anh Tuấn',c:1},
+ {k:'CGS-6',ty:'Task',t:'Cập nhật tài liệu tiêu chí chấp nhận',who:'Ngọc',c:3}
+];
+var cards,seen={};
+function reset(){cards=INIT.map(function(x){return Object.assign({},x,{was:[x.c]})});document.getElementById('log').innerHTML='<div class="muted small">Gợi ý: kéo CGS-1 sang "Đang kiểm", rồi thử kéo CGS-5 thẳng sang "Xong".</div>';draw()}
+function say(cls,txt){var L=document.getElementById('log');L.innerHTML='<div class="'+cls+'">'+txt+'</div>'+L.innerHTML}
+function explain(x,from,to){var n=x.k+' ('+x.ty+') '+COLS[from]+' → '+COLS[to]+': ';
+ if(to<from){if(x.ty=='Bug'&&from>=2)return['warn',n+'lỗi quay lại. Nếu kiểm lại vẫn thấy lỗi, tester ghi bình luận: bản đã thử, bước, kết quả, rồi chuyển về để lập trình viên sửa tiếp (Mở lại).'];
+  return['warn',n+'thẻ lùi cột. Ở bảng thật, ghi bình luận vì sao lùi để cả nhóm biết.']}
+ if(to==3&&x.was.indexOf(2)<0&&(x.ty=='Story'||x.ty=='Bug'))return['bad',n+'chưa qua "Đang kiểm". '+(x.ty=='Bug'?'Lỗi chỉ Xong khi tester kiểm lại (retest) đạt trên bản đã sửa.':'Story chỉ Xong khi đạt tiêu chí chấp nhận và test case đã chạy. Nhóm thường cấu hình quy trình để chặn bước này.')];
+ if(to==2&&x.ty=='Story')return['rev',n+'tester nhận việc: chạy test case của Story theo tiêu chí chấp nhận, ghi kết quả; lỗi tìm được tạo thành thẻ Bug liên kết với Story này.'];
+ if(to==2&&x.ty=='Bug')return['rev',n+'lập trình viên báo đã sửa. Tester chạy lại đúng các bước tái hiện trên bản mới, tiện thì thử quanh chỗ sửa (hồi quy).'];
+ if(to==3&&x.ty=='Bug')return['rev',n+'kiểm lại đạt, tester đóng lỗi và ghi bản đã kiểm.'];
+ if(to==3&&x.ty=='Story')return['rev',n+'mọi test case đạt, không còn Bug mức cao mở. Story xong trong sprint.'];
+ if(to==1&&x.who=='Minh')return['rev',n+'Minh bắt đầu việc của mình. Một người chỉ nên giữ ít thẻ "Đang làm" cùng lúc.'];
+ if(to==1)return['rev',n+x.who+' bắt đầu làm. Tester đọc lại Story để chuẩn bị test case nếu chưa có.'];
+ return['rev',n+'đã chuyển.']}
+function move(i,to){var x=cards[i],from=x.c;if(to<0||to>3||to==from)return;var e=explain(x,from,to);x.c=to;x.was.push(to);say(e[0],e[1]);draw()}
+function draw(){var B=document.getElementById('board');
+ B.innerHTML=COLS.map(function(n,ci){var list=cards.map(function(x,i){return [x,i]}).filter(function(p){return p[0].c==ci});
+  return '<div class="col" data-c="'+ci+'"><h4><span>'+n+'</span><span class="muted">'+list.length+'</span></h4>'+list.map(function(p){var x=p[0];return '<div class="c" draggable="true" data-i="'+p[1]+'"><div class="k"><span class="ty '+x.ty+'">'+x.ty+'</span>'+x.k+'</div>'+x.t+'<div class="who">Người làm: '+x.who+'</div><div class="mv"><button data-m="-1" aria-label="Chuyển '+x.k+' sang trái"'+(ci==0?' disabled':'')+'>◀</button><button data-m="1" aria-label="Chuyển '+x.k+' sang phải"'+(ci==3?' disabled':'')+'>▶</button></div></div>'}).join('')+'</div>'}).join('');
+ [].forEach.call(B.querySelectorAll('.c'),function(el){el.ondragstart=function(e){e.dataTransfer.setData('text',el.dataset.i)};
+  [].forEach.call(el.querySelectorAll('.mv button'),function(b){b.onclick=function(){var i=+el.dataset.i;move(i,cards[i].c+(+b.dataset.m))}})});
+ [].forEach.call(B.querySelectorAll('.col'),function(col){col.ondragover=function(e){e.preventDefault();col.classList.add('over')};col.ondragleave=function(){col.classList.remove('over')};
+  col.ondrop=function(e){e.preventDefault();col.classList.remove('over');move(+e.dataTransfer.getData('text'),+col.dataset.c)}})}
+document.getElementById('reset').onclick=reset;reset();
+</script></body></html>

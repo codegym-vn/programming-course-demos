@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="640"><title>Vòng đời lỗi: bấm từng trạng thái xem ai chuyển và khi nào</title>
+<!-- Khoá "Vào nghề tester từ con số 0 cùng AI" – tài liệu học tập. Tình huống và số liệu là giả định. -->
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#d97706;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#3b82f6;--blue-s:#1e3a8a;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+.rev{border-left:4px solid var(--green);background:var(--green-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.warn{border-left:4px solid var(--amber);background:var(--amber-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.bad{border-left:4px solid var(--red);background:var(--red-s);padding:7px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+mark{background:var(--amber-s);color:inherit;padding:0 2px;border-radius:3px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.small{font-size:13px}.muted{color:var(--muted)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+.ok{color:var(--green)}.no{color:var(--red)}
+
+svg{width:100%;height:auto;display:block}
+.s rect{fill:var(--soft);stroke:var(--line);stroke-width:2;cursor:pointer}.s text{fill:var(--ink);font-size:15px;font-weight:600;pointer-events:none}
+.s.cur rect{fill:var(--blue-s);stroke:var(--blue);stroke-width:3.5}.s.end rect{stroke-dasharray:5 4}
+.s.done rect{stroke:var(--green)}
+.a{stroke:var(--muted);stroke-width:2;fill:none}.a.hot{stroke:var(--blue);stroke-width:3.5}
+#info{min-height:150px}
+.chips{display:none;flex-wrap:wrap;gap:4px;margin-top:4px}.chips button{font-size:13px;padding:4px 9px}.chips button.on{background:var(--blue);color:#fff}@media (max-width:560px){.chips{display:flex}}
+.who{display:inline-block;font-size:12px;border-radius:999px;padding:1px 9px;margin-right:4px;background:var(--amber-s)}
+</style></head><body>
+<p class="hint">Bấm vào một trạng thái để xem ý nghĩa, ai đưa lỗi vào trạng thái đó và khi nào. Hoặc bấm "Đi theo một lỗi" để xem một lỗi đi hết vòng, có một lần mở lại.<span class="tag">Giao diện mô phỏng</span></p>
+<svg viewBox="0 0 700 250" aria-label="Sơ đồ vòng đời lỗi"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6b7280"/></marker><marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1d4ed8"/></marker></defs><g id="ar"></g><g id="st"></g></svg>
+<div class="chips" id="chips"></div>
+<div class="btns"><button id="walk">Đi theo một lỗi</button><button id="next" disabled>Bước tiếp</button><span class="st" id="cnt"></span></div>
+<div id="info" aria-live="polite"></div>
+<script>
+var S={
+moi:{n:'Mới',x:70,y:50,who:'Tester',when:'Tester tạo báo lỗi sau khi tái hiện được lỗi ít nhất một lần.',mean:'Lỗi vừa được báo, chưa ai nhận.',next:'Trưởng nhóm hoặc lập trình viên xem: giao người sửa, từ chối, hoặc đánh dấu trùng.'},
+giao:{n:'Đã giao',x:210,y:50,who:'Trưởng nhóm / quản lý dự án',when:'Khi lỗi được xác nhận là lỗi thật và chọn người sửa (Assignee).',mean:'Lỗi đã có người chịu trách nhiệm sửa.',next:'Lập trình viên bắt tay vào sửa, hoặc từ chối nếu thấy không phải lỗi.'},
+sua:{n:'Đang sửa',x:350,y:50,who:'Lập trình viên',when:'Khi lập trình viên bắt đầu tìm nguyên nhân và sửa.',mean:'Đang được sửa trong mã nguồn.',next:'Sửa xong thì chuyển sang Đã sửa.'},
+dasua:{n:'Đã sửa',x:490,y:50,who:'Lập trình viên',when:'Khi bản sửa đã được đưa lên môi trường kiểm thử.',mean:'Lập trình viên cho rằng lỗi đã hết. Chưa phải là xong!',next:'Tester nhận lại để kiểm lại (retest).'},
+kiem:{n:'Kiểm lại',x:630,y:50,who:'Tester',when:'Khi tester chạy lại đúng các bước tái hiện trên bản mới.',mean:'Kiểm thử lại (confirmation testing): xác nhận lỗi đã hết; tiện thì thử quanh chỗ sửa (hồi quy).',next:'Hết lỗi: Đóng. Còn lỗi: Mở lại, ghi rõ bản đã thử và kết quả.'},
+dong:{n:'Đóng',x:630,y:185,who:'Tester',when:'Khi kiểm lại đạt trên đúng bản đã sửa.',mean:'Vòng đời kết thúc. Lỗi tái xuất hiện sau này thì mở lại hoặc báo lỗi mới có liên kết.',next:'Hết vòng.',end:1},
+molai:{n:'Mở lại',x:420,y:185,who:'Tester',when:'Khi kiểm lại vẫn thấy lỗi, hoặc lỗi đã Đóng xuất hiện lại.',mean:'Lỗi quay lại tay lập trình viên, kèm bình luận: bản đã thử, bước, kết quả.',next:'Lập trình viên sửa tiếp (Đang sửa).'},
+tuchoi:{n:'Từ chối',x:210,y:185,who:'Lập trình viên / BA / trưởng nhóm',when:'Khi đó không phải lỗi: ứng dụng đúng theo tài liệu, hoặc tester hiểu sai yêu cầu.',mean:'Không sửa. Tester đọc lý do, đối chiếu tài liệu; còn thấy sai thì trao đổi kèm mục tài liệu.',next:'Thường dừng ở đây; có bằng chứng mới thì mở lại.',end:1},
+trung:{n:'Trùng',x:70,y:185,who:'Trưởng nhóm / tester',when:'Khi đã có báo lỗi khác mô tả cùng lỗi.',mean:'Gộp về báo lỗi gốc bằng liên kết "duplicates". Tìm trước khi báo để tránh trùng.',next:'Theo dõi ở báo lỗi gốc.',end:1}};
+var T=[['moi','giao'],['giao','sua'],['sua','dasua'],['dasua','kiem'],['kiem','dong'],['kiem','molai'],['molai','sua'],['moi','tuchoi'],['moi','trung'],['giao','tuchoi']];
+var walk=['moi','giao','sua','dasua','kiem','molai','sua','dasua','kiem','dong'],wi=-1,cur=null,hot=null;
+var notes={4:'Lần kiểm lại thứ nhất: Minh chạy lại 4 bước trên bản mới, lỗi vẫn còn.',5:'Minh mở lại và bình luận: "Đã thử bản 2.3.1 trên Chrome, bước 3 vẫn ra kết quả cũ, ảnh đính kèm."',8:'Lần kiểm lại thứ hai: đạt. Minh thử thêm vài ca quanh chỗ sửa.',9:'Minh đóng lỗi. Tổng cộng lỗi đi qua 10 bước trạng thái.'};
+function edge(a,b){var A=S[a],B=S[b],dx=B.x-A.x,dy=B.y-A.y,L=Math.sqrt(dx*dx+dy*dy),ox=dx/L,oy=dy/L,k=Math.min(60/Math.abs(ox||1e-6),20/Math.abs(oy||1e-6));
+ return 'M'+(A.x+ox*k)+','+(A.y+oy*k)+' L'+(B.x-ox*(k+3))+','+(B.y-oy*(k+3))}
+function draw(){
+ document.getElementById('ar').innerHTML=T.map(function(t){var h=hot&&hot[0]==t[0]&&hot[1]==t[1];return '<path class="a'+(h?' hot':'')+'" d="'+edge(t[0],t[1])+'" marker-end="url(#'+(h?'mb':'m')+')"/>'}).join('');
+ document.getElementById('st').innerHTML=Object.keys(S).map(function(k){var s=S[k];return '<g class="s'+(k==cur?' cur':'')+(s.end?' end':'')+'" data-k="'+k+'" tabindex="0" role="button" aria-label="'+s.n+'"><rect x="'+(s.x-58)+'" y="'+(s.y-20)+'" width="116" height="40" rx="10"/><text x="'+s.x+'" y="'+(s.y+5)+'" text-anchor="middle">'+s.n+'</text></g>'}).join('');
+ [].forEach.call(document.querySelectorAll('.s'),function(g){g.onclick=g.onkeydown=function(e){if(e.type=='keydown'&&e.key!='Enter'&&e.key!=' ')return;wi=-1;document.getElementById('next').disabled=true;document.getElementById('cnt').textContent='';cur=g.dataset.k;hot=null;draw()}});
+ document.getElementById('chips').innerHTML=Object.keys(S).map(function(k){return '<button data-k="'+k+'" class="'+(k==cur?'on':'')+'">'+S[k].n+'</button>'}).join('');
+ [].forEach.call(document.querySelectorAll('#chips button'),function(b){b.onclick=function(){wi=-1;document.getElementById('next').disabled=true;document.getElementById('cnt').textContent='';cur=b.dataset.k;hot=null;draw()}});
+ var I=document.getElementById('info');
+ if(!cur){I.innerHTML='<div class="muted small">Viền nét đứt: trạng thái kết thúc. Lưu ý: tên trạng thái mỗi công ty đặt khác nhau, ví dụ Jira mặc định chỉ có Cần làm, Đang làm, Xong; nhóm tự thêm các trạng thái còn lại.</div>';return}
+ var s=S[cur];I.innerHTML='<div class="card"><b>'+s.n+'</b> <span class="who">Ai chuyển: '+s.who+'</span><br><b>Khi nào:</b> '+s.when+'<br><b>Ý nghĩa:</b> '+s.mean+'<br><b>Tiếp theo:</b> '+s.next+(wi>=0&&notes[wi]?'<div class="warn">'+notes[wi]+'</div>':'')+'</div>'}
+document.getElementById('walk').onclick=function(){wi=0;cur=walk[0];hot=null;document.getElementById('next').disabled=false;document.getElementById('cnt').textContent='Bước 1/'+walk.length;draw()};
+document.getElementById('next').onclick=function(){if(wi<walk.length-1){hot=[walk[wi],walk[wi+1]];wi++;cur=walk[wi];document.getElementById('cnt').textContent='Bước '+(wi+1)+'/'+walk.length;if(wi==walk.length-1)this.disabled=true;draw()}};
+draw();
+</script></body></html>
