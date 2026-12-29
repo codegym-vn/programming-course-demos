@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng: hàng đợi san tải đỉnh Flash Sale</title>
+<style>:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;--code-bg:#f3f5f8;
+--svc:#2563eb;--svc-s:#dbeafe;--db:#16a34a;--db-s:#dcfce7;--cache:#d97706;--cache-s:#fef3c7;--q:#7c3aed;--q-s:#ede9fe;--lb:#0d9488;--lb-s:#ccfbf1;--idle:#d6dae2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;--code-bg:#11151c;
+--svc-s:#1f3358;--db-s:#13301f;--cache-s:#3a2c10;--q-s:#35244f;--lb-s:#0f3330;--idle:#343b48}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 18px}
+h1{font-size:17px;margin:0 0 2px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.slider{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.slider input{width:120px}
+.slider b{font-variant-numeric:tabular-nums;min-width:48px;display:inline-block}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 12px;margin-bottom:8px;min-height:50px;font-size:14px}
+.status.bad{border-color:var(--bad);background:var(--bad-soft)}
+.status.ok{border-color:var(--ok);background:var(--ok-soft)}
+.status.warn{border-color:var(--warn);background:var(--warn-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--code-bg);border-radius:8px;padding:4px 10px;font-size:12.5px;min-width:92px}
+.chip small{display:block;color:var(--muted);font-size:12px}
+.chip strong{font:700 15px ui-monospace,Menlo,Consolas,monospace}
+.chip.ok strong{color:var(--ok)}.chip.bad strong{color:var(--bad)}.chip.warn strong{color:var(--warn)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:var(--text)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.muted{color:var(--muted)}
+@media (max-width:600px){.slider input{width:90px}h1{font-size:15.5px}}
+
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin-top:4px}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+</style></head><body><div class="wrap">
+<h1>Hàng đợi san tải đỉnh Flash Sale</h1>
+<p class="lead">Lúc mở bán, đơn đổ về gấp nhiều lần sức xử lý. So sánh gọi đồng bộ (xử lý ngay trong yêu cầu) với đẩy đơn vào hàng đợi cho bộ xử lý làm dần. Trục ngang: giây.</p>
+<div class="card">
+<div class="controls">
+ <div class="tabs">
+  <button class="tab" data-m="sync" aria-selected="true">Gọi đồng bộ</button>
+  <button class="tab" data-m="queue" aria-selected="false">Có hàng đợi</button>
+ </div>
+ <label class="slider">Bộ xử lý <input type="range" id="w" min="1" max="12" value="4"><b id="wv">4 × 30/s</b></label>
+</div>
+<div class="controls"><div class="btns">
+ <button class="btn" id="bRun">Bắt đầu</button>
+ <button class="btn ghost" id="bStep">Bước tiếp (+5 s)</button>
+ <button class="btn ghost" id="bReset">Đặt lại</button>
+</div></div>
+<div class="status" id="status">Bấm <b>Bắt đầu</b>. Flash Sale mở lúc giây 20 và kéo dài 30 giây, đơn đến khoảng 300 đơn/s.</div>
+<svg id="svg" viewBox="0 0 720 280" role="img" aria-label="Biểu đồ đơn đến, đơn xử lý và độ dài hàng đợi theo thời gian"></svg>
+<div class="legend"><span><i style="background:#94a3b8"></i>Đơn đến (đơn/s)</span><span><i style="background:var(--ok)"></i>Đã xử lý (đơn/s)</span><span><i style="background:var(--bad)"></i>Bị lỗi (đơn/s)</span><span><i style="background:var(--q)"></i>Hàng đợi (đơn, trục phải)</span><span><i style="background:var(--text);opacity:.5"></i>Sức xử lý</span></div>
+<div class="chips">
+ <div class="chip"><small>Thời điểm</small><strong id="mT">0 s</strong></div>
+ <div class="chip"><small>Đơn đến</small><strong id="mIn">0</strong></div>
+ <div class="chip ok"><small>Đã xử lý</small><strong id="mDone">0</strong></div>
+ <div class="chip bad"><small>Đơn lỗi</small><strong id="mErr">0</strong></div>
+ <div class="chip"><small>Hàng đợi</small><strong id="mQ">0</strong></div>
+ <div class="chip warn"><small>Chờ xử lý lâu nhất</small><strong id="mWait">0 s</strong></div>
+ <div class="chip"><small>Phản hồi khách</small><strong id="mResp">-</strong></div>
+</div>
+</div></div>
+<script>
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('svg');
+const T=120;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=mulberry32(12);
+const ARR=Array.from({length:T},(_,t)=>{const base=(t>=20&&t<50)?300:40;return Math.round(base*(0.9+0.2*rnd()))});
+let mode='sync',W=4,S;
+const cap=()=>W*30;
+function reset(){S={t:0,q:0,hist:[],inn:0,done:0,err:0,maxWait:0,running:false};document.getElementById('bRun').textContent='Bắt đầu';
+ setStatus('Bấm <b>Bắt đầu</b>. Flash Sale mở lúc giây 20 và kéo dài 30 giây, đơn đến khoảng 300 đơn/s.','');draw()}
+function step1(){
+ if(S.t>=T)return false;
+ const a=ARR[S.t],c=cap();let p,e=0;
+ if(mode==='sync'){p=Math.min(a,c);e=a-p}
+ else{S.q+=a;p=Math.min(S.q,c);S.q-=p;S.maxWait=Math.max(S.maxWait,S.q/c)}
+ S.inn+=a;S.done+=p;S.err+=e;S.hist.push({a,p,e,q:S.q});S.t++;return true;
+}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+const X0=48,X1=660,Y0=240,Y1=16,YMAX=360;
+const QMAX=12000;
+const xs=t=>X0+(X1-X0)*t/T, ys=v=>Y0-(Y0-Y1)*Math.min(v,YMAX)/YMAX, yq=v=>Y0-(Y0-Y1)*Math.min(v,QMAX)/QMAX;
+function draw(){
+ svg.innerHTML='';const mu=css('--muted'),ln=css('--line');
+ for(let v=0;v<=YMAX;v+=60){el('line',{x1:X0,x2:X1,y1:ys(v),y2:ys(v),stroke:ln,'stroke-width':1});el('text',{x:X0-6,y:ys(v)+4,'text-anchor':'end','font-size':11,fill:mu},v)}
+ if(mode==='queue')for(let q=0;q<=QMAX;q+=3000)el('text',{x:X1+6,y:yq(q)+4,'font-size':11,fill:css('--q')},q>=1000?(q/1000)+'k':q);
+ for(let t=0;t<=T;t+=20)el('text',{x:xs(t),y:Y0+16,'text-anchor':'middle','font-size':11,fill:mu},t+'s');
+ el('rect',{x:xs(20),y:Y1,width:xs(50)-xs(20),height:Y0-Y1,fill:css('--warn'),opacity:.08});
+ el('text',{x:(xs(20)+xs(50))/2,y:Y1+12,'text-anchor':'middle','font-size':11,fill:css('--warn')},'Flash Sale');
+ el('line',{x1:X0,x2:X1,y1:ys(cap()),y2:ys(cap()),stroke:css('--text'),'stroke-opacity':.5,'stroke-width':1.5,'stroke-dasharray':'6 4'});
+ el('text',{x:X0+4,y:ys(cap())-5,'font-size':11,fill:mu},'sức xử lý '+cap()+' đơn/s');
+ const H=S.hist;if(H.length){
+  const path=(f,sc)=>H.map((h,i)=>(i?'L':'M')+xs(i+0.5).toFixed(1)+','+sc(f(h)).toFixed(1)).join(' ');
+  if(mode==='queue'){const d=path(h=>h.q,yq)+` L${xs(H.length-0.5)},${Y0} L${xs(0.5)},${Y0} Z`;el('path',{d,fill:css('--q'),opacity:.18});el('path',{d:path(h=>h.q,yq),fill:'none',stroke:css('--q'),'stroke-width':2})}
+  el('path',{d:path(h=>h.a,ys),fill:'none',stroke:'#94a3b8','stroke-width':2});
+  if(mode==='sync')el('path',{d:path(h=>h.e,ys),fill:'none',stroke:css('--bad'),'stroke-width':2});
+  el('path',{d:path(h=>h.p,ys),fill:'none',stroke:css('--ok'),'stroke-width':2.5});
+ }
+ el('line',{x1:X0,x2:X0,y1:Y1,y2:Y0,stroke:mu});el('line',{x1:X0,x2:X1,y1:Y0,y2:Y0,stroke:mu});
+ const f=n=>n.toLocaleString('vi-VN');
+ document.getElementById('mT').textContent=S.t+' s';
+ document.getElementById('mIn').textContent=f(S.inn);
+ document.getElementById('mDone').textContent=f(S.done);
+ document.getElementById('mErr').textContent=f(S.err);
+ document.getElementById('mQ').textContent=f(S.q);
+ document.getElementById('mWait').textContent=S.maxWait.toFixed(0)+' s';
+ const over=S.t>0&&ARR[S.t-1]>cap();
+ document.getElementById('mResp').textContent=mode==='queue'?'~50 ms':(over?'quá hạn (5 s)':'~300 ms');
+}
+function explain(){
+ const last=S.hist[S.hist.length-1];if(!last)return;
+ if(mode==='sync'){
+  if(last.e>0)setStatus(`Giây ${S.t}: đơn đến ${last.a}/s nhưng chỉ xử lý được ${last.p}/s. <b>${last.e} đơn mỗi giây bị lỗi</b> (hết thời gian chờ, 503). Đã mất ${S.err.toLocaleString('vi-VN')} đơn.`,'bad');
+  else if(S.err>0)setStatus(`Đỉnh đã qua. Gọi đồng bộ không bù lại được: ${S.err.toLocaleString('vi-VN')} đơn đã mất trong lúc quá tải. Thử tab <b>Có hàng đợi</b>.`,'warn');
+  else setStatus(`Giây ${S.t}: tải ${last.a}/s, dưới sức xử lý ${cap()}/s. Mọi đơn xử lý ngay.`,'');
+ } else {
+  if(last.q>0)setStatus(`Giây ${S.t}: hàng đợi giữ <b>${last.q.toLocaleString('vi-VN')} đơn</b>. Khách nhận "đã nhận đơn" ngay; bộ xử lý làm đều ${cap()}/s. Đơn mới nhất phải chờ khoảng ${(last.q/cap()).toFixed(0)} s.`,'warn');
+  else if(S.inn>0&&S.maxWait>0)setStatus(`Hàng đợi đã rút hết. Không mất đơn nào; cái giá là có đơn chờ tới ${S.maxWait.toFixed(0)} s mới được xử lý (nhất quán sau).`,'ok');
+  else setStatus(`Giây ${S.t}: tải ${last.a}/s, hàng đợi trống.`,'');
+ }
+}
+function setStatus(h,c){const s=document.getElementById('status');s.innerHTML=h;s.className='status '+(c||'')}
+let timer=null;
+function run(){if(S.running){S.running=false;clearInterval(timer);document.getElementById('bRun').textContent='Tiếp tục';return}
+ if(S.t>=T)reset();S.running=true;document.getElementById('bRun').textContent='Tạm dừng';
+ timer=setInterval(()=>{if(!step1()){S.running=false;clearInterval(timer);document.getElementById('bRun').textContent='Chạy lại'}explain();draw()},100)}
+document.getElementById('bRun').onclick=run;
+document.getElementById('bStep').onclick=()=>{for(let i=0;i<5;i++)step1();explain();draw()};
+document.getElementById('bReset').onclick=()=>{clearInterval(timer);reset()};
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));mode=b.dataset.m;clearInterval(timer);reset()});
+const w=document.getElementById('w');w.oninput=()=>{W=+w.value;document.getElementById('wv').textContent=W+' × 30/s';clearInterval(timer);reset()};
+reset();
+if(location.hash.startsWith('#t')){const [_,m,n]=location.hash.split('=');if(m==='queue')document.querySelector('.tab[data-m="queue"]').click();for(let i=0;i<+n;i++)step1();explain();draw()}
+</script></body></html>

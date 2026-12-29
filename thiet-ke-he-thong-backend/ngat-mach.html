@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng: ngắt mạch ba trạng thái</title>
+<style>:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;--code-bg:#f3f5f8;
+--svc:#2563eb;--svc-s:#dbeafe;--db:#16a34a;--db-s:#dcfce7;--cache:#d97706;--cache-s:#fef3c7;--q:#7c3aed;--q-s:#ede9fe;--lb:#0d9488;--lb-s:#ccfbf1;--idle:#d6dae2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;--code-bg:#11151c;
+--svc-s:#1f3358;--db-s:#13301f;--cache-s:#3a2c10;--q-s:#35244f;--lb-s:#0f3330;--idle:#343b48}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 18px}
+h1{font-size:17px;margin:0 0 2px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.slider{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.slider input{width:120px}
+.slider b{font-variant-numeric:tabular-nums;min-width:48px;display:inline-block}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 12px;margin-bottom:8px;min-height:50px;font-size:14px}
+.status.bad{border-color:var(--bad);background:var(--bad-soft)}
+.status.ok{border-color:var(--ok);background:var(--ok-soft)}
+.status.warn{border-color:var(--warn);background:var(--warn-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--code-bg);border-radius:8px;padding:4px 10px;font-size:12.5px;min-width:92px}
+.chip small{display:block;color:var(--muted);font-size:12px}
+.chip strong{font:700 15px ui-monospace,Menlo,Consolas,monospace}
+.chip.ok strong{color:var(--ok)}.chip.bad strong{color:var(--bad)}.chip.warn strong{color:var(--warn)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:var(--text)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.muted{color:var(--muted)}
+@media (max-width:600px){.slider input{width:90px}h1{font-size:15.5px}}
+
+.strip{display:flex;gap:2px;flex-wrap:nowrap;overflow:hidden;justify-content:flex-end;margin-top:6px;height:22px}
+.strip span{flex:0 0 9px;border-radius:2px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin-top:4px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:middle;margin-right:4px}
+label.chk{font-size:13.5px;display:flex;align-items:center;gap:5px}
+</style></head><body><div class="wrap">
+<h1>Ngắt mạch khi dịch vụ gợi ý sản phẩm lỗi</h1>
+<p class="lead">Trang chi tiết sản phẩm gọi dịch vụ gợi ý 10 lần mỗi giây. Ngắt mạch đếm 10 lần gọi gần nhất: lỗi từ 50% thì mở mạch 3 giây, sau đó cho 3 lần gọi thử. Đổi tình trạng dịch vụ và xem trạng thái chuyển.</p>
+<div class="card">
+<div class="controls">
+ <span class="muted" style="font-size:13.5px">Dịch vụ gợi ý:</span>
+ <div class="tabs">
+  <button class="tab" data-s="ok" aria-selected="true">Khoẻ</button>
+  <button class="tab" data-s="err" aria-selected="false">Lỗi 500</button>
+  <button class="tab" data-s="slow" aria-selected="false">Chậm 2 s</button>
+ </div>
+ <label class="chk"><input type="checkbox" id="cb" checked> Bật ngắt mạch</label>
+</div>
+<div class="controls"><div class="btns">
+ <button class="btn" id="bScript">Chạy kịch bản</button>
+ <button class="btn ghost" id="bRun">Bắt đầu</button>
+ <button class="btn ghost" id="bStep">Bước tiếp (1 lần gọi)</button>
+ <button class="btn ghost" id="bReset">Đặt lại</button>
+</div></div>
+<div class="status" id="status"><b>Chạy kịch bản</b>: dịch vụ gợi ý khoẻ 2 giây, lỗi từ giây 2 đến giây 9, rồi khoẻ lại.</div>
+<svg id="svg" viewBox="0 0 720 200" role="img" aria-label="Sơ đồ ba trạng thái của ngắt mạch"></svg>
+<div class="strip" id="strip"></div>
+<div class="legend"><span><i style="background:var(--ok)"></i>Gọi thành công</span><span><i style="background:var(--bad)"></i>Gọi lỗi / quá thời gian chờ</span><span><i style="background:var(--idle)"></i>Bị chặn nhanh, dùng dự phòng</span><span><i style="background:var(--warn)"></i>Gọi thử (nửa mở)</span></div>
+<div class="chips">
+ <div class="chip"><small>Thời điểm</small><strong id="mT">0.0 s</strong></div>
+ <div class="chip"><small>Trạng thái</small><strong id="mS">ĐÓNG</strong></div>
+ <div class="chip bad"><small>Lỗi trong 10 lần gần nhất</small><strong id="mF">0/0</strong></div>
+ <div class="chip"><small>Gọi tới dịch vụ gợi ý</small><strong id="mCalls">0</strong></div>
+ <div class="chip"><small>Chặn nhanh</small><strong id="mFast">0</strong></div>
+ <div class="chip warn"><small>Độ trễ trang (TB 20 lần)</small><strong id="mLat">-</strong></div>
+</div>
+</div></div>
+<script>
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('svg');
+const WIN=10,MINC=5,TH=0.5,OPEN_MS=3000,TRIALS=3,TICK=100,TIMEOUT=300;
+let svc='ok',S;
+function reset(){S={t:0,state:'CLOSED',win:[],openedAt:0,trialOk:0,trialSent:0,calls:0,fast:0,lat:[],strip:[],script:false,running:false,msg:''};
+ document.getElementById('bRun').textContent='Bắt đầu';setSvc('ok',true);
+ setStatus('<b>Chạy kịch bản</b>: dịch vụ gợi ý khoẻ 2 giây, lỗi từ giây 2 đến giây 9, rồi khoẻ lại.','');draw()}
+function setSvc(s,silent){svc=s;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x.dataset.s===s))}
+function callSvc(){ // tra ve {ok, ms}
+ if(svc==='ok')return{ok:true,ms:40};
+ if(svc==='err')return{ok:false,ms:50};
+ return{ok:false,ms:TIMEOUT};
+}
+const CORE=80;
+function step1(){
+ if(S.script){if(S.t===2000)setSvc('err');if(S.t===9000)setSvc('ok');if(S.t>=14000){stop();return}}
+ const on=document.getElementById('cb').checked;
+ let kind,ms=CORE,msg='';
+ if(on&&S.state==='OPEN'&&S.t-S.openedAt>=OPEN_MS){S.state='HALF';S.trialOk=0;S.trialSent=0;msg='Hết 3 giây: chuyển sang <b>NỬA MỞ</b>, cho 3 lần gọi thử.'}
+ if(on&&S.state==='OPEN'){kind='fast';S.fast++;ms+=1;msg=msg||'Mạch <b>MỞ</b>: không gọi dịch vụ gợi ý, trả ngay danh sách "bán chạy" lưu sẵn. Trang vẫn nhanh, vẫn bán được hàng.'}
+ else{
+  const r=callSvc();S.calls++;ms+=r.ms;
+  if(on&&S.state==='HALF'){
+   kind='trial';S.trialSent++;
+   if(!r.ok){S.state='OPEN';S.openedAt=S.t;S.win=[];msg='Lần gọi thử <b>lỗi</b>: mở mạch lại thêm 3 giây.';kind='fail'}
+   else{S.trialOk++;if(S.trialOk>=TRIALS){S.state='CLOSED';S.win=[];msg='3 lần gọi thử đều thành công: <b>ĐÓNG</b> mạch, gọi bình thường trở lại.'}else msg='Gọi thử thành công '+S.trialOk+'/3.'}
+  } else {
+   kind=r.ok?'ok':'fail';S.win.push(r.ok);if(S.win.length>WIN)S.win.shift();
+   const f=S.win.filter(x=>!x).length;
+   if(on&&S.win.length>=MINC&&f/S.win.length>=TH){S.state='OPEN';S.openedAt=S.t;msg=`${f}/${S.win.length} lần gần nhất lỗi (từ 50%): <b>MỞ</b> mạch trong 3 giây.`}
+   else if(!r.ok)msg=on?`Gọi lỗi (${svc==='slow'?'chờ hết 300 ms':'lỗi 500'}). Lỗi ${f}/${S.win.length} lần gần nhất.`:`Không có ngắt mạch: lần nào cũng gọi và ${svc==='slow'?'chờ hết 300 ms':'nhận lỗi'}, rồi mới dùng dự phòng. Dịch vụ gợi ý đang hỏng vẫn bị dội 10 lần mỗi giây.`;
+   else msg='Gọi thành công.';
+  }
+ }
+ S.lat.push(ms);if(S.lat.length>20)S.lat.shift();
+ S.strip.push(kind);if(S.strip.length>70)S.strip.shift();
+ S.msg=msg;S.t+=TICK;
+ setStatus(msg,S.state==='OPEN'?'warn':kind==='fail'?'bad':'');
+ draw();
+}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+function draw(){
+ svg.innerHTML='';const ink=css('--text'),mu=css('--muted');
+ el('defs',{}).innerHTML='<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="'+mu+'"/></marker>';
+ const P={CLOSED:[120,100],OPEN:[600,100],HALF:[360,100]};
+ const NAME={CLOSED:'ĐÓNG',OPEN:'MỞ',HALF:'NỬA MỞ'},SUB={CLOSED:'gọi bình thường',OPEN:'chặn nhanh',HALF:'cho gọi thử'};
+ const COL={CLOSED:css('--ok'),OPEN:css('--bad'),HALF:css('--warn')};
+ const arrow=(d,label,lx,ly)=>{el('path',{d,fill:'none',stroke:mu,'stroke-width':1.8,'marker-end':'url(#ah)'});el('text',{x:lx,y:ly,'text-anchor':'middle','font-size':12,fill:mu},label)};
+ arrow('M170,70 C300,10 450,10 548,70','lỗi ≥ 50% trong 10 lần',360,14);
+ arrow('M550,118 L420,118','hết 3 giây',485,138);
+ arrow('M410,82 C460,60 510,60 550,82','gọi thử lỗi',480,58);
+ arrow('M300,118 L172,118','3 lần thử đều tốt',236,138);
+ for(const k in P){const [x,y]=P[k];const cur=S.state===k&&document.getElementById('cb').checked;
+  el('circle',{cx:x,cy:y,r:50,fill:cur?COL[k]:css('--card'),'fill-opacity':cur?.18:1,stroke:COL[k],'stroke-width':cur?4:2});
+  el('text',{x,y:y+2,'text-anchor':'middle','font-size':16,'font-weight':700,fill:COL[k]},NAME[k]);
+  el('text',{x,y:y+20,'text-anchor':'middle','font-size':11.5,fill:mu},SUB[k]);}
+ if(!document.getElementById('cb').checked)el('text',{x:360,y:190,'text-anchor':'middle','font-size':13,fill:css('--bad')},'Ngắt mạch đang tắt: mọi yêu cầu đều gọi thẳng dịch vụ gợi ý');
+ else if(S.state==='OPEN'){const left=Math.max(0,OPEN_MS-(S.t-S.openedAt));el('text',{x:600,y:178,'text-anchor':'middle','font-size':12.5,fill:css('--bad')},'còn '+(left/1000).toFixed(1)+' s')}
+ const C={ok:css('--ok'),fail:css('--bad'),fast:css('--idle'),trial:css('--warn')};
+ document.getElementById('strip').innerHTML=S.strip.map(k=>`<span style="background:${C[k]}"></span>`).join('');
+ document.getElementById('mT').textContent=(S.t/1000).toFixed(1)+' s';
+ document.getElementById('mS').textContent=document.getElementById('cb').checked?NAME[S.state]:'TẮT';
+ document.getElementById('mF').textContent=S.win.filter(x=>!x).length+'/'+S.win.length;
+ document.getElementById('mCalls').textContent=S.calls;
+ document.getElementById('mFast').textContent=S.fast;
+ document.getElementById('mLat').textContent=S.lat.length?Math.round(S.lat.reduce((a,b)=>a+b,0)/S.lat.length)+' ms':'-';
+}
+function setStatus(h,c){const s=document.getElementById('status');s.innerHTML=h;s.className='status '+(c||'')}
+let timer=null;
+function stop(){S.running=false;clearInterval(timer);document.getElementById('bRun').textContent='Bắt đầu'}
+function start(){S.running=true;document.getElementById('bRun').textContent='Tạm dừng';timer=setInterval(step1,TICK*1.5)}
+document.getElementById('bRun').onclick=()=>{S.running?stop():start()};
+document.getElementById('bScript').onclick=()=>{clearInterval(timer);reset();S.script=true;start()};
+document.getElementById('bStep').onclick=()=>{step1()};
+document.getElementById('bReset').onclick=()=>{clearInterval(timer);reset()};
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{setSvc(b.dataset.s);S.script=false});
+document.getElementById('cb').onchange=()=>{S.state='CLOSED';S.win=[];draw()};
+reset();
+if(location.hash.startsWith('#t')){const [_,n,cb]=location.hash.split('=');if(cb==='off')document.getElementById('cb').checked=false;S.script=true;for(let i=0;i<+n;i++)step1()}
+</script></body></html>

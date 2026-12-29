@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng: token bucket và cửa sổ cố định</title>
+<style>:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#e3f4e8;--bad:#b42318;--bad-soft:#fbe9e7;--warn:#b45309;--warn-soft:#fdf0d5;--code-bg:#f3f5f8;
+--svc:#2563eb;--svc-s:#dbeafe;--db:#16a34a;--db-s:#dcfce7;--cache:#d97706;--cache-s:#fef3c7;--q:#7c3aed;--q-s:#ede9fe;--lb:#0d9488;--lb-s:#ccfbf1;--idle:#d6dae2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#13301f;--bad:#f87171;--bad-soft:#3a1717;--warn:#fbbf24;--warn-soft:#3a2c10;--code-bg:#11151c;
+--svc-s:#1f3358;--db-s:#13301f;--cache-s:#3a2c10;--q-s:#35244f;--lb-s:#0f3330;--idle:#343b48}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px 12px 18px}
+h1{font-size:17px;margin:0 0 2px}
+.lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.slider{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.slider input{width:120px}
+.slider b{font-variant-numeric:tabular-nums;min-width:48px;display:inline-block}
+.status{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:7px 12px;margin-bottom:8px;min-height:50px;font-size:14px}
+.status.bad{border-color:var(--bad);background:var(--bad-soft)}
+.status.ok{border-color:var(--ok);background:var(--ok-soft)}
+.status.warn{border-color:var(--warn);background:var(--warn-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--code-bg);border-radius:8px;padding:4px 10px;font-size:12.5px;min-width:92px}
+.chip small{display:block;color:var(--muted);font-size:12px}
+.chip strong{font:700 15px ui-monospace,Menlo,Consolas,monospace}
+.chip.ok strong{color:var(--ok)}.chip.bad strong{color:var(--bad)}.chip.warn strong{color:var(--warn)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:var(--text)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.muted{color:var(--muted)}
+@media (max-width:600px){.slider input{width:90px}h1{font-size:15.5px}}
+
+table.m{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+table.m th,table.m td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right}
+table.m th:first-child,table.m td:first-child{text-align:left}
+table.m td.hi{color:var(--bad);font-weight:700}
+</style></head><body><div class="wrap">
+<h1>Cùng một luồng yêu cầu, ba bộ giới hạn</h1>
+<p class="lead">Giới hạn: 5 yêu cầu mỗi giây cho một khách. Token bucket: chứa tối đa 5 token, cứ 200 ms nạp 1. Cửa sổ cố định: đếm theo từng giây tròn. Cửa sổ trượt: đếm trong 1 giây ngay trước mỗi yêu cầu.</p>
+<div class="card">
+<div class="controls">
+ <span class="muted" style="font-size:13.5px">Luồng yêu cầu:</span>
+ <div class="tabs">
+  <button class="tab" data-p="edge" aria-selected="true">Dồn ở biên cửa sổ</button>
+  <button class="tab" data-p="burst" aria-selected="false">Bùng nổ rồi đều</button>
+  <button class="tab" data-p="steady" aria-selected="false">Đều 8/giây</button>
+  <button class="tab" data-p="rand" aria-selected="false">Ngẫu nhiên</button>
+ </div>
+</div>
+<div class="controls"><div class="btns">
+ <button class="btn" id="bRun">Bắt đầu</button>
+ <button class="btn ghost" id="bStep">Bước tiếp (1 yêu cầu)</button>
+ <button class="btn ghost" id="bAll">Chạy hết</button>
+ <button class="btn ghost" id="bReset">Đặt lại</button>
+</div></div>
+<div class="status" id="status">Bấm <b>Bước tiếp</b> để đưa từng yêu cầu qua cả ba bộ giới hạn. Chấm xanh: cho qua; chấm đỏ: trả 429.</div>
+<svg id="svg" viewBox="0 0 720 245" role="img" aria-label="Dòng thời gian yêu cầu qua ba bộ giới hạn"></svg>
+<table class="m"><thead><tr><th>Thuật toán</th><th>Cho qua</th><th>Từ chối (429)</th><th>Nhiều nhất trong 1 giây bất kỳ</th><th>Bộ nhớ mỗi khách</th></tr></thead><tbody id="tb"></tbody></table>
+</div></div>
+<script>
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('svg');
+const LIMIT=5,R=200,TMAX=3000;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const PRESETS={
+ edge:[100,400,800,820,850,880,900,930,960,1000,1030,1060,1090,1120,1150,1600,2100,2500,2900],
+ burst:[0,40,80,120,160,200,240,280,320,360,700,1000,1300,1600,1900,2200,2500,2800],
+ steady:Array.from({length:24},(_,i)=>i*125),
+ rand:(()=>{const r=mulberry32(2026),a=[];for(let i=0;i<22;i++)a.push(Math.floor(r()*TMAX));return a.sort((x,y)=>x-y)})()
+};
+let preset='edge',S;
+function reset(){S={i:0,reqs:PRESETS[preset].slice(),res:[],tb:{credit:LIMIT*R,last:0},fw:{win:-1,count:0},sw:[],tokHist:[[0,LIMIT]],running:false};
+ document.getElementById('bRun').textContent='Bắt đầu';
+ setStatus('Bấm <b>Bước tiếp</b> để đưa từng yêu cầu qua cả ba bộ giới hạn. Chấm xanh: cho qua; chấm đỏ: trả 429.','');draw()}
+function step1(){
+ if(S.i>=S.reqs.length)return false;
+ const t=S.reqs[S.i];
+ // token bucket (tinh bang ms tich luy, 1 token = R ms)
+ const b=S.tb;b.credit=Math.min(LIMIT*R,b.credit+(t-b.last));b.last=t;
+ S.tokHist.push([t,b.credit/R]);
+ const tbOk=b.credit>=R;if(tbOk)b.credit-=R;S.tokHist.push([t,b.credit/R]);
+ // cua so co dinh
+ const w=Math.floor(t/1000);if(w!==S.fw.win){S.fw.win=w;S.fw.count=0}
+ const fwOk=S.fw.count<LIMIT;if(fwOk)S.fw.count++;
+ // cua so truot (nhat ky thoi diem)
+ S.sw=S.sw.filter(x=>x>t-1000);const swOk=S.sw.length<LIMIT;if(swOk)S.sw.push(t);
+ S.res.push({t,tb:tbOk,fw:fwOk,sw:swOk});S.i++;
+ const yn=v=>v?'<b style="color:var(--ok)">cho qua</b>':'<b style="color:var(--bad)">429</b>';
+ let note='';
+ if(fwOk&&!swOk)note=' Cửa sổ cố định vừa sang giây mới nên bộ đếm về 0 và cho qua, dù 1 giây vừa rồi đã có đủ 5 yêu cầu: <b>lỗi biên</b>.';
+ else if(tbOk&&!fwOk)note=' Token bucket đã nạp lại token nên cho qua; cửa sổ cố định đã hết 5 lượt của giây này.';
+ setStatus(`Yêu cầu lúc <b>${(t/1000).toFixed(2)} s</b>: token bucket ${yn(tbOk)} (còn ${(b.credit/R).toFixed(1)} token), cửa sổ cố định ${yn(fwOk)} (${S.fw.count}/5 trong giây ${w}), cửa sổ trượt ${yn(swOk)}.${note}`,fwOk&&!swOk?'bad':'');
+ draw();return true;
+}
+function maxIn1s(key){const ok=S.res.filter(r=>r[key]).map(r=>r.t);let m=0;for(let i=0;i<ok.length;i++){let j=i;while(j<ok.length&&ok[j]<ok[i]+1000)j++;m=Math.max(m,j-i)}return m}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+const X0=120,X1=705;const xs=t=>X0+(X1-X0)*t/TMAX;
+const LANES=[['tb','Token bucket',40],['fw','Cửa sổ cố định',150],['sw','Cửa sổ trượt',182]];
+function draw(){
+ svg.innerHTML='';const mu=css('--muted');
+ for(let s=0;s<=3;s++){el('line',{x1:xs(s*1000),x2:xs(s*1000),y1:10,y2:200,stroke:css('--line'),'stroke-dasharray':s%3?'4 4':'0'});el('text',{x:xs(s*1000),y:236,'text-anchor':'middle','font-size':11,fill:mu},s+' s')}
+ // pending requests (grey ticks)
+ S.reqs.forEach((t,i)=>{if(i>=S.i)el('line',{x1:xs(t),x2:xs(t),y1:208,y2:215,stroke:mu,'stroke-width':1.5})});
+ if(S.i<S.reqs.length)el('path',{d:`M${xs(S.reqs[S.i])-5},${222} l5,-8 l5,8 z`,fill:css('--accent')});
+ // token level for lane tb (lane 0 tall area 10..100)
+ const ty=v=>100-v*14;
+ el('text',{x:X0-8,y:ty(5)+4,'text-anchor':'end','font-size':10.5,fill:mu},'5 token');
+ el('text',{x:X0-8,y:ty(0)+4,'text-anchor':'end','font-size':10.5,fill:mu},'0');
+ el('line',{x1:X0,x2:X1,y1:ty(0),y2:ty(0),stroke:css('--line')});
+ let d='',cur=S.tokHist[0];d=`M${xs(0)},${ty(cur[1])}`;
+ for(let k=1;k<S.tokHist.length;k++){const [t,v]=S.tokHist[k];const prev=S.tokHist[k-1];
+  // nap tuyen tinh giua hai moc
+  if(t>prev[0]){const full=Math.min(LIMIT,prev[1]+(t-prev[0])/R);const tf=prev[0]+(LIMIT-prev[1])*R;if(full>=LIMIT&&tf<t){d+=` L${xs(tf)},${ty(LIMIT)} L${xs(t)},${ty(LIMIT)}`}else d+=` L${xs(t)},${ty(full)}`}
+  d+=` L${xs(t)},${ty(v)}`;}
+ el('path',{d,fill:'none',stroke:css('--cache'),'stroke-width':2});
+ LANES.forEach(([k,name,y],li)=>{
+  const yy=li===0?118:y;
+  el('text',{x:8,y:yy+4,'font-size':12.5,'font-weight':600},name);
+  el('line',{x1:X0,x2:X1,y1:yy,y2:yy,stroke:css('--line'),'stroke-width':1});
+  S.res.forEach(r=>el('circle',{cx:xs(r.t),cy:yy,r:5,fill:r[k]?css('--ok'):css('--bad'),stroke:css('--card'),'stroke-width':1}));
+ });
+ el('text',{x:8,y:60,'font-size':11,fill:css('--cache')},'mức token');
+ const rows=[['Token bucket','tb','2 số (token, lần nạp)'],['Cửa sổ cố định','fw','2 số (giây, bộ đếm)'],['Cửa sổ trượt (nhật ký)','sw','tới 5 mốc thời gian']];
+ document.getElementById('tb').innerHTML=rows.map(([n,k,mem])=>{const ok=S.res.filter(r=>r[k]).length,no=S.res.length-ok,mx=maxIn1s(k);return `<tr><td>${n}</td><td>${ok}</td><td>${no}</td><td class="${mx>LIMIT&&k==='fw'?'hi':''}" style="${mx>LIMIT&&k==='tb'?'color:var(--warn);font-weight:700':''}">${mx}</td><td>${mem}</td></tr>`}).join('');
+}
+function setStatus(h,c){const s=document.getElementById('status');s.innerHTML=h;s.className='status '+(c||'')}
+let timer=null;
+function stop(){S.running=false;clearInterval(timer);document.getElementById('bRun').textContent='Bắt đầu'}
+document.getElementById('bRun').onclick=()=>{if(S.running){stop();return}if(S.i>=S.reqs.length)reset();S.running=true;document.getElementById('bRun').textContent='Tạm dừng';timer=setInterval(()=>{if(!step1())stop()},450)};
+document.getElementById('bStep').onclick=()=>step1();
+document.getElementById('bAll').onclick=()=>{stop();while(step1());summary()};
+document.getElementById('bReset').onclick=()=>{stop();reset()};
+function summary(){const f=maxIn1s('fw');setStatus(`Xong. Cửa sổ cố định cho qua tối đa <b>${f}</b> yêu cầu trong một khoảng 1 giây${f>LIMIT?' (vượt giới hạn 5 vì lỗi biên)':''}; cửa sổ trượt không bao giờ quá 5. Token bucket cố ý cho bùng nổ: 5 token dồn sẵn cộng phần nạp thêm, nên một giây có thể quá 5, nhưng về lâu dài vẫn giữ nhịp 5/giây.`,f>LIMIT?'warn':'ok')}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));preset=b.dataset.p;stop();reset()});
+reset();
+if(location.hash.startsWith('#t')){const [_,p,n]=location.hash.split('=');document.querySelector('.tab[data-p="'+p+'"]').click();if(n)for(let i=0;i<+n;i++)step1();else{while(step1());summary()}}
+</script></body></html>
