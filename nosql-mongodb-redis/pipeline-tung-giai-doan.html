@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Mô phỏng: aggregation pipeline chạy từng giai đoạn</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.stages{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.st{border:2px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--card);font-family:var(--mono);font-size:12px;min-width:130px;flex:1}
+.st label{display:flex;gap:5px;align-items:center;font-family:var(--sans);font-weight:700;font-size:12.5px}
+.st.done{border-color:var(--ok);background:var(--ok-soft)}
+.st.cur{border-color:var(--accent);background:var(--accent-soft)}
+.st.off{opacity:.45;text-decoration:line-through}
+.st .cnt{font-family:var(--sans);font-size:11.5px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.m{font-family:var(--mono)}
+.tblwrap{max-height:250px;overflow:auto}
+.new{background:var(--warn-soft)}
+</style>
+</head><body><div class="wrap">
+<h1>Aggregation pipeline chạy từng giai đoạn</h1>
+<p class="lead">12 sản phẩm của CodeGym Shop (tài liệu rút gọn: category là mã danh mục, stock là tồn kho từng biến thể) đi qua 5 giai đoạn. Bấm Bước tiếp để xem dữ liệu sau mỗi giai đoạn; bỏ dấu tích để tắt một giai đoạn rồi chạy lại.</p>
+<div class="stages" id="stages"></div>
+<div class="controls">
+<button class="btn primary" id="start">Bắt đầu</button>
+<button class="btn" id="next" disabled>Bước tiếp</button>
+<button class="btn" id="all">Chạy hết</button>
+<button class="btn" id="swap">Đổi chỗ $sort và $limit</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="card"><div class="tblwrap" id="tbl"></div></div>
+<div class="metrics">
+<div class="metric"><div class="k">Giai đoạn vừa chạy</div><div class="v" id="mS">-</div></div>
+<div class="metric"><div class="k">Tài liệu vào</div><div class="v" id="mI">12</div></div>
+<div class="metric"><div class="k">Tài liệu ra</div><div class="v" id="mO">12</div></div>
+<div class="metric"><div class="k">Số trường mỗi tài liệu</div><div class="v" id="mF">-</div></div>
+</div>
+<div class="status" id="msg">Bấm Bắt đầu: bảng hiện 12 tài liệu ban đầu của collection products.</div>
+<div class="note">Dữ liệu mẫu giả định của CodeGym Shop. Kết quả từng giai đoạn tính đúng như MongoDB (đã đối chiếu trên mongod 8.0); khi hai sản phẩm cùng giá, MongoDB không hứa thứ tự giữa chúng.</div>
+</div>
+<script>
+const P=[["p01","Áo thun Hello World","ao",199000,[12,0,5],true],["p02","Áo hoodie Null Pointer","ao",459000,[3,7],true],["p03","Áo polo CodeGym","ao",289000,[0,0],true],["p04","Cốc sứ git push --force","coc",129000,[40],true],["p05","Cốc giữ nhiệt 404","coc",249000,[8],true],["p06","Bộ sticker JavaScript","sticker",39000,[150],true],["p07","Bộ sticker C#","sticker",39000,[0],true],["p08","Balo laptop Debugger","balo",690000,[6,2],true],["p09","Balo mini Commit","balo",390000,[11],false],["p10","Sách Clean Code tiếng Việt","sach",210000,[25],true],["p11","Sổ tay Big O","sach",79000,[0],true],["p12","Áo thun Ctrl+Z","ao",199000,[4,9],true]]
+ .map(([_id,name,cat,price,st,active])=>({_id,name,category:cat,price,stock:st,active}));
+const ST0=[
+ {k:'match',t:'$match',code:"{ category: 'ao', active: true }",msg:'$match giữ tài liệu khớp bộ lọc, giống WHERE. Đặt $match đầu tiên để giai đoạn sau xử lý ít dữ liệu và MongoDB dùng được index.',f:r=>r.filter(d=>d.category==='ao'&&d.active)},
+ {k:'add',t:'$addFields',code:"{ tonKho: { $sum: '$stock' } }",msg:'$addFields thêm trường mới tính từ trường có sẵn, giữ nguyên các trường khác. Số tài liệu không đổi.',f:r=>r.map(d=>({...d,tonKho:d.stock.reduce((a,b)=>a+b,0)})),nf:'tonKho'},
+ {k:'proj',t:'$project',code:"{ _id: 0, name: 1, price: 1, tonKho: 1 }",msg:'$project chọn trường đi tiếp, giống danh sách cột sau SELECT. Số tài liệu không đổi, mỗi tài liệu gọn hơn.',f:r=>r.map(d=>{const o={name:d.name,price:d.price};if('tonKho'in d)o.tonKho=d.tonKho;return o})},
+ {k:'sort',t:'$sort',code:"{ price: -1 }",msg:'$sort xếp lại thứ tự, giống ORDER BY. -1 là giảm dần.',f:r=>[...r].sort((a,b)=>b.price-a.price)},
+ {k:'limit',t:'$limit',code:"2",msg:'$limit giữ N tài liệu đầu, giống LIMIT.',f:r=>r.slice(0,2)}];
+let ST,on,i,cur,hist;
+function reset(){ST=ST0.map(x=>x);on={};ST.forEach(s=>on[s.k]=true);i=-1;cur=P;hist=[];render();setMsg('Bấm Bắt đầu: bảng hiện 12 tài liệu ban đầu của collection products.','');document.getElementById('next').disabled=true}
+function act(){return ST.filter(s=>on[s.k])}
+function setMsg(t,c){const m=document.getElementById('msg');m.textContent=t;m.className='status'+(c?' '+c:'')}
+function fields(d){return Object.keys(d)}
+function render(){
+ const box=document.getElementById('stages');box.innerHTML='';
+ const A=act();
+ ST.forEach(s=>{const idx=A.indexOf(s);const el=document.createElement('div');
+  el.className='st'+(!on[s.k]?' off':idx>=0&&idx<i?' done':idx===i?' cur':'');
+  const h=hist[idx];
+  el.innerHTML='<label><input type="checkbox" '+(on[s.k]?'checked':'')+' data-k="'+s.k+'"> '+s.t+'</label><div>'+s.code+'</div><div class="cnt">'+(h!=null&&on[s.k]?h+' tài liệu ra':'&nbsp;')+'</div>';
+  box.appendChild(el)});
+ box.querySelectorAll('input').forEach(c=>c.onchange=e=>{on[e.target.dataset.k]=e.target.checked;i=-1;cur=P;hist=[];render();document.getElementById('next').disabled=true;setMsg('Đã '+(e.target.checked?'bật':'tắt')+' một giai đoạn. Bấm Bắt đầu để chạy lại.','warn')});
+ const cols=[];cur.forEach(d=>fields(d).forEach(f=>{if(!cols.includes(f))cols.push(f)}));
+ const nf=i>=0&&A[i]&&A[i].nf;
+ let h='<table><tr>'+cols.map(c=>'<th class="'+(c===nf?'new':'')+'">'+c+'</th>').join('')+'</tr>';
+ cur.forEach(d=>{h+='<tr>'+cols.map(c=>{let v=d[c];if(Array.isArray(v))v='['+v.join(', ')+']';else if(typeof v==='number'&&c==='price')v=v.toLocaleString('vi-VN');return'<td class="'+(c==='name'?'':'m ')+(c===nf?'new':'')+'">'+(v===undefined?'':v)+'</td>'}).join('')+'</tr>'});
+ document.getElementById('tbl').innerHTML=h+'</table>';
+ document.getElementById('mS').textContent=i>=0&&A[i]?A[i].t:'-';
+ document.getElementById('mI').textContent=i>=0?(i===0?P.length:hist[i-1]):P.length;
+ document.getElementById('mO').textContent=cur.length;
+ document.getElementById('mF').textContent=cur.length?fields(cur[0]).length:0;
+}
+function start(){i=-1;cur=P;hist=[];render();document.getElementById('next').disabled=act().length===0;setMsg('Đây là 12 tài liệu ban đầu. Bấm Bước tiếp để chạy giai đoạn đầu tiên.','')}
+function step(){const A=act();if(i+1>=A.length)return;i++;cur=A[i].f(cur);hist[i]=cur.length;render();
+ let m=A[i].msg;if(A[i].k==='proj'&&!on.add)m+=' (Giai đoạn $addFields đang tắt nên không có tonKho.)';
+ if(A[i].k==='limit'&&!on.sort)m+=' Chưa sắp xếp nên 2 tài liệu này chỉ là 2 tài liệu đến trước, không phải 2 sản phẩm đắt nhất.';
+ if(A[i].k==='sort'&&A.indexOf(A[i])>0&&A[i-1]&&A[i-1].k==='limit')m+=' $limit chạy trước nên chỉ sắp xếp 2 tài liệu còn lại: kết quả khác hẳn.';
+ if(i===A.length-1){m+=' Pipeline đã chạy xong.';document.getElementById('next').disabled=true;setMsg(m,'ok')}else setMsg(m,'')}
+document.getElementById('start').onclick=start;
+document.getElementById('next').onclick=step;
+document.getElementById('all').onclick=()=>{start();while(i+1<act().length)step()};
+document.getElementById('swap').onclick=()=>{const a=ST.findIndex(s=>s.k==='sort'),b=ST.findIndex(s=>s.k==='limit');[ST[a],ST[b]]=[ST[b],ST[a]];i=-1;cur=P;hist=[];render();document.getElementById('next').disabled=true;setMsg('Đã đổi chỗ $sort và $limit. Bấm Chạy hết và so sánh với thứ tự cũ.','warn')};
+document.getElementById('reset').onclick=reset;
+reset();
+if(location.hash==='#all')document.getElementById('all').click();
+if(location.hash==='#swap'){document.getElementById('swap').click();document.getElementById('all').click();}
+</script>
+</body></html>
