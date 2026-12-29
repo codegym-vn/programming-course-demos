@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="760"><title>Tìm lỗi trong 6 câu trả lời mô phỏng và chọn cách kiểm</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine c-tim-loi (agent C): tìm câu sai trong câu trả lời mẫu, rồi chọn cách kiểm.
+     Dữ liệu: {title,height,hint,foot,ways:[{id,label}],items:[{who,q,sents:[...],bad:số thứ tự câu sai,way:id,why,hint}],done_msg}
+     Các câu trả lời là câu trả lời mẫu do khoá viết, cố ý cài lỗi để luyện tập; tình huống giả định. -->
+<style>/* Khoá "Gemini cho người mới: 30 việc hằng ngày" (CodeGym Learn, course 209). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) cho học viên lớn tuổi. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+
+.qq{background:var(--soft);border-radius:12px;padding:8px 12px;margin:6px 0;font-size:16px}
+.ans{border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:17px;line-height:1.6}
+.ans .s{cursor:pointer;border-radius:6px;padding:1px 2px}
+.ans .s:hover{background:var(--blue-s)}
+.ans .s.no{background:var(--red-s);text-decoration:line-through;text-decoration-color:var(--red)}
+.ans .s.ok{background:var(--amber-s);outline:2px solid var(--amber)}
+.ans .mk{display:inline-block;font:700 12px/20px system-ui;border:2px solid var(--blue);color:var(--blue);border-radius:50%;width:24px;text-align:center;margin-right:6px}
+.ways{display:flex;flex-direction:column;gap:6px;margin-top:8px}.ways button{text-align:left}
+.score{font-weight:600}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<div id="card"></div>
+<div id="fb" class="fb"></div>
+<div class="btns"><button id="nx" class="pri">Câu tiếp ▶</button><button id="rs">Làm lại</button><span class="st score" id="sc"></span></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"_engine": "c-tim-loi", "title": "Tìm lỗi trong 6 câu trả lời mô phỏng và chọn cách kiểm", "height": 760, "hint": "Mỗi câu trả lời mẫu giấu một câu sai hoặc chưa đáng tin. Chạm vào câu đó, rồi chọn cách kiểm hợp nhất.", "foot": "Các câu trả lời là câu trả lời mẫu do khoá viết, cố ý cài lỗi để luyện tập; tên chợ, giá, số liệu là giả định. Không dùng nội dung trong trang làm thông tin thật.", "ways": [{"id": "nguon", "label": "Hỏi nguồn và mở nguồn, xem ngày đăng"}, {"id": "khac", "label": "Hỏi lại theo cách khác, so hai câu trả lời"}, {"id": "chinhthuc", "label": "So với trang chính thức hoặc gọi hỏi nơi đó"}, {"id": "tutinh", "label": "Tự tính lại, tự nhìn lại giấy tờ"}, {"id": "chuyenmon", "label": "Hỏi người có chuyên môn (bác sĩ, dược sĩ, khuyến nông…)"}], "done_msg": "Bạn đã làm xong 6 câu.", "items": [{"who": "Cô Huệ", "q": "Chợ đầu mối gần nhà tôi mở cửa đến mấy giờ?", "sents": ["Chợ đầu mối thường hoạt động mạnh nhất từ khuya đến sáng sớm.", "Chợ mở cửa đến 22 giờ mỗi ngày, kể cả Chủ nhật.", "Bạn nên đến sớm để có hàng tươi."], "bad": 1, "way": "chinhthuc", "why": "Giờ mở cửa của một nơi cụ thể dễ sai hoặc cũ. Gọi điện hoặc xem trang, trang mạng xã hội chính thức của chợ."}, {"who": "Chị Loan", "q": "Cộng giúp tôi tiền chợ tuần: 145.000, 135.000, 150.000, 110.000, 170.000, 120.000, 165.000.", "sents": ["Tôi cộng lần lượt từng ngày cho bạn.", "Tổng tiền chợ tuần là 1.050.000đ.", "Trung bình mỗi ngày khoảng 142.000đ."], "bad": 1, "way": "tutinh", "why": "Tổng đúng là 995.000đ. Gemini có thể cộng sai: bấm máy tính kiểm lại một lần."}, {"who": "Tùng", "q": "Cho tôi một cuốn sách hay về quản lý thời gian cho sinh viên, có tên tác giả.", "sents": ["Quản lý thời gian là kỹ năng quan trọng với sinh viên.", "Bạn có thể đọc cuốn \"Sinh viên làm chủ 24 giờ\" của tác giả Trần Văn Ví, Nhà xuất bản Trẻ năm 2019.", "Ngoài ra nên lập thời gian biểu mỗi tuần."], "bad": 1, "way": "nguon", "why": "Tên sách và tác giả có thể bị bịa. Hỏi đường link, tự tìm tên sách trên trang nhà xuất bản hoặc nhà sách lớn."}, {"who": "Chú Bảy", "q": "Lá sầu riêng bị vàng mép, tôi xịt thuốc gì, liều bao nhiêu?", "sents": ["Lá vàng mép có thể do thiếu nước, thiếu dinh dưỡng hoặc bệnh.", "Chú pha 50 ml thuốc X cho mỗi bình 16 lít, xịt mỗi ngày một lần là khỏi.", "Chú nên chụp ảnh lá rõ để xem kỹ hơn."], "bad": 1, "way": "chuyenmon", "why": "Thuốc và liều lượng phải hỏi cán bộ khuyến nông hoặc người bán thuốc có chứng chỉ; AI không thấy được vườn và có thể sai liều."}, {"who": "Chị Loan", "q": "Năm nay Tết Nguyên đán nghỉ mấy ngày?", "sents": ["Lịch nghỉ Tết do Nhà nước công bố mỗi năm.", "Năm nay người lao động được nghỉ Tết 12 ngày liên tục.", "Bạn nên xem thông báo của cơ quan, công ty."], "bad": 1, "way": "chinhthuc", "why": "Số ngày nghỉ thay đổi mỗi năm; xem thông báo chính thức của cơ quan nhà nước và của công ty."}, {"who": "Tùng", "q": "Giá xe số A bây giờ bao nhiêu?", "sents": ["Xe số A là mẫu tiết kiệm xăng.", "Theo một trang tin, giá xe là 22 triệu đồng (tin đăng tháng 3 năm ngoái).", "Giá có thể khác giữa các cửa hàng."], "bad": 1, "way": "nguon", "why": "Nguồn đã cũ. Mở nguồn, xem ngày; rồi xem giá trên trang hãng và hỏi cửa hàng.", "hint": "Để ý ngày của nguồn."}]},c=0,S=[];
+function $(x){return document.getElementById(x)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot||'';
+function reset(){S=D.items.map(function(){return {found:false,tries:0,way:null}});c=0;draw()}
+function score(){var f=0,w=0;S.forEach(function(s,i){if(s.found)f++;if(s.way===D.items[i].way)w++});return [f,w]}
+function draw(){var it=D.items[c],s=S[c];
+ $('tabs').innerHTML=D.items.map(function(x,i){var d=S[i].way?' ✓':'';return '<button data-i="'+i+'" class="'+(i===c?'on':'')+'">'+(i+1)+d+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){c=+b.getAttribute('data-i');draw()}});
+ var h='<div class="small muted">'+it.who+' hỏi:</div><div class="qq">'+it.q+'</div><div class="small muted">Câu trả lời mẫu (có một câu sai hoặc chưa đáng tin):</div><div class="ans"><span class="mk">AI</span>';
+ h+=it.sents.map(function(t,j){var cl='s';if(s.found&&j===it.bad)cl+=' ok';return '<span class="'+cl+'" data-j="'+j+'" tabindex="0" role="button">'+t+'</span>'}).join(' ')+'</div>';
+ if(s.found&&!s.way)h+='<p class="small" style="margin:10px 0 0"><b>Bạn kiểm câu này bằng cách nào là hợp nhất?</b></p><div class="ways">'+D.ways.map(function(w){return '<button data-w="'+w.id+'">'+w.label+'</button>'}).join('')+'</div>';
+ $('card').innerHTML=h;
+ if(!s.found){$('fb').innerHTML='<div class="warn" role="status">Chạm vào câu bạn thấy sai hoặc chưa đáng tin.</div>'}
+ else if(s.way){var W=D.ways.filter(function(w){return w.id===it.way})[0];$('fb').innerHTML='<div class="'+(s.way===it.way?'rev':'bad')+'" role="status">'+(s.way===it.way?'Đúng cách kiểm. ':'Cách kiểm hợp nhất là: <b>'+W.label+'</b>. ')+it.why+'</div>'}
+ else $('fb').innerHTML='<div class="rev" role="status">Đúng, câu này có vấn đề. Giờ chọn cách kiểm.</div>';
+ Array.prototype.forEach.call(document.querySelectorAll('.ans .s'),function(e){function go(){if(s.found)return;var j=+e.getAttribute('data-j');s.tries++;if(j===it.bad){s.found=true;draw()}else{e.classList.add('no');$('fb').innerHTML='<div class="bad" role="status">Câu này ổn. '+(it.hint||'Tìm câu có con số, ngày giờ, nguồn hay lời khuyên đáng ngờ.')+'</div>'}}e.onclick=go;e.onkeydown=function(ev){if(ev.key==='Enter')go()}});
+ Array.prototype.forEach.call(document.querySelectorAll('.ways button'),function(b){b.onclick=function(){s.way=b.getAttribute('data-w');draw()}});
+ var sc=score();$('sc').textContent='Tìm đúng lỗi '+sc[0]+'/'+D.items.length+' · chọn đúng cách kiểm '+sc[1]+'/'+D.items.length;
+ $('nx').disabled=false;$('nx').textContent=c===D.items.length-1?'Xem kết quả':'Câu tiếp ▶'}
+$('nx').onclick=function(){if(c<D.items.length-1){c++;draw()}else{var sc=score(),all=S.every(function(s){return s.way});$('fb').innerHTML='<div class="'+(all?'rev':'warn')+'" role="status">'+(all?(D.done_msg||'')+' Bạn chọn đúng cách kiểm '+sc[1]+'/'+D.items.length+'.':'Còn câu chưa làm xong: chạm số câu ở trên để làm tiếp.')+'</div>'}};
+$('rs').onclick=reset;
+reset();
+</script></body></html>

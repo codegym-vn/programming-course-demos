@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine a-tom-tat (agent A): đọc văn bản dài, chọn ý chính, so với tóm tắt mẫu, tô sáng hạn chót, nhận ra tóm tắt bỏ sót.
+     Dữ liệu: {title,height,hint,foot,doc_title,doc:[đoạn có [[hạn chót]]],pick,ideas:[{t,ok}],summary:[...],bad:{text:[...],q,opts:[{t,ok,why}]}} -->
+<style>/*BASE*/
+.doc{border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-height:var(--dh,300px);overflow:auto;background:var(--soft);font-size:16px}
+.doc h4{margin:0 0 6px;font-size:17px}.doc p{margin:0 0 8px}
+mark{background:transparent;color:inherit}.hl mark{background:#fde68a;color:#111;border-radius:4px;padding:0 2px;font-weight:600}
+.ideas{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.ideas button{text-align:left;font-size:16px}
+.ideas button.ok{background:var(--green-s);border-color:var(--green);color:var(--ink)}
+.ideas button.no{background:var(--red-s);border-color:var(--red);color:var(--ink)}
+h3{font-size:17px;margin:12px 0 4px}
+.sum{border:2px solid var(--blue);border-radius:12px;padding:8px 14px;background:var(--blue-s)}
+.sum ul{margin:4px 0;padding-left:20px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.cols{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="cols"><div><div class="doc" id="doc"></div><div class="btns"><button id="hlb">Tô sáng hạn chót và con số</button></div></div>
+<div><h3>Bước 1. <span id="pick"></span></h3><div class="ideas" id="ideas"></div><div id="fb1" class="fb"></div>
+<div id="s2"></div></div></div>
+<div id="s3"></div>
+<div class="btns"><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,P={},hl=false,b3=null;
+function $(i){return document.getElementById(i)}
+if(D.doc_height)document.documentElement.style.setProperty('--dh',D.doc_height+'px');
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot||'';$('pick').textContent=D.pick;
+function mk(s){return s.replace(/\[\[(.+?)\]\]/g,'<mark>$1</mark>')}
+$('doc').innerHTML='<h4>'+D.doc_title+'</h4>'+D.doc.map(function(p){return '<p>'+mk(p)+'</p>'}).join('');
+$('hlb').onclick=function(){hl=!hl;$('doc').classList.toggle('hl',hl);this.classList.toggle('on',hl)};
+var need=D.ideas.filter(function(x){return x.ok}).length;
+function draw(){var k=0,good=0;
+ $('ideas').innerHTML=D.ideas.map(function(x,i){var c='';if(P[i]){k++;c=x.ok?'ok':'no';if(x.ok)good++}return '<button data-i="'+i+'" class="'+c+'">'+(P[i]?(x.ok?'✓ ':'✗ '):'')+x.t+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#ideas button'),function(b){b.onclick=function(){var i=+b.getAttribute('data-i');if(P[i])return;P[i]=1;draw()}});
+ var last=null;for(var i in P)last=+i;
+ if(last!==null){var x=D.ideas[last];$('fb1').innerHTML='<div class="'+(x.ok?'rev':'warn')+'" role="status">'+x.why+'</div>'}
+ $('st').textContent='Tìm được '+good+'/'+need+' ý chính';
+ if(good===need){$('s2').innerHTML='<h3>Bước 2. So với tóm tắt mẫu</h3><div class="sum"><b>Câu lệnh:</b> <i>'+D.prompt+'</i><ul>'+D.summary.map(function(s){return '<li>'+s+'</li>'}).join('')+'</ul><span class="small muted">Câu trả lời mẫu, Gemini của bạn sẽ viết khác.</span></div>';s3()}else{$('s2').innerHTML='';$('s3').innerHTML=''}}
+function s3(){var B=D.bad;$('s3').innerHTML='<h3>Bước 3. Tóm tắt này bỏ sót gì?</h3><div class="card">'+B.text.map(function(s){return '• '+s}).join('<br>')+'<br><span class="small muted">Một tóm tắt mẫu khác, có lỗi.</span></div><p>'+B.q+'</p><div class="ideas" id="o3">'+B.opts.map(function(o,i){var c=(b3===i)?(o.ok?'ok':'no'):'';return '<button data-i="'+i+'" class="'+c+'">'+o.t+'</button>'}).join('')+'</div><div id="fb3"></div>';
+ if(b3!==null){var o=B.opts[b3];$('fb3').innerHTML='<div class="'+(o.ok?'rev':'bad')+'" role="status">'+o.why+(o.ok?' '+(D.done_msg||''):'')+'</div>'}
+ Array.prototype.forEach.call(document.querySelectorAll('#o3 button'),function(b){b.onclick=function(){b3=+b.getAttribute('data-i');s3()}})}
+$('rs').onclick=function(){P={};b3=null;hl=false;$('doc').classList.remove('hl');$('hlb').classList.remove('on');$('fb1').innerHTML='';draw()};
+draw();
+</script></body></html>

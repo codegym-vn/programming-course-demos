@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="1200"><title>Tập chụp màn hình và hỏi trợ lý: cách dùng điện thoại, tin nhắn lạ</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine b-chup-man-hinh (agent B): chọn loại máy, bấm đúng tổ hợp nút để chụp màn hình
+     (bấm nút thứ nhất rồi bấm nút thứ hai trong 3 giây = nhấn đồng thời), gửi ảnh cho trợ lý; màn 2: chạm vào 3 dấu hiệu lừa đảo trong tin nhắn.
+     Dữ liệu: {title,height,hint,foot,devices:[{k,name,btns:[{id,label,side,top}],combo:[id,id],tip,wrong}],ask,answer,sms:{from,parts:[{t,sign,why}]},sms_answer} -->
+<style>/* Khoá "Gemini cho người mới: 30 việc hằng ngày" (CodeGym Learn, course 209). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) cho học viên lớn tuổi. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+
+/* phone.css (agent A, khoá GEM 209): khung điện thoại và màn hình trò chuyện của một "Trợ lý AI" vẽ lại kiểu trung tính.
+   KHÔNG dùng logo, màu thương hiệu hay bố cục y hệt ứng dụng thật; luôn kèm nhãn "Giao diện mô phỏng".
+   Cấu trúc: .stage > .phone (.ph-status, .ph-top, .ph-body, .ph-input) + .side (bảng giải thích bên cạnh, xuống dưới khi màn hẹp).
+   Biểu tượng SVG: xem phone.js (PH_IC.menu, plus, mic, live, send, copy, share, redo, cam, img, file, x, back). */
+:root{--ph-frame:#262a31;--ph-bg:#fbfbfd;--ph-u:#e3e9f5;--ph-a:transparent;--ph-acc:#3f5fa8;--ph-acc-s:#e8edf8;--ph-h:560px}
+@media (prefers-color-scheme:dark){:root{--ph-frame:#0b0d11;--ph-bg:#161a21;--ph-u:#26324a;--ph-acc:#8fb0f0;--ph-acc-s:#1d2840}}
+.stage{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+.side{flex:1 1 260px;min-width:0;max-width:520px}
+.phone{flex:0 0 auto;width:340px;max-width:100%;height:var(--ph-h);border:9px solid var(--ph-frame);border-radius:34px;background:var(--ph-bg);overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+.ph-status{display:flex;justify-content:space-between;align-items:center;padding:6px 18px 2px;font-size:14px;color:var(--muted)}
+.ph-status .bat{display:inline-block;width:22px;height:11px;border:2px solid var(--muted);border-radius:3px;position:relative;vertical-align:-1px}
+.ph-status .bat:after{content:"";position:absolute;left:1px;top:1px;bottom:1px;width:65%;background:var(--muted);border-radius:1px}
+.ph-top{display:flex;align-items:center;gap:6px;padding:4px 8px 6px;border-bottom:1px solid var(--line)}
+.ph-top .tt{flex:1;text-align:center;font-weight:600;font-size:17px}
+.ph-av{width:34px;height:34px;border-radius:50%;background:var(--ph-acc-s);color:var(--ph-acc);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex:0 0 34px}
+.ph-btn{min-height:44px;min-width:44px;padding:0;border:0;background:transparent;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.ph-btn svg{width:24px;height:24px}
+.ph-btn:hover{background:var(--soft)}
+.ph-btn.hl,.ph-zone.hl{outline:3px solid var(--amber);outline-offset:1px;background:var(--amber-s)}
+.ph-body{flex:1;overflow:auto;padding:10px 12px}
+.ph-hello{font-size:24px;font-weight:600;line-height:1.3;margin:40px 4px 6px;color:var(--ph-acc)}
+.ph-hello small{display:block;font-size:18px;font-weight:400;color:var(--muted)}
+.ph-chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.ph-chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:16px;background:var(--bg)}
+.ph-msg{margin:0 0 12px;font-size:16px;line-height:1.45}
+.ph-msg.u{margin-left:auto;max-width:85%;width:fit-content;background:var(--ph-u);border-radius:18px 18px 4px 18px;padding:8px 12px}
+.ph-msg.a{display:flex;gap:8px}
+.ph-msg.a .mk{flex:0 0 26px;height:26px;border-radius:50%;border:2px solid var(--ph-acc);color:var(--ph-acc);font:700 11px/22px system-ui,sans-serif;text-align:center}
+.ph-msg.a .tx{flex:1;min-width:0}
+.ph-msg .tx p{margin:0 0 6px}.ph-msg ul,.ph-msg ol{margin:2px 0 6px;padding-left:20px}.ph-msg li{margin:2px 0}
+.ph-tools{display:flex;gap:2px;margin:2px 0 0 30px;color:var(--muted)}
+.ph-tools .ph-btn{min-height:36px;min-width:36px}.ph-tools .ph-btn svg{width:19px;height:19px}
+.ph-att{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:15px;background:var(--bg);margin-bottom:4px}
+.ph-input{margin:6px 8px 10px;border:1px solid var(--line);border-radius:24px;background:var(--bg);padding:4px 6px 4px 14px}
+.ph-input .ph-ph{font-size:16px;color:var(--muted);padding:8px 0 2px;min-height:30px}
+.ph-input .row{display:flex;align-items:center;gap:2px}
+.ph-input .row .sp{flex:1}
+.ph-live{background:var(--ph-acc-s)!important;color:var(--ph-acc)!important}
+.ph-zone{border-radius:12px;cursor:pointer}
+.ph-sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:10px 14px 14px;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+.phone svg{width:24px;height:24px;flex:0 0 24px}
+.ph-sheet .it{display:flex;align-items:center;gap:10px;padding:8px 4px;font-size:16px;border-radius:10px}
+.ph-drawer{position:absolute;top:0;bottom:0;left:0;width:78%;background:var(--bg);border-right:1px solid var(--line);padding:14px;box-shadow:4px 0 14px rgba(0,0,0,.12)}
+.ph-drawer .it{padding:8px 4px;font-size:16px;border-bottom:1px solid var(--line)}
+.ph-tag{display:block;text-align:center;font-size:14px;color:var(--muted);margin:4px 0 0}
+.note-box{border-left:5px solid var(--amber);background:var(--amber-s);padding:8px 12px;border-radius:8px;font-size:16px;margin:0 0 8px}
+@media (max-width:420px){.phone{width:100%;border-width:6px;border-radius:26px}.ph-hello{margin-top:24px}}
+
+h3{font-size:17px;margin:10px 0 6px}
+.dev{position:relative;width:190px;margin:6px auto 0}
+.dev .scr{border:9px solid var(--ph-frame);border-radius:28px;background:var(--ph-bg);height:370px;overflow:hidden;position:relative}
+.dev.home .scr{border-bottom-width:64px;border-radius:30px}
+.sbtn{position:absolute;width:15px;border-radius:4px;background:#59606b;border:0;min-height:0;padding:0;cursor:pointer}
+.sbtn.l{left:-13px}.sbtn.r{right:-13px}
+.sbtn.on{background:#d97706;box-shadow:0 0 0 4px rgba(217,119,6,.35)}
+.blab{position:absolute;font-size:14px;line-height:1.2;color:var(--muted);width:92px}.blab.l{text-align:right}
+.homeb{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:42px;height:42px;min-height:0;border-radius:50%;border:3px solid #9aa1ab;background:#3a3f47;padding:0}
+.homeb.on{border-color:#d97706;box-shadow:0 0 0 4px rgba(217,119,6,.35)}
+.set{padding:10px 12px;font-size:15px}.set .h{font-weight:700;font-size:18px;margin:6px 0 10px}.set .row{padding:9px 4px;border-bottom:1px solid var(--line)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.flash.go{opacity:.95}
+.thumb{position:absolute;left:10px;bottom:10px;width:76px;height:96px;border:3px solid #fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.35);background:var(--blue-s);font-size:13px;line-height:1.25;overflow:hidden;padding:6px;color:var(--ink)}
+.sms{padding:10px 12px;font-size:15px}.sms .from{font-weight:700;margin:4px 0 10px}
+.bub{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 12px;line-height:1.55}
+.pt{cursor:pointer;border-radius:4px;border-bottom:2px dashed #2563eb}
+.pt.hit{background:#fecaca;color:#111;border-bottom-color:#b91c1c}.pt.okp{background:var(--soft)}
+.cols{display:grid;grid-template-columns:410px 1fr;gap:14px;align-items:start}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<ul class="tasks" id="tl"></ul><div id="bar"></div><div id="fb" class="fb"></div>
+<div id="m1"><div class="tabs" id="devs"></div>
+<div class="cols"><div><div class="dev" id="dev"></div><p class="small muted" style="text-align:center;margin:6px 0 0">Bấm nút thứ nhất, rồi bấm nút thứ hai trong 3 giây (như nhấn cùng lúc).</p></div>
+<div><div id="tip" class="card small"></div><div id="send1"></div><div id="chat1"></div></div></div></div>
+<div id="m2" hidden><h3>Màn 2. Tin nhắn lạ: chạm vào những chỗ đáng ngờ</h3><div class="cols"><div><div class="dev"><div class="scr"><div class="sms" id="sms"></div></div></div></div><div><div id="fb2" class="fb"></div><div id="chat2"></div></div></div></div>
+<div class="btns"><button id="m2b" hidden>Sang màn 2: tin nhắn lạ ▶</button><button id="rs">Làm lại</button></div>
+<p class="foot" id="foot"></p>
+<script>/* phone.js (agent A, khoá GEM 209): biểu tượng SVG nét đơn, tự vẽ, trung tính (không phải biểu tượng thật của Google).
+   Dùng: PH_IC.mic  → chuỗi <svg>; phIcon('mic', 'Micro', 'id') → <button class="ph-btn" aria-label="Micro"> */
+var PH_IC = (function(){
+  function s(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+  return {
+    menu: s('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+    plus: s('<path d="M12 5v14M5 12h14"/>'),
+    mic: s('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+    live: s('<path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2"/>'),
+    send: s('<path d="M5 12h13M13 6l6 6-6 6"/>'),
+    copy: s('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
+    share: s('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
+    redo: s('<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>'),
+    edit: s('<path d="M4 20h4L19 9l-4-4L4 16v4z"/>'),
+    speaker: s('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9a4 4 0 0 1 0 6"/>'),
+    cam: s('<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M9 7l1.5-3h3L15 7"/>'),
+    img: s('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
+    file: s('<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>'),
+    screen: s('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'),
+    x: s('<path d="M6 6l12 12M18 6L6 18"/>'),
+    back: s('<path d="M15 5l-7 7 7 7"/>'),
+    newchat: s('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 20h6"/>')
+  };
+})();
+function phIcon(name, label, id, cls){ return '<button class="ph-btn' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + ' aria-label="' + label + '" title="' + label + '">' + PH_IC[name] + '</button>'; }
+/* Khung điện thoại dựng sẵn: phFrame({title:'Trợ lý AI', av:'H', body:'<html>', input:true|'<html thay ô nhập>', id:'ph'}) */
+function phFrame(o){
+  o = o || {};
+  var inp = o.input === false ? '' : (typeof o.input === 'string' ? o.input :
+    '<div class="ph-input"><div class="ph-ph">' + (o.placeholder || 'Hỏi Trợ lý AI') + '</div><div class="row">' + phIcon('plus', 'Thêm ảnh, tệp') + '<span class="sp"></span>' + phIcon('mic', 'Micro: nói thay vì gõ') + phIcon('live', 'Trò chuyện trực tiếp bằng giọng nói', '', 'ph-live') + '</div></div>');
+  return '<div class="phone"' + (o.id ? ' id="' + o.id + '"' : '') + '><div class="ph-status"><span>9:41</span><span class="bat"></span></div>' +
+    '<div class="ph-top">' + phIcon('menu', 'Menu') + '<span class="tt">' + (o.title || 'Trợ lý AI') + '</span><span class="ph-av">' + (o.av || 'A') + '</span></div>' +
+    '<div class="ph-body" id="' + (o.id || 'ph') + '-body">' + (o.body || '') + '</div>' + inp + '</div>';
+}
+
+/* task.js: danh sách nhiệm vụ dùng chung (agent A, khoá GEM).
+   var T = Tasks(listEl, fbEl, barEl, [{id:'a', text:'...'}], {inOrder:true, onDone:fn});
+   T.done(id[, msg])  đánh dấu xong (nếu inOrder thì chỉ nhận nhiệm vụ đang làm; trả true/false)
+   T.cur()            id nhiệm vụ đang làm
+   T.say(msg, kind)   kind: 'rev' (đúng), 'warn' (gợi ý), 'bad' (chưa đúng)
+   T.reset()          làm lại từ đầu
+   T.count()          số nhiệm vụ đã xong */
+function Tasks(list, fb, bar, items, opt){
+  opt = opt || {}; var done = {}, n = 0;
+  function cur(){ for (var i = 0; i < items.length; i++) if (!done[items[i].id]) return items[i].id; return null; }
+  function draw(){
+    var c = cur();
+    list.innerHTML = items.map(function(t, i){
+      var cls = done[t.id] ? 'done' : (t.id === c ? 'cur' : '');
+      return '<li class="' + cls + '"><span class="ck">' + (done[t.id] ? '✓' : (i + 1)) + '</span><span class="tx">' + t.text + '</span></li>';
+    }).join('');
+    if (bar) bar.innerHTML = '<div class="bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="' + items.length + '" aria-valuenow="' + n + '"><i style="width:' + (100 * n / items.length) + '%"></i></div><div class="st" style="margin:4px 0 0">Đã xong ' + n + '/' + items.length + ' nhiệm vụ</div>';
+  }
+  function say(m, k){ if (fb) fb.innerHTML = m ? '<div class="' + (k || 'rev') + '" role="status">' + m + '</div>' : ''; }
+  var T = {
+    done: function(id, msg){
+      if (done[id]) return false;
+      if (opt.inOrder !== false && cur() !== id) return false;
+      done[id] = 1; n++; draw();
+      if (n === items.length){ say((msg ? msg + ' ' : '') + (opt.allMsg || 'Bạn đã làm xong tất cả nhiệm vụ. Giỏi lắm!'), 'rev'); if (opt.onDone) opt.onDone(); }
+      else say(msg || 'Đúng rồi! Sang nhiệm vụ tiếp theo.', 'rev');
+      return true;
+    },
+    isDone: function(id){ return !!done[id]; },
+    cur: cur, say: say, count: function(){ return n; },
+    reset: function(){ done = {}; n = 0; draw(); say(''); }
+  };
+  draw(); return T;
+}
+if (typeof module !== 'undefined') module.exports = { Tasks: Tasks };
+
+var D={"title": "Tập chụp màn hình và hỏi trợ lý: cách dùng điện thoại, tin nhắn lạ", "height": 1200, "hint": "Chú Bảy muốn chữ trên điện thoại to hơn. Chọn loại máy giống máy bạn, bấm đúng hai nút để chụp màn hình Cài đặt, gửi cho trợ lý. Màn 2: nhận ra tin nhắn lừa đảo.", "foot": "Điện thoại, màn hình và tin nhắn trong trang là vẽ lại, số điện thoại và đường link là giả. Câu trả lời của trợ lý là câu trả lời mẫu; Gemini của bạn sẽ viết khác. Cách chụp màn hình theo trang trợ giúp của Google (Android) và Apple (iPhone); vài hãng máy có thêm cách khác.", "devices": [{"k": "android", "name": "Android", "btns": [{"id": "volup", "label": "Tăng âm lượng", "side": "r", "top": 70}, {"id": "voldn", "label": "Giảm âm lượng", "side": "r", "top": 122}, {"id": "power", "label": "Nguồn", "side": "r", "top": 196, "h": 56}], "combo": ["power", "voldn"], "tip": "nhấn đồng thời nút <b>Nguồn<\/b> và nút <b>Giảm âm lượng<\/b>.", "wrong": "Chưa đúng tổ hợp. Trên Android: nhấn đồng thời Nguồn và Giảm âm lượng (không phải Tăng)."}, {"k": "faceid", "name": "iPhone (không có nút tròn)", "btns": [{"id": "volup", "label": "Tăng âm lượng", "side": "l", "top": 100}, {"id": "voldn", "label": "Giảm âm lượng", "side": "l", "top": 154}, {"id": "side", "label": "Nút sườn", "side": "r", "top": 120, "h": 70}], "combo": ["side", "volup"], "tip": "nhấn đồng thời <b>nút sườn<\/b> và nút <b>Tăng âm lượng<\/b>, rồi thả nhanh.", "wrong": "Chưa đúng tổ hợp. iPhone có Face ID: nhấn đồng thời nút sườn (bên phải) và Tăng âm lượng."}, {"k": "home", "name": "iPhone có nút Home", "home": true, "btns": [{"id": "volup", "label": "Tăng âm lượng", "side": "l", "top": 100}, {"id": "voldn", "label": "Giảm âm lượng", "side": "l", "top": 154}, {"id": "side", "label": "Nút sườn", "side": "r", "top": 120, "h": 70}, {"id": "home", "label": "Nút Home"}], "combo": ["side", "home"], "tip": "nhấn đồng thời <b>nút sườn<\/b> và <b>nút Home<\/b> (nút tròn ở dưới), rồi thả nhanh.", "wrong": "Chưa đúng tổ hợp. iPhone có nút Home: nhấn đồng thời nút sườn và nút Home."}], "ask": "Tôi muốn chữ trên điện thoại to hơn vì mắt kém. Tôi đang ở đâu? Bấm vào đâu tiếp theo? Chỉ từng bước, mỗi bước một câu.", "answer": "<p>Câu trả lời mẫu:<\/p><ol><li>Bạn đang ở màn hình <b>Cài đặt<\/b>.<\/li><li>Bấm vào dòng <b>Cỡ chữ và kiểu chữ<\/b> (dòng thứ hai).<\/li><li>Kéo thanh <b>Cỡ chữ<\/b> sang phải cho đến khi đọc dễ.<\/li><\/ol><p>Tên mục có thể khác tuỳ hãng máy. Không thấy thì gửi tôi ảnh màn hình mới nhé.<\/p>", "sms": {"from": "Tin nhắn từ: 0899 xxx xxx", "parts": [{"t": "Chào quý khách,", "sign": false, "why": "Lời chào thì tin thật cũng có. Tìm tiếp chỗ đáng ngờ hơn."}, {"t": "tài khoản ngân hàng của quý khách sẽ bị KHOÁ trong 30 phút", "sign": true, "why": "Giục gấp, doạ khoá tài khoản để bạn hoảng, không kịp suy nghĩ."}, {"t": "do cập nhật hệ thống.", "sign": false, "why": "Câu này nghe bình thường. Tìm chỗ khác."}, {"t": "Bấm vào đường link nganhang-vidu-xacthuc.top", "sign": true, "why": "Đường link lạ, không phải trang chính thức của ngân hàng."}, {"t": "và nhập mã OTP vừa nhận để giữ tài khoản.", "sign": true, "why": "Ngân hàng không bao giờ xin mã OTP qua tin nhắn hay điện thoại."}]}, "sms_answer": "<p>Câu trả lời mẫu: Tin nhắn có nhiều dấu hiệu lừa đảo: <b>giục gấp<\/b> (30 phút), <b>đường link lạ<\/b>, <b>xin mã OTP<\/b>. Đừng bấm link, đừng nhập gì. Nếu lo, gọi tổng đài in trên thẻ ngân hàng của bạn.<\/p>"},dv=0,held=null,tm=null,shot=false,hits={};
+function $(i){return document.getElementById(i)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot;
+var T=Tasks($('tl'),$('fb'),$('bar'),[{id:'shot',text:'Chọn loại máy, bấm đúng tổ hợp nút để chụp màn hình'},{id:'send',text:'Gửi ảnh chụp màn hình cho trợ lý, đọc hướng dẫn'},{id:'sms',text:'Màn 2: chạm vào 3 dấu hiệu lừa đảo trong tin nhắn'}]);
+function devs(){$('devs').innerHTML=D.devices.map(function(d,i){return '<button class="'+(i==dv?'on':'')+'" data-i="'+i+'">'+d.name+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#devs button'),function(b){b.onclick=function(){dv=+b.dataset.i;held=null;devs();draw()}})}
+function screen(){return '<div class="set"><div class="h">Cài đặt</div><div class="row">Màn hình</div><div class="row">Cỡ chữ và kiểu chữ</div><div class="row">Âm thanh</div><div class="row">Thông báo</div><div class="row">Pin</div><div class="row">Trợ năng</div></div>'}
+function draw(){var d=D.devices[dv],h='<div class="scr">'+screen()+'<div class="flash" id="fl"></div>'+(shot?'<div class="thumb">Ảnh chụp màn hình</div>':'')+'</div>';
+ d.btns.forEach(function(b){if(b.id=='home')h+='<button class="homeb" data-id="home" aria-label="'+b.label+'" title="'+b.label+'"></button>';
+  else h+='<button class="sbtn '+b.side+'" data-id="'+b.id+'" style="top:'+b.top+'px;height:'+(b.h||46)+'px" aria-label="'+b.label+'" title="'+b.label+'"></button><span style="top:'+(b.top+(b.h||46)/2-10)+'px;'+(b.side=='l'?'right:calc(100% + 18px)':'left:calc(100% + 18px)')+'" class="blab '+b.side+'">'+b.label+'</span>'});
+ $('dev').className='dev'+(d.home?' home':'');$('dev').innerHTML=h;
+ $('tip').innerHTML='<b>'+d.name+':</b> '+d.tip;
+ Array.prototype.forEach.call(document.querySelectorAll('#dev [data-id]'),function(b){b.onclick=function(){press(b.dataset.id,b)}})}
+function lab(id){var r='';D.devices[dv].btns.forEach(function(b){if(b.id==id)r=b.label});return r}
+function press(id,el){var d=D.devices[dv];
+ if(!held){held=id;el.classList.add('on');T.say('Đang giữ nút <b>'+lab(id)+'</b>… bấm nút thứ hai.','warn');
+  clearTimeout(tm);tm=setTimeout(function(){if(held){T.say('Chỉ nhấn một nút <b>'+lab(held)+'</b> thì máy '+(held.indexOf('vol')==0?'chỉnh âm lượng':'tắt màn hình hoặc mở trợ lý')+', không chụp. Phải nhấn hai nút cùng lúc.','bad');held=null;draw()}},3000);return}
+ if(id==held)return;clearTimeout(tm);var pair=[held,id];held=null;
+ var ok=(pair[0]==d.combo[0]&&pair[1]==d.combo[1])||(pair[0]==d.combo[1]&&pair[1]==d.combo[0]);
+ if(!ok){T.say(d.wrong,'bad');draw();return}
+ shot=true;draw();var f=$('fl');f.classList.add('go');setTimeout(function(){f.classList.remove('go')},250);
+ T.done('shot','Tách! Đã chụp. Ảnh nhỏ hiện ở góc dưới; ảnh nằm trong thư viện ảnh (album Ảnh chụp màn hình).');
+ $('send1').innerHTML='<div class="btns"><button class="pri" id="sb">Gửi ảnh vào Trợ lý AI kèm câu hỏi</button></div>';
+ $('sb').onclick=function(){T.done('send','Trợ lý chỉ từng bước. Nhớ: vị trí nút có thể khác trên máy bạn; kẹt thì chụp màn hình mới và hỏi tiếp.');
+  $('send1').innerHTML='';$('chat1').innerHTML=phFrame({title:'Trợ lý AI',av:'B',id:'c1',body:'<div class="ph-msg u"><div class="ph-att">Ảnh: màn hình Cài đặt</div><br>'+D.ask+'</div><div class="ph-msg a"><span class="mk">AI</span><div class="tx">'+D.answer+'</div></div>'});$('m2b').hidden=false}}
+function sms(){var s=D.sms;$('sms').innerHTML='<div class="from">'+s.from+'</div><div class="bub">'+s.parts.map(function(p,i){return '<span class="pt" data-i="'+i+'">'+p.t+'</span>'}).join(' ')+'</div>';
+ Array.prototype.forEach.call(document.querySelectorAll('.pt'),function(e){e.onclick=function(){var p=D.sms.parts[+e.dataset.i];
+  if(!p.sign){e.classList.add('okp');$('fb2').innerHTML='<div class="warn">'+p.why+'</div>';return}
+  hits[e.dataset.i]=1;e.classList.add('hit');var n=Object.keys(hits).length;$('fb2').innerHTML='<div class="rev">Dấu hiệu '+n+'/3: '+p.why+'</div>';
+  if(n>=3&&T.done('sms','Bạn đã thấy cả 3 dấu hiệu. Dù trợ lý nói gì: không bấm link, không chuyển tiền, không đọc mã OTP.'))$('chat2').innerHTML='<div class="card" style="margin-top:8px"><b>Hỏi trợ lý:</b> "Tin nhắn này có phải lừa đảo không? Chỉ ra dấu hiệu."<div class="ans" style="margin-top:6px">'+D.sms_answer+'</div></div>'}})}
+$('m2b').onclick=function(){$('m1').hidden=true;$('m2').hidden=false;this.hidden=true;sms()};
+$('rs').onclick=function(){held=null;shot=false;hits={};T.reset();$('m1').hidden=false;$('m2').hidden=true;$('m2b').hidden=true;$('send1').innerHTML='';$('chat1').innerHTML='';$('chat2').innerHTML='';$('fb2').innerHTML='';devs();draw()};
+devs();draw();
+</script></body></html>

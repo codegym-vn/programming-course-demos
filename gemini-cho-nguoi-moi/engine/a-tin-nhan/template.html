@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine a-tin-nhan (agent A): chọn giọng văn, xem tin nhắn trợ lý gợi ý, chạm chỗ cần sửa, rồi gửi.
+     Dữ liệu: {title,height,hint,foot,tabs:[{name,who,to,ctx,prompt,tones:[{name,segs:[ "chữ" | ["sai","đúng","vì sao"] ]}],reply}]} -->
+<style>/*BASE*/
+/*PHONE*/
+.seg{border-radius:6px;padding:0 2px;cursor:pointer;background:var(--amber-s);border-bottom:2px dashed var(--amber)}
+.seg.fx{background:var(--green-s);border-bottom:2px solid var(--green);cursor:default}
+.draft{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:17px;line-height:1.6;background:var(--soft)}
+.side h3{font-size:17px;margin:8px 0 6px}
+.chat .ph-msg.u{background:#d9f2e3}
+@media (prefers-color-scheme:dark){.chat .ph-msg.u{background:#1f4430}}
+.chat .ph-msg.o{max-width:85%;width:fit-content;background:var(--soft);border:1px solid var(--line);border-radius:18px 18px 18px 4px;padding:8px 12px}
+.sent{font-size:13px;color:var(--muted);text-align:right;margin:-8px 0 10px}
+@media (max-width:600px){.side{order:-1}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<div class="stage"><div id="phw"></div>
+<div class="side"><div id="ctx"></div><h3>1. Chọn giọng văn</h3><div class="tabs" id="tones"></div>
+<h3>2. Tin nhắn trợ lý AI gợi ý (câu trả lời mẫu): chạm vào chỗ tô vàng để sửa</h3><div class="draft" id="dr" aria-live="polite"></div>
+<div id="fb" class="fb"></div>
+<div class="btns"><button class="pri" id="send" disabled>Gửi tin nhắn</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div></div></div>
+<p class="foot" id="foot"></p>
+<script>/*PHONEJS*/
+var D=/*DATA*/,T=0,K=-1,F={},sent=false;
+function $(i){return document.getElementById(i)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot||'';
+function tabs(){$('tabs').innerHTML=D.tabs.map(function(t,i){return '<button data-i="'+i+'" class="'+(i==T?'on':'')+'">'+t.name+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){T=+b.getAttribute('data-i');K=-1;F={};sent=false;all()}})}
+function txt(){var t=D.tabs[T];if(K<0)return '';return t.tones[K].segs.map(function(s,i){return typeof s==='string'?s:(F[i]?s[1]:s[0])}).join('').replace(/\s+/g,' ').trim()}
+function phone(){var t=D.tabs[T],h='';(t.before||[]).forEach(function(m){h+='<div class="ph-msg o">'+m+'</div>'});
+ if(sent){h+='<div class="ph-msg u">'+txt()+'</div><div class="sent">Đã gửi</div>';if(t.reply)h+='<div class="ph-msg o">'+t.reply+'</div>'}
+ $('phw').innerHTML='<div class="chat">'+phFrame({title:t.to,av:t.to.charAt(0),body:h,id:'ph',input:'<div class="ph-input"><div class="ph-ph">Nhập tin nhắn</div></div>'})+'</div><span class="ph-tag">Ứng dụng nhắn tin vẽ lại, không phải Zalo hay Messenger thật</span>'}
+function draw(){var t=D.tabs[T];
+ $('ctx').innerHTML='<div class="card"><b>'+t.who+'</b>: '+t.ctx+'<br><span class="small muted">Câu lệnh đã hỏi trợ lý AI:</span><br><i>'+t.prompt+'</i></div>';
+ $('tones').innerHTML=t.tones.map(function(x,i){return '<button data-k="'+i+'" class="'+(i==K?'on':'')+'">'+x.name+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tones button'),function(b){b.onclick=function(){K=+b.getAttribute('data-k');F={};sent=false;all()}});
+ if(K<0){$('dr').innerHTML='<span class="muted">Chọn một giọng văn ở trên.</span>';$('st').textContent='';$('send').disabled=true;return}
+ var segs=t.tones[K].segs,nb=0,nf=0;
+ $('dr').innerHTML=segs.map(function(s,i){if(typeof s==='string')return s;nb++;if(F[i]){nf++;return s[1]?'<span class="seg fx">'+s[1]+'</span>':''}return '<span class="seg" role="button" tabindex="0" data-s="'+i+'">'+s[0]+'</span>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('.seg[data-s]'),function(e){function go(){var i=+e.getAttribute('data-s');F[i]=1;$('fb').innerHTML='<div class="rev" role="status">Đã sửa: '+segs[i][2]+'</div>';all()}e.onclick=go;e.onkeydown=function(ev){if(ev.key==='Enter')go()}});
+ $('st').textContent='Đã sửa '+nf+'/'+nb+' chỗ';$('send').disabled=sent||nf<nb;
+ if(sent)$('fb').innerHTML='<div class="rev" role="status">'+(t.after||'Đã gửi. Tin nhắn đúng xưng hô, không còn câu thừa.')+'</div>';
+ else if(nf===nb&&nf>0&&!$('fb').innerHTML)$('fb').innerHTML='<div class="rev">Sửa xong. Đọc lại lần cuối rồi bấm Gửi.</div>'}
+function all(){if(!sent&&K<0)$('fb').innerHTML='';tabs();draw();phone()}
+$('send').onclick=function(){sent=true;all()};
+$('rs').onclick=function(){K=-1;F={};sent=false;$('fb').innerHTML='';all()};
+all();
+</script></body></html>

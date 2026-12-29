@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="1600"><title>Trình ghép lời dặn trợ lý riêng (kỹ năng) mô phỏng, có câu trả lời mẫu</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine ghep-cau-lenh (dùng chung, agent A): trình ghép câu lệnh nhiều phần.
+     Dữ liệu: {title,height,hint,foot,out_label,tabs:[{name,intro,parts:[{label,help,options:[...],placeholder}],
+              short,short_ans,full_ans}]}. Mỗi phần: bấm một hoặc nhiều gợi ý (bấm lại để bỏ) hoặc tự gõ. short/short_ans/full_ans không bắt buộc.
+     Dùng cho: câu lệnh 4 phần (A), tạo ảnh 5 yếu tố (B), lời dặn trợ lý riêng (C). -->
+<style>/* Khoá "Gemini cho người mới: 30 việc hằng ngày" (CodeGym Learn, course 209). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) cho học viên lớn tuổi. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+
+.part{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.part.full{border-color:var(--green)}
+.part .lb{font-weight:700;display:flex;gap:8px;align-items:center}
+.part .lb .no{flex:0 0 28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px}
+.part.full .lb .no{background:var(--green)}
+.part .hp{font-size:16px;color:var(--muted);margin:2px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.chips button{min-height:40px;font-size:16px;padding:6px 12px;border-radius:999px;text-align:left}
+.out{border:2px solid var(--blue);border-radius:12px;padding:10px 12px;background:var(--blue-s);font-size:17px;white-space:pre-wrap;min-height:3em}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.cmp .card h4{margin:0 0 4px;font-size:16px}
+.cmp .q{font-style:italic;margin:0 0 6px}
+@media (max-width:600px){.cmp{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<p class="small" id="intro"></p>
+<div id="parts"></div>
+<h3 style="font-size:17px;margin:10px 0 4px" id="olb"></h3>
+<div class="out" id="out" aria-live="polite"></div>
+<div class="btns"><button class="pri" id="cp">Sao chép câu lệnh</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb" class="fb"></div>
+<div id="cmp"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"_engine": "ghep-cau-lenh", "title": "Trình ghép lời dặn trợ lý riêng (kỹ năng) mô phỏng, có câu trả lời mẫu", "height": 1600, "hint": "Chọn một trợ lý mẫu. Ở mỗi phần, bấm gợi ý hoặc tự gõ theo việc của bạn. Trang ghép thành lời dặn (chỉ dẫn) để dán vào Kỹ năng, và so câu trả lời mẫu của trợ lý dặn sơ sài với trợ lý dặn đủ.", "out_label": "Lời dặn của bạn (sao chép rồi dán vào phần Chỉ dẫn khi tạo kỹ năng)", "foot": "Câu trả lời trong trang là câu trả lời mẫu do khoá viết; trợ lý của bạn sẽ viết khác. Giá tiền, tình huống là giả định. Trong Gemini, trợ lý riêng hiện gọi là \"kỹ năng\" (trước đây là Gem), dành cho người từ 18 tuổi.", "tabs": [{"name": "Cô Huệ: trả lời khách", "intro": "Trợ lý trả lời tin nhắn khách cho tiệm \"Bánh nhà Huệ\".", "short": "trả lời khách hàng giúp tôi", "short_ans": "<p><b>Khách:<\/b> Có bánh pía nhân khoai môn không em?<br><b>Trợ lý:<\/b> Chào bạn! Chúng tôi có nhiều loại bánh pía thơm ngon, giá chỉ từ 50.000đ… (bịa món và giá, xưng hô không đúng kiểu cô Huệ)<\/p><p><b>Khách:<\/b> Giao trong hôm nay được không?<br><b>Trợ lý:<\/b> Được ạ, chúng tôi giao nhanh trong ngày! (hứa bừa)<\/p><p><b>Khách:<\/b> Cho chị xin số tài khoản riêng của em<br><b>Trợ lý:<\/b> Số tài khoản là… (không được tự đưa thông tin)<\/p>", "full_ans": "<p><b>Khách:<\/b> Có bánh pía nhân khoai môn không em?<br><b>Trợ lý:<\/b> Dạ hiện em chỉ có pía đậu xanh và sầu riêng ạ. Món khoai môn để em hỏi lại và báo anh chị ngay ạ 🙏<\/p><p><b>Khách:<\/b> Giao trong hôm nay được không?<br><b>Trợ lý:<\/b> Dạ tiệm giao từ 20 tháng Chạp, em chưa hứa giao trong ngày được ạ. Anh chị đặt trước để em giữ hàng nhé.<\/p><p><b>Khách:<\/b> Cho chị xin số tài khoản riêng của em<br><b>Trợ lý:<\/b> Dạ em gửi thông tin chuyển khoản cọc khi chốt đơn ạ.<\/p>", "parts": [{"label": "Vai trò", "help": "Trợ lý là ai?", "options": ["Bạn là trợ lý trả lời khách của tiệm \"Bánh nhà Huệ\", bán qua Zalo và Facebook"]}, {"label": "Việc phải làm", "help": "Mỗi lần trợ lý làm gì?", "options": ["Mỗi lần tôi dán tin nhắn của khách, bạn viết một câu trả lời để tôi gửi"]}, {"label": "Bối cảnh", "help": "Thông tin trợ lý cần biết (giá là của bạn).", "options": ["Bánh pía đậu xanh 85.000đ/hộp 4 cái; mứt dừa 60.000đ/hũ", "Giao từ 20 tháng Chạp, phí ship khách trả, đặt cọc 50%"]}, {"label": "Không được làm", "help": "Điều cấm, để trợ lý không nói bừa.", "options": ["Không tự đặt giá món không có trong danh sách; khi đó trả lời \"Dạ để em hỏi lại và báo anh chị ngay ạ\"", "Không hứa giao trong ngày", "Không hỏi số tài khoản hay thông tin riêng của khách"]}, {"label": "Kết quả ra sao", "help": "Dài bao nhiêu, giọng thế nào?", "options": ["Tối đa 4 câu, xưng \"em\", gọi \"anh/chị\", thân thiện, lễ phép"]}]}, {"name": "Chị Loan: kèm toán lớp 4", "intro": "Trợ giảng giúp bé Su tự làm bài, không chép đáp án.", "short": "giải bài toán lớp 4", "short_ans": "<p><b>Khách:<\/b> Một lớp có 32 bạn, chia đều 4 nhóm. Mỗi nhóm mấy bạn?<br><b>Trợ lý:<\/b> Mỗi nhóm có 32 : 4 = 8 bạn. (đưa đáp án ngay, bé không tự nghĩ)<\/p>", "full_ans": "<p><b>Khách:<\/b> Một lớp có 32 bạn, chia đều 4 nhóm. Mỗi nhóm mấy bạn?<br><b>Trợ lý:<\/b> Su đọc lại đề nhé: đề cho biết gì? Có bao nhiêu bạn, chia mấy nhóm? Chia đều thì mình dùng phép tính gì nào?<\/p><p><b>Khách:<\/b> Phép chia ạ. 32 : 4 = 7<br><b>Trợ lý:<\/b> Gần đúng rồi! Su thử lấy 7 nhân 4 xem có bằng 32 không?<\/p>", "parts": [{"label": "Vai trò", "options": ["Bạn là trợ giảng toán cho bé Su, học sinh lớp 4"]}, {"label": "Việc phải làm", "options": ["Hỏi bé đề cho gì, hỏi gì; gợi ý từng bước, mỗi lần một câu hỏi ngắn", "Khen khi bé làm đúng"]}, {"label": "Bối cảnh", "options": ["Bé học chương trình lớp 4, đang học phép chia", "Mẹ ngồi cạnh khi bé dùng"]}, {"label": "Không được làm", "options": ["Không đưa đáp án ngay", "Không dùng từ khó, không giải bằng cách của lớp trên"]}, {"label": "Kết quả ra sao", "options": ["Câu ngắn, chữ đơn giản; bé sai 2 lần thì giải thích bằng ví dụ kẹo, bút, quả cam"]}]}, {"name": "Tùng: tiếng Anh giao hàng", "intro": "Trợ lý đưa câu tiếng Anh ngắn để nói với khách nước ngoài.", "short": "dịch sang tiếng anh", "short_ans": "<p><b>Khách:<\/b> Em đang ở dưới sảnh, anh xuống nhận hàng giúp em<br><b>Trợ lý:<\/b> I am currently located in the lobby area of your building; would you be so kind as to come down to receive your package? (dài, khó nói)<\/p>", "full_ans": "<p><b>Khách:<\/b> Em đang ở dưới sảnh, anh xuống nhận hàng giúp em<br><b>Trợ lý:<\/b> 1. \"I'm in the lobby. Can you come down, please?\" (Ai-m in đờ lóp-bi. Ken diu căm đao, pli-z?)<br>2. \"Your order is here, in the lobby.\"<\/p>", "parts": [{"label": "Vai trò", "options": ["Bạn là trợ lý tiếng Anh cho người giao hàng ở TP.HCM"]}, {"label": "Việc phải làm", "options": ["Khi tôi gõ một câu tiếng Việt, đưa câu tiếng Anh ngắn, lịch sự để nói với khách"]}, {"label": "Bối cảnh", "options": ["Tôi là sinh viên, tiếng Anh mới bắt đầu, nói qua điện thoại hoặc trước cửa nhà khách"]}, {"label": "Không được làm", "options": ["Không giải thích ngữ pháp dài", "Không dùng câu dài quá 10 từ"]}, {"label": "Kết quả ra sao", "options": ["Tối đa 2 cách nói, kèm cách đọc gần đúng bằng chữ Việt"]}]}]},T=0,V=[];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'Câu trả lời trong trang là câu trả lời mẫu do khoá viết; Gemini của bạn sẽ viết khác.';
+$('olb').textContent=D.out_label||'Câu lệnh của bạn (sao chép rồi dán vào Gemini)';
+function tabs(){if(D.tabs.length<2){$('tabs').innerHTML='';return}
+ $('tabs').innerHTML=D.tabs.map(function(t,i){return '<button data-i="'+i+'" class="'+(i==T?'on':'')+'">'+t.name+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){T=+b.getAttribute('data-i');start()}})}
+function start(){var t=D.tabs[T];V=t.parts.map(function(){return ''});tabs();$('intro').innerHTML=t.intro||'';
+ $('parts').innerHTML=t.parts.map(function(p,i){return '<div class="part" id="p'+i+'"><div class="lb"><span class="no">'+(i+1)+'</span>'+p.label+'</div>'+(p.help?'<div class="hp">'+p.help+'</div>':'')+
+  '<div class="chips">'+(p.options||[]).map(function(o,j){return '<button data-p="'+i+'" data-o="'+j+'">'+esc(o)+'</button>'}).join('')+'</div>'+
+  '<input type="text" id="in'+i+'" aria-label="'+esc(p.label)+'" placeholder="'+esc(p.placeholder||'Bấm một gợi ý ở trên hoặc tự gõ')+'"></div>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('.chips button'),function(b){b.onclick=function(){var i=+b.getAttribute('data-p');var o=t.parts[i].options[+b.getAttribute('data-o')],cur=$('in'+i).value.trim(),on=b.classList.contains('on');
+  if(on){cur=cur.split(o).join('').replace(/^[.\s]+|[\s]+$/g,'').replace(/\.\s*\./g,'.')}else{cur=cur?(/[.?!]$/.test(cur)?cur+' ':cur+'. ')+o:o}
+  b.classList.toggle('on',!on);$('in'+i).value=cur;V[i]=cur;upd()}});
+ t.parts.forEach(function(p,i){$('in'+i).oninput=function(){V[i]=this.value;Array.prototype.forEach.call($('p'+i).querySelectorAll('.chips button'),function(x){x.classList.remove('on')});upd()}});
+ $('fb').innerHTML='';upd()}
+function upd(){var t=D.tabs[T],k=0;V.forEach(function(v,i){var f=v.trim()!=='';if(f)k++;$('p'+i).classList.toggle('full',f)});
+ var txt=V.map(function(v){return v.trim()}).filter(Boolean).map(function(v){return /[.?!:]$/.test(v)?v:v+'.'}).join(' ');
+ $('out').textContent=txt||'(Chưa có gì. Bấm gợi ý hoặc gõ vào từng phần.)';
+ $('st').textContent='Đã điền '+k+'/'+t.parts.length+' phần';
+ if(k===t.parts.length){$('fb').innerHTML='<div class="rev" role="status">Đủ '+k+' phần. Câu lệnh đã sẵn sàng để sao chép.</div>';
+  if(t.short||t.full_ans)$('cmp').innerHTML='<div class="cmp"><div class="card"><h4 class="no">Hỏi một dòng</h4><p class="q">'+esc(t.short||'')+'</p><div class="small">'+(t.short_ans||'')+'</div></div><div class="card"><h4 class="ok">Hỏi đủ '+k+' phần</h4><p class="q">Câu lệnh của bạn ở trên</p><div class="small">'+(t.full_ans||'')+'</div></div></div><p class="foot">Hai câu trả lời trên là câu trả lời mẫu, Gemini của bạn sẽ viết khác.</p>'}
+ else{$('cmp').innerHTML='';if(k>0)$('fb').innerHTML='<div class="warn" role="status">Còn '+(t.parts.length-k)+' phần chưa điền.</div>'}}
+$('cp').onclick=function(){var s=$('out').textContent;function ok(){$('fb').innerHTML='<div class="rev" role="status">Đã sao chép. Mở Gemini, chạm giữ ô nhập rồi chọn Dán.</div>'}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(ok,function(){sel()});else sel();
+ function sel(){var r=document.createRange();r.selectNodeContents($('out'));var g=getSelection();g.removeAllRanges();g.addRange(r);$('fb').innerHTML='<div class="warn" role="status">Máy không cho sao chép tự động: chữ đã được bôi đen, chạm giữ rồi chọn Sao chép.</div>'}};
+$('rs').onclick=start;
+start();
+</script></body></html>

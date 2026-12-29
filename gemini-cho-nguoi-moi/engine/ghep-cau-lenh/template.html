@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine ghep-cau-lenh (dùng chung, agent A): trình ghép câu lệnh nhiều phần.
+     Dữ liệu: {title,height,hint,foot,out_label,tabs:[{name,intro,parts:[{label,help,options:[...],placeholder}],
+              short,short_ans,full_ans}]}. Mỗi phần: bấm một hoặc nhiều gợi ý (bấm lại để bỏ) hoặc tự gõ. short/short_ans/full_ans không bắt buộc.
+     Dùng cho: câu lệnh 4 phần (A), tạo ảnh 5 yếu tố (B), lời dặn trợ lý riêng (C). -->
+<style>/*BASE*/
+.part{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.part.full{border-color:var(--green)}
+.part .lb{font-weight:700;display:flex;gap:8px;align-items:center}
+.part .lb .no{flex:0 0 28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px}
+.part.full .lb .no{background:var(--green)}
+.part .hp{font-size:16px;color:var(--muted);margin:2px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.chips button{min-height:40px;font-size:16px;padding:6px 12px;border-radius:999px;text-align:left}
+.out{border:2px solid var(--blue);border-radius:12px;padding:10px 12px;background:var(--blue-s);font-size:17px;white-space:pre-wrap;min-height:3em}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.cmp .card h4{margin:0 0 4px;font-size:16px}
+.cmp .q{font-style:italic;margin:0 0 6px}
+@media (max-width:600px){.cmp{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<p class="small" id="intro"></p>
+<div id="parts"></div>
+<h3 style="font-size:17px;margin:10px 0 4px" id="olb"></h3>
+<div class="out" id="out" aria-live="polite"></div>
+<div class="btns"><button class="pri" id="cp">Sao chép câu lệnh</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb" class="fb"></div>
+<div id="cmp"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,T=0,V=[];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'Câu trả lời trong trang là câu trả lời mẫu do khoá viết; Gemini của bạn sẽ viết khác.';
+$('olb').textContent=D.out_label||'Câu lệnh của bạn (sao chép rồi dán vào Gemini)';
+function tabs(){if(D.tabs.length<2){$('tabs').innerHTML='';return}
+ $('tabs').innerHTML=D.tabs.map(function(t,i){return '<button data-i="'+i+'" class="'+(i==T?'on':'')+'">'+t.name+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){T=+b.getAttribute('data-i');start()}})}
+function start(){var t=D.tabs[T];V=t.parts.map(function(){return ''});tabs();$('intro').innerHTML=t.intro||'';
+ $('parts').innerHTML=t.parts.map(function(p,i){return '<div class="part" id="p'+i+'"><div class="lb"><span class="no">'+(i+1)+'</span>'+p.label+'</div>'+(p.help?'<div class="hp">'+p.help+'</div>':'')+
+  '<div class="chips">'+(p.options||[]).map(function(o,j){return '<button data-p="'+i+'" data-o="'+j+'">'+esc(o)+'</button>'}).join('')+'</div>'+
+  '<input type="text" id="in'+i+'" aria-label="'+esc(p.label)+'" placeholder="'+esc(p.placeholder||'Bấm một gợi ý ở trên hoặc tự gõ')+'"></div>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('.chips button'),function(b){b.onclick=function(){var i=+b.getAttribute('data-p');var o=t.parts[i].options[+b.getAttribute('data-o')],cur=$('in'+i).value.trim(),on=b.classList.contains('on');
+  if(on){cur=cur.split(o).join('').replace(/^[.\s]+|[\s]+$/g,'').replace(/\.\s*\./g,'.')}else{cur=cur?(/[.?!]$/.test(cur)?cur+' ':cur+'. ')+o:o}
+  b.classList.toggle('on',!on);$('in'+i).value=cur;V[i]=cur;upd()}});
+ t.parts.forEach(function(p,i){$('in'+i).oninput=function(){V[i]=this.value;Array.prototype.forEach.call($('p'+i).querySelectorAll('.chips button'),function(x){x.classList.remove('on')});upd()}});
+ $('fb').innerHTML='';upd()}
+function upd(){var t=D.tabs[T],k=0;V.forEach(function(v,i){var f=v.trim()!=='';if(f)k++;$('p'+i).classList.toggle('full',f)});
+ var txt=V.map(function(v){return v.trim()}).filter(Boolean).map(function(v){return /[.?!:]$/.test(v)?v:v+'.'}).join(' ');
+ $('out').textContent=txt||'(Chưa có gì. Bấm gợi ý hoặc gõ vào từng phần.)';
+ $('st').textContent='Đã điền '+k+'/'+t.parts.length+' phần';
+ if(k===t.parts.length){$('fb').innerHTML='<div class="rev" role="status">Đủ '+k+' phần. Câu lệnh đã sẵn sàng để sao chép.</div>';
+  if(t.short||t.full_ans)$('cmp').innerHTML='<div class="cmp"><div class="card"><h4 class="no">Hỏi một dòng</h4><p class="q">'+esc(t.short||'')+'</p><div class="small">'+(t.short_ans||'')+'</div></div><div class="card"><h4 class="ok">Hỏi đủ '+k+' phần</h4><p class="q">Câu lệnh của bạn ở trên</p><div class="small">'+(t.full_ans||'')+'</div></div></div><p class="foot">Hai câu trả lời trên là câu trả lời mẫu, Gemini của bạn sẽ viết khác.</p>'}
+ else{$('cmp').innerHTML='';if(k>0)$('fb').innerHTML='<div class="warn" role="status">Còn '+(t.parts.length-k)+' phần chưa điền.</div>'}}
+$('cp').onclick=function(){var s=$('out').textContent;function ok(){$('fb').innerHTML='<div class="rev" role="status">Đã sao chép. Mở Gemini, chạm giữ ô nhập rồi chọn Dán.</div>'}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(ok,function(){sel()});else sel();
+ function sel(){var r=document.createRange();r.selectNodeContents($('out'));var g=getSelection();g.removeAllRanges();g.addRange(r);$('fb').innerHTML='<div class="warn" role="status">Máy không cho sao chép tự động: chữ đã được bôi đen, chạm giữ rồi chọn Sao chép.</div>'}};
+$('rs').onclick=start;
+start();
+</script></body></html>

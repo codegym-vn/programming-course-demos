@@ -1,0 +1,39 @@
+# Gemini cho người mới: 30 việc hằng ngày, không cần biết công nghệ
+
+Trang mô phỏng và tài nguyên của khoá "Gemini cho người mới: 30 việc hằng ngày, không cần biết công nghệ" trên CodeGym Learn (course 209).
+
+Tình huống, tên người, email, số điện thoại và giá tiền trong các trang là giả định (CodeGym là công ty giả định đa ngành). Màn hình điện thoại và ứng dụng trò chuyện được **vẽ lại trung tính** với tên "Trợ lý AI", không dùng logo, màu hay biểu tượng thật của Google/Gemini; mọi trang ghi "Giao diện mô phỏng". Câu trả lời của trợ lý trong các trang là câu trả lời mẫu do khoá viết.
+
+Dựng trang: `python3 engine/build.py --all` (dựng mọi trang trong `engine/pages*.json`) hoặc `python3 engine/build.py <engine> engine/data/<tệp>.json <thư mục đích>`.
+
+Engine dùng chung (agent A): `base.css` (chữ ≥ 16px, nút cao ≥ 44px), `phone.css` + `phone.js` (khung điện thoại, màn hình trò chuyện, ô nhập có nút dấu cộng, micro, nói chuyện trực tiếp; biểu tượng SVG tự vẽ; hàm `phFrame()`, `phIcon()`), `task.js` (danh sách nhiệm vụ, báo đúng/sai, đếm tiến độ), `chat-replay/` (hội thoại trên điện thoại, bấm từng lượt, bảng nhận xét bên cạnh), `ghep-cau-lenh/` (trình ghép câu lệnh nhiều phần: bấm gợi ý hoặc tự gõ, ghép thành câu lệnh để sao chép, so sánh với câu hỏi một dòng). Engine riêng: `engine/a-*` (A), `engine/b-*` (B), `engine/c-*` (C); B, C không sửa tệp của A, thêm dòng vào `engine/pages-b.json`, `engine/pages-c.json`.
+
+| Module | Bài | Trang | Nội dung |
+|---|---|---|---|
+| 1 | 1.1 Gemini là gì, làm được gì và không làm được gì (19864) | [gemini-lam-duoc-gi](module-1-bat-dau/gemini-lam-duoc-gi/) | 12 thẻ việc; chọn "giao tốt", "giao được nhưng phải kiểm lại", "không nên giao"; lật thẻ xem giải thích, đếm số câu đúng |
+| 1 | 1.2 Việc 1: Cài Gemini và đăng nhập (19866) | [man-hinh-gemini](module-1-bat-dau/man-hinh-gemini/) | Điện thoại mô phỏng màn hình trợ lý AI; bấm từng nút xem tên và công dụng; 5 nhiệm vụ tìm ô nhập, micro, dấu cộng, nói chuyện trực tiếp, menu cuộc trò chuyện cũ |
+| 1 | 1.2 Việc 2–3: Hỏi bằng chữ, giọng nói, hỏi tiếp (19867) | [hoi-tiep](module-1-bat-dau/hoi-tiep/) | Chat-replay 3 tab: hỏi chung chung rồi hỏi tiếp tới khi đúng ý (cô Huệ), hỏi bằng giọng nói (chú Bảy), lỗi mở cuộc trò chuyện mới nên mất bối cảnh (Tùng) |
+| 1 | 1.3 Việc 4: Câu lệnh 4 phần (19869) | [cong-thuc-4-phan](module-1-bat-dau/cong-thuc-4-phan/) | Trình ghép câu lệnh 4 phần (việc gì, cho ai, bối cảnh, kết quả ra sao) cho 3 tình huống; sao chép; so câu trả lời mẫu của câu hỏi một dòng và câu lệnh đủ 4 phần |
+| 2 | 2.1 Việc 5–6: Tin nhắn và trả lời khách (19872) | [tin-nhan](module-2-viet-thay-ban/tin-nhan/) | Khung nhắn tin mô phỏng 4 tình huống; chọn giọng văn, xem tin trợ lý gợi ý, chạm vào chỗ cần sửa (câu thừa, xưng hô, câu sai sự thật) trước khi bấm Gửi |
+| 2 | 2.2 Việc 8: Tóm tắt tin dài (19875) | [tom-tat](module-2-viet-thay-ban/tom-tat/) | Thông báo dài của trường; chọn 3 ý chính, so với tóm tắt mẫu, tô sáng hạn chót; nhận ra tóm tắt bỏ sót |
+| 2 | 2.2 Việc 10: Bài đăng bán hàng (19877) | [bai-dang](module-2-viet-thay-ban/bai-dang/) | Chọn sản phẩm, người mua, giọng văn, xem bài đăng mẫu; chạm vào câu phóng đại để sửa thành câu trung thực |
+| 3 | 3.1 Việc 11: Chụp hoá đơn, giấy tờ (19880) | [chup-giay-to](module-3-chup-anh-hoi/chup-giay-to/) | 3 ảnh hoá đơn điện MẪU (rõ, mờ, nghiêng): chọn ảnh nên gửi; chạm che mã khách hàng, địa chỉ, số tài khoản, mã QR (giữ chỉ số điện, số tiền); xem câu trả lời mẫu |
+| 3 | 3.1 Việc 13: Kèm con học (19882) | [kem-con-hoc](module-3-chup-anh-hoi/kem-con-hoc/) | Chat-replay 2 thẻ cùng bài toán lớp 4: hỏi "giải giúp" (chép đáp án) và nhờ gia sư hỏi từng bước, gợi ý khi bé sai |
+| 3 | 3.2 Việc 15: Gửi tệp PDF (19885) | [hoi-tai-lieu](module-3-chup-anh-hoi/hoi-tai-lieu/) | Hợp đồng thuê phòng MẪU 3 trang; bấm 5 câu hỏi mẫu, xem câu trả lời và đoạn nguồn tô vàng; nhiệm vụ tự kiểm theo trang và tìm câu hỏi tài liệu không có |
+| 3 | 3.2 Việc 16: Chụp màn hình (19886) | [chup-man-hinh](module-3-chup-anh-hoi/chup-man-hinh/) | Chọn Android / iPhone Face ID / iPhone nút Home, bấm đúng hai nút để chụp màn hình Cài đặt, gửi cho trợ lý; màn 2 chạm 3 dấu hiệu lừa đảo trong tin nhắn |
+| 4 | 4.1 Việc 17: Thiệp, ảnh minh hoạ (19890) | [tao-anh-5-yeu-to](module-4-tao-sua-anh/tao-anh-5-yeu-to/) | Trình ghép câu lệnh tạo ảnh 5 yếu tố (chủ thể, bối cảnh, phong cách, màu sắc, tỉ lệ khung), ô tự gõ, đếm đủ/thiếu, sao chép; ảnh xem trước vẽ SVG theo lựa chọn |
+| 4 | 4.2 Việc 19: Sửa ảnh bằng lời (19893) | [sua-anh](module-4-tao-sua-anh/sua-anh/) | Thanh kéo trước – sau trên 3 ảnh vẽ sẵn (xoá người lạ, đổi nền ảnh sản phẩm, làm sáng), kèm câu lệnh và điều cần kiểm |
+| 4 | 4.2 Việc 21: Ảnh thật hay ảnh AI (19895) | [anh-that-anh-ai](module-4-tao-sua-anh/anh-that-anh-ai/) | 8 ảnh vẽ (dấu hiệu phóng đại): đoán ảnh thật / ảnh AI, lật xem dấu hiệu; cuối trang bảng gói và tạo video (giá tra 29/12/2026) |
+| 5 | 5.1 Việc 22: Gemini Live (19898) | [gemini-live](module-5-gemini-live/gemini-live/) | Điện thoại mô phỏng màn hình nói chuyện trực tiếp; đi từng bước: mở Live, nói câu mở đầu, ngắt lời, Tạm dừng, nói tiếp, Kết thúc và xem bản chép lời; mỗi bước báo đúng/sai |
+| 5 | 5.2 Việc 25: Chia sẻ màn hình (19902) | [chia-se-man-hinh](module-5-gemini-live/chia-se-man-hinh/) | Chú Bảy chia sẻ màn hình để bật cỡ chữ lớn: bật chia sẻ, làm theo từng chỉ dẫn qua nhiều màn hình Cài đặt, rồi dừng chia sẻ |
+| 6 | 6.1 Việc 26: Nghiên cứu sâu (19905) | [nghien-cuu-sau](module-6-nghien-cuu-tro-ly/nghien-cuu-sau/) | Nghiên cứu sâu (Tùng chọn xe máy dưới 40 triệu): gõ yêu cầu có ràng buộc, đọc và sửa kế hoạch, chờ đọc nguồn, đọc báo cáo mẫu và mở trang nguồn kiểm một con số |
+| 6 | 6.2 Việc 28: Canvas (19908) | [canvas](module-6-nghien-cuu-tro-ly/canvas/) | Màn hình Canvas với bảng giá của cô Huệ: chọn một dòng trong bảng và nhờ sửa riêng dòng đó, xuất hoặc chia sẻ (link ai có cũng xem được) |
+| 6 | 6.2 Việc 30: Trợ lý riêng (19910) | [tro-ly-rieng](module-6-nghien-cuu-tro-ly/tro-ly-rieng/) | Trình ghép lời dặn cho kỹ năng (trợ lý riêng) 3 tab: cô Huệ trả lời khách, chị Loan kèm toán lớp 4, Tùng tiếng Anh giao hàng; bấm gợi ý hoặc tự gõ, có phần "không được làm", sao chép |
+| 7 | 7.1 Gemini có thể sai (19913) | [kiem-chung](module-7-an-toan-du-an/kiem-chung/) | 6 câu trả lời mẫu (giờ mở cửa chợ, cộng tiền chợ, sách bịa tên tác giả, thuốc cho cây, nghỉ Tết, giá xe), mỗi câu giấu một lỗi: chạm câu sai rồi chọn cách kiểm trong 5 cách; tính điểm |
+| 7 | 7.1 Lừa đảo dùng AI (19915) | [lua-dao-ai](module-7-an-toan-du-an/lua-dao-ai/) | 6 thẻ tình huống (cuộc gọi video giả cháu, giọng giả kế toán trưởng, video bác sĩ giả, ứng dụng giả, tin "tặng gói AI", gọi lại để xác minh): chọn tin được hay nghi ngờ, lật thẻ xem dấu hiệu |
+
+Tài nguyên (`tai-nguyen/`): `bang-30-viec.pdf` (phiếu đánh dấu 30 việc, A4), `cong-thuc-hoi-4-phan.pdf` (thẻ nhớ câu lệnh 4 phần), `lich-hoc-10-ngay.pdf` (lịch học 10 ngày) (A).
+
+Tài nguyên của agent B (`tai-nguyen/`): `anh-mau/` (hoa-don-dien-mau.jpg, bai-toan-lop-4.jpg, bao-bi-nuoc-ngoai.jpg, tin-nhan-la-mau.jpg, hop-dong-thue-phong-mau.pdf: ảnh và tệp MẪU để luyện gửi cho Gemini), `cau-lenh-tao-anh.txt` (17 câu lệnh mẫu tạo và sửa ảnh). Trang của B dựng bằng `python3 engine/b-build.py` (engine `b-*`, dữ liệu `engine/data/b-*.json`, danh sách `engine/pages-b.json`, hình SVG dùng chung `engine/b-hinh.js`).
+
+Tài nguyên của agent C (`tai-nguyen/`): `cau-lenh-mau-30-viec.txt` (câu lệnh mẫu cả 30 việc, gộp từ bài đọc của A, B, C), `kiem-tra-truoc-khi-tin.pdf` (A4, 1 trang: 3 mức cẩn thận, 5 cách kiểm, ô ghi lại), `README.txt` (danh sách mọi tài nguyên). Trang của C dựng bằng `python3 engine/c-data.py` (sinh `engine/data/c-*.json` và `engine/pages-c.json`) rồi `engine/build.py` cho từng dòng trong `pages-c.json`; engine riêng `engine/c-buoc/` (đi từng bước trên điện thoại mô phỏng) và `engine/c-tim-loi/` (chạm câu sai, chọn cách kiểm), dùng lại `ghep-cau-lenh` và `a-the-viec` của A.

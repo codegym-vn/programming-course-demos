@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine c-buoc (agent C): đi từng bước trên điện thoại mô phỏng.
+     Dữ liệu: {title,height,hint,foot,ph_height,app_title,av,parts:{z:{name,use}},
+              steps:[{screen:'html có data-z',input:false|'html',app,side,target:'z',hl:true,ok,choices:[{t,ok,why}],cls}],done_msg}
+     Chạm phần tử có data-z để xem tên và công dụng; bước có target thì phải chạm đúng mới sang bước sau; bước có choices thì chọn đáp án.
+     Giao diện vẽ lại trung tính, câu trả lời của trợ lý là câu trả lời mẫu, tình huống giả định. -->
+<style>/*BASE*/
+/*PHONE*/
+.side h3{font-size:17px;margin:0 0 6px}
+[data-z]{cursor:pointer}
+.pulse{position:relative;outline:3px solid var(--amber);outline-offset:2px;border-radius:10px;animation:pl 1.2s ease-in-out infinite}
+@keyframes pl{0%,100%{box-shadow:0 0 0 0 rgba(180,83,9,.55)}50%{box-shadow:0 0 0 9px rgba(180,83,9,0)}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.lv{display:flex;flex-direction:column;height:100%;background:linear-gradient(180deg,var(--ph-acc-s),var(--ph-bg))}
+.lv .orb{margin:18px auto 6px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--ph-bg),var(--ph-acc-s) 60%,var(--ph-acc));opacity:.85}
+.lv .cap{text-align:center;font-size:16px;color:var(--muted);padding:0 10px;min-height:48px}
+.lv .say{margin:6px 10px;padding:8px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line);font-size:16px}
+.lv .say.u{margin-left:40px;background:var(--ph-u);border:0}
+.lv .ctl{margin-top:auto;display:flex;justify-content:space-around;padding:10px 4px 14px}
+.lv .cb{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:16px;line-height:1.1;text-align:center;color:var(--muted);width:60px}
+.lv .cb .ci{width:52px;height:52px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.lv .cb .ci.end{background:#c0392b;color:#fff;border-color:#c0392b}
+.sc{font-size:16px}.sc .row{display:flex;justify-content:space-between;align-items:center;padding:11px 6px;border-bottom:1px solid var(--line)}
+.sc .row small{display:block;color:var(--muted);font-size:14px}
+.sc .hd{font-weight:700;font-size:17px;padding:4px 6px 8px}
+.sw{width:44px;height:24px;border-radius:99px;background:var(--line);position:relative;flex:0 0 44px}.sw:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.sw.on{background:var(--ph-acc)}.sw.on:after{left:23px}
+.sharebar{background:#c0392b;color:#fff;font-size:14px;text-align:center;padding:3px 6px;border-radius:8px;margin:0 0 6px}
+.slider{display:flex;align-items:center;gap:8px;padding:10px 6px}.slider .tr{flex:1;height:6px;background:var(--line);border-radius:9px;position:relative}.slider .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--ph-acc);border-radius:9px}
+.rp{font-size:15px}.rp table{border-collapse:collapse;width:100%;font-size:14px}.rp td,.rp th{border:1px solid var(--line);padding:3px 5px;text-align:left}.rp th{background:var(--soft)}
+.src{display:inline-block;font-size:12px;border:1px solid var(--ph-acc);color:var(--ph-acc);border-radius:99px;padding:0 6px;margin-left:2px}
+.cv{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);font-size:15px}
+.cv .ln{padding:5px 6px;border-radius:6px;display:flex;justify-content:space-between;gap:6px}
+.cv .ln.sel{background:var(--blue-s);outline:2px solid var(--blue)}
+.web{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);font-size:15px}
+.web .url{font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px;margin-bottom:8px}
+.ch{display:flex;flex-direction:column;gap:6px;margin-top:8px}.ch button{text-align:left}
+.stepno{font-weight:700;color:var(--blue)}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="stage"><div id="phw"></div>
+<div class="side"><h3><span class="stepno" id="sn"></span></h3><div id="sd"></div><div id="ch"></div><div id="fb" class="fb"></div><div id="info"></div>
+<div class="btns"><button id="pv">◀ Lùi lại</button><button class="pri" id="nx">Bước tiếp ▶</button><button id="rs">Làm lại</button></div></div></div>
+<p class="foot" id="foot"></p>
+<script>/*PHONEJS*/
+var D=/*DATA*/,i=0,ok={},q=new URLSearchParams(location.search);
+function $(x){return document.getElementById(x)}
+if(D.ph_height)document.documentElement.style.setProperty('--ph-h',D.ph_height+'px');
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot||'';
+function say(m,k){$('fb').innerHTML=m?'<div class="'+(k||'rev')+'" role="status">'+m+'</div>':''}
+function need(s){return (s.target||s.choices)&&!ok[i]}
+function draw(){var s=D.steps[i];
+ $('phw').innerHTML=phFrame({title:s.app||D.app_title||'Trợ lý AI',av:D.av||'A',body:s.screen,input:s.input===undefined?false:s.input,id:'ph'})+'<span class="ph-tag">Giao diện mô phỏng, không phải ứng dụng thật</span>';
+ $('sn').textContent='Bước '+(i+1)+'/'+D.steps.length;$('sd').innerHTML=s.side||'';$('info').innerHTML='';
+ if(s.target&&s.hl!==false&&!ok[i]){var t=document.querySelector('#ph [data-z="'+s.target+'"]');if(t)t.classList.add('pulse')}
+ Array.prototype.forEach.call(document.querySelectorAll('#ph [data-z]'),function(e){e.setAttribute('role','button');e.tabIndex=0;e.onclick=function(ev){ev.stopPropagation();hit(e.getAttribute('data-z'))};e.onkeydown=function(ev){if(ev.key==='Enter')hit(e.getAttribute('data-z'))}});
+ if(s.choices&&!ok[i]){$('ch').innerHTML='<div class="ch">'+s.choices.map(function(c,j){return '<button data-j="'+j+'">'+c.t+'</button>'}).join('')+'</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('#ch button'),function(b){b.onclick=function(){var c=s.choices[+b.getAttribute('data-j')];if(c.ok){ok[i]=1;s.ok='Đúng. '+c.why;$('ch').innerHTML='';say(s.ok,'rev');btn()}else say('Chưa đúng. '+c.why,'bad')}})}
+ else $('ch').innerHTML='';
+ if(!ok[i]&&!s.target&&!s.choices)ok[i]=1;
+ if(!ok[i])say('');else if(s.target||s.choices)say(s.ok||'Bạn đã làm xong bước này.',s.cls||'rev');else say(s.note||'',s.cls||'rev');
+ btn()}
+function btn(){$('pv').disabled=i===0;$('nx').disabled=need(D.steps[i]);
+ $('nx').textContent=i===D.steps.length-1?'Xong':'Bước tiếp ▶';}
+function hit(z){var p=(D.parts||{})[z],s=D.steps[i];
+ if(p)$('info').innerHTML='<div class="card"><b>'+p.name+'</b><br>'+p.use+'</div>';
+ if(s.target&&!ok[i]){if(z===s.target){ok[i]=1;var t=document.querySelector('#ph .pulse');if(t)t.classList.remove('pulse');say(s.ok||'Đúng rồi.',s.cls||'rev');btn()}
+  else say((p?'Đây là <b>'+p.name+'</b>. ':'')+(s.miss||'Chưa đúng chỗ, thử chỗ khác.'),'warn')}}
+$('nx').onclick=function(){if(i<D.steps.length-1){i++;draw()}else say(D.done_msg||'Bạn đã đi hết các bước.','rev')};
+$('pv').onclick=function(){if(i>0){i--;draw()}};
+$('rs').onclick=function(){i=0;ok={};draw()};
+document.addEventListener('keydown',function(e){if(e.key==='ArrowRight'&&!$('nx').disabled)$('nx').click();if(e.key==='ArrowLeft')$('pv').click()});
+if(q.get('buoc'))i=Math.min(D.steps.length-1,Math.max(0,(+q.get('buoc')||1)-1));
+draw();
+</script></body></html>

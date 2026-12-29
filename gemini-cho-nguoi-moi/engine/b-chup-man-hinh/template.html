@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine b-chup-man-hinh (agent B): chọn loại máy, bấm đúng tổ hợp nút để chụp màn hình
+     (bấm nút thứ nhất rồi bấm nút thứ hai trong 3 giây = nhấn đồng thời), gửi ảnh cho trợ lý; màn 2: chạm vào 3 dấu hiệu lừa đảo trong tin nhắn.
+     Dữ liệu: {title,height,hint,foot,devices:[{k,name,btns:[{id,label,side,top}],combo:[id,id],tip,wrong}],ask,answer,sms:{from,parts:[{t,sign,why}]},sms_answer} -->
+<style>/*BASE*/
+/*PHONE*/
+h3{font-size:17px;margin:10px 0 6px}
+.dev{position:relative;width:190px;margin:6px auto 0}
+.dev .scr{border:9px solid var(--ph-frame);border-radius:28px;background:var(--ph-bg);height:370px;overflow:hidden;position:relative}
+.dev.home .scr{border-bottom-width:64px;border-radius:30px}
+.sbtn{position:absolute;width:15px;border-radius:4px;background:#59606b;border:0;min-height:0;padding:0;cursor:pointer}
+.sbtn.l{left:-13px}.sbtn.r{right:-13px}
+.sbtn.on{background:#d97706;box-shadow:0 0 0 4px rgba(217,119,6,.35)}
+.blab{position:absolute;font-size:14px;line-height:1.2;color:var(--muted);width:92px}.blab.l{text-align:right}
+.homeb{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:42px;height:42px;min-height:0;border-radius:50%;border:3px solid #9aa1ab;background:#3a3f47;padding:0}
+.homeb.on{border-color:#d97706;box-shadow:0 0 0 4px rgba(217,119,6,.35)}
+.set{padding:10px 12px;font-size:15px}.set .h{font-weight:700;font-size:18px;margin:6px 0 10px}.set .row{padding:9px 4px;border-bottom:1px solid var(--line)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.flash.go{opacity:.95}
+.thumb{position:absolute;left:10px;bottom:10px;width:76px;height:96px;border:3px solid #fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.35);background:var(--blue-s);font-size:13px;line-height:1.25;overflow:hidden;padding:6px;color:var(--ink)}
+.sms{padding:10px 12px;font-size:15px}.sms .from{font-weight:700;margin:4px 0 10px}
+.bub{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 12px;line-height:1.55}
+.pt{cursor:pointer;border-radius:4px;border-bottom:2px dashed #2563eb}
+.pt.hit{background:#fecaca;color:#111;border-bottom-color:#b91c1c}.pt.okp{background:var(--soft)}
+.cols{display:grid;grid-template-columns:410px 1fr;gap:14px;align-items:start}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<ul class="tasks" id="tl"></ul><div id="bar"></div><div id="fb" class="fb"></div>
+<div id="m1"><div class="tabs" id="devs"></div>
+<div class="cols"><div><div class="dev" id="dev"></div><p class="small muted" style="text-align:center;margin:6px 0 0">Bấm nút thứ nhất, rồi bấm nút thứ hai trong 3 giây (như nhấn cùng lúc).</p></div>
+<div><div id="tip" class="card small"></div><div id="send1"></div><div id="chat1"></div></div></div></div>
+<div id="m2" hidden><h3>Màn 2. Tin nhắn lạ: chạm vào những chỗ đáng ngờ</h3><div class="cols"><div><div class="dev"><div class="scr"><div class="sms" id="sms"></div></div></div></div><div><div id="fb2" class="fb"></div><div id="chat2"></div></div></div></div>
+<div class="btns"><button id="m2b" hidden>Sang màn 2: tin nhắn lạ ▶</button><button id="rs">Làm lại</button></div>
+<p class="foot" id="foot"></p>
+<script>/*PHONEJS*/
+/*TASK*/
+var D=/*DATA*/,dv=0,held=null,tm=null,shot=false,hits={};
+function $(i){return document.getElementById(i)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot;
+var T=Tasks($('tl'),$('fb'),$('bar'),[{id:'shot',text:'Chọn loại máy, bấm đúng tổ hợp nút để chụp màn hình'},{id:'send',text:'Gửi ảnh chụp màn hình cho trợ lý, đọc hướng dẫn'},{id:'sms',text:'Màn 2: chạm vào 3 dấu hiệu lừa đảo trong tin nhắn'}]);
+function devs(){$('devs').innerHTML=D.devices.map(function(d,i){return '<button class="'+(i==dv?'on':'')+'" data-i="'+i+'">'+d.name+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#devs button'),function(b){b.onclick=function(){dv=+b.dataset.i;held=null;devs();draw()}})}
+function screen(){return '<div class="set"><div class="h">Cài đặt</div><div class="row">Màn hình</div><div class="row">Cỡ chữ và kiểu chữ</div><div class="row">Âm thanh</div><div class="row">Thông báo</div><div class="row">Pin</div><div class="row">Trợ năng</div></div>'}
+function draw(){var d=D.devices[dv],h='<div class="scr">'+screen()+'<div class="flash" id="fl"></div>'+(shot?'<div class="thumb">Ảnh chụp màn hình</div>':'')+'</div>';
+ d.btns.forEach(function(b){if(b.id=='home')h+='<button class="homeb" data-id="home" aria-label="'+b.label+'" title="'+b.label+'"></button>';
+  else h+='<button class="sbtn '+b.side+'" data-id="'+b.id+'" style="top:'+b.top+'px;height:'+(b.h||46)+'px" aria-label="'+b.label+'" title="'+b.label+'"></button><span style="top:'+(b.top+(b.h||46)/2-10)+'px;'+(b.side=='l'?'right:calc(100% + 18px)':'left:calc(100% + 18px)')+'" class="blab '+b.side+'">'+b.label+'</span>'});
+ $('dev').className='dev'+(d.home?' home':'');$('dev').innerHTML=h;
+ $('tip').innerHTML='<b>'+d.name+':</b> '+d.tip;
+ Array.prototype.forEach.call(document.querySelectorAll('#dev [data-id]'),function(b){b.onclick=function(){press(b.dataset.id,b)}})}
+function lab(id){var r='';D.devices[dv].btns.forEach(function(b){if(b.id==id)r=b.label});return r}
+function press(id,el){var d=D.devices[dv];
+ if(!held){held=id;el.classList.add('on');T.say('Đang giữ nút <b>'+lab(id)+'</b>… bấm nút thứ hai.','warn');
+  clearTimeout(tm);tm=setTimeout(function(){if(held){T.say('Chỉ nhấn một nút <b>'+lab(held)+'</b> thì máy '+(held.indexOf('vol')==0?'chỉnh âm lượng':'tắt màn hình hoặc mở trợ lý')+', không chụp. Phải nhấn hai nút cùng lúc.','bad');held=null;draw()}},3000);return}
+ if(id==held)return;clearTimeout(tm);var pair=[held,id];held=null;
+ var ok=(pair[0]==d.combo[0]&&pair[1]==d.combo[1])||(pair[0]==d.combo[1]&&pair[1]==d.combo[0]);
+ if(!ok){T.say(d.wrong,'bad');draw();return}
+ shot=true;draw();var f=$('fl');f.classList.add('go');setTimeout(function(){f.classList.remove('go')},250);
+ T.done('shot','Tách! Đã chụp. Ảnh nhỏ hiện ở góc dưới; ảnh nằm trong thư viện ảnh (album Ảnh chụp màn hình).');
+ $('send1').innerHTML='<div class="btns"><button class="pri" id="sb">Gửi ảnh vào Trợ lý AI kèm câu hỏi</button></div>';
+ $('sb').onclick=function(){T.done('send','Trợ lý chỉ từng bước. Nhớ: vị trí nút có thể khác trên máy bạn; kẹt thì chụp màn hình mới và hỏi tiếp.');
+  $('send1').innerHTML='';$('chat1').innerHTML=phFrame({title:'Trợ lý AI',av:'B',id:'c1',body:'<div class="ph-msg u"><div class="ph-att">Ảnh: màn hình Cài đặt</div><br>'+D.ask+'</div><div class="ph-msg a"><span class="mk">AI</span><div class="tx">'+D.answer+'</div></div>'});$('m2b').hidden=false}}
+function sms(){var s=D.sms;$('sms').innerHTML='<div class="from">'+s.from+'</div><div class="bub">'+s.parts.map(function(p,i){return '<span class="pt" data-i="'+i+'">'+p.t+'</span>'}).join(' ')+'</div>';
+ Array.prototype.forEach.call(document.querySelectorAll('.pt'),function(e){e.onclick=function(){var p=D.sms.parts[+e.dataset.i];
+  if(!p.sign){e.classList.add('okp');$('fb2').innerHTML='<div class="warn">'+p.why+'</div>';return}
+  hits[e.dataset.i]=1;e.classList.add('hit');var n=Object.keys(hits).length;$('fb2').innerHTML='<div class="rev">Dấu hiệu '+n+'/3: '+p.why+'</div>';
+  if(n>=3&&T.done('sms','Bạn đã thấy cả 3 dấu hiệu. Dù trợ lý nói gì: không bấm link, không chuyển tiền, không đọc mã OTP.'))$('chat2').innerHTML='<div class="card" style="margin-top:8px"><b>Hỏi trợ lý:</b> "Tin nhắn này có phải lừa đảo không? Chỉ ra dấu hiệu."<div class="ans" style="margin-top:6px">'+D.sms_answer+'</div></div>'}})}
+$('m2b').onclick=function(){$('m1').hidden=true;$('m2').hidden=false;this.hidden=true;sms()};
+$('rs').onclick=function(){held=null;shot=false;hits={};T.reset();$('m1').hidden=false;$('m2').hidden=true;$('m2b').hidden=true;$('send1').innerHTML='';$('chat1').innerHTML='';$('chat2').innerHTML='';$('fb2').innerHTML='';devs();draw()};
+devs();draw();
+</script></body></html>

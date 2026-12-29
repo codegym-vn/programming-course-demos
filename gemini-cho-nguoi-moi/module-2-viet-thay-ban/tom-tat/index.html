@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="1250"><title>Tóm tắt thông báo dài: tìm ý chính, hạn chót và chỗ bị bỏ sót</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine a-tom-tat (agent A): đọc văn bản dài, chọn ý chính, so với tóm tắt mẫu, tô sáng hạn chót, nhận ra tóm tắt bỏ sót.
+     Dữ liệu: {title,height,hint,foot,doc_title,doc:[đoạn có [[hạn chót]]],pick,ideas:[{t,ok}],summary:[...],bad:{text:[...],q,opts:[{t,ok,why}]}} -->
+<style>/* Khoá "Gemini cho người mới: 30 việc hằng ngày" (CodeGym Learn, course 209). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) cho học viên lớn tuổi. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+
+.doc{border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-height:var(--dh,300px);overflow:auto;background:var(--soft);font-size:16px}
+.doc h4{margin:0 0 6px;font-size:17px}.doc p{margin:0 0 8px}
+mark{background:transparent;color:inherit}.hl mark{background:#fde68a;color:#111;border-radius:4px;padding:0 2px;font-weight:600}
+.ideas{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.ideas button{text-align:left;font-size:16px}
+.ideas button.ok{background:var(--green-s);border-color:var(--green);color:var(--ink)}
+.ideas button.no{background:var(--red-s);border-color:var(--red);color:var(--ink)}
+h3{font-size:17px;margin:12px 0 4px}
+.sum{border:2px solid var(--blue);border-radius:12px;padding:8px 14px;background:var(--blue-s)}
+.sum ul{margin:4px 0;padding-left:20px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.cols{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="cols"><div><div class="doc" id="doc"></div><div class="btns"><button id="hlb">Tô sáng hạn chót và con số</button></div></div>
+<div><h3>Bước 1. <span id="pick"></span></h3><div class="ideas" id="ideas"></div><div id="fb1" class="fb"></div>
+<div id="s2"></div></div></div>
+<div id="s3"></div>
+<div class="btns"><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"title": "Tóm tắt thông báo dài: tìm ý chính, hạn chót và chỗ bị bỏ sót", "height": 1250, "doc_height": 320, "hint": "Chị Loan nhận thông báo dài của trường Bin trong nhóm Zalo phụ huynh. Đọc lướt, chọn 3 ý chính, rồi so với tóm tắt mẫu của trợ lý AI và tìm chỗ một tóm tắt khác bỏ sót.", "foot": "Thông báo, tên trường, ngày và số tiền là giả định. Tóm tắt là câu trả lời mẫu do khoá viết; Gemini của bạn sẽ viết khác.", "doc_title": "THÔNG BÁO V/v họp phụ huynh học kỳ II và một số khoản cần thực hiện (Trường THCS Hoà Bình, lớp 8A)", "doc": ["Kính gửi Quý phụ huynh học sinh lớp 8A. Thực hiện kế hoạch năm học, nhà trường trân trọng thông báo tới Quý phụ huynh một số nội dung liên quan đến học kỳ II như sau.", "Thứ nhất, nhà trường tổ chức buổi họp phụ huynh học kỳ II vào lúc [[8 giờ sáng Chủ nhật, ngày 10/01/2027]] tại phòng học lớp 8A (tầng 2, dãy B). Nội dung gồm: thông báo kết quả học tập học kỳ I, kế hoạch ôn tập, hoạt động ngoại khoá và trao đổi ý kiến. Đề nghị Quý phụ huynh sắp xếp thời gian tham dự đầy đủ, đúng giờ; trường hợp không tham dự được vui lòng báo trước cho giáo viên chủ nhiệm.", "Thứ hai, về bảo hiểm y tế học sinh năm 2027: phụ huynh có con chưa tham gia hoặc thẻ sắp hết hạn vui lòng nộp tờ khai và kinh phí cho giáo viên chủ nhiệm [[chậm nhất ngày 05/01/2027]]. Mức đóng thực hiện theo hướng dẫn của cơ quan bảo hiểm xã hội, giáo viên chủ nhiệm sẽ gửi chi tiết sau.", "Thứ ba, nhà trường khuyến khích học sinh tham gia câu lạc bộ thể thao và câu lạc bộ đọc sách vào chiều thứ 5 hằng tuần. Việc tham gia là tự nguyện.", "Thứ tư, đề nghị phụ huynh nhắc nhở các em mặc đồng phục đúng quy định, đi học đúng giờ, không mang điện thoại vào lớp, giữ gìn vệ sinh chung. Học sinh nghỉ học phải có phụ huynh xin phép.", "Thứ năm, để chuẩn bị cho chuyến tham quan dã ngoại dự kiến cuối tháng 2, phụ huynh có nhu cầu cho con tham gia vui lòng đăng ký qua phiếu khảo sát giáo viên gửi trong nhóm, [[hạn đăng ký ngày 15/01/2027]]. Chi phí dự kiến [[350.000 đồng/học sinh]].", "Rất mong nhận được sự phối hợp của Quý phụ huynh. Trân trọng."], "pick": "Chạm vào 3 ý chị Loan cần nhớ nhất (có ngày, có việc phải làm)", "ideas": [{"t": "Họp phụ huynh 8 giờ sáng Chủ nhật 10/01/2027 ở lớp 8A", "ok": true, "why": "Đúng: có ngày giờ, chị phải có mặt."}, {"t": "Nộp tờ khai và tiền bảo hiểm y tế chậm nhất 05/01/2027 (nếu con chưa có thẻ hoặc thẻ sắp hết hạn)", "ok": true, "why": "Đúng: đây là hạn chót sớm nhất trong thông báo."}, {"t": "Đăng ký dã ngoại trước 15/01/2027, chi phí dự kiến 350.000đ", "ok": true, "why": "Đúng: có hạn đăng ký và số tiền."}, {"t": "Nhà trường thực hiện kế hoạch năm học", "ok": false, "why": "Đây là câu mở đầu chung, không có việc gì phải làm."}, {"t": "Câu lạc bộ thể thao chiều thứ 5, tự nguyện", "ok": false, "why": "Có ích nhưng tự nguyện, không có hạn chót; không phải ý chính nhất."}, {"t": "Học sinh mặc đồng phục đúng quy định", "ok": false, "why": "Đây là lời nhắc quen thuộc, không có ngày hay việc mới."}], "prompt": "Tóm tắt thông báo này thành 3 ý cho phụ huynh bận rộn. Ghi rõ việc phải làm, ngày, giờ, số tiền. Cuối cùng liệt kê hạn chót theo thứ tự ngày.", "summary": ["<b>Bảo hiểm y tế:<\/b> nếu con chưa có thẻ hoặc thẻ sắp hết hạn, nộp tờ khai và tiền cho cô chủ nhiệm <b>trước 05/01/2027<\/b>.", "<b>Họp phụ huynh:<\/b> <b>8 giờ sáng Chủ nhật 10/01/2027<\/b>, phòng 8A (tầng 2, dãy B); không đi được thì báo cô trước.", "<b>Dã ngoại cuối tháng 2:<\/b> muốn cho con đi thì đăng ký qua phiếu khảo sát <b>trước 15/01/2027<\/b>, dự kiến 350.000đ.", "Hạn chót theo thứ tự: 05/01 → 10/01 → 15/01."], "bad": {"text": ["Họp phụ huynh sáng Chủ nhật 10/01/2027 tại lớp 8A.", "Trường có câu lạc bộ thể thao và đọc sách chiều thứ 5.", "Đăng ký dã ngoại trước 15/01/2027."], "q": "Chị Loan đọc tóm tắt này rồi tắt máy. Chị sẽ lỡ việc gì?", "opts": [{"t": "Hạn nộp bảo hiểm y tế 05/01/2027", "ok": true, "why": "Đúng. Tóm tắt bỏ mất hạn chót sớm nhất. Vì vậy luôn hỏi thêm: \"Còn hạn chót hay khoản tiền nào khác không?\" hoặc mở lại văn bản gốc để dò ngày tháng."}, {"t": "Giờ họp phụ huynh", "ok": false, "why": "Chưa đúng: tóm tắt có ghi họp sáng Chủ nhật 10/01 (dù thiếu giờ cụ thể). Còn một việc quan trọng hơn bị bỏ hẳn."}, {"t": "Câu lạc bộ đọc sách", "ok": false, "why": "Chưa đúng: câu lạc bộ có trong tóm tắt, và đây là việc tự nguyện."}]}, "done_msg": "Tóm tắt giúp đọc nhanh, nhưng với giấy tờ có hạn chót, hãy dò lại ngày và số tiền trong bản gốc."},P={},hl=false,b3=null;
+function $(i){return document.getElementById(i)}
+if(D.doc_height)document.documentElement.style.setProperty('--dh',D.doc_height+'px');
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot||'';$('pick').textContent=D.pick;
+function mk(s){return s.replace(/\[\[(.+?)\]\]/g,'<mark>$1</mark>')}
+$('doc').innerHTML='<h4>'+D.doc_title+'</h4>'+D.doc.map(function(p){return '<p>'+mk(p)+'</p>'}).join('');
+$('hlb').onclick=function(){hl=!hl;$('doc').classList.toggle('hl',hl);this.classList.toggle('on',hl)};
+var need=D.ideas.filter(function(x){return x.ok}).length;
+function draw(){var k=0,good=0;
+ $('ideas').innerHTML=D.ideas.map(function(x,i){var c='';if(P[i]){k++;c=x.ok?'ok':'no';if(x.ok)good++}return '<button data-i="'+i+'" class="'+c+'">'+(P[i]?(x.ok?'✓ ':'✗ '):'')+x.t+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#ideas button'),function(b){b.onclick=function(){var i=+b.getAttribute('data-i');if(P[i])return;P[i]=1;draw()}});
+ var last=null;for(var i in P)last=+i;
+ if(last!==null){var x=D.ideas[last];$('fb1').innerHTML='<div class="'+(x.ok?'rev':'warn')+'" role="status">'+x.why+'</div>'}
+ $('st').textContent='Tìm được '+good+'/'+need+' ý chính';
+ if(good===need){$('s2').innerHTML='<h3>Bước 2. So với tóm tắt mẫu</h3><div class="sum"><b>Câu lệnh:</b> <i>'+D.prompt+'</i><ul>'+D.summary.map(function(s){return '<li>'+s+'</li>'}).join('')+'</ul><span class="small muted">Câu trả lời mẫu, Gemini của bạn sẽ viết khác.</span></div>';s3()}else{$('s2').innerHTML='';$('s3').innerHTML=''}}
+function s3(){var B=D.bad;$('s3').innerHTML='<h3>Bước 3. Tóm tắt này bỏ sót gì?</h3><div class="card">'+B.text.map(function(s){return '• '+s}).join('<br>')+'<br><span class="small muted">Một tóm tắt mẫu khác, có lỗi.</span></div><p>'+B.q+'</p><div class="ideas" id="o3">'+B.opts.map(function(o,i){var c=(b3===i)?(o.ok?'ok':'no'):'';return '<button data-i="'+i+'" class="'+c+'">'+o.t+'</button>'}).join('')+'</div><div id="fb3"></div>';
+ if(b3!==null){var o=B.opts[b3];$('fb3').innerHTML='<div class="'+(o.ok?'rev':'bad')+'" role="status">'+o.why+(o.ok?' '+(D.done_msg||''):'')+'</div>'}
+ Array.prototype.forEach.call(document.querySelectorAll('#o3 button'),function(b){b.onclick=function(){b3=+b.getAttribute('data-i');s3()}})}
+$('rs').onclick=function(){P={};b3=null;hl=false;$('doc').classList.remove('hl');$('hlb').classList.remove('on');$('fb1').innerHTML='';draw()};
+draw();
+</script></body></html>

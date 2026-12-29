@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Gemini cho người mới – CodeGym (course 209). Engine c-tim-loi (agent C): tìm câu sai trong câu trả lời mẫu, rồi chọn cách kiểm.
+     Dữ liệu: {title,height,hint,foot,ways:[{id,label}],items:[{who,q,sents:[...],bad:số thứ tự câu sai,way:id,why,hint}],done_msg}
+     Các câu trả lời là câu trả lời mẫu do khoá viết, cố ý cài lỗi để luyện tập; tình huống giả định. -->
+<style>/*BASE*/
+.qq{background:var(--soft);border-radius:12px;padding:8px 12px;margin:6px 0;font-size:16px}
+.ans{border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:17px;line-height:1.6}
+.ans .s{cursor:pointer;border-radius:6px;padding:1px 2px}
+.ans .s:hover{background:var(--blue-s)}
+.ans .s.no{background:var(--red-s);text-decoration:line-through;text-decoration-color:var(--red)}
+.ans .s.ok{background:var(--amber-s);outline:2px solid var(--amber)}
+.ans .mk{display:inline-block;font:700 12px/20px system-ui;border:2px solid var(--blue);color:var(--blue);border-radius:50%;width:24px;text-align:center;margin-right:6px}
+.ways{display:flex;flex-direction:column;gap:6px;margin-top:8px}.ways button{text-align:left}
+.score{font-weight:600}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<div id="card"></div>
+<div id="fb" class="fb"></div>
+<div class="btns"><button id="nx" class="pri">Câu tiếp ▶</button><button id="rs">Làm lại</button><span class="st score" id="sc"></span></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,c=0,S=[];
+function $(x){return document.getElementById(x)}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot||'';
+function reset(){S=D.items.map(function(){return {found:false,tries:0,way:null}});c=0;draw()}
+function score(){var f=0,w=0;S.forEach(function(s,i){if(s.found)f++;if(s.way===D.items[i].way)w++});return [f,w]}
+function draw(){var it=D.items[c],s=S[c];
+ $('tabs').innerHTML=D.items.map(function(x,i){var d=S[i].way?' ✓':'';return '<button data-i="'+i+'" class="'+(i===c?'on':'')+'">'+(i+1)+d+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){c=+b.getAttribute('data-i');draw()}});
+ var h='<div class="small muted">'+it.who+' hỏi:</div><div class="qq">'+it.q+'</div><div class="small muted">Câu trả lời mẫu (có một câu sai hoặc chưa đáng tin):</div><div class="ans"><span class="mk">AI</span>';
+ h+=it.sents.map(function(t,j){var cl='s';if(s.found&&j===it.bad)cl+=' ok';return '<span class="'+cl+'" data-j="'+j+'" tabindex="0" role="button">'+t+'</span>'}).join(' ')+'</div>';
+ if(s.found&&!s.way)h+='<p class="small" style="margin:10px 0 0"><b>Bạn kiểm câu này bằng cách nào là hợp nhất?</b></p><div class="ways">'+D.ways.map(function(w){return '<button data-w="'+w.id+'">'+w.label+'</button>'}).join('')+'</div>';
+ $('card').innerHTML=h;
+ if(!s.found){$('fb').innerHTML='<div class="warn" role="status">Chạm vào câu bạn thấy sai hoặc chưa đáng tin.</div>'}
+ else if(s.way){var W=D.ways.filter(function(w){return w.id===it.way})[0];$('fb').innerHTML='<div class="'+(s.way===it.way?'rev':'bad')+'" role="status">'+(s.way===it.way?'Đúng cách kiểm. ':'Cách kiểm hợp nhất là: <b>'+W.label+'</b>. ')+it.why+'</div>'}
+ else $('fb').innerHTML='<div class="rev" role="status">Đúng, câu này có vấn đề. Giờ chọn cách kiểm.</div>';
+ Array.prototype.forEach.call(document.querySelectorAll('.ans .s'),function(e){function go(){if(s.found)return;var j=+e.getAttribute('data-j');s.tries++;if(j===it.bad){s.found=true;draw()}else{e.classList.add('no');$('fb').innerHTML='<div class="bad" role="status">Câu này ổn. '+(it.hint||'Tìm câu có con số, ngày giờ, nguồn hay lời khuyên đáng ngờ.')+'</div>'}}e.onclick=go;e.onkeydown=function(ev){if(ev.key==='Enter')go()}});
+ Array.prototype.forEach.call(document.querySelectorAll('.ways button'),function(b){b.onclick=function(){s.way=b.getAttribute('data-w');draw()}});
+ var sc=score();$('sc').textContent='Tìm đúng lỗi '+sc[0]+'/'+D.items.length+' · chọn đúng cách kiểm '+sc[1]+'/'+D.items.length;
+ $('nx').disabled=false;$('nx').textContent=c===D.items.length-1?'Xem kết quả':'Câu tiếp ▶'}
+$('nx').onclick=function(){if(c<D.items.length-1){c++;draw()}else{var sc=score(),all=S.every(function(s){return s.way});$('fb').innerHTML='<div class="'+(all?'rev':'warn')+'" role="status">'+(all?(D.done_msg||'')+' Bạn chọn đúng cách kiểm '+sc[1]+'/'+D.items.length+'.':'Còn câu chưa làm xong: chạm số câu ở trên để làm tiếp.')+'</div>'}};
+$('rs').onclick=reset;
+reset();
+</script></body></html>
