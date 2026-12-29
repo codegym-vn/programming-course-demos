@@ -13,3 +13,16 @@ Kotlin chạy trên máy chủ chính thức api.kotlinlang.org (Kotlin 2.5.0, C
 | Module | Trang | Hoạt động | Ghi chú |
 |---|---|---|---|
 | 0 | m0/mau-vi-du, m0/mau-luyen-tap | (mẫu) | engine |
+| 1 | m1/bien-va-kieu | 20438 | ví dụ: val/var, chuỗi mẫu, tổng tiền đơn |
+| 1 | m1/ham | 20439 | ví dụ: formatVND, tinhGiamGia |
+| 1 | m1/luyen-tap-bien-ham | 20440 | luyện tập 4 bài tự chấm |
+| 1 | m1/when-vong-lap | 20441 | ví dụ: hangKhach bằng when |
+| 1 | m1/an-toan-null | 20442 | ví dụ: ?. ?: let |
+| 1 | m1/luyen-tap-when-null | 20443 | luyện tập 4 bài tự chấm |
+| 2 | m2/data-class | 20446 | ví dụ: data class, copy, == |
+| 2 | m2/luyen-tap-mo-hinh | 20448 | luyện tập 4 bài tự chấm |
+| 2 | m2/collection-lambda | 20449 | ví dụ: lọc, sắp, nhóm 12 sản phẩm |
+| 2 | m2/luyen-tap-danh-sach | 20451 | luyện tập 4 bài tự chấm |
+| 2 | m2/coroutine-co-ban | 20452 | ví dụ: runBlocking, launch, delay |
+| 2 | m2/async-song-song | 20453 | ví dụ: tuần tự so với async |
+| 2 | m2/flow-dem-nguoc | 20454 | ví dụ: Flow đếm ngược, StateFlow |
