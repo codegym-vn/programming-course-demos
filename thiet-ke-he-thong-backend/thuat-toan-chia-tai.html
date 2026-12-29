@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="620">
+<title>Mô phỏng: xoay vòng và ít kết nối nhất</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:620px){.grid2{grid-template-columns:1fr}}
+.panel h3{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between}
+.panel h3 span{font-size:12px;color:var(--muted);font-weight:500}
+.srv{display:flex;align-items:center;gap:6px;margin:5px 0;padding:5px 6px;border:2px solid var(--accent);border-radius:4px;background:var(--accent-soft)}
+.srv .nm{font-weight:700;font-size:12.5px;width:44px}
+.slot{width:26px;height:22px;border:1.5px dashed var(--muted);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-family:var(--mono);color:#fff}
+.slot.f{background:var(--accent);border:1.5px solid var(--accent)}
+.slot.s{background:var(--err);border:1.5px solid var(--err)}
+.q{display:flex;flex-wrap:wrap;gap:2px;flex:1;min-height:14px}
+.q i{width:9px;height:12px;border-radius:2px;background:var(--warn)}
+.q i.s{background:var(--err)}
+.cnt{font-family:var(--mono);font-size:11.5px;color:var(--muted);min-width:44px;text-align:right}
+.last{font-size:12px;color:var(--muted);min-height:18px;margin-top:2px}
+.pm{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+.pm .metric .v{font-size:15px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:3px}
+</style>
+</head><body><div class="wrap">
+<h1>Xoay vòng và ít kết nối nhất khi có yêu cầu chậm</h1>
+<p class="lead">Cùng một dòng 300 yêu cầu đi vào hai bộ cân bằng tải. Mỗi máy xử lý cùng lúc 2 yêu cầu, yêu cầu thứ ba phải xếp hàng. Yêu cầu nhanh mất 300 ms, yêu cầu chậm (xuất hoá đơn, báo cáo) mất 3 giây.</p>
+<div class="controls">
+<button class="btn primary" id="play">Bắt đầu</button>
+<button class="btn" id="step">Bước tiếp (100 ms)</button>
+<button class="btn" id="reset">Đặt lại</button>
+<label class="sl">Yêu cầu chậm <input type="range" id="slow" min="0" max="30" step="5" value="10"><b id="slowv">10%</b></label>
+<label class="sl">Tốc độ đến <input type="range" id="rate" min="4" max="12" step="1" value="8"><b id="ratev">8/s</b></label>
+</div>
+<div class="grid2">
+<div class="card panel" id="pRR"></div>
+<div class="card panel" id="pLC"></div>
+</div>
+<div class="legend"><span><i style="background:var(--accent)"></i>đang xử lý yêu cầu nhanh</span><span><i style="background:var(--err)"></i>đang xử lý yêu cầu chậm</span><span><i style="background:var(--warn)"></i>yêu cầu nhanh đang xếp hàng</span><span>Số bên phải: kết nối đang mở</span></div>
+<div class="status" id="st"></div>
+<p class="note">Mô hình đơn giản hoá, số ngẫu nhiên có hạt giống cố định: lần nào chạy cũng ra cùng kết quả. Thời gian mô phỏng: <span class="mono" id="clock">0.0 s</span></p>
+</div>
+<script>
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const N=300,K=2,S=3,FAST=3,SLOW=30;
+let L,sims,t,timer=null;
+function gen(rate,slowPct){const r=rng(2026);const out=[];let acc=0,tt=0;while(out.length<N){acc+=rate;while(acc>=1&&out.length<N){acc-=1;const slow=r()<slowPct/100;out.push({id:out.length+1,t:tt,dur:slow?SLOW:FAST,slow})}tt++}return out}
+function mk(alg){return{alg,sv:[...Array(S)].map(()=>({run:[],q:[]})),rr:0,i:0,fast:[],waited:0,done:0,last:''}}
+function conn(s){return s.run.length+s.q.length}
+function tick(m){
+  for(const s of m.sv){
+    s.run=s.run.filter(x=>{if(x.end<=t){m.done++;if(!x.slow)m.fast.push(t-x.t);return false}return true});
+    while(s.run.length<K&&s.q.length){const x=s.q.shift();x.end=t+x.dur;s.run.push(x)}
+  }
+  while(m.i<L.length&&L[m.i].t===t){
+    const x=Object.assign({},L[m.i]);let k;
+    if(m.alg==='rr'){k=m.rr%S;m.rr++}
+    else{k=0;for(let j=1;j<S;j++)if(conn(m.sv[j])<conn(m.sv[k]))k=j}
+    const s=m.sv[k];
+    if(s.run.length<K){x.end=t+x.dur;s.run.push(x)}else{s.q.push(x);m.waited++}
+    m.last='Yêu cầu #'+x.id+(x.slow?' (chậm)':'')+' → App '+(k+1)+(s.q.includes(x)?', phải xếp hàng':'');
+    m.i++;
+  }
+}
+function p95(a){if(!a.length)return 0;const b=a.slice().sort((x,y)=>x-y);return b[Math.ceil(.95*b.length)-1]}
+function finished(m){return m.i>=L.length&&m.sv.every(s=>!conn(s))}
+function render(m,el,title,sub){
+  let h='<h3>'+title+'<span>'+sub+'</span></h3>';
+  m.sv.forEach((s,i)=>{
+    h+='<div class="srv"><span class="nm">App '+(i+1)+'</span>';
+    for(let j=0;j<K;j++){const x=s.run[j];h+='<span class="slot'+(x?(x.slow?' s':' f'):'')+'">'+(x?Math.max(1,x.end-t)/10+'s':'')+'</span>'}
+    h+='<span class="q">'+s.q.map(x=>'<i class="'+(x.slow?'s':'')+'"></i>').join('')+'</span><span class="cnt">'+conn(s)+' kết nối</span></div>';
+  });
+  h+='<div class="last">'+(m.last||'&nbsp;')+'</div>';
+  h+='<div class="pm"><div class="metric"><div class="k">p95 yêu cầu nhanh</div><div class="v">'+p95(m.fast)*100+' ms</div></div>';
+  h+='<div class="metric"><div class="k">Lần phải xếp hàng</div><div class="v">'+m.waited+'</div></div>';
+  h+='<div class="metric"><div class="k">Đã xong</div><div class="v">'+m.done+'/'+N+'</div></div>';
+  h+='<div class="metric"><div class="k">Đang xếp hàng</div><div class="v">'+m.sv.reduce((a,s)=>a+s.q.length,0)+'</div></div></div>';
+  el.innerHTML=h;
+}
+function draw(){
+  render(sims[0],document.getElementById('pRR'),'Xoay vòng','lần lượt App 1, 2, 3');
+  render(sims[1],document.getElementById('pLC'),'Ít kết nối nhất','chọn máy đang bận ít nhất');
+  document.getElementById('clock').textContent=(t/10).toFixed(1)+' s';
+  const st=document.getElementById('st');const a=p95(sims[0].fast)*100,b=p95(sims[1].fast)*100;
+  const fin=finished(sims[0])&&finished(sims[1]);
+  if(t===0){st.className='status';st.textContent='Bấm Bắt đầu. Quan sát cột hàng chờ màu cam: xoay vòng vẫn gửi yêu cầu nhanh vào máy đang kẹt yêu cầu chậm.'}
+  else if(fin){
+    if(a>b){st.className='status warn';st.textContent='Xong. Xoay vòng: p95 yêu cầu nhanh '+a+' ms, '+sims[0].waited+' lần xếp hàng. Ít kết nối nhất: '+b+' ms, '+sims[1].waited+' lần. Khi thời gian xử lý không đều, đếm kết nối đang mở giúp né máy đang bận.'}
+    else{st.className='status ok';st.textContent='Xong. Hai thuật toán cho p95 bằng nhau ('+a+' ms). Khi yêu cầu đều nhau hoặc tải thấp, xoay vòng đơn giản là đủ. Thử tăng tỉ lệ yêu cầu chậm.'}
+  } else {
+    const qa=sims[0].sv.reduce((x,s)=>x+s.q.length,0),qb=sims[1].sv.reduce((x,s)=>x+s.q.length,0);
+    st.className=qa>qb?'status warn':'status';
+    st.textContent=qa>qb?'Xoay vòng đang có '+qa+' yêu cầu xếp hàng, ít kết nối nhất có '+qb+'. Xoay vòng không biết máy nào đang kẹt yêu cầu chậm.':'Hai bên đang chạy. Để ý máy nào có ô đỏ (yêu cầu chậm) và yêu cầu kế tiếp được gửi đi đâu.';
+  }
+  document.getElementById('play').disabled=fin;document.getElementById('step').disabled=fin;
+}
+function stepAll(){tick(sims[0]);tick(sims[1]);t++;draw();if(finished(sims[0])&&finished(sims[1]))stop()}
+function stop(){if(timer){clearInterval(timer);timer=null}document.getElementById('play').textContent='Bắt đầu'}
+function reset(){stop();const sp=+document.getElementById('slow').value,r=+document.getElementById('rate').value;
+  document.getElementById('slowv').textContent=sp+'%';document.getElementById('ratev').textContent=r+'/s';
+  L=gen(r/10,sp);sims=[mk('rr'),mk('lc')];t=0;draw()}
+document.getElementById('play').onclick=()=>{if(timer){stop();return}timer=setInterval(stepAll,60);document.getElementById('play').textContent='Tạm dừng'};
+document.getElementById('step').onclick=()=>{stop();stepAll()};
+document.getElementById('reset').onclick=reset;
+document.getElementById('slow').oninput=reset;document.getElementById('rate').oninput=reset;
+reset();
+if(location.hash==='#demo'){for(let i=0;i<400&&!(finished(sims[0])&&finished(sims[1]));i++){tick(sims[0]);tick(sims[1]);t++}draw()}
+if(location.hash==='#mid'){for(let i=0;i<120;i++){tick(sims[0]);tick(sims[1]);t++}draw()}
+</script>
+</body></html>

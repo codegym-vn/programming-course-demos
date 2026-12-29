@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: bộ cân bằng tải và ba máy chủ</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.box{stroke-width:2.5}
+.lbl{font-size:14px;font-weight:700}
+.sub{font-size:11.5px;fill:var(--muted)}
+.chk{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
+.dist{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px}
+.dist span{border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--card)}
+</style>
+</head><body><div class="wrap">
+<h1>Bộ cân bằng tải chia yêu cầu cho ba máy chủ</h1>
+<p class="lead">Mỗi chấm là một yêu cầu tới CodeGym Shop. LB chia theo xoay vòng, kiểm tra sức khoẻ mỗi giây, chỉ gửi tới máy nó thấy khoẻ.</p>
+<div class="controls">
+<button class="btn primary" id="play">Bắt đầu</button>
+<button class="btn" id="one">Gửi 1 yêu cầu</button>
+<button class="btn" id="mode">Chế độ: L4</button>
+<button class="btn" id="kill2">Làm hỏng App 2</button>
+<button class="btn" id="killLb">Làm hỏng LB chính</button>
+<label class="chk"><input type="checkbox" id="standby"> Có LB dự phòng</label>
+<button class="btn" id="reset">Đặt lại</button>
+<label class="sl">Tốc độ <input type="range" id="rate" min="1" max="10" value="4"><b id="ratev">4/s</b></label>
+</div>
+<div class="card"><svg id="sv" viewBox="0 0 760 350"></svg></div>
+<div class="metrics">
+<div class="metric"><div class="k">Đã gửi</div><div class="v" id="mSent">0</div></div>
+<div class="metric"><div class="k">Thành công</div><div class="v" id="mOk">0</div></div>
+<div class="metric"><div class="k">Lỗi</div><div class="v" id="mErr">0</div></div>
+<div class="metric"><div class="k">Tỉ lệ lỗi</div><div class="v" id="mRate">0%</div></div>
+</div>
+<div class="dist" id="dist"></div>
+<div class="status" id="st"></div>
+<p class="note">Mô hình đơn giản hoá. Chấm xanh: <span class="mono">/api/...</span> (70%), chấm tím: <span class="mono">/img/...</span> (30%). Thời gian: <span class="mono" id="clock">0.0 s</span></p>
+</div>
+<script>
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const DT=0.05, HC=1.0, LEG=0.35;
+const P={client:[70,165],lb:[290,145],lb2:[290,255],app:[[560,45],[560,130],[560,215]],img:[560,305]};
+let st,timer=null,r;
+function reset(){stop();r=rng(7);st={t:0,acc:0,reqs:[],sent:0,ok:0,err:0,per:[0,0,0,0],mode:'L4',rr:0,
+ down:[false,false,false],healthy:[true,true,true],cnt:[0,0,0],nextHc:HC,lbDown:false,lbDownAt:0,standbyActive:false,
+ log:'Bấm Bắt đầu hoặc Gửi 1 yêu cầu.'};
+ document.getElementById('mode').textContent='Chế độ: L4';document.getElementById('kill2').classList.remove('on');document.getElementById('kill2').textContent='Làm hỏng App 2';
+ document.getElementById('killLb').classList.remove('on');document.getElementById('killLb').textContent='Làm hỏng LB chính';draw()}
+function lbAlive(){return !st.lbDown||st.standbyActive}
+function lbPos(){return st.standbyActive?P.lb2:P.lb}
+function send(){
+ const isImg=r()<0.3;const q={id:++st.sent,img:isImg,born:st.t,from:P.client,via:lbPos(),to:null,target:-1,fail:false,done:false,code:''};
+ if(!lbAlive()){q.fail=true;q.code='mất kết nối';q.via=P.lb;q.to=P.lb}
+ else if(isImg&&st.mode==='L7'){q.target=3;q.to=P.img}
+ else{const alive=[0,1,2].filter(i=>st.healthy[i]);
+  if(!alive.length){q.fail=true;q.code='503';q.to=lbPos()}
+  else{let k=-1;for(let n=0;n<3;n++){const c=(st.rr+n)%3;if(st.healthy[c]){k=c;break}}st.rr=(k+1)%3;q.target=k;q.to=P.app[k];if(st.down[k]){q.fail=true;q.code='502'}}}
+ st.reqs.push(q);
+}
+function healthCheck(){for(let i=0;i<3;i++){const okNow=!st.down[i];
+ if(okNow===st.healthy[i]){st.cnt[i]=0;continue}
+ st.cnt[i]++;if(st.cnt[i]>=2){st.healthy[i]=okNow;st.cnt[i]=0;
+  st.log=okNow?'Health check: App '+(i+1)+' trả lời 2 lần liên tiếp, LB đưa máy trở lại vòng.':'Health check: App '+(i+1)+' trượt 2 lần liên tiếp, LB rút máy khỏi vòng. Từ giờ không còn lỗi do App '+(i+1)+'.'}}}
+function step(){
+ st.t=Math.round((st.t+DT)*100)/100;
+ if(st.t+1e-9>=st.nextHc){st.nextHc+=HC;healthCheck()}
+ if(st.lbDown&&!st.standbyActive&&document.getElementById('standby').checked&&st.t-st.lbDownAt>=1.0){st.standbyActive=true;st.log='LB dự phòng không nhận được nhịp tim của LB chính sau 1 giây, nó nhận địa chỉ IP chung và phục vụ tiếp.'}
+ if(timer){st.acc+=(+document.getElementById('rate').value)*DT;while(st.acc>=1){st.acc-=1;send()}}
+ for(const q of st.reqs){if(q.done)continue;if(st.t-q.born>=2*LEG){q.done=true;q.doneAt=st.t;
+  if(q.fail)st.err++;else{st.ok++;st.per[q.target]++}}}
+ st.reqs=st.reqs.filter(q=>!q.done||st.t-q.doneAt<0.6);
+ draw();
+}
+function pos(q){const a=(st.t-q.born)/LEG;const vi=[q.via[0]-62,q.via[1]],vo=[q.via[0]+62,q.via[1]];if(a<1||q.to===q.via)return lerp([q.from[0]+60,q.from[1]],vi,Math.min(1,a));return lerp(vo,[q.to[0]-70,q.to[1]],Math.min(1,a-1))}
+function lerp(p,q,a){return[p[0]+(q[0]-p[0])*a,p[1]+(q[1]-p[1])*a]}
+function hex(cx,cy,w,h){const x=cx-w/2,y=cy-h/2,d=16;return[[x+d,y],[x+w-d,y],[x+w,cy],[x+w-d,y+h],[x+d,y+h],[x,cy]].map(p=>p.join(',')).join(' ')}
+function draw(){
+ const s=[];const css=v=>'var(--'+v+')';
+ // edges
+ const lp=lbPos();
+ s.push(line([130,P.client[1]],[P.lb[0]-62,P.lb[1]],'line',st.standbyActive));if(document.getElementById('standby').checked)s.push(line([130,P.client[1]],[P.lb2[0]-62,P.lb2[1]],'line',!st.standbyActive));
+ P.app.forEach((a,i)=>s.push(line([lp[0]+60,lp[1]],[a[0]-70,a[1]],st.healthy[i]?'line':'err',!st.healthy[i])));
+ if(st.mode==='L7')s.push(line([lp[0]+60,lp[1]],[P.img[0]-70,P.img[1]],'line'));
+ // client
+ s.push('<rect class="box" x="10" y="135" width="120" height="60" rx="4" fill="var(--gray-soft)" stroke="var(--muted)"/><text class="lbl" x="70" y="161" text-anchor="middle">Người dùng</text><text class="sub" x="70" y="180" text-anchor="middle">trình duyệt, app</text>');
+ // LB primary
+ const lbFill=st.lbDown?css('err-soft'):css('teal-soft'),lbStroke=st.lbDown?css('err'):css('teal');
+ s.push('<polygon class="box" points="'+hex(P.lb[0],P.lb[1],130,72)+'" fill="'+lbFill+'" stroke="'+lbStroke+'"/><text class="lbl" x="'+P.lb[0]+'" y="'+(P.lb[1]-6)+'" text-anchor="middle">'+(st.lbDown?'LB chính hỏng':'LB chính')+'</text><text class="sub" x="'+P.lb[0]+'" y="'+(P.lb[1]+13)+'" text-anchor="middle">'+(st.mode==='L4'?'L4: chỉ nhìn IP, cổng':'L7: đọc đường dẫn, TLS')+'</text>');
+ if(document.getElementById('standby').checked){const on=st.standbyActive;
+  s.push('<polygon class="box" points="'+hex(P.lb2[0],P.lb2[1],130,60)+'" fill="'+(on?css('teal-soft'):css('card'))+'" stroke="var(--teal)" stroke-dasharray="'+(on?'':'6 4')+'"/><text class="lbl" x="'+P.lb2[0]+'" y="'+(P.lb2[1]-4)+'" text-anchor="middle">LB dự phòng</text><text class="sub" x="'+P.lb2[0]+'" y="'+(P.lb2[1]+14)+'" text-anchor="middle">'+(on?'đang phục vụ':'chờ, nghe nhịp tim')+'</text>');}
+ // apps
+ P.app.forEach((a,i)=>{const dn=st.down[i];const fill=dn?css('err-soft'):css('accent-soft'),stroke=dn?css('err'):css('accent');
+  s.push('<rect class="box" x="'+(a[0]-70)+'" y="'+(a[1]-30)+'" width="140" height="60" rx="4" fill="'+fill+'" stroke="'+stroke+'"/><text class="lbl" x="'+a[0]+'" y="'+(a[1]-6)+'" text-anchor="middle">App '+(i+1)+(dn?' (hỏng)':'')+'</text><text class="sub" x="'+a[0]+'" y="'+(a[1]+13)+'" text-anchor="middle">LB thấy: '+(st.healthy[i]?'khoẻ':'rút khỏi vòng')+' · '+st.per[i]+' yc</text>');});
+ const io=st.mode==='L7';
+ s.push('<rect class="box" x="'+(P.img[0]-70)+'" y="'+(P.img[1]-24)+'" width="140" height="48" rx="4" fill="'+(io?css('pur-soft'):css('card'))+'" stroke="var(--pur)" stroke-dasharray="'+(io?'':'6 4')+'"/><text class="lbl" x="'+P.img[0]+'" y="'+(P.img[1]-3)+'" text-anchor="middle">Máy chủ ảnh</text><text class="sub" x="'+P.img[0]+'" y="'+(P.img[1]+15)+'" text-anchor="middle">'+(io?'/img/* · '+st.per[3]+' yc':'chỉ dùng ở chế độ L7')+'</text>');
+ // dots
+ for(const q of st.reqs){const p=pos(q);const failNow=q.fail&&(st.t-q.born>=2*LEG-1e-9);
+  const col=failNow?css('err'):(q.img?css('pur'):css('accent'));
+  s.push('<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="7" fill="'+col+'" opacity="'+(q.done?0.5:1)+'"/>');
+  if(failNow)s.push('<text x="'+(p[0]-10).toFixed(1)+'" y="'+(p[1]-10).toFixed(1)+'" text-anchor="end" style="font-size:12px;font-weight:700;fill:var(--err)">✗ '+q.code+'</text>')}
+ document.getElementById('sv').innerHTML='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>'+s.join('');
+ document.getElementById('mSent').textContent=st.sent;document.getElementById('mOk').textContent=st.ok;document.getElementById('mErr').textContent=st.err;
+ const fin=st.ok+st.err;document.getElementById('mRate').textContent=fin?Math.round(st.err*100/fin)+'%':'0%';
+ document.getElementById('dist').innerHTML=['App 1','App 2','App 3','Máy chủ ảnh'].map((n,i)=>'<span>'+n+': <b>'+st.per[i]+'</b></span>').join('');
+ document.getElementById('clock').textContent=st.t.toFixed(1)+' s';
+ const el=document.getElementById('st');el.textContent=st.log;
+ el.className='status'+(st.lbDown&&!st.standbyActive?' err':(st.down.some((d,i)=>d&&st.healthy[i])?' warn':''));
+}
+function line(a,b,cls,dash){return'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+(cls==='err'?'var(--err)':'var(--muted)')+'" stroke-width="2" '+(dash?'stroke-dasharray="6 5"':'')+' marker-end="url(#ah)"/>'}
+function stop(){if(timer){clearInterval(timer);timer=null}document.getElementById('play').textContent='Bắt đầu'}
+document.getElementById('play').onclick=()=>{if(timer){stop();return}timer=setInterval(step,50);document.getElementById('play').textContent='Tạm dừng';if(st.sent===0)st.log='Đang gửi. LB chia lần lượt App 1, App 2, App 3. Thử bấm Làm hỏng App 2.'};
+document.getElementById('one').onclick=()=>{send();if(!timer){let n=0;const iv=setInterval(()=>{step();if(++n>=Math.round(2*LEG/DT)+12)clearInterval(iv)},50)}};
+document.getElementById('mode').onclick=()=>{st.mode=st.mode==='L4'?'L7':'L4';document.getElementById('mode').textContent='Chế độ: '+st.mode;
+ st.log=st.mode==='L7'?'L7: LB giải mã HTTPS, đọc đường dẫn và gửi /img/* sang máy chủ ảnh, /api/* sang ba máy ứng dụng.':'L4: LB chỉ thấy địa chỉ IP và cổng, không đọc được đường dẫn, nên mọi yêu cầu đều chia cho ba máy ứng dụng.';draw()};
+document.getElementById('kill2').onclick=e=>{st.down[1]=!st.down[1];st.cnt[1]=0;e.target.classList.toggle('on',st.down[1]);e.target.textContent=st.down[1]?'Sửa App 2':'Làm hỏng App 2';
+ st.log=st.down[1]?'App 2 vừa hỏng. LB chưa biết: nó vẫn gửi yêu cầu tới App 2 (lỗi 502) cho tới khi health check trượt 2 lần.':'App 2 chạy lại. LB chờ 2 lần health check thành công rồi mới gửi yêu cầu tới.';draw()};
+document.getElementById('killLb').onclick=e=>{st.lbDown=!st.lbDown;st.lbDownAt=st.t;if(!st.lbDown)st.standbyActive=false;e.target.classList.toggle('on',st.lbDown);e.target.textContent=st.lbDown?'Sửa LB chính':'Làm hỏng LB chính';
+ st.log=st.lbDown?(document.getElementById('standby').checked?'LB chính hỏng. LB dự phòng sẽ tiếp quản sau khoảng 1 giây.':'LB chính hỏng và không có dự phòng: mọi yêu cầu đều lỗi dù ba máy ứng dụng vẫn khoẻ. LB là điểm lỗi đơn lẻ.'):'LB chính chạy lại.';draw()};
+document.getElementById('standby').onchange=()=>draw();
+document.getElementById('rate').oninput=e=>document.getElementById('ratev').textContent=e.target.value+'/s';
+document.getElementById('reset').onclick=reset;
+reset();
+if(location.hash==='#demo'){timer=1;for(let i=0;i<60;i++)step();st.down[1]=true;st.log='App 2 vừa hỏng...';for(let i=0;i<12;i++)step();timer=null;draw()}
+if(location.hash==='#l7'){st.mode='L7';document.getElementById('mode').textContent='Chế độ: L7';document.getElementById('standby').checked=true;timer=1;for(let i=0;i<50;i++)step();st.lbDown=true;st.lbDownAt=st.t;for(let i=0;i<30;i++)step();timer=null;draw()}
+</script>
+</body></html>

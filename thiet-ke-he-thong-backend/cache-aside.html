@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: cache-aside với hai máy chủ</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.lbl{font-size:15px;font-weight:700}
+.sub{font-size:12px;fill:var(--muted)}
+.val{font-size:17px;font-weight:800;font-family:var(--mono)}
+select{padding:5px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px}
+.log{font-family:var(--mono);font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:8px;height:92px;overflow:auto}
+.log div{white-space:pre-wrap}
+.log .bad{color:var(--err);font-weight:700}
+.log .good{color:var(--ok)}
+</style>
+</head><body><div class="wrap">
+<h1>Cache-aside với hai máy chủ ứng dụng</h1>
+<p class="lead">App A và App B cùng dùng một Redis và một CSDL. Đọc: hỏi cache trước, trượt thì đọc CSDL rồi ghi vào cache với TTL 60 giây. Đổi giá theo chiến lược bạn chọn.</p>
+<div class="controls">
+<button class="btn primary" id="rA">App A đọc giá</button>
+<button class="btn primary" id="rB">App B đọc giá</button>
+<button class="btn" id="w">Đổi giá</button>
+<select id="strat"><option value="del">Ghi CSDL rồi xoá cache</option><option value="upd">Ghi CSDL rồi cập nhật cache</option><option value="none">Chỉ ghi CSDL, chờ hết hạn</option></select>
+<button class="btn" id="ff">Tua 30 giây</button>
+<button class="btn" id="race">Kịch bản: hai lần đổi giá sát nhau</button>
+<button class="btn" id="next" disabled>Bước tiếp</button>
+<button class="btn" id="reset">Đặt lại</button>
+</div>
+<div class="card"><svg id="sv" viewBox="0 0 760 270"></svg></div>
+<div class="metrics">
+<div class="metric"><div class="k">Lượt đọc</div><div class="v" id="mR">0</div></div>
+<div class="metric"><div class="k">Trúng cache</div><div class="v" id="mH">0</div></div>
+<div class="metric"><div class="k">Truy vấn CSDL</div><div class="v" id="mD">0</div></div>
+<div class="metric"><div class="k">Lần đọc ra giá cũ</div><div class="v" id="mS">0</div></div>
+</div>
+<div class="log" id="log"></div>
+<div class="status" id="st"></div>
+</div>
+<script>
+const TTL=60;
+const POS={A:[95,60],B:[95,210],R:[430,60],D:[430,205]};
+let s;
+function reset(){s={t:0,db:199,cache:null,reads:0,hits:0,dbq:0,stale:0,ops:[],log:[],scen:null,msg:'Bấm "App A đọc giá" hai lần: lần đầu trượt, lần sau trúng.',cls:''};draw()}
+function k(v){return v+'k'}
+function alive(){return s.cache&&s.cache.exp>s.t}
+function addLog(txt,cls){s.log.push({txt:'['+s.t+'s] '+txt,cls:cls||''})}
+function read(app){
+  s.reads++;const ops=[];
+  if(alive()){s.hits++;ops.push([app,'R','GET → '+k(s.cache.val)]);const v=s.cache.val;
+    const stale=v!==s.db;if(stale)s.stale++;
+    addLog('App '+app+': GET sp:42 trúng, trả '+k(v)+(stale?'  (CSDL đang là '+k(s.db)+': GIÁ CŨ)':''),stale?'bad':'good');
+    s.msg=stale?'App '+app+' trả giá cũ '+k(v)+' trong khi CSDL là '+k(s.db)+'. Giá cũ còn tới khi khoá hết hạn sau '+(s.cache.exp-s.t)+' giây.':'Trúng cache: không chạm CSDL.';s.cls=stale?'err':'ok';
+  } else {
+    ops.push([app,'R','GET → trượt']);ops.push([app,'D','SELECT → '+k(s.db)]);s.dbq++;
+    s.cache={val:s.db,exp:s.t+TTL};ops.push([app,'R','SET '+k(s.db)+' TTL 60']);
+    addLog('App '+app+': GET trượt → SELECT '+k(s.db)+' → SET sp:42 TTL '+TTL+'s');
+    s.msg='Trượt cache: App '+app+' đọc CSDL rồi nạp vào cache. Lần đọc sau của cả A và B sẽ trúng.';s.cls='';
+  }
+  s.ops=ops;draw();
+}
+function write(){
+  const nv=s.db-20>0?s.db-20:199;const st=document.getElementById('strat').value;const ops=[['A','D','UPDATE '+k(nv)]];s.db=nv;
+  if(st==='del'){ops.push(['A','R','DEL sp:42']);s.cache=null;addLog('App A: UPDATE giá = '+k(nv)+' → DEL sp:42');s.msg='Đã xoá khoá. Lần đọc kế tiếp trượt và nạp giá mới '+k(nv)+'.';s.cls='ok'}
+  else if(st==='upd'){ops.push(['A','R','SET '+k(nv)]);s.cache={val:nv,exp:s.t+TTL};addLog('App A: UPDATE giá = '+k(nv)+' → SET sp:42 = '+k(nv));s.msg='Cập nhật thẳng vào cache: trông ổn khi chỉ có một người ghi. Thử "Kịch bản: hai lần đổi giá sát nhau".';s.cls=''}
+  else{addLog('App A: UPDATE giá = '+k(nv)+' (không đụng cache)');s.msg=alive()?'Cache vẫn giữ '+k(s.cache.val)+'. Mọi lượt đọc trả giá cũ thêm tối đa '+(s.cache.exp-s.t)+' giây.':'Cache đang trống nên lượt đọc sau sẽ lấy giá mới.';s.cls=alive()?'warn':''}
+  s.ops=ops;draw();
+}
+function ff(){s.t+=30;addLog('Tua 30 giây'+(s.cache&&s.cache.exp<=s.t?': sp:42 đã hết hạn':''));if(s.cache&&s.cache.exp<=s.t){s.cache=null;s.msg='Khoá đã hết hạn. TTL là lưới an toàn: dù quên xoá, dữ liệu cũ cũng không sống quá 60 giây.';s.cls=''}else s.msg='Đồng hồ: '+s.t+' giây.';s.ops=[];draw()}
+function startRace(){
+  const st=document.getElementById('strat').value;
+  if(st==='none'){s.msg='Chọn chiến lược "cập nhật cache" hoặc "xoá cache" rồi chạy kịch bản.';s.cls='warn';draw();return}
+  const v1=s.db-20>0?s.db-20:199,v2=v1-20>0?v1-20:179;
+  const steps=[
+   ()=>{s.db=v1;s.ops=[['A','D','1. UPDATE '+k(v1)]];addLog('App A: UPDATE giá = '+k(v1)+', rồi bị chậm (mạng chập chờn)');s.msg='Người thứ nhất đổi giá qua App A thành '+k(v1)+', nhưng lệnh tới cache bị chậm.';},
+   ()=>{s.db=v2;s.ops=[['B','D','2. UPDATE '+k(v2)]];addLog('App B: UPDATE giá = '+k(v2));s.msg='Người thứ hai đổi giá qua App B thành '+k(v2)+'. CSDL giờ là '+k(v2)+'.';},
+   ()=>{if(st==='upd'){s.cache={val:v2,exp:s.t+TTL};s.ops=[['B','R','3. SET '+k(v2)]];addLog('App B: SET sp:42 = '+k(v2))}else{s.cache=null;s.ops=[['B','R','3. DEL sp:42']];addLog('App B: DEL sp:42')}s.msg='App B xong việc với cache.';},
+   ()=>{if(st==='upd'){s.cache={val:v1,exp:s.t+TTL};s.ops=[['A','R','4. SET '+k(v1)+' (muộn)']];addLog('App A: SET sp:42 = '+k(v1)+' (đến muộn)','bad');s.msg='Lệnh SET của App A đến muộn và ghi đè: cache '+k(v1)+', CSDL '+k(v2)+'. Bấm Bước tiếp để xem khách đọc.';s.cls='err'}
+         else{s.cache=null;s.ops=[['A','R','4. DEL sp:42 (muộn)']];addLog('App A: DEL sp:42 (đến muộn, vô hại)','good');s.msg='Lệnh DEL của App A đến muộn nhưng vô hại: xoá hai lần vẫn là không có khoá.';s.cls='ok'}},
+   ()=>{s.scen=null;read('B');s.msg+=(st==='upd'?' Thứ tự đến khác thứ tự ghi CSDL, nên cập nhật cache để lại giá sai. Xoá cache không bị lỗi này.':' Xoá cache không phụ thuộc thứ tự đến, nên an toàn hơn cập nhật cache.');}
+  ];
+  s.scen={steps,i:0};s.cls='';addLog('--- Kịch bản: hai lần đổi giá sát nhau, chiến lược: '+(st==='upd'?'cập nhật cache':'xoá cache')+' ---');
+  s.msg='Kịch bản bắt đầu. Bấm Bước tiếp.';s.ops=[];draw();
+}
+function next(){if(!s.scen)return;s.scen.steps[s.scen.i++]();if(s.scen&&s.scen.i>=s.scen.steps.length)s.scen=null;draw()}
+function pt(a,b,off){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);return[a[0]+dx*off/L,a[1]+dy*off/L]}
+function draw(){
+  const g=[];
+  const edges=[['A','R'],['A','D'],['B','R'],['B','D']];
+  const used={};s.ops.forEach((o,i)=>{(used[o[0]+o[1]]=used[o[0]+o[1]]||[]).push(o[2])});
+  edges.forEach(([a,b])=>{const on=used[a+b];const p=pt(POS[a],POS[b],85),q=pt(POS[b],POS[a],85);
+    g.push('<line x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'" stroke="'+(on?'var(--accent)':'var(--line)')+'" stroke-width="'+(on?3:2)+'" marker-end="url(#'+(on?'ahb':'ahg')+')"/>');
+    if(on){const m=[(p[0]+q[0])/2,(p[1]+q[1])/2];const dy=(a==='A'&&b==='D')?-14:(a==='B'&&b==='R')?22:-8;
+      on.forEach((t,j)=>g.push('<text x="'+m[0]+'" y="'+(m[1]+dy+j*16)+'" text-anchor="middle" style="font-size:12.5px;font-weight:700;fill:var(--accent);paint-order:stroke;stroke:var(--card);stroke-width:4px">'+t+'</text>'))}});
+  ['A','B'].forEach(a=>{const[x,y]=POS[a];g.push('<rect x="'+(x-75)+'" y="'+(y-30)+'" width="150" height="60" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.5"/><text class="lbl" x="'+x+'" y="'+(y-5)+'" text-anchor="middle">App '+a+'</text><text class="sub" x="'+x+'" y="'+(y+14)+'" text-anchor="middle">máy chủ ứng dụng</text>')});
+  {const[x,y]=POS.R;const c=alive();g.push('<rect x="'+(x-95)+'" y="'+(y-38)+'" width="190" height="76" rx="38" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2.5"/><text class="lbl" x="'+x+'" y="'+(y-12)+'" text-anchor="middle">Redis (cache)</text>');
+    g.push('<text class="val" x="'+x+'" y="'+(y+12)+'" text-anchor="middle" style="fill:'+(c&&s.cache.val!==s.db?'var(--err)':'var(--text)')+'">'+(c?'sp:42 = '+k(s.cache.val):'(trống)')+'</text><text class="sub" x="'+x+'" y="'+(y+29)+'" text-anchor="middle">'+(c?'còn '+(s.cache.exp-s.t)+' giây':'không có khoá sp:42')+'</text>')}
+  {const[x,y]=POS.D;g.push('<path d="M'+(x-80)+','+(y-38)+' v76 a80,14 0 0 0 160,0 v-76" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2.5"/><ellipse cx="'+x+'" cy="'+(y-38)+'" rx="80" ry="14" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2.5"/>');
+    g.push('<text class="lbl" x="'+x+'" y="'+(y-2)+'" text-anchor="middle">CSDL</text><text class="val" x="'+x+'" y="'+(y+24)+'" text-anchor="middle">giá = '+k(s.db)+'</text>')}
+  g.push('<text x="640" y="40" class="sub">Đồng hồ</text><text x="640" y="64" class="val">'+s.t+' s</text><text x="640" y="100" class="sub">Khoá: sp:42</text><text x="640" y="118" class="sub">TTL: 60 giây</text>');
+  document.getElementById('sv').innerHTML='<defs><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--line)"/></marker></defs>'+g.join('');
+  document.getElementById('mR').textContent=s.reads;document.getElementById('mH').textContent=s.reads?s.hits+' ('+Math.round(s.hits*100/s.reads)+'%)':'0';
+  document.getElementById('mD').textContent=s.dbq;document.getElementById('mS').textContent=s.stale;
+  const lg=document.getElementById('log');lg.innerHTML=s.log.map(l=>'<div class="'+l.cls+'">'+l.txt+'</div>').join('');lg.scrollTop=lg.scrollHeight;
+  const st=document.getElementById('st');st.textContent=s.msg;st.className='status'+(s.cls?' '+s.cls:'');
+  const inScen=!!s.scen;['rA','rB','w','ff','race','strat'].forEach(id=>document.getElementById(id).disabled=inScen);document.getElementById('next').disabled=!inScen;
+  document.getElementById('next').className='btn'+(inScen?' primary':'');
+}
+document.getElementById('rA').onclick=()=>read('A');document.getElementById('rB').onclick=()=>read('B');
+document.getElementById('w').onclick=write;document.getElementById('ff').onclick=ff;
+document.getElementById('race').onclick=startRace;document.getElementById('next').onclick=next;document.getElementById('reset').onclick=reset;
+reset();
+if(location.hash==='#demo'){read('A');read('B');document.getElementById('strat').value='upd';startRace();next();next();next();next()}
+if(location.hash==='#none'){read('A');document.getElementById('strat').value='none';write();read('B')}
+</script>
+</body></html>

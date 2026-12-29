@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="680">
+<title>Mô phỏng: cache stampede và single flight</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-soft:#eff6ff;--ok:#16a34a;--ok-soft:#f0fdf4;--warn:#d97706;--warn-soft:#fefce8;--err:#dc2626;--err-soft:#fef2f2;--pur:#7c3aed;--pur-soft:#f5f3ff;--teal:#0d9488;--teal-soft:#f0fdfa;--gray-soft:#f3f4f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--accent-soft:#172554;--ok:#22c55e;--ok-soft:#052e16;--warn:#f59e0b;--warn-soft:#3b2405;--err:#f87171;--err-soft:#3f0d0d;--pur:#a78bfa;--pur-soft:#2e1065;--teal:#2dd4bf;--teal-soft:#042f2e;--gray-soft:#334155}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px}
+h1{font-size:16px;margin:0 0 2px}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+label.sl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+label.sl input[type=range]{width:110px}
+label.sl b{color:var(--text);min-width:34px;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:17px;font-weight:700}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.status{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13.5px;min-height:38px}
+.status.err{background:var(--err-soft);border-color:var(--err)}
+.status.ok{background:var(--ok-soft);border-color:var(--ok)}
+.status.warn{background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.mono{font-family:var(--mono)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+</style>
+<style>
+.tog{font-weight:700}
+.tog.off{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+.tog.onn{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:8px}
+@media (max-width:620px){.grid2{grid-template-columns:1fr}}
+.pane-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:0 0 4px}
+.legend{display:flex;gap:9px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:4px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:3px}
+.cmp{font-size:12.5px;margin-top:6px;border-collapse:collapse;width:100%}
+.cmp td,.cmp th{border:1px solid var(--line);padding:3px 6px;text-align:left}
+.cmp th{background:var(--gray-soft);font-weight:600}
+</style>
+</head><body><div class="wrap">
+<h1>Cache stampede: khoá nóng vừa hết hạn</h1>
+<p class="lead">Khoá <span class="mono">product:42</span> (sản phẩm Flash Sale) hết hạn lúc 0 ms. Các yêu cầu đổ tới trong 500 ms. Truy vấn CSDL càng chạy đồng thời nhiều thì càng chậm.</p>
+<div class="controls">
+<button class="btn primary" id="play">Cho khoá hết hạn</button>
+<button class="btn tog off" id="sf">Single flight: TẮT</button>
+<button class="btn" id="reset">Đặt lại</button>
+<label class="sl">Số yêu cầu <input type="range" id="n" min="200" max="2000" step="100" value="1000"><b id="nv">1000</b></label>
+<label class="sl">Truy vấn CSDL <input type="range" id="q" min="50" max="400" step="50" value="200"><b id="qv">200 ms</b></label>
+</div>
+<div class="grid2">
+<div class="card"><div class="pane-title">Từng yêu cầu (mỗi ô một yêu cầu)</div><canvas id="cv" width="400" height="250" style="width:100%;height:auto;display:block"></canvas>
+<div class="legend"><span><i style="background:#cbd5e1"></i>chưa tới</span><span><i style="background:#dc2626"></i>tự truy vấn CSDL</span><span><i style="background:#d97706"></i>chờ chung một truy vấn</span><span><i style="background:#16a34a"></i>trúng cache</span></div></div>
+<div class="card"><div class="pane-title">Số truy vấn CSDL đang chạy</div><svg id="ch" viewBox="0 0 360 200"></svg></div>
+</div>
+<div class="metrics">
+<div class="metric"><div class="k">Truy vấn CSDL</div><div class="v" id="mQ">0</div></div>
+<div class="metric"><div class="k">Đỉnh đồng thời</div><div class="v" id="mP">0</div></div>
+<div class="metric"><div class="k">Độ trễ p95</div><div class="v" id="mL">-</div></div>
+<div class="metric"><div class="k">Trúng cache</div><div class="v" id="mH">0</div></div>
+</div>
+<div class="status" id="st"></div>
+<p class="note">Mô hình đơn giản hoá: mỗi truy vấn đang chạy làm truy vấn mới chậm thêm 1%; đọc cache mất 1 ms. Số ngẫu nhiên có hạt giống cố định. Thời gian: <span class="mono" id="clock">0 ms</span></p>
+</div>
+<script>
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const W=500;let SF=false,res=null,cur=0,timer=null;
+function compute(n,q,sf){
+  const r=rng(12);const arr=[];for(let i=0;i<n;i++)arr.push(Math.floor(r()*W));arr.sort((a,b)=>a-b);
+  const qs=[];let tset=Infinity;const reqs=[];
+  for(const a of arr){
+    if(a>=tset){reqs.push({a,end:a+1,kind:'hit'});continue}
+    if(sf&&qs.length){reqs.push({a,end:qs[0].end,kind:'wait'});continue}
+    const c=qs.filter(x=>x.end>a).length;const end=a+Math.round(q*(1+c/100));qs.push({start:a,end});if(end<tset)tset=end;
+    reqs.push({a,end,kind:'db'});
+  }
+  let peak=0;const maxT=Math.max(...reqs.map(x=>x.end))+20;
+  const lat=reqs.map(x=>x.end-x.a).sort((a,b)=>a-b);const p95=lat[Math.ceil(.95*lat.length)-1];
+  for(const x of qs){const c=qs.filter(y=>y.start<=x.start&&y.end>x.start).length;if(c>peak)peak=c}
+  return{reqs,qs,peak,maxT,p95,hits:reqs.filter(x=>x.kind==='hit').length,tset}
+}
+function conc(t){return res.qs.filter(x=>x.start<=t&&x.end>t).length}
+function reset(){stop();const n=+document.getElementById('n').value,q=+document.getElementById('q').value;
+  document.getElementById('nv').textContent=n;document.getElementById('qv').textContent=q+' ms';
+  res=compute(n,q,SF);res.other=compute(n,q,!SF);cur=0;draw()}
+function draw(){
+  const cv=document.getElementById('cv'),ctx=cv.getContext('2d');const n=res.reqs.length;
+  const cols=Math.ceil(Math.sqrt(n*400/250)),rows=Math.ceil(n/cols),cw=400/cols,chh=250/rows;
+  ctx.clearRect(0,0,400,250);
+  res.reqs.forEach((x,i)=>{let col='#cbd5e1',al=1;
+    if(cur>=x.a){col=x.kind==='hit'?'#16a34a':x.kind==='db'?'#dc2626':'#d97706';if(cur<x.end)al=.45}
+    ctx.globalAlpha=al;ctx.fillStyle=col;ctx.fillRect((i%cols)*cw+.5,Math.floor(i/cols)*chh+.5,Math.max(1,cw-1),Math.max(1,chh-1))});
+  ctx.globalAlpha=1;
+  // chart
+  const mx=Math.max(res.maxT,res.other.maxT),pk=Math.max(res.peak,res.other.peak,5);
+  const X=t=>40+t/mx*310,Y=c=>170-c/pk*150;let pts=[];const stepT=Math.max(1,Math.floor(mx/160));
+  for(let t=0;t<=Math.min(cur,mx);t+=stepT)pts.push(X(t).toFixed(1)+','+Y(conc(t)).toFixed(1));
+  let g='<line x1="40" y1="170" x2="350" y2="170" stroke="var(--line)"/><line x1="40" y1="20" x2="40" y2="170" stroke="var(--line)"/>';
+  g+='<text x="36" y="24" text-anchor="end" style="font-size:11px;fill:var(--muted)">'+pk+'</text><text x="36" y="173" text-anchor="end" style="font-size:11px;fill:var(--muted)">0</text>';
+  g+='<text x="40" y="188" style="font-size:11px;fill:var(--muted)">0 ms</text><text x="350" y="188" text-anchor="end" style="font-size:11px;fill:var(--muted)">'+mx+' ms</text>';
+  if(res.tset<Infinity&&cur>=res.tset)g+='<line x1="'+X(res.tset)+'" y1="20" x2="'+X(res.tset)+'" y2="170" stroke="var(--ok)" stroke-dasharray="4 3"/><text x="'+(X(res.tset)+4)+'" y="32" style="font-size:11px;fill:var(--ok)">cache có lại ('+res.tset+' ms)</text>';
+  if(pts.length>1)g+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="var(--err)" stroke-width="2.5"/>';
+  document.getElementById('ch').innerHTML=g;
+  const done=res.reqs.filter(x=>x.a<=cur);
+  document.getElementById('mQ').textContent=res.qs.filter(x=>x.start<=cur).length;
+  document.getElementById('mP').textContent=Math.max(0,...res.qs.filter(x=>x.start<=cur).map(x=>res.qs.filter(y=>y.start<=x.start&&y.end>x.start).length));
+  document.getElementById('mH').textContent=done.filter(x=>x.kind==='hit').length;
+  const fin=cur>=res.maxT;document.getElementById('mL').textContent=fin?res.p95+' ms':'-';
+  document.getElementById('clock').textContent=Math.min(cur,res.maxT)+' ms';
+  const st=document.getElementById('st');
+  if(cur===0){st.className='status';st.textContent=SF?'Single flight BẬT: chỉ yêu cầu trượt đầu tiên đi truy vấn, các yêu cầu khác chờ chung kết quả. Bấm "Cho khoá hết hạn".':'Single flight TẮT: mọi yêu cầu trượt đều tự đi truy vấn CSDL. Bấm "Cho khoá hết hạn".'}
+  else if(!fin){st.className=SF?'status':'status warn';st.textContent=SF?'Một truy vấn duy nhất đang chạy; '+done.filter(x=>x.kind==='wait').length+' yêu cầu đang chờ chung kết quả của nó.':conc(cur)+' truy vấn giống hệt nhau đang cùng chạy trên CSDL. Truy vấn càng nhiều, CSDL càng chậm, cache càng lâu có lại.'}
+  else{const o=res.other;st.className=SF?'status ok':'status err';
+    st.innerHTML=(SF?'Có single flight: ':'Không có single flight: ')+'<b>'+res.qs.length+'</b> truy vấn CSDL, đỉnh '+res.peak+' đồng thời, p95 '+res.p95+' ms. Nếu '+(SF?'tắt':'bật')+' single flight: '+o.qs.length+' truy vấn, đỉnh '+o.peak+', p95 '+o.p95+' ms. Bấm nút Single flight để đổi rồi chạy lại.'}
+}
+function stop(){if(timer){clearInterval(timer);timer=null}}
+function play(){if(timer)return;if(cur>=res.maxT)cur=0;const stepMs=Math.max(4,Math.ceil(res.maxT/180));timer=setInterval(()=>{cur=Math.min(res.maxT,cur+stepMs);draw();if(cur>=res.maxT)stop()},30)}
+document.getElementById('play').onclick=play;
+document.getElementById('sf').onclick=e=>{SF=!SF;e.target.textContent='Single flight: '+(SF?'BẬT':'TẮT');e.target.className='btn tog '+(SF?'onn':'off');reset()};
+document.getElementById('reset').onclick=reset;document.getElementById('n').oninput=reset;document.getElementById('q').oninput=reset;
+reset();
+if(location.hash==='#mid'){cur=300;draw()}
+if(location.hash==='#end'){cur=res.maxT;draw()}
+if(location.hash==='#sf'){document.getElementById('sf').click();cur=res.maxT;draw()}
+</script>
+</body></html>
