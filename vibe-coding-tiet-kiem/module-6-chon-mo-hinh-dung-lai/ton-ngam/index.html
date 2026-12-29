@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="1080"><title>Một lượt agent: cắt các khoản tốn ngầm</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine c-ton-ngam (agent C): tách một lượt agent thành các phần, học viên cắt từng phần, tổng token giảm.
+     Dữ liệu: {title,height,hint,foot,goal,parts:[{name,tokens,fixed,cut_label,cut_tokens,why}]} -->
+<style>/* Khoá "Vibe coding tiết kiệm" (CodeGym Learn, course 211). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) , đọc tốt ở 380px. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+/* Bổ sung VCT */
+code,pre,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+pre{white-space:pre-wrap;word-break:break-word;margin:0}
+.meter{height:14px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--amber);transition:width .35s}
+.meter.g i{background:var(--green)}.meter.r i{background:var(--red)}
+.num{font-variant-numeric:tabular-nums;font-weight:700}
+
+.pt{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.pt.cut{border-color:var(--green);background:var(--green-s)}
+.pt .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pt .hd b{flex:1;min-width:160px}
+.pt .why{font-size:15px;color:var(--muted);margin-top:4px}
+.pt button{min-height:40px;font-size:15px}
+.stack{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin:6px 0}
+.stack i{display:block;height:100%;transition:width .35s}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="card"><div class="small">Một lượt agent của Đạt: <span class="num" id="tot"></span> token (giả định) <span class="st" id="pc"></span></div><div class="stack" id="stk"></div><div class="small muted" id="goal"></div></div>
+<div id="list"></div>
+<div class="btns"><button id="rs">Làm lại</button></div>
+<div id="fb" class="fb"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"title": "Một lượt agent: cắt các khoản tốn ngầm", "height": 1080, "hint": "Việc: sửa lỗi đặt trùng giờ trong CodeGym Booking. Bấm nút ở từng khoản để cắt phần không cần.", "foot": "Các khoản và số token là giả định để minh hoạ; mức thật tuỳ công cụ và dự án. Đo bằng Sổ đo token trên công cụ của bạn.", "goal": 40000, "parts": [{"name": "Đề bài bạn gõ", "tokens": 400, "fixed": true, "desc": "Prompt sửa lỗi 4 phần. Phần nhỏ nhất của lượt."}, {"name": "Lịch sử trò chuyện", "tokens": 38000, "cut_label": "Mở cuộc trò chuyện mới", "cut_tokens": 0, "desc": "35 lượt từ sáng tới giờ, phần lớn về việc khác.", "why": "Cuộc mới chỉ mang đề bài và tóm tắt bàn giao. (Module 3)"}, {"name": "File quy tắc AGENTS.md", "tokens": 9000, "cut_label": "Cắt còn 40 dòng", "cut_tokens": 1200, "desc": "300 dòng, đọc lại mỗi lượt.", "why": "Chỉ giữ lệnh chạy, cấu trúc thư mục, quy ước, điều cấm. (Module 3)"}, {"name": "Công cụ của 6 máy chủ MCP", "tokens": 7000, "cut_label": "Tắt máy chủ không dùng", "cut_tokens": 0, "desc": "Trình duyệt, thiết kế, email, lịch, bảng tính, cơ sở dữ liệu: việc này không cần cái nào.", "why": "Chỉ bật máy chủ việc hôm nay cần."}, {"name": "File agent tự đọc", "tokens": 24000, "cut_label": "Chỉ đích danh hàm cần đọc", "cut_tokens": 6000, "desc": "Agent tự đọc cả app.js (~1.500 dòng) và thư mục thu-nghiem-cu/.", "why": "Prompt ghi rõ phạm vi: hàm kiểm tra trùng lịch và hàm lưu lịch. (Module 3)"}, {"name": "Toàn bộ logs/app.log", "tokens": 30000, "cut_label": "Lọc 20 dòng ERROR", "cut_tokens": 800, "desc": "Agent đọc cả tệp log hàng nghìn dòng.", "why": "Lọc trước khi đọc: chỉ các dòng lỗi gần nhất."}, {"name": "Kết quả chạy test", "tokens": 6000, "cut_label": "Chỉ báo bài trượt", "cut_tokens": 500, "desc": "In hết mọi bài test đạt.", "why": "Chỉ cần bài trượt và vài dòng cuối."}, {"name": "Ảnh chụp toàn màn hình", "tokens": 3000, "cut_label": "Chụp đúng vùng form", "cut_tokens": 800, "desc": "Ảnh cả màn hình độ phân giải cao.", "why": "Ảnh nhỏ, đúng vùng, đủ để thấy lỗi."}]},C=[],COL=['#1d4ed8','#7c3aed','#0f766e','#c2410c','#be185d','#15803d','#b45309','#5b6472'];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(n){return n.toLocaleString('vi-VN')}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot;
+var BASE=D.parts.reduce(function(s,p){return s+p.tokens},0);
+function val(p,i){return C[i]?p.cut_tokens:p.tokens}
+function draw(){var tot=0;D.parts.forEach(function(p,i){tot+=val(p,i)});
+ $('tot').textContent=fmt(tot);var red=Math.round(100*(BASE-tot)/BASE);$('pc').textContent=red>0?'giảm '+red+'%':'';
+ $('stk').innerHTML=D.parts.map(function(p,i){return '<i title="'+esc(p.name)+'" style="width:'+(100*val(p,i)/BASE)+'%;background:'+COL[i%COL.length]+'"></i>'}).join('');
+ $('goal').textContent='Mục tiêu: dưới '+fmt(D.goal)+' token mà vẫn đủ thông tin cho việc.';
+ $('list').innerHTML=D.parts.map(function(p,i){return '<div class="pt'+(C[i]?' cut':'')+'"><div class="hd"><span style="width:14px;height:14px;border-radius:3px;background:'+COL[i%COL.length]+'"></span><b>'+esc(p.name)+'</b><span class="num">'+fmt(val(p,i))+'</span>'+(p.fixed?'<span class="tag">cần giữ</span>':'<button data-i="'+i+'" class="'+(C[i]?'on':'')+'">'+(C[i]?'Đã cắt: bỏ chọn':esc(p.cut_label))+'</button>')+'</div><div class="why">'+(C[i]?esc(p.why):esc(p.desc))+'</div></div>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#list button'),function(b){b.onclick=function(){var i=+b.getAttribute('data-i');C[i]=!C[i];draw()}});
+ var n=C.filter(Boolean).length;
+ $('fb').innerHTML=tot<D.goal?'<div class="rev" role="status">Đạt mục tiêu: '+fmt(tot)+' token, giảm '+red+'% so với lúc đầu. Đề bài và phần file cần sửa vẫn giữ nguyên.</div>':(n?'<div class="warn" role="status">Đã cắt '+n+' khoản. Còn khoản nào agent không cần cho việc này?</div>':'')}
+$('rs').onclick=function(){C=[];draw()};draw();
+</script></body></html>

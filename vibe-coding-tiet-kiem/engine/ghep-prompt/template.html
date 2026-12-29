@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine ghep-prompt (dùng chung, agent A): trình ghép prompt nhiều phần.
+     Dữ liệu: {title,height,hint,foot,out_label,extras:[câu thêm tuỳ chọn],
+              tabs:[{name,intro,parts:[{label,help,options:[...],placeholder}],short,short_cost,full_cost,short_note,full_note}]}
+     Prompt ghép theo dòng "Nhãn: nội dung". Mỗi phần: bấm gợi ý (bấm lại để bỏ) hoặc tự gõ. short_* không bắt buộc. -->
+<style>/*BASE*/
+.part{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.part.full{border-color:var(--green)}
+.part .lb{font-weight:700;display:flex;gap:8px;align-items:center}
+.part .lb .no{flex:0 0 28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px}
+.part.full .lb .no{background:var(--green)}
+.part .hp{font-size:15px;color:var(--muted);margin:2px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.chips button{min-height:40px;font-size:15px;padding:6px 12px;border-radius:999px;text-align:left}
+.out{border:2px solid var(--blue);border-radius:12px;padding:10px 12px;background:var(--blue-s);font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;min-height:3em}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.cmp .card h4{margin:0 0 4px;font-size:16px}
+.cmp .q{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;margin:0 0 6px}
+@media (max-width:600px){.cmp{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<p class="small" id="intro"></p>
+<div id="parts"></div>
+<div id="ex"></div>
+<h3 style="font-size:17px;margin:10px 0 4px" id="olb"></h3>
+<div class="out" id="out" aria-live="polite"></div>
+<div class="btns"><button class="pri" id="cp">Sao chép prompt</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb" class="fb"></div>
+<div id="cmp"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,T=0,V=[],X=[];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'Số lượt và token trong trang là số giả định để minh hoạ.';
+$('olb').textContent=D.out_label||'Prompt của bạn (sao chép rồi dán vào công cụ)';
+function tabs(){if(D.tabs.length<2){$('tabs').innerHTML='';return}
+ $('tabs').innerHTML=D.tabs.map(function(t,i){return '<button data-i="'+i+'" class="'+(i==T?'on':'')+'">'+esc(t.name)+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){T=+b.getAttribute('data-i');start()}})}
+function start(){var t=D.tabs[T];V=t.parts.map(function(){return ''});X=(D.extras||[]).map(function(){return false});tabs();$('intro').innerHTML=t.intro||'';
+ $('parts').innerHTML=t.parts.map(function(p,i){return '<div class="part" id="p'+i+'"><div class="lb"><span class="no">'+(i+1)+'</span>'+esc(p.label)+'</div>'+(p.help?'<div class="hp">'+p.help+'</div>':'')+
+  '<div class="chips">'+(p.options||[]).map(function(o,j){return '<button data-p="'+i+'" data-o="'+j+'">'+esc(o)+'</button>'}).join('')+'</div>'+
+  '<input type="text" id="in'+i+'" aria-label="'+esc(p.label)+'" placeholder="'+esc(p.placeholder||'Bấm một gợi ý ở trên hoặc tự gõ')+'"></div>'}).join('');
+ $('ex').innerHTML=(D.extras&&D.extras.length)?'<div class="part"><div class="lb">Thêm vào cuối (không bắt buộc)</div><div class="chips">'+D.extras.map(function(e,j){return '<button data-x="'+j+'">'+esc(e)+'</button>'}).join('')+'</div></div>':'';
+ Array.prototype.forEach.call(document.querySelectorAll('#ex button'),function(b){b.onclick=function(){var j=+b.getAttribute('data-x');X[j]=!X[j];b.classList.toggle('on',X[j]);upd()}});
+ Array.prototype.forEach.call(document.querySelectorAll('#parts .chips button'),function(b){b.onclick=function(){var i=+b.getAttribute('data-p');var o=t.parts[i].options[+b.getAttribute('data-o')],cur=$('in'+i).value.trim(),on=b.classList.contains('on');
+  var lo=o.charAt(0).toLowerCase()+o.slice(1);if(on){cur=cur.split('; '+lo).join('').split(lo).join('').split(o).join('').replace(/^[;.\s]+|[;\s]+$/g,'').replace(/;\s*;/g,';');cur=cur.charAt(0).toUpperCase()+cur.slice(1)}else{cur=cur?cur.replace(/[.]$/,'')+'; '+lo:o}
+  b.classList.toggle('on',!on);$('in'+i).value=cur;V[i]=cur;upd()}});
+ t.parts.forEach(function(p,i){$('in'+i).oninput=function(){V[i]=this.value;Array.prototype.forEach.call($('p'+i).querySelectorAll('.chips button'),function(x){x.classList.remove('on')});upd()}});
+ $('fb').innerHTML='';upd()}
+function upd(){var t=D.tabs[T],k=0,L=[];V.forEach(function(v,i){var f=v.trim()!=='';if(f){k++;L.push(t.parts[i].label+': '+v.trim())}$('p'+i).classList.toggle('full',f)});
+ (D.extras||[]).forEach(function(e,j){if(X[j])L.push(e)});
+ $('out').textContent=L.length?L.join('\n'):'(Chưa có gì. Bấm gợi ý hoặc gõ vào từng phần.)';
+ $('st').textContent='Đã điền '+k+'/'+t.parts.length+' phần';
+ if(k===t.parts.length){$('fb').innerHTML='<div class="rev" role="status">Đủ '+k+' phần. Prompt đã sẵn sàng để sao chép.</div>';
+  if(t.short)$('cmp').innerHTML='<div class="cmp"><div class="card"><h4 class="no">Prompt một dòng</h4><p class="q">'+esc(t.short)+'</p><div class="small">'+(t.short_note||'')+'</div><p class="num no">'+esc(t.short_cost||'')+'</p></div><div class="card"><h4 class="ok">Prompt đủ '+k+' phần</h4><p class="q">Prompt của bạn ở trên</p><div class="small">'+(t.full_note||'')+'</div><p class="num ok">'+esc(t.full_cost||'')+'</p></div></div><p class="foot">Diễn biến hai phiên là ví dụ minh hoạ, số lượt và token là số giả định.</p>'}
+ else{$('cmp').innerHTML='';if(k>0)$('fb').innerHTML='<div class="warn" role="status">Còn thiếu: '+t.parts.filter(function(p,i){return !V[i].trim()}).map(function(p){return p.label}).join(', ')+'.</div>'}}
+$('cp').onclick=function(){var s=$('out').textContent;function ok(){$('fb').innerHTML='<div class="rev" role="status">Đã sao chép. Dán vào ô chat của công cụ bạn dùng.</div>'}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(ok,function(){sel()});else sel();
+ function sel(){var r=document.createRange();r.selectNodeContents($('out'));var g=getSelection();g.removeAllRanges();g.addRange(r);$('fb').innerHTML='<div class="warn" role="status">Trình duyệt không cho sao chép tự động: chữ đã được bôi đen, bấm Ctrl+C (Cmd+C trên Mac).</div>'}};
+$('rs').onclick=start;
+start();
+</script></body></html>

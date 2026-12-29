@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine chon-dong (dùng chung, agent A): chọn dòng đúng trong một danh sách dòng.
+     Dữ liệu: {title,height,hint,foot,pick_label,unit,tok_per_line,
+       tabs:[{name,intro,file,lines:[{t,ok,why}],need,result}]}
+     ok=true: dòng nên chọn (giữ/dán); why: giải thích hiện khi chấm. need: số dòng đúng tối đa nên chọn (mặc định = số dòng ok).
+     Dùng cho: cắt log khi sửa lỗi (A), cắt file quy tắc (B), tìm bước sai trong kế hoạch (B). -->
+<style>/*BASE*/
+.file{font-size:14px;color:var(--muted);margin:0 0 4px}
+.lines{border:1px solid var(--line);border-radius:10px;max-height:420px;overflow:auto;background:var(--soft)}
+.ln{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;min-height:36px;padding:4px 8px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace}
+.ln:last-child{border-bottom:0}
+.ln .k{flex:0 0 30px;color:var(--muted);text-align:right}
+.ln .x{flex:1;white-space:pre-wrap;word-break:break-word}
+.ln.on{background:var(--blue-s);box-shadow:inset 4px 0 0 var(--blue)}
+.ln.r{background:var(--green-s)}.ln.w{background:var(--red-s)}.ln.m{box-shadow:inset 4px 0 0 var(--amber)}
+.why{display:block;font:14px/1.4 system-ui,sans-serif;color:var(--ink);margin-top:2px}
+.sel{border:2px solid var(--blue);border-radius:10px;padding:8px 10px;background:var(--bg);font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;min-height:2.5em;margin-top:8px}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<p class="small" id="intro"></p>
+<p class="file" id="file"></p>
+<div class="lines" id="lines"></div>
+<div class="btns"><button class="pri" id="ck">Chấm</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb" class="fb"></div>
+<h3 style="font-size:16px;margin:8px 0 0" id="plb"></h3>
+<div class="sel" id="sel"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,T=0,P={},C=false;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function f(n){return Number(n).toLocaleString('vi-VN')}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'Dữ liệu trong trang là giả định; số token ước lượng thô.';
+$('plb').textContent=D.pick_label||'Phần bạn sẽ dán cho AI';
+function tabs(){if(D.tabs.length<2){$('tabs').innerHTML='';return}
+ $('tabs').innerHTML=D.tabs.map(function(t,i){return '<button data-i="'+i+'" class="'+(i==T?'on':'')+'">'+esc(t.name)+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){T=+b.getAttribute('data-i');start()}})}
+function start(){P={};C=false;tabs();var t=D.tabs[T];$('intro').innerHTML=t.intro||'';$('file').textContent=t.file||'';$('fb').innerHTML='';draw()}
+function draw(){var t=D.tabs[T],k=0,tp=D.tok_per_line||12;
+ $('lines').innerHTML=t.lines.map(function(l,i){var c='ln'+(P[i]?' on':'');if(C){if(P[i])c+=l.ok?' r':' w';else if(l.ok)c+=' m'}
+  return '<button class="'+c+'" data-i="'+i+'" aria-pressed="'+(P[i]?'true':'false')+'"><span class="k">'+(i+1)+'</span><span class="x">'+esc(l.t)+(C&&(P[i]||l.ok)&&l.why?'<span class="why">'+(l.ok?(P[i]?'✓ ':'Bỏ sót: '):'✗ ')+l.why+'</span>':'')+'</span></button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('.ln'),function(b){b.onclick=function(){if(C)return;var i=+b.getAttribute('data-i');P[i]=!P[i];draw()}});
+ var s=t.lines.filter(function(l,i){if(P[i])k++;return P[i]}).map(function(l){return l.t});
+ $('sel').textContent=s.length?s.join('\n'):'(Bấm vào dòng để chọn, bấm lại để bỏ.)';
+ $('st').textContent='Đã chọn '+k+'/'+t.lines.length+' dòng · ước lượng '+f(k*tp)+' / '+f(t.lines.length*tp)+' '+(D.unit||'token')}
+$('ck').onclick=function(){var t=D.tabs[T],r=0,w=0,m=0;t.lines.forEach(function(l,i){if(P[i]&&l.ok)r++;else if(P[i])w++;else if(l.ok)m++});C=true;draw();
+ var need=t.lines.filter(function(l){return l.ok}).length,k='rev',msg;
+ if(r===need&&w===0)msg='Chuẩn: đủ '+need+' dòng cần thiết, không thừa dòng nào. '+(t.result||'');
+ else{k=(r>=need-1&&w<=2)?'warn':'bad';msg='Đúng '+r+'/'+need+' dòng cần'+(m?', bỏ sót '+m:'')+(w?', thừa '+w+' dòng không cần':'')+'. Xem giải thích ở từng dòng tô màu, bấm Làm lại để thử lại.'}
+ $('fb').innerHTML='<div class="'+k+'" role="status">'+msg+'</div>'};
+$('rs').onclick=start;
+start();
+</script></body></html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="1600"><title>Một phiên 6 lượt: ngữ cảnh dài dần, lượt sau đắt hơn lượt trước</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine phien (dùng chung, agent A): phiên làm việc với AI bấm từng lượt.
+     Dữ liệu: {title,height,hint,foot,ctx_max,unit,
+       cols:[{name,sub,turns:[{you,ai,ctx,cost,note,parts:[{label,v}]}]}],   1 cột = xem một phiên; 2 cột = so sánh, bấm "Lượt tiếp" chạy cả hai
+       ask:{q,options:[{t,ok,why}]}}   câu hỏi hiện khi chạy hết (không bắt buộc)
+     ctx = độ dài ngữ cảnh mô hình đọc ở lượt đó; cost = token tính cho lượt đó; parts = tách ngữ cảnh thành phần (tuỳ chọn). Số là giả định. -->
+<style>/* Khoá "Vibe coding tiết kiệm" (CodeGym Learn, course 211). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) , đọc tốt ở 380px. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+/* Bổ sung VCT */
+code,pre,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+pre{white-space:pre-wrap;word-break:break-word;margin:0}
+.meter{height:14px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--amber);transition:width .35s}
+.meter.g i{background:var(--green)}.meter.r i{background:var(--red)}
+.num{font-variant-numeric:tabular-nums;font-weight:700}
+
+.cols{display:grid;grid-template-columns:1fr;gap:10px}
+.cols.two{grid-template-columns:1fr 1fr}
+@media (max-width:640px){.cols.two{grid-template-columns:1fr}}
+.col{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.col h3{margin:0;font-size:17px}.col .sub{font-size:15px;color:var(--muted);margin:0 0 6px}
+.tot{display:flex;gap:10px;flex-wrap:wrap;font-size:15px;margin:4px 0 6px}
+.tot b{font-size:18px}
+.turn{border-top:1px dashed var(--line);padding:6px 0}
+.turn .n{font-size:13px;color:var(--muted)}
+.you,.ai{border-radius:10px;padding:6px 10px;margin:4px 0;font-size:15px;white-space:pre-wrap;word-break:break-word}
+.you{background:var(--blue-s);margin-left:14px}
+.ai{background:var(--soft);margin-right:14px}
+.you:before{content:"Bạn: ";font-weight:700}.ai:before{content:"AI (trả lời mẫu): ";font-weight:700}
+.cost{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:4px}
+.cost .meter{flex:1}
+.note{font-size:14px;color:var(--amber);margin-top:2px}
+.pp{display:flex;height:16px;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin-top:4px}
+.pp span{display:block;height:100%}
+.lg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--muted);margin-top:2px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.done{font-size:15px;color:var(--green);font-weight:600;padding:6px 0}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}
+.opt.r{border-color:var(--green);background:var(--green-s)}.opt.w{border-color:var(--red);background:var(--red-s)}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="btns" style="margin:0 0 8px"><button class="pri" id="nx">Lượt tiếp</button><button id="all">Chạy hết</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div class="cols" id="cols"></div>
+<div id="ask"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"title": "Một phiên 6 lượt: ngữ cảnh dài dần, lượt sau đắt hơn lượt trước", "height": 1600, "unit": "token", "hint": "Đạt làm app CodeGym Booking bằng agent trong IDE. Bấm \"Lượt tiếp\" để xem từng lượt: thanh Ngữ cảnh là lượng chữ mô hình phải đọc ở lượt đó, dải màu bên dưới tách ngữ cảnh thành từng phần.", "foot": "Câu trả lời của AI là câu trả lời mẫu; mọi số token là số giả định để minh hoạ, công cụ thật tính khác nhau. Một số công cụ có bộ nhớ đệm prompt làm phần lặp lại rẻ hơn, nhưng phần đó vẫn chiếm chỗ trong cửa sổ ngữ cảnh.", "ctx_max": 45000, "cols": [{"name": "Phiên của Đạt (một cuộc trò chuyện, 6 lượt)", "sub": "Bắt đầu: \"Thêm ô lọc lịch theo ngày ở trang Lịch đã đặt\"", "end": "Tổng cả phiên khoảng 183.000 token (giả định). Lượt 5 và 6 là việc nhỏ nhưng đắt nhất, vì phải đọc lại toàn bộ những gì đã có.", "turns": [{"you": "Thêm ô lọc lịch theo ngày ở trang Lịch đã đặt.", "ai": "Tôi đã đọc app.js và thêm ô chọn ngày phía trên bảng lịch, kèm hàm locTheoNgay()...", "ctx": 15100, "cost": 16600, "parts": [{"label": "File quy tắc", "v": 3000}, {"label": "File AI tự đọc (app.js)", "v": 12000}, {"label": "Câu mới", "v": 100}], "note": "AI tự đọc cả app.js 1.500 dòng vì đề bài không nói đọc chỗ nào."}, {"you": "Lỗi rồi, không lọc được.", "ai": "Xin lỗi, tôi kiểm tra lại. Có thể do định dạng ngày khác nhau...", "ctx": 16620, "cost": 18420, "parts": [{"label": "File quy tắc", "v": 3000}, {"label": "Lịch sử trò chuyện", "v": 13600}, {"label": "Câu mới", "v": 20}], "note": "Câu \"lỗi rồi\" chỉ 4 chữ, nhưng mô hình đọc lại cả lượt 1."}, {"you": "(dán cả tệp log 2.000 dòng)", "ai": "Tôi thấy nhiều dòng DEBUG. Có thể lỗi nằm ở hàm render...", "ctx": 27430, "cost": 29430, "parts": [{"label": "File quy tắc", "v": 3000}, {"label": "Lịch sử trò chuyện", "v": 15400}, {"label": "Log dán vào", "v": 9000}, {"label": "Câu mới", "v": 30}], "note": "Log dài vào ngữ cảnh rồi ở lại đó cho mọi lượt sau."}, {"you": "Vẫn chưa được, sửa lại đi.", "ai": "Tôi đã chạy lại kiểm thử và sửa so sánh ngày trong locTheoNgay()...", "ctx": 33420, "cost": 35620, "parts": [{"label": "File quy tắc", "v": 3000}, {"label": "Lịch sử trò chuyện", "v": 26400}, {"label": "Kết quả lệnh AI tự chạy", "v": 4000}, {"label": "Câu mới", "v": 20}], "note": "Agent tự chạy lệnh và đọc kết quả: phần này cũng tính token."}, {"you": "Được rồi. Đổi màu nút lọc thành xanh.", "ai": "Đã đổi màu nút lọc sang xanh (#1d4ed8).", "ctx": 37620, "cost": 38220, "parts": [{"label": "File quy tắc", "v": 3000}, {"label": "Lịch sử trò chuyện", "v": 34600}, {"label": "Câu mới", "v": 20}], "note": "Việc rất nhỏ, câu trả lời rất ngắn, nhưng là một trong hai lượt đắt nhất."}, {"you": "Viết thêm phần hướng dẫn vào README.", "ai": "Tôi đã thêm mục \"Lọc theo ngày\" vào README.md...", "ctx": 43220, "cost": 44720, "parts": [{"label": "File quy tắc", "v": 3000}, {"label": "Lịch sử trò chuyện", "v": 38200}, {"label": "File AI tự đọc (README)", "v": 2000}, {"label": "Câu mới", "v": 20}], "note": "Đổi sang việc khác mà vẫn ở cuộc trò chuyện cũ: mang theo toàn bộ lịch sử không liên quan."}]}], "ask": {"q": "Lượt 5 chỉ đổi màu một nút mà tính hơn 38.000 token (giả định). Vì sao?", "options": [{"t": "Mô hình phải đọc lại file quy tắc và toàn bộ lịch sử 4 lượt trước, kể cả log đã dán.", "ok": true, "why": "Mỗi lượt gửi lại cả ngữ cảnh. Câu mới chỉ 20 token, phần còn lại là lịch sử. Việc nhỏ kiểu này nên làm ở cuộc trò chuyện mới hoặc tự sửa tay (Module 3, 5)."}, {"t": "Đổi màu là việc khó nên AI phải suy nghĩ nhiều.", "ok": false, "why": "Đổi màu là việc dễ; câu trả lời chỉ một dòng. Cái đắt là phần đọc vào, không phải phần viết ra."}, {"t": "AI viết câu trả lời quá dài.", "ok": false, "why": "Câu trả lời lượt 5 rất ngắn. Token ra ít; token vào (ngữ cảnh) mới là phần lớn."}, {"t": "Đạt gõ câu quá ngắn nên AI không hiểu.", "ok": false, "why": "Câu ngắn nhưng rõ; AI làm đúng ngay. Độ dài câu mới không phải nguyên nhân."}]}},S=0,PC=['#1d4ed8','#7c3aed','#0f766e','#c2410c','#be185d','#15803d','#b45309'];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function f(n){return Number(n).toLocaleString('vi-VN')}
+var CM={},CN=0;D.cols.forEach(function(c){c.turns.forEach(function(t){(t.parts||[]).forEach(function(p){if(!(p.label in CM))CM[p.label]=PC[CN++%PC.length]})})});
+function pc(l){return CM[l]}
+var U=D.unit||'token',MX=D.ctx_max||0,maxT=Math.max.apply(null,D.cols.map(function(c){return c.turns.length}));
+if(!MX)D.cols.forEach(function(c){c.turns.forEach(function(t){MX=Math.max(MX,t.ctx||t.cost||0)})});
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'Câu trả lời của AI là câu trả lời mẫu; số token là số giả định để minh hoạ.';
+$('cols').className='cols'+(D.cols.length>1?' two':'');
+function draw(){
+ $('cols').innerHTML=D.cols.map(function(c,ci){var sh=c.turns.slice(0,S),sum=0;sh.forEach(function(t){sum+=t.cost||0});
+  var h='<div class="col"><h3>'+esc(c.name)+'</h3>'+(c.sub?'<p class="sub">'+c.sub+'</p>':'')+
+   '<div class="tot"><span>Lượt: <b class="num">'+sh.length+'</b>/'+c.turns.length+'</span><span>Tổng: <b class="num">'+f(sum)+'</b> '+U+'</span></div>';
+  sh.forEach(function(t,i){var w=Math.min(100,100*(t.ctx||t.cost||0)/MX);
+   h+='<div class="turn"><div class="n">Lượt '+(i+1)+'</div>'+(t.you?'<div class="you">'+esc(t.you)+'</div>':'')+(t.ai?'<div class="ai">'+esc(t.ai)+'</div>':'')+
+    (t.ctx?'<div class="cost"><span>Ngữ cảnh</span><div class="meter'+(w>70?' r':'')+'"><i style="width:'+w+'%"></i></div><span class="num">'+f(t.ctx)+'</span></div>':'')+
+    (t.parts?'<div class="pp">'+t.parts.map(function(p,j){return '<span title="'+esc(p.label)+'" style="width:'+(100*p.v/t.ctx)+'%;background:'+pc(p.label)+'"></span>'}).join('')+'</div><div class="lg">'+t.parts.map(function(p,j){return '<span><i style="background:'+pc(p.label)+'"></i>'+esc(p.label)+' '+f(p.v)+'</span>'}).join('')+'</div>':'')+
+    '<div class="cost"><span>Lượt này tính: <b class="num">'+f(t.cost||0)+'</b> '+U+'</span></div>'+(t.note?'<div class="note">'+t.note+'</div>':'')+'</div>'});
+  if(S>=c.turns.length)h+='<div class="done">'+(c.end||'Xong việc sau '+c.turns.length+' lượt.')+'</div>';
+  return h+'</div>'}).join('');
+ $('st').textContent=S>=maxT?'Đã chạy hết':'Lượt '+S+'/'+maxT;
+ $('nx').disabled=S>=maxT;$('all').disabled=S>=maxT;
+ if(S>=maxT&&D.ask&&!$('ask').innerHTML)ask();
+}
+function ask(){var a=D.ask;$('ask').innerHTML='<div class="card"><p style="margin:0 0 4px;font-weight:700">'+a.q+'</p>'+a.options.map(function(o,i){return '<button class="opt" data-i="'+i+'">'+esc(o.t)+'</button>'}).join('')+'<div id="afb" class="fb"></div></div>';
+ Array.prototype.forEach.call(document.querySelectorAll('.opt'),function(b){b.onclick=function(){var o=a.options[+b.getAttribute('data-i')];b.classList.add(o.ok?'r':'w');$('afb').innerHTML='<div class="'+(o.ok?'rev':'bad')+'" role="status">'+(o.ok?'Đúng. ':'Chưa đúng. ')+o.why+'</div>'}})}
+$('nx').onclick=function(){if(S<maxT){S++;draw()}};
+$('all').onclick=function(){S=maxT;draw()};
+$('rs').onclick=function(){S=0;$('ask').innerHTML='';draw()};
+draw();
+</script></body></html>

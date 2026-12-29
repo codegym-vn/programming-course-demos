@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine c-vong-lap (agent C): phiên sửa lỗi nhiều lượt, học viên chọn lượt để bấm Dừng, trang so token.
+     Dữ liệu: {title,height,hint,foot,good:[lượt dừng tốt],restart:{tokens,turns,note},turns:[{user,ai,ctx,state}],end_note} -->
+<style>/*BASE*/
+.turn{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.turn .u{font-weight:600}.turn .a{margin-top:4px;color:var(--ink)}
+.turn .meta{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:15px;color:var(--muted)}
+.turn .meta .meter{flex:1}
+.lbl{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+@media (max-width:560px){.cmp{grid-template-columns:1fr}}
+#log{max-height:400px;overflow-y:auto}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="card small"><span class="lbl">Tổng token đã dùng (giả định)</span> <span class="num" id="tot">0</span> · <span id="cnt">0</span>/<span id="max"></span> lượt</div>
+<div id="log" aria-live="polite"></div>
+<div class="btns"><button class="pri" id="nx">Lượt tiếp</button><button id="stop">Dừng ở đây</button><button id="rs">Làm lại</button></div>
+<div id="fb" class="fb"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,k=0,ended=false;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(n){return n.toLocaleString('vi-VN')}
+var MAXC=Math.max.apply(null,D.turns.map(function(t){return t.ctx}));
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot;$('max').textContent=D.turns.length;
+function sum(n){var s=0;for(var i=0;i<n;i++)s+=D.turns[i].ctx;return s}
+function draw(){
+ $('log').innerHTML=D.turns.slice(0,k).map(function(t,i){return '<div class="turn"><div class="u">Lượt '+(i+1)+' · Đạt: '+esc(t.user)+'</div><div class="a">AI (câu trả lời mẫu): '+esc(t.ai)+'</div><div class="meta"><span>Ngữ cảnh: <b class="num">'+fmt(t.ctx)+'</b></span><div class="meter r"><i style="width:'+(100*t.ctx/MAXC)+'%"></i></div><span class="'+(t.ok?'ok':'no')+'">'+esc(t.state)+'</span></div></div>'}).join('');
+ $('log').scrollTop=1e6;$('tot').textContent=fmt(sum(k));$('cnt').textContent=k;
+ $('nx').disabled=ended||k>=D.turns.length;$('stop').disabled=ended||k===0;
+ if(!ended&&k>=D.turns.length){ended=true;$('stop').disabled=true;
+  $('fb').innerHTML='<div class="bad" role="status">'+D.end_note+' Tổng: <b class="num">'+fmt(sum(k))+'</b> token (giả định). Bấm "Làm lại" để thử dừng sớm hơn.</div>'}}
+$('nx').onclick=function(){if(k<D.turns.length){k++;$('fb').innerHTML='';draw()}};
+$('stop').onclick=function(){if(!k)return;ended=true;var used=sum(k),re=D.restart.tokens,all=sum(D.turns.length),tot=used+re,good=D.good.indexOf(k)>=0;
+ var cls=good?'rev':(k<D.good[0]?'warn':'bad');
+ var msg=good?'Dừng đúng lúc: AI đã sửa '+k+' lần chưa được.':(k<D.good[0]?'Hơi sớm: mới '+k+' lượt, có thể cho AI thêm một lần.':'Dừng muộn: đã '+k+' lượt, các cách sửa sai đã chất đầy ngữ cảnh.');
+ $('fb').innerHTML='<div class="'+cls+'" role="status">'+msg+'</div><div class="cmp"><div class="card"><b>Dừng ở lượt '+k+' rồi làm lại</b><div class="small">'+fmt(used)+' (đã dùng) + '+fmt(re)+' (cuộc mới, '+D.restart.turns+' lượt) = <b class="num">'+fmt(tot)+'</b> token</div><div class="small ok">'+esc(D.restart.note)+'</div></div><div class="card"><b>Để AI chạy hết '+D.turns.length+' lượt</b><div class="small"><b class="num">'+fmt(all)+'</b> token, lỗi vẫn còn</div><div class="small no">Tiết kiệm nếu dừng: '+fmt(all-tot)+' token</div></div></div>';
+ draw()};
+$('rs').onclick=function(){k=0;ended=false;$('fb').innerHTML='';draw()};
+draw();
+</script></body></html>

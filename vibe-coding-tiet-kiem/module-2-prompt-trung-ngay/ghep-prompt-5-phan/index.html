@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="1650"><title>Trình ghép prompt Giao việc 5 phần</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine ghep-prompt (dùng chung, agent A): trình ghép prompt nhiều phần.
+     Dữ liệu: {title,height,hint,foot,out_label,extras:[câu thêm tuỳ chọn],
+              tabs:[{name,intro,parts:[{label,help,options:[...],placeholder}],short,short_cost,full_cost,short_note,full_note}]}
+     Prompt ghép theo dòng "Nhãn: nội dung". Mỗi phần: bấm gợi ý (bấm lại để bỏ) hoặc tự gõ. short_* không bắt buộc. -->
+<style>/* Khoá "Vibe coding tiết kiệm" (CodeGym Learn, course 211). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) , đọc tốt ở 380px. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+/* Bổ sung VCT */
+code,pre,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+pre{white-space:pre-wrap;word-break:break-word;margin:0}
+.meter{height:14px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--amber);transition:width .35s}
+.meter.g i{background:var(--green)}.meter.r i{background:var(--red)}
+.num{font-variant-numeric:tabular-nums;font-weight:700}
+
+.part{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.part.full{border-color:var(--green)}
+.part .lb{font-weight:700;display:flex;gap:8px;align-items:center}
+.part .lb .no{flex:0 0 28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px}
+.part.full .lb .no{background:var(--green)}
+.part .hp{font-size:15px;color:var(--muted);margin:2px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.chips button{min-height:40px;font-size:15px;padding:6px 12px;border-radius:999px;text-align:left}
+.out{border:2px solid var(--blue);border-radius:12px;padding:10px 12px;background:var(--blue-s);font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;min-height:3em}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.cmp .card h4{margin:0 0 4px;font-size:16px}
+.cmp .q{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;margin:0 0 6px}
+@media (max-width:600px){.cmp{grid-template-columns:1fr}}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<p class="small" id="intro"></p>
+<div id="parts"></div>
+<div id="ex"></div>
+<h3 style="font-size:17px;margin:10px 0 4px" id="olb"></h3>
+<div class="out" id="out" aria-live="polite"></div>
+<div class="btns"><button class="pri" id="cp">Sao chép prompt</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb" class="fb"></div>
+<div id="cmp"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"title": "Trình ghép prompt Giao việc 5 phần", "height": 1650, "hint": "Chọn một tình huống. Ở mỗi phần, bấm một hay nhiều gợi ý (bấm lại để bỏ) hoặc tự gõ việc của bạn. Trang ghép thành prompt 5 dòng để sao chép sang công cụ.", "foot": "Diễn biến của hai cách giao việc là ví dụ minh hoạ; số lượt và token là số giả định.", "out_label": "Prompt của bạn (sao chép rồi dán vào công cụ)", "extras": ["Nếu thiếu thông tin, hỏi tôi tối đa 3 câu trước khi làm.", "Trả lời ngắn, không giải thích lại code."], "tabs": [{"name": "Hiếu: nút Đã giao", "intro": "Hiếu muốn đánh dấu đơn đã giao ngay trong danh sách đơn của app quản lý đơn hàng (làm bằng Antigravity).", "short": "thêm chức năng đã giao cho đơn", "short_cost": "Khoảng 6 lượt, 95.000 token (giả định)", "short_note": "AI tự đặt thêm trạng thái mới, đổi giao diện bảng, đụng vào phần tính doanh thu; Hiếu phải sửa lại 5 lần.", "full_cost": "Khoảng 2 lượt, 22.000 token (giả định)", "full_note": "AI chỉ sửa 2 file đã nêu, làm đúng tiêu chí; lượt 2 là chỉnh nhỏ.", "parts": [{"label": "Mục tiêu", "help": "Người dùng làm được gì sau khi xong?", "options": ["Tôi bấm một nút để đánh dấu một đơn là Đã giao ngay trong danh sách đơn"]}, {"label": "Phạm vi", "help": "File, trang, thành phần được sửa.", "options": ["Chỉ sửa trang Danh sách đơn (orders.html) và file orders.js", "Chỉ đọc 2 file này"]}, {"label": "Ràng buộc", "help": "Điều không được đổi.", "options": ["Không đổi cách tính doanh thu", "Không thêm thư viện mới", "Giữ nguyên giao diện bảng, chỉ thêm một cột nút"]}, {"label": "Tiêu chí xong", "help": "Dấu hiệu quan sát được.", "options": ["Mỗi dòng đơn có nút Đã giao; bấm xong dòng chuyển màu xám và cột Trạng thái ghi Đã giao", "Tải lại trang vẫn giữ trạng thái"]}, {"label": "Cách kiểm tra", "help": "Bước bấm thử.", "options": ["Mở danh sách đơn, bấm Đã giao ở 2 đơn, tải lại trang, kiểm 2 đơn đó vẫn Đã giao, tổng doanh thu không đổi"]}]}, {"name": "Đạt: lọc lịch theo ngày", "intro": "Đạt muốn thêm ô lọc theo ngày ở trang Lịch đã đặt của CodeGym Booking (việc chuẩn 1 của bộ khởi đầu).", "short": "thêm lọc theo ngày", "short_cost": "Khoảng 6 lượt, 180.000 token (giả định)", "short_note": "AI đọc cả app.js, thêm thư viện chọn ngày, sửa luôn trang Đặt lịch; Đạt dán log, sửa đi sửa lại.", "full_cost": "Khoảng 2 lượt, 30.000 token (giả định)", "full_note": "AI đọc đúng phần cần đọc, dùng ô chọn ngày có sẵn của trình duyệt.", "parts": [{"label": "Mục tiêu", "help": "", "options": ["Ở trang Lịch đã đặt, tôi chọn một ngày và chỉ thấy lịch hẹn của ngày đó"]}, {"label": "Phạm vi", "help": "", "options": ["Chỉ sửa phần hiển thị Lịch đã đặt trong app.js (hàm hienThiLichDaDat) và index.html", "Không đọc thư mục logs/ và thu-nghiem-cu/"]}, {"label": "Ràng buộc", "help": "", "options": ["Dùng ô input type=date có sẵn, không thêm thư viện", "Không sửa trang Đặt lịch và dữ liệu mẫu"]}, {"label": "Tiêu chí xong", "help": "", "options": ["Chọn ngày thì bảng chỉ còn lịch của ngày đó; có nút Xem tất cả để bỏ lọc", "Ngày không có lịch thì hiện \"Không có lịch hẹn\""]}, {"label": "Cách kiểm tra", "help": "", "options": ["Mở index.html, vào Lịch đã đặt, chọn 12/01/2027 (có 3 lịch mẫu), rồi chọn một ngày trống, rồi bấm Xem tất cả"]}]}, {"name": "Chị Thư: ô số người đi cùng", "intro": "Chị Thư muốn form đăng ký sự kiện (làm bằng Lovable) có thêm ô Số người đi cùng.", "short": "thêm ô số người", "short_cost": "Khoảng 4 lượt (4 lần tính credit, giả định)", "short_note": "AI thêm ô chữ tự do, đặt ở cuối form, đổi luôn nhãn các ô khác; chị phải sửa 3 lần.", "full_cost": "1 lượt (1 lần tính credit, giả định)", "full_note": "Làm đúng ngay lần đầu.", "parts": [{"label": "Mục tiêu", "help": "", "options": ["Người đăng ký cho biết sẽ đi cùng bao nhiêu người"]}, {"label": "Phạm vi", "help": "", "options": ["Chỉ sửa form đăng ký ở trang sự kiện", "Thêm một ô ngay dưới ô Số điện thoại"]}, {"label": "Ràng buộc", "help": "", "options": ["Không đổi các ô và nhãn đang có", "Giữ màu và kiểu chữ hiện tại"]}, {"label": "Tiêu chí xong", "help": "", "options": ["Ô tên Số người đi cùng, chỉ nhận số từ 0 đến 5, mặc định 0", "Dữ liệu gửi đi có thêm trường này"]}, {"label": "Cách kiểm tra", "help": "", "options": ["Điền form với 2 người đi cùng, bấm Gửi, xem bản ghi mới có số 2; thử nhập 7 thì báo lỗi"]}]}]},T=0,V=[],X=[];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'Số lượt và token trong trang là số giả định để minh hoạ.';
+$('olb').textContent=D.out_label||'Prompt của bạn (sao chép rồi dán vào công cụ)';
+function tabs(){if(D.tabs.length<2){$('tabs').innerHTML='';return}
+ $('tabs').innerHTML=D.tabs.map(function(t,i){return '<button data-i="'+i+'" class="'+(i==T?'on':'')+'">'+esc(t.name)+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){T=+b.getAttribute('data-i');start()}})}
+function start(){var t=D.tabs[T];V=t.parts.map(function(){return ''});X=(D.extras||[]).map(function(){return false});tabs();$('intro').innerHTML=t.intro||'';
+ $('parts').innerHTML=t.parts.map(function(p,i){return '<div class="part" id="p'+i+'"><div class="lb"><span class="no">'+(i+1)+'</span>'+esc(p.label)+'</div>'+(p.help?'<div class="hp">'+p.help+'</div>':'')+
+  '<div class="chips">'+(p.options||[]).map(function(o,j){return '<button data-p="'+i+'" data-o="'+j+'">'+esc(o)+'</button>'}).join('')+'</div>'+
+  '<input type="text" id="in'+i+'" aria-label="'+esc(p.label)+'" placeholder="'+esc(p.placeholder||'Bấm một gợi ý ở trên hoặc tự gõ')+'"></div>'}).join('');
+ $('ex').innerHTML=(D.extras&&D.extras.length)?'<div class="part"><div class="lb">Thêm vào cuối (không bắt buộc)</div><div class="chips">'+D.extras.map(function(e,j){return '<button data-x="'+j+'">'+esc(e)+'</button>'}).join('')+'</div></div>':'';
+ Array.prototype.forEach.call(document.querySelectorAll('#ex button'),function(b){b.onclick=function(){var j=+b.getAttribute('data-x');X[j]=!X[j];b.classList.toggle('on',X[j]);upd()}});
+ Array.prototype.forEach.call(document.querySelectorAll('#parts .chips button'),function(b){b.onclick=function(){var i=+b.getAttribute('data-p');var o=t.parts[i].options[+b.getAttribute('data-o')],cur=$('in'+i).value.trim(),on=b.classList.contains('on');
+  var lo=o.charAt(0).toLowerCase()+o.slice(1);if(on){cur=cur.split('; '+lo).join('').split(lo).join('').split(o).join('').replace(/^[;.\s]+|[;\s]+$/g,'').replace(/;\s*;/g,';');cur=cur.charAt(0).toUpperCase()+cur.slice(1)}else{cur=cur?cur.replace(/[.]$/,'')+'; '+lo:o}
+  b.classList.toggle('on',!on);$('in'+i).value=cur;V[i]=cur;upd()}});
+ t.parts.forEach(function(p,i){$('in'+i).oninput=function(){V[i]=this.value;Array.prototype.forEach.call($('p'+i).querySelectorAll('.chips button'),function(x){x.classList.remove('on')});upd()}});
+ $('fb').innerHTML='';upd()}
+function upd(){var t=D.tabs[T],k=0,L=[];V.forEach(function(v,i){var f=v.trim()!=='';if(f){k++;L.push(t.parts[i].label+': '+v.trim())}$('p'+i).classList.toggle('full',f)});
+ (D.extras||[]).forEach(function(e,j){if(X[j])L.push(e)});
+ $('out').textContent=L.length?L.join('\n'):'(Chưa có gì. Bấm gợi ý hoặc gõ vào từng phần.)';
+ $('st').textContent='Đã điền '+k+'/'+t.parts.length+' phần';
+ if(k===t.parts.length){$('fb').innerHTML='<div class="rev" role="status">Đủ '+k+' phần. Prompt đã sẵn sàng để sao chép.</div>';
+  if(t.short)$('cmp').innerHTML='<div class="cmp"><div class="card"><h4 class="no">Prompt một dòng</h4><p class="q">'+esc(t.short)+'</p><div class="small">'+(t.short_note||'')+'</div><p class="num no">'+esc(t.short_cost||'')+'</p></div><div class="card"><h4 class="ok">Prompt đủ '+k+' phần</h4><p class="q">Prompt của bạn ở trên</p><div class="small">'+(t.full_note||'')+'</div><p class="num ok">'+esc(t.full_cost||'')+'</p></div></div><p class="foot">Diễn biến hai phiên là ví dụ minh hoạ, số lượt và token là số giả định.</p>'}
+ else{$('cmp').innerHTML='';if(k>0)$('fb').innerHTML='<div class="warn" role="status">Còn thiếu: '+t.parts.filter(function(p,i){return !V[i].trim()}).map(function(p){return p.label}).join(', ')+'.</div>'}}
+$('cp').onclick=function(){var s=$('out').textContent;function ok(){$('fb').innerHTML='<div class="rev" role="status">Đã sao chép. Dán vào ô chat của công cụ bạn dùng.</div>'}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(ok,function(){sel()});else sel();
+ function sel(){var r=document.createRange();r.selectNodeContents($('out'));var g=getSelection();g.removeAllRanges();g.addRange(r);$('fb').innerHTML='<div class="warn" role="status">Trình duyệt không cho sao chép tự động: chữ đã được bôi đen, bấm Ctrl+C (Cmd+C trên Mac).</div>'}};
+$('rs').onclick=start;
+start();
+</script></body></html>

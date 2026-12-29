@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="900"><title>Duyệt kế hoạch của AI: tìm bước sai hướng</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine chon-dong (dùng chung, agent A): chọn dòng đúng trong một danh sách dòng.
+     Dữ liệu: {title,height,hint,foot,pick_label,unit,tok_per_line,
+       tabs:[{name,intro,file,lines:[{t,ok,why}],need,result}]}
+     ok=true: dòng nên chọn (giữ/dán); why: giải thích hiện khi chấm. need: số dòng đúng tối đa nên chọn (mặc định = số dòng ok).
+     Dùng cho: cắt log khi sửa lỗi (A), cắt file quy tắc (B), tìm bước sai trong kế hoạch (B). -->
+<style>/* Khoá "Vibe coding tiết kiệm" (CodeGym Learn, course 211). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) , đọc tốt ở 380px. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+/* Bổ sung VCT */
+code,pre,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+pre{white-space:pre-wrap;word-break:break-word;margin:0}
+.meter{height:14px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--amber);transition:width .35s}
+.meter.g i{background:var(--green)}.meter.r i{background:var(--red)}
+.num{font-variant-numeric:tabular-nums;font-weight:700}
+
+.file{font-size:14px;color:var(--muted);margin:0 0 4px}
+.lines{border:1px solid var(--line);border-radius:10px;max-height:420px;overflow:auto;background:var(--soft)}
+.ln{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;min-height:36px;padding:4px 8px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace}
+.ln:last-child{border-bottom:0}
+.ln .k{flex:0 0 30px;color:var(--muted);text-align:right}
+.ln .x{flex:1;white-space:pre-wrap;word-break:break-word}
+.ln.on{background:var(--blue-s);box-shadow:inset 4px 0 0 var(--blue)}
+.ln.r{background:var(--green-s)}.ln.w{background:var(--red-s)}.ln.m{box-shadow:inset 4px 0 0 var(--amber)}
+.why{display:block;font:14px/1.4 system-ui,sans-serif;color:var(--ink);margin-top:2px}
+.sel{border:2px solid var(--blue);border-radius:10px;padding:8px 10px;background:var(--bg);font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;min-height:2.5em;margin-top:8px}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="tabs"></div>
+<p class="small" id="intro"></p>
+<p class="file" id="file"></p>
+<div class="lines" id="lines"></div>
+<div class="btns"><button class="pri" id="ck">Chấm</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb" class="fb"></div>
+<h3 style="font-size:16px;margin:8px 0 0" id="plb"></h3>
+<div class="sel" id="sel"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D={"title": "Duyệt kế hoạch của AI: tìm bước sai hướng", "height": 900, "hint": "AI lập kế hoạch trước khi sửa. Bấm chọn những bước SAI HƯỚNG hoặc tốn token không cần, rồi bấm \"Chấm\".", "pick_label": "Các bước bạn sẽ yêu cầu AI sửa trước khi làm", "unit": "token", "tok_per_line": 20, "tabs": [{"name": "Đạt: lỗi trùng giờ", "intro": "Kế hoạch mẫu AI đề xuất cho việc \"sửa lỗi đặt lịch trùng giờ\" ở CodeGym Booking.", "file": "Kế hoạch (câu trả lời mẫu)", "lines": [{"t": "Bước 1. Đọc app.js, tìm hàm kiemTraTrungLich() và chỗ gọi hàm này khi bấm Đặt lịch.", "ok": false, "why": "Bước này ổn: chỉ đọc đúng hàm liên quan."}, {"t": "Bước 2. Đọc toàn bộ thư mục dự án, kể cả logs/ và thu-nghiem-cu/, để hiểu bối cảnh.", "ok": true, "why": "Sai hướng, tốn token: log và thư mục thử nghiệm cũ không liên quan đến lỗi trùng giờ. Sửa: \"Chỉ đọc app.js và data/du-lieu-mau.js\"."}, {"t": "Bước 3. Sửa điều kiện so sánh: hai lịch trùng khi giờ bắt đầu lịch này nhỏ hơn giờ kết thúc lịch kia và ngược lại.", "ok": false, "why": "Bước này ổn: sửa đúng nguyên nhân, đúng chỗ."}, {"t": "Bước 4. Viết lại toàn bộ app.js theo cấu trúc mới cho gọn hơn.", "ok": true, "why": "Sai hướng, tốn token: viết lại 1.500 dòng cho một lỗi nhỏ, dễ sinh lỗi mới. Sửa: bỏ bước này, tách file để một việc riêng."}, {"t": "Bước 5. Thêm thông báo \"Khung giờ này đã có lịch\" khi phát hiện trùng.", "ok": false, "why": "Bước này ổn: nằm trong tiêu chí xong."}, {"t": "Bước 6. Kiểm tra: đặt 9:00–10:00 rồi 9:30–10:30 phải báo trùng; 10:00–11:00 phải đặt được.", "ok": false, "why": "Bước này ổn: cách kiểm tra cụ thể, có cả trường hợp biên."}], "result": "Sửa hai bước này bằng một câu trong lúc duyệt rẻ hơn nhiều so với để AI đọc cả log và viết lại 1.500 dòng."}, {"name": "Chị Thư: thêm mã giới thiệu", "intro": "Kế hoạch mẫu cho việc thêm trường \"Mã giới thiệu\" vào form đăng ký sự kiện.", "file": "Kế hoạch (câu trả lời mẫu)", "lines": [{"t": "Bước 1. Thêm trường \"Mã giới thiệu\" (không bắt buộc) vào form đăng ký.", "ok": false, "why": "Bước này ổn: đúng việc được giao."}, {"t": "Bước 2. Thiết kế lại toàn bộ trang sự kiện với bố cục mới cho đồng bộ.", "ok": true, "why": "Sai hướng, tốn credit: việc là thêm một trường, không phải làm lại trang. Sửa: \"Không đổi các phần khác của trang\"."}, {"t": "Bước 3. Lưu mã giới thiệu cùng các thông tin đăng ký khác.", "ok": false, "why": "Bước này ổn: cần để tính năng chạy."}, {"t": "Bước 4. Tạo thêm trang quản trị để xem danh sách mã giới thiệu.", "ok": true, "why": "Thêm việc ngoài phạm vi: chị Thư chưa yêu cầu. Sửa: bỏ, để việc sau nếu cần."}, {"t": "Bước 5. Kiểm tra: gửi form có mã và không có mã đều thành công.", "ok": false, "why": "Bước này ổn: cách kiểm tra rõ ràng."}], "result": "Bỏ hai bước ngoài phạm vi trước khi duyệt, chị Thư tránh được hai lượt làm lại và phần credit đi kèm."}], "foot": "Kế hoạch là câu trả lời mẫu để minh hoạ. Số token là ước lượng thô, giả định."},T=0,P={},C=false;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function f(n){return Number(n).toLocaleString('vi-VN')}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'Dữ liệu trong trang là giả định; số token ước lượng thô.';
+$('plb').textContent=D.pick_label||'Phần bạn sẽ dán cho AI';
+function tabs(){if(D.tabs.length<2){$('tabs').innerHTML='';return}
+ $('tabs').innerHTML=D.tabs.map(function(t,i){return '<button data-i="'+i+'" class="'+(i==T?'on':'')+'">'+esc(t.name)+'</button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){T=+b.getAttribute('data-i');start()}})}
+function start(){P={};C=false;tabs();var t=D.tabs[T];$('intro').innerHTML=t.intro||'';$('file').textContent=t.file||'';$('fb').innerHTML='';draw()}
+function draw(){var t=D.tabs[T],k=0,tp=D.tok_per_line||12;
+ $('lines').innerHTML=t.lines.map(function(l,i){var c='ln'+(P[i]?' on':'');if(C){if(P[i])c+=l.ok?' r':' w';else if(l.ok)c+=' m'}
+  return '<button class="'+c+'" data-i="'+i+'" aria-pressed="'+(P[i]?'true':'false')+'"><span class="k">'+(i+1)+'</span><span class="x">'+esc(l.t)+(C&&(P[i]||l.ok)&&l.why?'<span class="why">'+(l.ok?(P[i]?'✓ ':'Bỏ sót: '):'✗ ')+l.why+'</span>':'')+'</span></button>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('.ln'),function(b){b.onclick=function(){if(C)return;var i=+b.getAttribute('data-i');P[i]=!P[i];draw()}});
+ var s=t.lines.filter(function(l,i){if(P[i])k++;return P[i]}).map(function(l){return l.t});
+ $('sel').textContent=s.length?s.join('\n'):'(Bấm vào dòng để chọn, bấm lại để bỏ.)';
+ $('st').textContent='Đã chọn '+k+'/'+t.lines.length+' dòng · ước lượng '+f(k*tp)+' / '+f(t.lines.length*tp)+' '+(D.unit||'token')}
+$('ck').onclick=function(){var t=D.tabs[T],r=0,w=0,m=0;t.lines.forEach(function(l,i){if(P[i]&&l.ok)r++;else if(P[i])w++;else if(l.ok)m++});C=true;draw();
+ var need=t.lines.filter(function(l){return l.ok}).length,k='rev',msg;
+ if(r===need&&w===0)msg='Chuẩn: đủ '+need+' dòng cần thiết, không thừa dòng nào. '+(t.result||'');
+ else{k=(r>=need-1&&w<=2)?'warn':'bad';msg='Đúng '+r+'/'+need+' dòng cần'+(m?', bỏ sót '+m:'')+(w?', thừa '+w+' dòng không cần':'')+'. Xem giải thích ở từng dòng tô màu, bấm Làm lại để thử lại.'}
+ $('fb').innerHTML='<div class="'+k+'" role="status">'+msg+'</div>'};
+$('rs').onclick=start;
+start();
+</script></body></html>

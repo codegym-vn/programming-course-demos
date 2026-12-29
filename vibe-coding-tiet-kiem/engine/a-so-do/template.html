@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine a-so-do (agent A): bảng Sổ đo token 3 việc chuẩn, tự tính tổng, lưu trên máy.
+     Dữ liệu: {title,height,hint,foot,key,rows:[{viec,goi_y}],samples:[{name,rows:[{cong_cu,luot,token,sua,phut,dat}]}]} -->
+<style>/*BASE*/
+.row{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.row h3{margin:0 0 2px;font-size:16px}.row .gy{font-size:14px;color:var(--muted);margin:0 0 6px}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 8px}
+@media (max-width:520px){.g{grid-template-columns:1fr 1fr}}
+.g label{font-size:14px;color:var(--muted);display:block}
+.g input,.g select{font-size:16px;padding:6px 8px}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+@media (max-width:520px){.sum{grid-template-columns:1fr 1fr}}
+.sum .card{text-align:center;margin:0}.sum .card b{display:block;font-size:22px}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="tabs" id="smp"></div>
+<div id="rows"></div>
+<div class="sum" id="sum"></div>
+<div class="btns"><button class="pri" id="csv">Tải về tệp CSV</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div id="fb" class="fb"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,F=['cong_cu','luot','token','sua','phut','dat'],L={cong_cu:'Công cụ',luot:'Số lượt',token:'Token/credit dùng',sua:'Số lần sửa lại',phut:'Thời gian (phút)',dat:'Đạt/Chưa'},V;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function f(n){return Number(n).toLocaleString('vi-VN')}
+function blank(){return D.rows.map(function(){return {cong_cu:'',luot:'',token:'',sua:'',phut:'',dat:''}})}
+function load(){try{var s=localStorage.getItem(D.key);if(s){var o=JSON.parse(s);if(o.length===D.rows.length)return o}}catch(e){}return blank()}
+function save(){try{localStorage.setItem(D.key,JSON.stringify(V));$('st').textContent='Đã lưu trên máy này'}catch(e){$('st').textContent='Trình duyệt không cho lưu; hãy tải CSV'}}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'';
+$('smp').innerHTML=D.samples.map(function(s,i){return '<button data-i="'+i+'">Xem mẫu: '+esc(s.name)+'</button>'}).join('');
+Array.prototype.forEach.call(document.querySelectorAll('#smp button'),function(b){b.onclick=function(){var s=D.samples[+b.getAttribute('data-i')];V=s.rows.map(function(r){var o={};F.forEach(function(k){o[k]=String(r[k])});return o});draw();$('fb').innerHTML='<div class="warn" role="status">Đang xem sổ mẫu của '+esc(s.name)+' (số giả định). Bấm Làm lại để nhập số của bạn.</div>'}});
+function draw(){
+ $('rows').innerHTML=D.rows.map(function(r,i){return '<div class="row"><h3>Việc '+(i+1)+': '+esc(r.viec)+'</h3><p class="gy">'+esc(r.goi_y)+'</p><div class="g">'+F.map(function(k){
+  if(k==='dat')return '<div><label for="'+k+i+'">'+L[k]+'</label><select id="'+k+i+'" data-r="'+i+'" data-k="'+k+'"><option value="">–</option><option'+(V[i][k]==='Đạt'?' selected':'')+'>Đạt</option><option'+(V[i][k]==='Chưa'?' selected':'')+'>Chưa</option></select></div>';
+  return '<div><label for="'+k+i+'">'+L[k]+'</label><input type="text" '+(k==='cong_cu'?'':'inputmode="numeric" ')+'id="'+k+i+'" data-r="'+i+'" data-k="'+k+'" value="'+esc(V[i][k])+'"></div>'}).join('')+'</div></div>'}).join('');
+ Array.prototype.forEach.call(document.querySelectorAll('#rows input,#rows select'),function(e){e.oninput=e.onchange=function(){V[+e.getAttribute('data-r')][e.getAttribute('data-k')]=e.value;save();sum()}});
+ sum()}
+function n(v){v=String(v).replace(/[.\s]/g,'').replace(',','.');return isFinite(+v)&&v!==''?+v:0}
+function sum(){var t={luot:0,token:0,sua:0,phut:0},cs=0,full=0;V.forEach(function(r){t.luot+=n(r.luot);t.token+=n(r.token);t.sua+=n(r.sua);t.phut+=n(r.phut);if(n(r.sua)>0)cs++;if(r.luot&&r.token)full++});
+ $('sum').innerHTML='<div class="card">Tổng lượt<b class="num">'+f(t.luot)+'</b></div><div class="card">Tổng token/credit<b class="num">'+f(t.token)+'</b></div><div class="card">Việc phải sửa lại<b class="num">'+cs+'/'+V.length+'</b></div><div class="card">Tổng thời gian<b class="num">'+f(t.phut)+' ph</b></div>';
+ if(full===V.length&&!/mẫu/.test($('fb').textContent))$('fb').innerHTML='<div class="rev" role="status">Đủ 3 việc. Đây là mốc ban đầu của bạn: chép sang sheet Mốc của Sổ đo token hoặc tải CSV.</div>'}
+$('csv').onclick=function(){var h=['Việc chuẩn'].concat(F.map(function(k){return L[k]})),rows=[h].concat(V.map(function(r,i){return [D.rows[i].viec].concat(F.map(function(k){return r[k]}))}));
+ var s='﻿'+rows.map(function(r){return r.map(function(c){c=String(c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')}).join('\n');
+ var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download='so-do-moc.csv';document.body.appendChild(a);a.click();a.remove();$('fb').innerHTML='<div class="rev" role="status">Đã tải tệp so-do-moc.csv.</div>'};
+$('rs').onclick=function(){V=blank();try{localStorage.removeItem(D.key)}catch(e){}$('fb').innerHTML='';$('st').textContent='';draw()};
+V=load();draw();
+</script></body></html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="/*HEIGHT*/"><title>/*TITLE*/</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine phien (dùng chung, agent A): phiên làm việc với AI bấm từng lượt.
+     Dữ liệu: {title,height,hint,foot,ctx_max,unit,
+       cols:[{name,sub,turns:[{you,ai,ctx,cost,note,parts:[{label,v}]}]}],   1 cột = xem một phiên; 2 cột = so sánh, bấm "Lượt tiếp" chạy cả hai
+       ask:{q,options:[{t,ok,why}]}}   câu hỏi hiện khi chạy hết (không bắt buộc)
+     ctx = độ dài ngữ cảnh mô hình đọc ở lượt đó; cost = token tính cho lượt đó; parts = tách ngữ cảnh thành phần (tuỳ chọn). Số là giả định. -->
+<style>/*BASE*/
+.cols{display:grid;grid-template-columns:1fr;gap:10px}
+.cols.two{grid-template-columns:1fr 1fr}
+@media (max-width:640px){.cols.two{grid-template-columns:1fr}}
+.col{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.col h3{margin:0;font-size:17px}.col .sub{font-size:15px;color:var(--muted);margin:0 0 6px}
+.tot{display:flex;gap:10px;flex-wrap:wrap;font-size:15px;margin:4px 0 6px}
+.tot b{font-size:18px}
+.turn{border-top:1px dashed var(--line);padding:6px 0}
+.turn .n{font-size:13px;color:var(--muted)}
+.you,.ai{border-radius:10px;padding:6px 10px;margin:4px 0;font-size:15px;white-space:pre-wrap;word-break:break-word}
+.you{background:var(--blue-s);margin-left:14px}
+.ai{background:var(--soft);margin-right:14px}
+.you:before{content:"Bạn: ";font-weight:700}.ai:before{content:"AI (trả lời mẫu): ";font-weight:700}
+.cost{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:4px}
+.cost .meter{flex:1}
+.note{font-size:14px;color:var(--amber);margin-top:2px}
+.pp{display:flex;height:16px;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin-top:4px}
+.pp span{display:block;height:100%}
+.lg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--muted);margin-top:2px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.done{font-size:15px;color:var(--green);font-weight:600;padding:6px 0}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}
+.opt.r{border-color:var(--green);background:var(--green-s)}.opt.w{border-color:var(--red);background:var(--red-s)}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<div class="btns" style="margin:0 0 8px"><button class="pri" id="nx">Lượt tiếp</button><button id="all">Chạy hết</button><button id="rs">Làm lại</button><span class="st" id="st"></span></div>
+<div class="cols" id="cols"></div>
+<div id="ask"></div>
+<p class="foot" id="foot"></p>
+<script>
+var D=/*DATA*/,S=0,PC=['#1d4ed8','#7c3aed','#0f766e','#c2410c','#be185d','#15803d','#b45309'];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function f(n){return Number(n).toLocaleString('vi-VN')}
+var CM={},CN=0;D.cols.forEach(function(c){c.turns.forEach(function(t){(t.parts||[]).forEach(function(p){if(!(p.label in CM))CM[p.label]=PC[CN++%PC.length]})})});
+function pc(l){return CM[l]}
+var U=D.unit||'token',MX=D.ctx_max||0,maxT=Math.max.apply(null,D.cols.map(function(c){return c.turns.length}));
+if(!MX)D.cols.forEach(function(c){c.turns.forEach(function(t){MX=Math.max(MX,t.ctx||t.cost||0)})});
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent=D.foot||'Câu trả lời của AI là câu trả lời mẫu; số token là số giả định để minh hoạ.';
+$('cols').className='cols'+(D.cols.length>1?' two':'');
+function draw(){
+ $('cols').innerHTML=D.cols.map(function(c,ci){var sh=c.turns.slice(0,S),sum=0;sh.forEach(function(t){sum+=t.cost||0});
+  var h='<div class="col"><h3>'+esc(c.name)+'</h3>'+(c.sub?'<p class="sub">'+c.sub+'</p>':'')+
+   '<div class="tot"><span>Lượt: <b class="num">'+sh.length+'</b>/'+c.turns.length+'</span><span>Tổng: <b class="num">'+f(sum)+'</b> '+U+'</span></div>';
+  sh.forEach(function(t,i){var w=Math.min(100,100*(t.ctx||t.cost||0)/MX);
+   h+='<div class="turn"><div class="n">Lượt '+(i+1)+'</div>'+(t.you?'<div class="you">'+esc(t.you)+'</div>':'')+(t.ai?'<div class="ai">'+esc(t.ai)+'</div>':'')+
+    (t.ctx?'<div class="cost"><span>Ngữ cảnh</span><div class="meter'+(w>70?' r':'')+'"><i style="width:'+w+'%"></i></div><span class="num">'+f(t.ctx)+'</span></div>':'')+
+    (t.parts?'<div class="pp">'+t.parts.map(function(p,j){return '<span title="'+esc(p.label)+'" style="width:'+(100*p.v/t.ctx)+'%;background:'+pc(p.label)+'"></span>'}).join('')+'</div><div class="lg">'+t.parts.map(function(p,j){return '<span><i style="background:'+pc(p.label)+'"></i>'+esc(p.label)+' '+f(p.v)+'</span>'}).join('')+'</div>':'')+
+    '<div class="cost"><span>Lượt này tính: <b class="num">'+f(t.cost||0)+'</b> '+U+'</span></div>'+(t.note?'<div class="note">'+t.note+'</div>':'')+'</div>'});
+  if(S>=c.turns.length)h+='<div class="done">'+(c.end||'Xong việc sau '+c.turns.length+' lượt.')+'</div>';
+  return h+'</div>'}).join('');
+ $('st').textContent=S>=maxT?'Đã chạy hết':'Lượt '+S+'/'+maxT;
+ $('nx').disabled=S>=maxT;$('all').disabled=S>=maxT;
+ if(S>=maxT&&D.ask&&!$('ask').innerHTML)ask();
+}
+function ask(){var a=D.ask;$('ask').innerHTML='<div class="card"><p style="margin:0 0 4px;font-weight:700">'+a.q+'</p>'+a.options.map(function(o,i){return '<button class="opt" data-i="'+i+'">'+esc(o.t)+'</button>'}).join('')+'<div id="afb" class="fb"></div></div>';
+ Array.prototype.forEach.call(document.querySelectorAll('.opt'),function(b){b.onclick=function(){var o=a.options[+b.getAttribute('data-i')];b.classList.add(o.ok?'r':'w');$('afb').innerHTML='<div class="'+(o.ok?'rev':'bad')+'" role="status">'+(o.ok?'Đúng. ':'Chưa đúng. ')+o.why+'</div>'}})}
+$('nx').onclick=function(){if(S<maxT){S++;draw()}};
+$('all').onclick=function(){S=maxT;draw()};
+$('rs').onclick=function(){S=0;$('ask').innerHTML='';draw()};
+draw();
+</script></body></html>

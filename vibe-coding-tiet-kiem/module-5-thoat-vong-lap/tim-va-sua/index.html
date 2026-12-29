@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="960"><title>Tìm và tự sửa chữ trên nút</title>
+<!-- Khoá Vibe coding tiết kiệm – CodeGym (course 211). Engine c-tim-sua (agent C): tìm chữ trong dự án mô phỏng, mở đúng file, tự sửa, xem trước.
+     Dữ liệu: {title,height,hint,foot,target,right_file,files:[{name,lines:[...]}],tasks:[...],wrong_file_msg} -->
+<style>/* Khoá "Vibe coding tiết kiệm" (CodeGym Learn, course 211). base.css dùng chung (agent A).
+   Chữ to (tối thiểu 16px), nút to (cao tối thiểu 44px) , đọc tốt ở 380px. */
+:root{--bg:#fff;--ink:#1f2937;--muted:#5b6472;--line:#cfd6df;--soft:#f3f5f8;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#a3acb9;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on,button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){button.on,button.pri{color:#0b1220}}
+button[disabled]{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.rev,.warn,.bad{padding:8px 12px;border-radius:8px;font-size:16px;margin-top:8px}
+.rev{border-left:5px solid var(--green);background:var(--green-s)}
+.warn{border-left:5px solid var(--amber);background:var(--amber-s)}
+.bad{border-left:5px solid var(--red);background:var(--red-s)}
+.st{font-size:15px;color:var(--muted);margin-left:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.small{font-size:16px}.muted{color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.foot{font-size:15px;color:var(--muted);margin-top:8px}
+kbd{display:inline-block;font:600 15px/1.2 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;background:var(--soft)}
+input[type=text],textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+input[type=text]:focus,textarea:focus{border-color:var(--blue);outline:none}
+table.t{border-collapse:collapse;width:100%;font-size:16px}table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}table.t th{background:var(--soft)}
+@media (max-width:420px){body{padding:8px}button{padding:8px 12px}}
+/* Danh sách nhiệm vụ (task.js) */
+.tasks{list-style:none;margin:6px 0;padding:0}
+.tasks li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:16px;border-bottom:1px dashed var(--line)}
+.tasks li:last-child{border-bottom:0}
+.tasks .ck{flex:0 0 26px;height:26px;border:2px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.tasks li.cur .ck{border-color:var(--blue);color:var(--blue)}
+.tasks li.cur{font-weight:600}
+.tasks li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+.tasks li.done span.tx{color:var(--muted)}
+.bar-p{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar-p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.fb{min-height:1.5em}
+/* Bổ sung VCT */
+code,pre,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+pre{white-space:pre-wrap;word-break:break-word;margin:0}
+.meter{height:14px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--amber);transition:width .35s}
+.meter.g i{background:var(--green)}.meter.r i{background:var(--red)}
+.num{font-variant-numeric:tabular-nums;font-weight:700}
+
+.wrap{display:grid;grid-template-columns:200px 1fr;gap:8px}.wrap>div{min-width:0}
+@media (max-width:560px){.wrap{grid-template-columns:1fr}}
+.tree{border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
+.tree div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree .hit{color:var(--blue);font-weight:700}
+.res button{display:block;width:100%;text-align:left;margin:4px 0;font:14px ui-monospace,Menlo,Consolas,monospace;min-height:40px}
+.code{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:6px 0;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+.code div{padding:0 8px;white-space:pre}
+.code .cur{background:var(--amber-s)}
+.code .ln{display:inline-block;width:2.2em;color:var(--muted)}
+.prev{border:2px dashed var(--line);border-radius:12px;padding:10px;text-align:center}
+.prev .bt{display:inline-block;background:var(--blue);color:#fff;border-radius:10px;padding:10px 18px;font-weight:700}
+.row{display:flex;gap:6px;align-items:center}.row input{flex:1}
+</style></head><body>
+<p class="hint" id="hint"></p>
+<ul class="tasks" id="tl"></ul><div id="bar"></div>
+<div class="wrap" style="margin-top:8px">
+ <div class="tree" id="tree" aria-label="Cây thư mục dự án"></div>
+ <div>
+  <label class="small" for="q">Tìm trong cả dự án (Ctrl/Cmd+Shift+F)</label>
+  <div class="row"><input type="text" id="q" placeholder="Gõ đúng chữ thấy trên màn hình"><button id="go">Tìm</button></div>
+  <div class="res" id="res"></div>
+  <div id="ed"></div>
+ </div>
+</div>
+<div class="prev" style="margin-top:8px"><div class="small muted">Xem trước app CodeGym Booking</div><span class="bt" id="pv"></span></div>
+<div class="btns"><button id="rs">Làm lại</button></div>
+<div id="fb" class="fb"></div>
+<p class="foot" id="foot"></p>
+<script>/* task.js: danh sách nhiệm vụ dùng chung (agent A, khoá VCT course 211).
+   var T = Tasks(listEl, fbEl, barEl, [{id:'a', text:'...'}], {inOrder:true, onDone:fn});
+   T.done(id[, msg])  đánh dấu xong (nếu inOrder thì chỉ nhận nhiệm vụ đang làm; trả true/false)
+   T.cur()            id nhiệm vụ đang làm
+   T.say(msg, kind)   kind: 'rev' (đúng), 'warn' (gợi ý), 'bad' (chưa đúng)
+   T.reset()          làm lại từ đầu
+   T.count()          số nhiệm vụ đã xong */
+function Tasks(list, fb, bar, items, opt){
+  opt = opt || {}; var done = {}, n = 0;
+  function cur(){ for (var i = 0; i < items.length; i++) if (!done[items[i].id]) return items[i].id; return null; }
+  function draw(){
+    var c = cur();
+    list.innerHTML = items.map(function(t, i){
+      var cls = done[t.id] ? 'done' : (t.id === c ? 'cur' : '');
+      return '<li class="' + cls + '"><span class="ck">' + (done[t.id] ? '✓' : (i + 1)) + '</span><span class="tx">' + t.text + '</span></li>';
+    }).join('');
+    if (bar) bar.innerHTML = '<div class="bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="' + items.length + '" aria-valuenow="' + n + '"><i style="width:' + (100 * n / items.length) + '%"></i></div><div class="st" style="margin:4px 0 0">Đã xong ' + n + '/' + items.length + ' nhiệm vụ</div>';
+  }
+  function say(m, k){ if (fb) fb.innerHTML = m ? '<div class="' + (k || 'rev') + '" role="status">' + m + '</div>' : ''; }
+  var T = {
+    done: function(id, msg){
+      if (done[id]) return false;
+      if (opt.inOrder !== false && cur() !== id) return false;
+      done[id] = 1; n++; draw();
+      if (n === items.length){ say((msg ? msg + ' ' : '') + (opt.allMsg || 'Bạn đã làm xong tất cả nhiệm vụ.'), 'rev'); if (opt.onDone) opt.onDone(); }
+      else say(msg || 'Đúng rồi! Sang nhiệm vụ tiếp theo.', 'rev');
+      return true;
+    },
+    isDone: function(id){ return !!done[id]; },
+    cur: cur, say: say, count: function(){ return n; },
+    reset: function(){ done = {}; n = 0; draw(); say(''); }
+  };
+  draw(); return T;
+}
+if (typeof module !== 'undefined') module.exports = { Tasks: Tasks };
+
+var D={"title": "Tìm và tự sửa chữ trên nút", "height": 960, "hint": "Đổi chữ nút \"Đặt lịch ngay\" thành chữ khác mà không cần nhờ AI. Nút này được tạo bằng code trong một tệp .js.", "foot": "Dự án và nội dung tệp là mô phỏng rút gọn của bộ khởi đầu CodeGym Booking.", "target": "Đặt lịch ngay", "right_file": "app.js", "wrong_file_msg": "File này nằm trong thư mục thu-nghiem-cu/, app không dùng tới. Thử kết quả khác.", "all_msg": "Bạn vừa tự sửa một chỗ nhỏ: tìm theo chữ thấy trên màn hình, mở đúng file, đổi, lưu.", "tasks": [{"id": "tim", "text": "Tìm chữ <b>Đặt lịch ngay<\/b> trong cả dự án"}, {"id": "mo", "text": "Mở đúng file chứa nút thật trên app"}, {"id": "luu", "text": "Đổi chữ trên nút và lưu"}], "files": [{"name": "index.html", "lines": ["<header>", "  <h2>CodeGym Booking<\/h2>", "<\/header>", "<main id=\"trang\"><\/main>", "<script src=\"data/du-lieu-mau.js\"><\/script>", "<script src=\"app.js\"><\/script>"]}, {"name": "app.js", "lines": ["// ~1.500 dòng: dữ liệu, giao diện, lưu trữ...", "function veTheDichVu(d) {", "  return '<div class=\"the\"><h3>' + esc(d.ten) + '<\/h3>' +", "    '<button class=\"nut-dat\">Đặt lịch ngay<\/button><\/div>';", "}"]}, {"name": "style.css", "lines": [".nut-dat {", "  background: #1d4ed8;", "  color: #fff;", "}"]}, {"name": "thu-nghiem-cu/app-cu-v0.5.js", "lines": ["// bản thử cũ, app không dùng", "    '<button class=\"nut-dat\">Đặt lịch ngay<\/button><\/div>';"]}, {"name": "README.md", "lines": ["# CodeGym Booking", "Mở index.html bằng trình duyệt."]}]},F,T,open=null,saved;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+$('hint').innerHTML=D.hint+'<span class="tag">Giao diện mô phỏng</span>';$('foot').textContent=D.foot;
+function norm(s){return s.trim().toLowerCase()}
+function tree(h){$('tree').innerHTML=F.map(function(f){return '<div class="'+(h&&h.indexOf(f.name)>=0?'hit':'')+'">'+esc(f.name)+'</div>'}).join('')}
+function start(){F=JSON.parse(JSON.stringify(D.files));open=null;saved=D.target;$('q').value='';$('res').innerHTML='';$('ed').innerHTML='';
+ T=Tasks($('tl'),$('fb'),$('bar'),D.tasks,{inOrder:true,allMsg:D.all_msg});tree();$('pv').textContent=D.target}
+function search(){var q=$('q').value;if(!q.trim()){T.say('Gõ chữ bạn thấy trên nút trước đã.','warn');return}
+ var hits=[];F.forEach(function(f){f.lines.forEach(function(l,i){if(l.toLowerCase().indexOf(norm(q))>=0)hits.push({f:f.name,i:i,l:l})})});
+ tree(hits.map(function(h){return h.f}));
+ if(!hits.length){$('res').innerHTML='<div class="warn">Không thấy kết quả. Gõ đúng chữ hiển thị, có dấu.</div>';return}
+ $('res').innerHTML='<div class="small">'+hits.length+' kết quả:</div>'+hits.map(function(h,j){return '<button data-j="'+j+'">'+esc(h.f)+' · dòng '+(h.i+1)+'</button>'}).join('');
+ if(norm(q)===norm(D.target))T.done('tim','Tìm thấy '+hits.length+' chỗ. Chỗ nào là nút thật trên app?');
+ Array.prototype.forEach.call(document.querySelectorAll('#res button'),function(b){b.onclick=function(){openF(hits[+b.getAttribute('data-j')])}})}
+function openF(h){open=h;var f=F.filter(function(x){return x.name===h.f})[0];
+ $('ed').innerHTML='<div class="small" style="margin-top:6px"><b>'+esc(h.f)+'</b></div><div class="code">'+f.lines.map(function(l,i){return '<div class="'+(i===h.i?'cur':'')+'"><span class="ln">'+(i+1)+'</span>'+esc(l)+'</div>'}).join('')+'</div>'+
+ '<label class="small" for="nw">Đổi chữ trên nút thành</label><div class="row"><input type="text" id="nw" placeholder="Ví dụ: Giữ chỗ ngay"><button class="pri" id="sv">Lưu</button></div>';
+ if(h.f!==D.right_file){T.say(D.wrong_file_msg,'warn')}else{T.done('mo','Đúng file: đây là nút thật trên trang chủ. Giờ đổi chữ và lưu.')}
+ $('sv').onclick=function(){var v=$('nw').value.trim();if(!v){T.say('Gõ chữ mới trước khi lưu.','warn');return}
+  if(v.indexOf('<')>=0||v.indexOf('>')>=0||v.indexOf('"')>=0){T.say('Chỉ gõ phần chữ, đừng gõ dấu < > hay ngoặc kép: xoá nhầm các dấu này làm trang vỡ.','bad');return}
+  f.lines[h.i]=f.lines[h.i].replace(D.target,v);
+  if(h.f===D.right_file){saved=v;$('pv').textContent=v;openF(h);T.done('luu','Đã lưu. Tải lại trang là thấy nút mới, 0 token.')}
+  else{openF(h);T.say('Đã lưu nhưng nút trên app không đổi: file này nằm trong thư mục thử nghiệm cũ, app không dùng.','bad')}}}
+$('go').onclick=search;$('q').onkeydown=function(e){if(e.key==='Enter')search()};
+$('rs').onclick=start;start();
+</script></body></html>
