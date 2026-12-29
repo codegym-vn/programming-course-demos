@@ -247,7 +247,7 @@
     const push = (cls, args) => { const s = args.map(fmt).join(' '); lines.push(s); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = s; out.appendChild(d); };
     const con = { log: (...a) => push('', a), info: (...a) => push('', a), warn: (...a) => push('hint', a), error: (...a) => push('e', a), table: a => push('', [a]) };
     const mods = {}; const cache = {};
-    for (const f of files) mods['./' + f.name.replace(/\.(ts|tsx|js)$/, '')] = transpile(f.code, f.name);
+    for (const f of files) { if (/\.d\.ts$/.test(f.name)) { mods['./' + f.name.replace(/\.d\.ts$/, '')] = ''; continue; } mods['./' + f.name.replace(/\.(ts|tsx|js)$/, '')] = transpile(f.code, f.name); }
     function req(p) {
       const key = p.replace(/\.(ts|js)$/, '');
       if (!(key in mods)) throw new Error('TS Lab chỉ nạp được các tệp trong Lab, không có "' + p + '"');
@@ -256,7 +256,7 @@
       new Function('require', 'module', 'exports', 'console', mods[key])(req, m, m.exports, con);
       return m.exports;
     }
-    const main = files[files.findIndex(f => /^main\./.test(f.name))] || files[files.length - 1];
+    const main = files[files.findIndex(f => /^main\./.test(f.name))] || files.filter(f => !/\.d\.ts$/.test(f.name)).pop() || files[files.length - 1];
     try {
       const r = req('./' + main.name.replace(/\.(ts|tsx|js)$/, ''));
       await new Promise(ok => setTimeout(ok, 50));
@@ -274,6 +274,7 @@
   }
 
   // ---------- chế độ thử thách: ?ex=<id> nạp ex/<id>.ts và ex/<id>.json ----------
+  function esc(t) { return String(t).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); }
   function code6(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let r = ''; for (let i = 0; i < 6; i++) { r += A[h % 32]; h = (Math.floor(h / 32) ^ Math.imul(h, 2654435761)) >>> 0; } return 'TS-' + r; }
   function judge(afterRun) {
     if (!task) return;
@@ -286,7 +287,7 @@
     if (task.mustNotInclude) for (const s of task.mustNotInclude) if (joinFiles().includes(s)) why.push('Không được dùng: ' + s);
     if (task.expectOutput !== undefined) { if (lastOut === null) why.push('Bấm "▶ Chạy" để kiểm kết quả in ra.'); else if (lastOut.trim() !== task.expectOutput.trim()) why.push('Kết quả in ra chưa khớp mong đợi.'); }
     if (!why.length) { v.className = 'pass'; v.innerHTML = '✓ <b>Đạt.</b> Mã hoàn thành: <code>' + code6('codegym-ts:' + exId) + '</code><div class="mut" style="margin-top:4px">Chép mã này vào ô trả lời ngay dưới khung Lab trong bài học.</div>'; }
-    else { v.className = 'fail'; v.innerHTML = '<b>Chưa đạt.</b> ' + why.map(w => w.replace(/[<>&]/g, '')).join(' '); }
+    else { v.className = 'fail'; v.innerHTML = '<b>Chưa đạt.</b> ' + why.map(esc).join(' '); }
   }
 
   $('btnCheck').onclick = check;
@@ -313,7 +314,7 @@
     if (exId && /^[a-z0-9-]+$/.test(exId)) {
       const r = await fetch('ex/' + exId + '.ts'); if (r.ok) {
         const j = await fetch('ex/' + exId + '.json').then(x => x.ok ? x.json() : null).catch(() => null);
-        if (j) { task = j; const t = $('task'); t.style.display = 'block'; t.innerHTML = '<b>' + (j.title || 'Thử thách') + '.</b> ' + (j.task || '').replace(/[<>&]/g, '').replace(/`([^`]+)`/g, '<code>$1</code>'); }
+        if (j) { task = j; const t = $('task'); t.style.display = 'block'; t.innerHTML = '<b>' + esc(j.title || 'Thử thách') + '.</b> ' + esc(j.task || '').replace(/`([^`]+)`/g, '<code>$1</code>'); }
         return await r.text();
       }
     }
