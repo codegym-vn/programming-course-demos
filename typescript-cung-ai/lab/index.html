@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TS Lab: kiểm kiểu TypeScript strict</title>
+<style>
+  :root { --bg:#0f172a; --pane:#111827; --line:#1f2937; --fg:#e5e7eb; --mut:#94a3b8; --ok:#22c55e; --err:#f87171; --acc:#3b82f6; --warn:#fbbf24; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { display:flex; flex-direction:column; height:100%; }
+  header { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header .title { font-weight:600; margin-right:auto; font-size:14px; }
+  header .title small { color:var(--mut); font-weight:400; }
+  button { background:#1e293b; color:var(--fg); border:1px solid #334155; border-radius:6px; padding:6px 12px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button:disabled { opacity:.5; cursor:wait; }
+  label.opt { color:var(--mut); font-size:13px; display:flex; align-items:center; gap:4px; }
+  #task { padding:8px 12px; background:#172036; border-bottom:1px solid var(--line); font-size:13.5px; display:none; }
+  #task b { color:#93c5fd; }
+  #tabs { display:none; gap:2px; padding:4px 8px 0; border-bottom:1px solid var(--line); }
+  #tabs button { border-radius:6px 6px 0 0; border-bottom:none; padding:4px 10px; font-size:12.5px; font-family:ui-monospace, Menlo, Consolas, monospace; }
+  #tabs button.on { background:var(--pane); border-color:var(--acc); }
+  #main { flex:1; display:flex; min-height:0; }
+  #edwrap { flex:1.3; display:flex; min-width:0; background:var(--pane); position:relative; }
+  #gutter { padding:10px 6px 10px 8px; color:#475569; text-align:right; font:13px/20px ui-monospace, Menlo, Consolas, monospace; user-select:none; overflow:hidden; white-space:pre; min-width:36px; }
+  #gutter .bad { color:var(--err); font-weight:700; }
+  #ed { flex:1; resize:none; border:0; outline:0; background:transparent; color:var(--fg); padding:10px; font:13px/20px ui-monospace, Menlo, Consolas, monospace; tab-size:2; white-space:pre; overflow:auto; }
+  #side { flex:1; display:flex; flex-direction:column; min-width:0; border-left:1px solid var(--line); }
+  #status { padding:6px 10px; font-size:12.5px; color:var(--mut); border-bottom:1px solid var(--line); min-height:32px; font-family:ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
+  #status .k { color:#c4b5fd; }
+  .sec { padding:6px 10px 2px; font-size:12px; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; }
+  #diag, #out { margin:0 10px 8px; padding:8px; background:#0b1220; border:1px solid var(--line); border-radius:6px; font:12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; word-break:break-word; overflow:auto; }
+  #diag { flex:1.2; min-height:60px; }
+  #out { flex:1; min-height:50px; }
+  .e { color:var(--err); cursor:pointer; }
+  .e:hover { text-decoration:underline; }
+  .ok { color:var(--ok); }
+  .hint { color:var(--warn); }
+  .mut { color:var(--mut); }
+  #verdict { margin:0 10px 8px; padding:8px 10px; border-radius:6px; display:none; font-size:13.5px; }
+  #verdict.pass { display:block; background:#052e16; border:1px solid #166534; }
+  #verdict.fail { display:block; background:#2a1215; border:1px solid #7f1d1d; }
+  #verdict code { background:#14532d; padding:2px 8px; border-radius:4px; font-size:15px; letter-spacing:.08em; color:#bbf7d0; }
+  @media (max-width: 760px) { #main { flex-direction:column; } #side { border-left:0; border-top:1px solid var(--line); } #edwrap { min-height:50%; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title">TS Lab <small id="ver">· đang nạp trình biên dịch…</small></div>
+    <label class="opt"><input type="checkbox" id="strict" checked> strict</label>
+    <button id="btnCheck" class="primary" disabled>Kiểm kiểu</button>
+    <button id="btnRun" disabled>▶ Chạy</button>
+    <button id="btnJs" disabled>Xem JS</button>
+    <button id="btnReset">Đặt lại</button>
+  </header>
+  <div id="task"></div>
+  <div id="tabs"></div>
+  <div id="main">
+    <div id="edwrap"><div id="gutter">1</div><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
+    <div id="side">
+      <div id="status">Đặt con trỏ vào một tên biến hoặc hàm để xem kiểu TypeScript suy ra.</div>
+      <div id="verdict"></div>
+      <div class="sec">Lỗi kiểu</div>
+      <div id="diag" class="mut">Bấm "Kiểm kiểu" để trình biên dịch đọc code của bạn.</div>
+      <div class="sec">Kết quả chạy (console)</div>
+      <div id="out" class="mut">Bấm "▶ Chạy": kiểu bị xoá, phần JavaScript còn lại được chạy.</div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const TS_VER = '6.0.3';
+  const CDN = 'https://cdn.jsdelivr.net/npm/typescript@' + TS_VER + '/lib/';
+  const ROOT_LIBS = ['lib.es2023.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'];
+  const $ = id => document.getElementById(id);
+  const ed = $('ed'), gutter = $('gutter');
+  const params = new URLSearchParams(location.search);
+  const exId = params.get('ex');
+  if (params.get('strict') === '0') $('strict').checked = false;
+
+  // ---------- tệp ảo: nhiều tệp tách bằng dòng "// @filename: ten.ts" ----------
+  let files = [];      // [{name, code}]
+  let cur = 0;
+  let original = '';
+  let task = null;     // {title, task, expectErrors, expectOutput, expectErrorCodes}
+
+  function splitFiles(src) {
+    const lines = src.replace(/\r\n/g, '\n').split('\n');
+    const out = []; let name = 'main.ts', buf = [];
+    for (const l of lines) {
+      const m = l.match(/^\/\/\s*@filename:\s*(\S+)\s*$/);
+      if (m) { if (buf.join('\n').trim() || out.length) out.push({ name, code: buf.join('\n').replace(/^\n+/, '') }); name = m[1]; buf = []; }
+      else buf.push(l);
+    }
+    out.push({ name, code: buf.join('\n').replace(/^\n+/, '') });
+    return out.filter((f, i) => f.code.trim() || i === out.length - 1);
+  }
+  function joinFiles() { return files.length === 1 && files[0].name === 'main.ts' ? files[0].code : files.map(f => '// @filename: ' + f.name + '\n' + f.code).join('\n'); }
+
+  function renderTabs() {
+    const t = $('tabs');
+    if (files.length < 2) { t.style.display = 'none'; return; }
+    t.style.display = 'flex'; t.innerHTML = '';
+    files.forEach((f, i) => { const b = document.createElement('button'); b.textContent = f.name; if (i === cur) b.className = 'on'; b.onclick = () => { save(); cur = i; load(); }; t.appendChild(b); });
+  }
+  function save() { files[cur].code = ed.value; }
+  function load() { ed.value = files[cur].code; renderTabs(); paintGutter(); }
+  function setSource(src) { files = splitFiles(src); cur = files.findIndex(f => /^main\./.test(f.name)); if (cur < 0) cur = files.length - 1; load(); }
+
+  let badLines = new Set();
+  function paintGutter() {
+    const n = ed.value.split('\n').length; let s = '';
+    for (let i = 1; i <= n; i++) s += (badLines.has(files[cur].name + ':' + i) ? '<span class="bad">' + i + '</span>' : i) + '\n';
+    gutter.innerHTML = s; gutter.scrollTop = ed.scrollTop;
+  }
+  ed.addEventListener('input', () => { save(); paintGutter(); });
+  ed.addEventListener('scroll', () => { gutter.scrollTop = ed.scrollTop; });
+  ed.addEventListener('keydown', e => {
+    if (e.key === 'Tab') { e.preventDefault(); const s = ed.selectionStart; ed.setRangeText('  ', s, ed.selectionEnd, 'end'); save(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); check(); }
+  });
+
+  // ---------- nạp TypeScript + thư viện kiểu ----------
+  const libs = new Map();
+  async function fetchLib(name) {
+    if (libs.has(name)) return;
+    libs.set(name, '');
+    const r = await fetch(CDN + name); if (!r.ok) throw new Error('Không tải được ' + name);
+    const txt = await r.text(); libs.set(name, txt);
+    const refs = [...txt.matchAll(/\/\/\/\s*<reference lib="([^"]+)"/g)].map(m => 'lib.' + m[1].toLowerCase() + '.d.ts');
+    await Promise.all(refs.map(fetchLib));
+  }
+  function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Không tải được ' + src)); document.head.appendChild(s); }); }
+
+  function options() {
+    const ts = window.ts;
+    return { strict: $('strict').checked, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+      lib: ROOT_LIBS, noEmit: false, allowImportingTsExtensions: false, esModuleInterop: true, skipLibCheck: true, noFallthroughCasesInSwitch: true, exactOptionalPropertyTypes: false };
+  }
+  let versions = {};
+  function host() {
+    const ts = window.ts;
+    return {
+      getScriptFileNames: () => files.map(f => '/' + f.name),
+      getScriptVersion: fn => String(versions[fn] || 0),
+      getScriptSnapshot: fn => {
+        const f = files.find(x => '/' + x.name === fn); if (f) return ts.ScriptSnapshot.fromString(f.code);
+        const b = fn.replace(/^.*\//, ''); if (libs.get(b)) return ts.ScriptSnapshot.fromString(libs.get(b));
+        return undefined;
+      },
+      getCurrentDirectory: () => '/',
+      getCompilationSettings: options,
+      getDefaultLibFileName: () => '/lib.es2023.d.ts',
+      fileExists: fn => !!files.find(x => '/' + x.name === fn) || !!libs.get(fn.replace(/^.*\//, '')),
+      readFile: fn => { const f = files.find(x => '/' + x.name === fn); return f ? f.code : libs.get(fn.replace(/^.*\//, '')); },
+      getDirectories: () => [],
+      directoryExists: d => d === '/' ,
+      useCaseSensitiveFileNames: () => true,
+      getNewLine: () => '\n',
+    };
+  }
+  let ls = null;
+  function service() { if (!ls) ls = window.ts.createLanguageService(host(), window.ts.createDocumentRegistry()); files.forEach(f => { versions['/' + f.name] = (versions['/' + f.name] || 0) + 1; }); return ls; }
+
+  const VI = {
+    2322: 'Gán sai kiểu: giá trị bên phải không khớp kiểu đã khai.',
+    2345: 'Truyền sai kiểu đối số vào hàm.',
+    2339: 'Thuộc tính này không có trên kiểu đó (gõ sai tên, hoặc cần thu hẹp kiểu trước).',
+    7006: 'Tham số chưa có kiểu nên bị coi là any: hãy ghi kiểu cho nó.',
+    7005: 'Biến bị suy ra là any ngầm: hãy ghi kiểu.',
+    7031: 'Phần tử khi tách (destructuring) bị any ngầm: hãy ghi kiểu.',
+    18047: 'Giá trị có thể là null: kiểm tra trước khi dùng.',
+    18048: 'Giá trị có thể là undefined: kiểm tra trước khi dùng.',
+    18046: 'Giá trị có kiểu unknown: phải thu hẹp kiểu trước khi dùng.',
+    2531: 'Đối tượng có thể là null.',
+    2532: 'Đối tượng có thể là undefined.',
+    2741: 'Thiếu thuộc tính bắt buộc.',
+    2353: 'Thừa thuộc tính không có trong kiểu.',
+    2366: 'Hàm không trả về giá trị ở mọi nhánh.',
+    2554: 'Gọi hàm sai số lượng đối số.',
+    2304: 'Không tìm thấy tên này (chưa khai báo hoặc chưa import).',
+    2367: 'So sánh hai kiểu không bao giờ trùng nhau: điều kiện luôn sai.',
+    2578: '@ts-expect-error không còn cần: dòng dưới nó đã hết lỗi.',
+    2551: 'Gõ sai tên thuộc tính (có gợi ý tên đúng).',
+    2564: 'Thuộc tính của class chưa được gán giá trị khởi tạo.',
+    2540: 'Không gán lại được thuộc tính readonly.',
+    2588: 'Không gán lại được hằng const.',
+    2769: 'Không có dạng nạp chồng (overload) nào khớp lời gọi này.',
+    2416: 'Lớp con khai báo thuộc tính lệch kiểu với lớp cha / interface.',
+    2420: 'Class chưa cài đủ những gì interface yêu cầu.',
+    2307: 'Không tìm thấy module được import.',
+  };
+
+  function lineOf(fname, pos) { const f = files.find(x => x.name === fname); return f ? f.code.slice(0, pos).split('\n').length : 0; }
+  function collect() {
+    const s = service(); const all = [];
+    for (const f of files) {
+      const fn = '/' + f.name;
+      for (const d of [...s.getSyntacticDiagnostics(fn), ...s.getSemanticDiagnostics(fn)]) {
+        const msg = window.ts.flattenDiagnosticMessageText(d.messageText, '\n');
+        const start = d.start || 0; const before = f.code.slice(0, start).split('\n');
+        all.push({ file: f.name, line: before.length, col: before[before.length - 1].length + 1, code: d.code, msg, start });
+      }
+    }
+    return all;
+  }
+  let lastDiags = [];
+  function check() {
+    if (!window.ts) return; save();
+    lastDiags = collect(); badLines = new Set(lastDiags.map(d => d.file + ':' + d.line)); paintGutter();
+    const box = $('diag'); box.className = '';
+    if (!lastDiags.length) box.innerHTML = '<span class="ok">✓ 0 lỗi kiểu' + ($('strict').checked ? ' (strict)' : '') + '.</span>';
+    else {
+      box.innerHTML = '';
+      const head = document.createElement('div'); head.className = 'e'; head.style.cursor = 'default'; head.textContent = '✗ ' + lastDiags.length + ' lỗi kiểu'; box.appendChild(head);
+      for (const d of lastDiags) {
+        const div = document.createElement('div'); div.style.marginTop = '6px';
+        const a = document.createElement('span'); a.className = 'e';
+        a.textContent = (files.length > 1 ? d.file + ' ' : '') + 'dòng ' + d.line + ', cột ' + d.col + ' · TS' + d.code + ': ' + d.msg;
+        a.onclick = () => { const i = files.findIndex(f => f.name === d.file); if (i !== cur) { save(); cur = i; load(); } ed.focus(); ed.setSelectionRange(d.start, d.start); scrollToLine(d.line); };
+        div.appendChild(a);
+        if (VI[d.code]) { const h = document.createElement('div'); h.className = 'hint'; h.textContent = '↳ ' + VI[d.code]; div.appendChild(h); }
+        box.appendChild(div);
+      }
+    }
+    judge(false);
+    return lastDiags;
+  }
+  function scrollToLine(n) { ed.scrollTop = Math.max(0, (n - 4) * 20); }
+
+  // ---------- chạy: xoá kiểu rồi chạy JS (các tệp ghép theo thứ tự import đơn giản) ----------
+  function transpile(code, name) {
+    return window.ts.transpileModule(code, { fileName: name, compilerOptions: { target: window.ts.ScriptTarget.ES2022, module: window.ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
+  }
+  function fmt(v) {
+    if (v === null || typeof v !== 'object') return typeof v === 'string' ? v : typeof v === 'bigint' ? v + 'n' : String(v);
+    try { return JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x + 'n' : x instanceof Map ? { Map: [...x] } : x instanceof Set ? { Set: [...x] } : x, 2) ?? String(v); } catch { return String(v); }
+  }
+  let lastOut = null;
+  async function run() {
+    if (!window.ts) return; save();
+    const out = $('out'); out.className = ''; out.textContent = '';
+    const lines = [];
+    const push = (cls, args) => { const s = args.map(fmt).join(' '); lines.push(s); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = s; out.appendChild(d); };
+    const con = { log: (...a) => push('', a), info: (...a) => push('', a), warn: (...a) => push('hint', a), error: (...a) => push('e', a), table: a => push('', [a]) };
+    const mods = {}; const cache = {};
+    for (const f of files) mods['./' + f.name.replace(/\.(ts|tsx|js)$/, '')] = transpile(f.code, f.name);
+    function req(p) {
+      const key = p.replace(/\.(ts|js)$/, '');
+      if (!(key in mods)) throw new Error('TS Lab chỉ nạp được các tệp trong Lab, không có "' + p + '"');
+      if (cache[key]) return cache[key].exports;
+      const m = { exports: {} }; cache[key] = m;
+      new Function('require', 'module', 'exports', 'console', mods[key])(req, m, m.exports, con);
+      return m.exports;
+    }
+    const main = files[files.findIndex(f => /^main\./.test(f.name))] || files[files.length - 1];
+    try {
+      const r = req('./' + main.name.replace(/\.(ts|tsx|js)$/, ''));
+      await new Promise(ok => setTimeout(ok, 50));
+      if (!lines.length) push('mut', ['(chương trình không in gì)']);
+    } catch (e) { push('e', ['Lỗi khi chạy: ' + (e && e.message || e)]); }
+    // chờ các promise/timer ngắn
+    await new Promise(ok => setTimeout(ok, 400));
+    lastOut = lines.join('\n');
+    judge(true);
+  }
+  function showJs() {
+    if (!window.ts) return; save();
+    const out = $('out'); out.className = ''; out.textContent = '';
+    for (const f of files) { const d = document.createElement('div'); d.className = 'mut'; d.textContent = (files.length > 1 ? '// ' + f.name.replace(/\.ts$/, '.js') + '\n' : '') + window.ts.transpileModule(f.code, { compilerOptions: { target: window.ts.ScriptTarget.ES2022, module: window.ts.ModuleKind.ESNext } }).outputText; out.appendChild(d); }
+  }
+
+  // ---------- chế độ thử thách: ?ex=<id> nạp ex/<id>.ts và ex/<id>.json ----------
+  function code6(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let r = ''; for (let i = 0; i < 6; i++) { r += A[h % 32]; h = (Math.floor(h / 32) ^ Math.imul(h, 2654435761)) >>> 0; } return 'TS-' + r; }
+  function judge(afterRun) {
+    if (!task) return;
+    const v = $('verdict'); const why = [];
+    const nErr = lastDiags.length;
+    if (!$('strict').checked) why.push('Bật lại ô strict.');
+    if (task.expectErrors !== undefined && nErr !== task.expectErrors) why.push(task.expectErrors === 0 ? 'Còn ' + nErr + ' lỗi kiểu.' : 'Cần đúng ' + task.expectErrors + ' lỗi kiểu, đang có ' + nErr + '.');
+    if (task.expectErrorCodes) { const got = lastDiags.map(d => d.code).sort().join(','); if (got !== [...task.expectErrorCodes].sort().join(',')) why.push('Lỗi kiểu chưa đúng loại đề yêu cầu.'); }
+    if (task.mustInclude) for (const s of task.mustInclude) if (!joinFiles().includes(s)) why.push('Code cần dùng: ' + s);
+    if (task.mustNotInclude) for (const s of task.mustNotInclude) if (joinFiles().includes(s)) why.push('Không được dùng: ' + s);
+    if (task.expectOutput !== undefined) { if (lastOut === null) why.push('Bấm "▶ Chạy" để kiểm kết quả in ra.'); else if (lastOut.trim() !== task.expectOutput.trim()) why.push('Kết quả in ra chưa khớp mong đợi.'); }
+    if (!why.length) { v.className = 'pass'; v.innerHTML = '✓ <b>Đạt.</b> Mã hoàn thành: <code>' + code6('codegym-ts:' + exId) + '</code><div class="mut" style="margin-top:4px">Chép mã này vào ô trả lời ngay dưới khung Lab trong bài học.</div>'; }
+    else { v.className = 'fail'; v.innerHTML = '<b>Chưa đạt.</b> ' + why.map(w => w.replace(/[<>&]/g, '')).join(' '); }
+  }
+
+  $('btnCheck').onclick = check;
+  $('btnRun').onclick = () => { check(); run(); };
+  $('btnJs').onclick = showJs;
+  $('btnReset').onclick = () => { if (confirm('Đưa code về như ban đầu?')) { setSource(original); lastOut = null; $('out').textContent = ''; badLines = new Set(); paintGutter(); if (window.ts) check(); } };
+  $('strict').onchange = () => { ls = null; if (window.ts) check(); };
+
+  // ---------- xem kiểu tại con trỏ ----------
+  let qiTimer = 0;
+  function quickInfo() {
+    if (!window.ts) return; save();
+    const s = service(); const pos = ed.selectionStart;
+    const qi = s.getQuickInfoAtPosition('/' + files[cur].name, pos) || s.getQuickInfoAtPosition('/' + files[cur].name, Math.max(0, pos - 1));
+    const st = $('status');
+    if (qi) { const text = window.ts.displayPartsToString(qi.displayParts); st.innerHTML = '<span class="k">Kiểu:</span> ' + text.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); }
+  }
+  ['click', 'keyup'].forEach(ev => ed.addEventListener(ev, () => { clearTimeout(qiTimer); qiTimer = setTimeout(quickInfo, 120); }));
+
+  // ---------- khởi động ----------
+  async function initSource() {
+    const hash = location.hash.match(/^#c=(.+)$/);
+    if (hash) { try { return new TextDecoder().decode(Uint8Array.from(atob(decodeURIComponent(hash[1]).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))); } catch {} }
+    if (exId && /^[a-z0-9-]+$/.test(exId)) {
+      const r = await fetch('ex/' + exId + '.ts'); if (r.ok) {
+        const j = await fetch('ex/' + exId + '.json').then(x => x.ok ? x.json() : null).catch(() => null);
+        if (j) { task = j; const t = $('task'); t.style.display = 'block'; t.innerHTML = '<b>' + (j.title || 'Thử thách') + '.</b> ' + (j.task || '').replace(/[<>&]/g, '').replace(/`([^`]+)`/g, '<code>$1</code>'); }
+        return await r.text();
+      }
+    }
+    return '// Viết TypeScript ở đây rồi bấm "Kiểm kiểu" (hoặc Ctrl+Enter).\nconst gia: number = 250000;\nconst ten: string = "Áo thun CodeGym";\nconsole.log(`${ten}: ${gia.toLocaleString("vi-VN")}đ`);\n';
+  }
+  (async () => {
+    original = await initSource(); setSource(original);
+    try {
+      await Promise.all([loadScript(CDN + 'typescript.js'), ...ROOT_LIBS.map(fetchLib)]);
+      $('ver').textContent = '· TypeScript ' + window.ts.version + ' · chạy ngay trong trình duyệt';
+      ['btnCheck', 'btnRun', 'btnJs'].forEach(id => $(id).disabled = false);
+      check();
+    } catch (e) { $('ver').textContent = '· lỗi nạp: ' + e.message + ' (tải lại trang)'; }
+  })();
+})();
+</script>
+</body>
+</html>
