@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="embed-height" content="660"><title>GROUP BY từng bước: đếm đơn theo trạng thái</title>
+<!-- CodeGym (giả định) – tài liệu học tập. Dữ liệu là giả định. -->
+<style>:root{--bg:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;--green:#15803d;--green-s:#dcfce7;--red:#b91c1c;--red-s:#fee2e2;--purple:#6d28d9;--purple-s:#ede9fe;--teal:#0f766e;--teal-s:#ccfbf1}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--soft:#1f2937;--blue:#60a5fa;--blue-s:#1e3a8a;--amber:#fbbf24;--amber-s:#78350f;--green:#4ade80;--green-s:#14532d;--red:#f87171;--red-s:#7f1d1d;--purple:#c4b5fd;--purple-s:#4c1d95;--teal:#5eead4;--teal-s:#134e4a}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:10px 12px}
+.hint{font-size:14px;margin:0 0 8px}.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}button.on{background:var(--blue);border-color:var(--blue);color:#fff}button[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+pre.sql{font:13px/1.6 ui-monospace,Menlo,monospace;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0;white-space:pre-wrap}
+pre.sql span{border-radius:3px;padding:0 2px}pre.sql span.hl{background:var(--amber-s);outline:2px solid var(--amber)}pre.sql span.dim{opacity:.35}
+.ex{border-left:4px solid var(--blue);background:var(--blue-s);padding:7px 10px;border-radius:6px;font-size:14px;margin:8px 0}
+table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left}table.t th{background:var(--soft)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.g0 td{background:var(--blue-s)}tr.g1 td{background:var(--green-s)}tr.g2 td{background:var(--red-s)}tr.g3 td{background:var(--purple-s)}tr.g4 td{background:var(--teal-s)}
+tr.out td{opacity:.35;text-decoration:line-through}
+.wrap{overflow-x:auto}
+</style></head><body>
+<p class="hint">Bấm "Bước tiếp" để xem cơ sở dữ liệu chạy câu lệnh dưới đây trên 12 đơn của CodeGym Shop (dữ liệu giả định).<span class="tag">Giao diện mô phỏng</span></p>
+<pre class="sql" id="sql"></pre>
+<div class="btns"><button id="prev">Bước trước</button><button class="on" id="next">Bước tiếp</button><button id="reset">Làm lại</button><span class="st" id="st"></span></div>
+<div class="ex" id="ex" aria-live="polite"></div>
+<div class="wrap"><table class="t" id="tb"></table></div>
+<script>
+var ROWS=[["CG-1001","Đã giao",349000],["CG-1002","Đang giao",1290000],["CG-1006","Đã huỷ",599000],["CG-1007","Đã giao",600000],["CG-1011","Đã thanh toán",369150],["CG-1013","Đã huỷ",480000],["CG-1015","Đang giao",1331100],["CG-1016","Mới",330000],["CG-1019","Đã thanh toán",1398000],["CG-1021","Đang giao",629000],["CG-1022","Mới",225000],["CG-1024","Đã giao",358000]];
+var PARTS=[["SELECT status, COUNT(*) AS so_don, SUM(total) AS tong_tien","sel"],["FROM orders","from"],["GROUP BY status","grp"],["HAVING COUNT(*) >= 3;","hav"]];
+var STEPS=[
+ {hl:["from"],ex:"Bước 1. FROM orders: cơ sở dữ liệu lấy mọi hàng của bảng orders. Mỗi hàng là một đơn."},
+ {hl:["grp"],ex:"Bước 2. GROUP BY status: các hàng có cùng trạng thái được xếp vào một nhóm (cùng màu). Có 5 nhóm."},
+ {hl:["sel"],ex:"Bước 3. SELECT với hàm gộp: mỗi nhóm co lại thành MỘT hàng. COUNT(*) đếm số hàng trong nhóm, SUM(total) cộng cột total của nhóm."},
+ {hl:["hav"],ex:"Bước 4. HAVING COUNT(*) >= 3: lọc trên kết quả ĐÃ gom. Nhóm nào có dưới 3 đơn bị loại (gạch ngang). WHERE không làm được việc này, vì WHERE chạy trước khi gom nhóm."},
+ {hl:[],ex:"Kết quả cuối: còn 2 hàng. Thử đối chiếu bằng tay: đếm số hàng màu xanh dương và cộng total của chúng ở bước 2."}
+];
+var step=0;
+function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+var ORDER=[];ROWS.forEach(function(r){if(ORDER.indexOf(r[1])<0)ORDER.push(r[1])});
+function gi(s){return ORDER.indexOf(s)}
+function groups(){return ORDER.map(function(s){var rs=ROWS.filter(function(r){return r[1]==s});return [s,rs.length,rs.reduce(function(a,r){return a+r[2]},0)]})}
+function render(){
+ var S=STEPS[step];
+ document.getElementById('sql').innerHTML=PARTS.map(function(p){var c=S.hl.indexOf(p[1])>=0?'hl':'';return '<span class="'+c+'">'+p[0]+'</span>'}).join('\n');
+ document.getElementById('ex').textContent=S.ex;
+ document.getElementById('st').textContent='Bước '+(step+1)+'/'+STEPS.length;
+ var h='';
+ if(step==0){h='<tr><th>id</th><th>status</th><th>total</th></tr>'+ROWS.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+fmt(r[2])+'</td></tr>'}).join('')}
+ else if(step==1){var rs=ROWS.slice().sort(function(a,b){return gi(a[1])-gi(b[1])});h='<tr><th>id</th><th>status (nhóm)</th><th>total</th></tr>'+rs.map(function(r){return '<tr class="g'+gi(r[1])+'"><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+fmt(r[2])+'</td></tr>'}).join('')}
+ else {h='<tr><th>status</th><th>so_don</th><th>tong_tien</th></tr>'+groups().map(function(g){var out=step>=3&&g[1]<3;if(step==4&&out)return '';return '<tr class="g'+gi(g[0])+(out?' out':'')+'"><td>'+g[0]+'</td><td class="n">'+g[1]+'</td><td class="n">'+fmt(g[2])+'</td></tr>'}).join('')}
+ document.getElementById('tb').innerHTML=h;
+ document.getElementById('prev').disabled=step==0;document.getElementById('next').disabled=step==STEPS.length-1;
+}
+document.getElementById('next').onclick=function(){if(step<STEPS.length-1){step++;render()}};
+document.getElementById('prev').onclick=function(){if(step>0){step--;render()}};
+document.getElementById('reset').onclick=function(){step=0;render()};
+render();
+</script></body></html>
