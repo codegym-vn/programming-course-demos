@@ -7,7 +7,7 @@ Ngọc viết lại bằng lời sau khi ngồi cùng nhóm chăm sóc khách h�
 ## Người tham gia
 
 - **Khách hàng**: mua trên web, ứng dụng hoặc đặt qua điện thoại.
-- **Nhóm chăm sóc khách hàng** (Linh và 5 nhân viên, trong đó 2 cộng tác viên ca tối): nghe tổng đài, trả lời Zalo, ghi sổ.
+- **Nhóm chăm sóc khách hàng** (Linh và 6 nhân viên, trong đó 2 cộng tác viên ca tối): nghe tổng đài, trả lời Zalo, ghi sổ.
 - **Kho** (chị Hằng và 4 nhân viên): nhận hàng trả, kiểm hàng.
 - **Kế toán** (chị Vân): chuyển khoản hoàn tiền.
 - **Bưu tá** của đơn vị vận chuyển: mang hàng trả về kho (khách tự gửi qua bưu cục).

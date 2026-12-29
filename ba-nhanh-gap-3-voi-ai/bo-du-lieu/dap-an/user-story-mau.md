@@ -54,7 +54,9 @@ US-05. Kho ghi kết quả kiểm
 K1 (đạt)
   Given yêu cầu ở trạng thái "Đã nhận hàng"
   When  nhân viên kho chọn "Đạt"
-  Then  trạng thái đổi thành "Đã duyệt"
+  Then  trạng thái giữ "Đã nhận hàng"
+    và yêu cầu vào danh sách chờ hoàn tiền
+    (hoặc chờ xuất hàng đổi)
 K2 (không đạt)
   Given yêu cầu ở trạng thái "Đã nhận hàng"
   When  nhân viên kho chọn "Không đạt"
