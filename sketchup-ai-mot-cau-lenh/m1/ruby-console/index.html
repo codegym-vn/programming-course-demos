@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Ruby Console mô phỏng: gõ lệnh, nạp tệp, vẽ hộp</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--ok:#15803d;--bad:#b91c1c;--con:#1e1e1e;--conText:#e5e7eb;--cmd:#93c5fd;--ret:#a3a3a3;--err:#fca5a5;--box1:#e8dcc8;--box2:#f1e8da;--box3:#d6c4a8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--ok:#4ade80;--bad:#f87171;--con:#0b0d11}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:10px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.win{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-weight:600;font-size:13.5px}
+#out{background:var(--con);color:var(--conText);font:13.5px/1.55 ui-monospace,Menlo,Consolas,monospace;height:300px;overflow:auto;padding:8px 10px;white-space:pre-wrap;word-break:break-word}
+#out .c{color:var(--cmd)}#out .r{color:var(--ret)}#out .e{color:var(--err)}
+.inrow{display:flex;gap:6px;padding:6px;border-top:1px solid var(--line)}
+#cmd{flex:1;font:14px ui-monospace,Menlo,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);min-height:38px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+@media (prefers-color-scheme:dark){.btn:not(.sec){color:#0f1218}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{font:12.5px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:5px 10px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.side{display:flex;flex-direction:column;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.card h4{margin:0 0 4px;font-size:14px}
+.note{font-size:13px;color:var(--muted)}
+svg text{font:12px system-ui,sans-serif;fill:var(--text)}
+#explain{font-size:13.5px;min-height:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Gõ một dòng rồi Enter, hoặc bấm các nút mẫu theo thứ tự. Thử gọi hàm trước khi nạp tệp để xem lỗi. <span class="tag">Giao diện mô phỏng</span></p>
+<div class="chips" id="chips"></div>
+<div class="grid">
+  <div class="win">
+    <div class="bar"><span>Ruby Console</span><span class="tag">mô phỏng</span></div>
+    <div id="out" aria-live="polite"></div>
+    <div class="inrow"><input id="cmd" autocomplete="off" spellcheck="false" aria-label="Ô gõ lệnh Ruby" placeholder="gõ lệnh, ví dụ: 1000.mm"><button class="btn" id="run">Enter</button></div>
+  </div>
+  <div class="side">
+    <div class="card"><h4>Mô hình</h4><svg id="view" viewBox="0 0 300 190" width="100%" role="img" aria-label="Khung nhìn mô hình"></svg><div class="note" id="count">Chưa có group nào.</div>
+    <div style="display:flex;gap:6px;margin-top:6px"><button class="btn sec" id="undo">Ctrl+Z</button><button class="btn sec" id="clear">Làm lại từ đầu</button></div></div>
+    <div class="card"><h4>Dòng vừa chạy nghĩa là gì</h4><div id="explain" class="note">Bấm một nút mẫu để bắt đầu.</div></div>
+  </div>
+</div>
+</div>
+<script>
+const out=document.getElementById('out'),cmd=document.getElementById('cmd'),ex=document.getElementById('explain');
+let loaded=false,boxes=[],undo=[];
+const samples=["puts 'Xin chào SketchUp'","Sketchup.version","1000.mm","cg_xin_chao",'load "C:/CodeGym/sketchup-ai/cg_xin_chao.rb"',"cg_xin_chao","cg_xin_chao(800, 560, 720)","cg_xin_chao(800, 560, 720, 100)","2400.mm"];
+const chips=document.getElementById('chips');
+samples.forEach(s=>{const b=document.createElement('button');b.className='chip';b.textContent=s;b.onclick=()=>{cmd.value=s;run()};chips.appendChild(b)});
+function line(t,c){const d=document.createElement('div');if(c)d.className=c;d.textContent=t;out.appendChild(d);out.scrollTop=out.scrollHeight}
+function fmt(n){let s=String(n);if(!s.includes('.')&&!s.includes('e'))s+='.0';return s}
+function draw(){
+  const v=document.getElementById('view');v.innerHTML='';
+  if(!boxes.length){v.innerHTML='<text x="150" y="95" text-anchor="middle">(trống)</text>';document.getElementById('count').textContent='Chưa có group nào.';return}
+  const C=Math.cos(Math.PI/6),S=0.5;let maxd=0;boxes.forEach(b=>maxd=Math.max(maxd,b.r+b.s+b.c*1.3));
+  const k=Math.min(170/maxd,0.12);
+  boxes.forEach((b,i)=>{const ox=150+i*6,oy=170-i*4;
+    const p=(x,y,z)=>[(ox+(x-y)*C*k).toFixed(1),(oy-((x+y)*S+z)*k).toFixed(1)].join(',');
+    const f=(pts,col)=>`<polygon points="${pts.map(q=>p(...q)).join(' ')}" fill="var(${col})" stroke="currentColor" stroke-width="1.5" style="color:var(--text)"/>`;
+    const {r,s,c}=b;
+    v.innerHTML+=f([[0,0,0],[r,0,0],[r,0,c],[0,0,c]],'--box1')+f([[0,0,0],[0,s,0],[0,s,c],[0,0,c]],'--box2')+f([[0,0,c],[r,0,c],[r,s,c],[0,s,c]],'--box3');
+  });
+  const b=boxes[boxes.length-1];
+  v.innerHTML+=`<text x="8" y="16">CG_Hop_thu: ${b.r} x ${b.s} x ${b.c} mm</text>`;
+  document.getElementById('count').textContent=`${boxes.length} group CG_Hop_thu. Mỗi lần gọi lệnh là một thao tác "CG Xin chao".`;
+}
+function run(){
+  const t=cmd.value.trim();if(!t)return;line(t,'c');cmd.value='';let m;
+  if((m=t.match(/^puts\s+(['"])(.*)\1$/))){line(m[2]);line('nil','r');ex.textContent='puts in chữ ra Ruby Console. Dòng nil là giá trị trả về của puts: "không có gì". Bỏ qua nó.'}
+  else if(t==='Sketchup.version'){line('"25.0.0"  (mô phỏng: máy bạn in số của bản đang cài)','r');ex.textContent='Số phiên bản SketchUp. Ghi số này vào phần 1 của câu lệnh cho AI.'}
+  else if(t==='RUBY_VERSION'){line('"3.2.2"  (mô phỏng: máy bạn in số thật)','r');ex.textContent='Phiên bản Ruby đi kèm SketchUp. Lệnh mẫu của khoá chạy được từ Ruby 2.6 trở lên.'}
+  else if((m=t.match(/^(\d+(?:\.\d+)?)\.mm$/))){const v=parseFloat(m[1])/25.4;line(fmt(v),'r');ex.textContent=`${m[1]} mm = ${fmt(v)} inch. SketchUp lưu mọi độ dài bằng inch, nên lệnh luôn viết số mm kèm .mm để SketchUp tự đổi.`}
+  else if((m=t.match(/^load\s+(['"])(.+)\1$/))){if(/cg_xin_chao\.rb$/.test(m[2])){loaded=true;line('true','r');ex.textContent='Nạp tệp thành công: Ruby đọc tệp và ghi nhớ hàm cg_xin_chao. Sửa tệp thì nạp lại.'}else{line('Error: #<LoadError: cannot load such file -- '+m[2]+'>','e');ex.textContent='Không tìm thấy tệp: kiểm tra đường dẫn, tên tệp, dấu / và đuôi .rb.'}}
+  else if((m=t.match(/^cg_xin_chao(?:\s*\(([^)]*)\))?$/))){
+    if(!loaded){line("Error: #<NameError: undefined local variable or method `cg_xin_chao' for main:Object>",'e');ex.textContent='Ruby chưa biết hàm này vì bạn chưa nạp tệp. Chạy dòng load trước.';return}
+    const a=(m[1]||'').split(',').map(x=>x.trim()).filter(x=>x!=='');
+    if(a.length>3){line(`Error: #<ArgumentError: wrong number of arguments (given ${a.length}, expected 0..3)>`,'e');ex.textContent='Hàm nhận tối đa 3 tham số (rong, sau, cao). Bạn đưa '+a.length+'.';return}
+    if(a.some(x=>!/^\d+$/.test(x))){line('Error: #<NoMethodError: undefined method `mm\' for "'+a.find(x=>!/^\d+$/.test(x))+'":String>','e');ex.textContent='Tham số phải là số mm, không có dấu nháy, không có dấu phẩy thập phân.';return}
+    const d=[1000,600,900];a.forEach((x,i)=>d[i]=parseInt(x));
+    boxes.push({r:d[0],s:d[1],c:d[2]});undo.push('CG Xin chao');draw();
+    line(`Đã vẽ hộp ${d[0]} x ${d[1]} x ${d[2]} mm`);line('#<Sketchup::Group:0x0000'+(Math.random()*1e8|0).toString(16)+'>','r');
+    ex.textContent=a.length?`Ba số trong ngoặc thay cho mặc định 1000, 600, 900. Bạn vừa có hộp ${d[0]} x ${d[1]} x ${d[2]}.`:'Không có ngoặc nên hàm dùng tham số mặc định 1000 x 600 x 900. Dòng cuối là group vừa tạo.';
+  }
+  else{line("Error: #<NameError: undefined local variable or method `"+t.split(/[ (.]/)[0]+"' for main:Object>",'e');ex.textContent='Trang mô phỏng chỉ hiểu các dòng mẫu. Trong SketchUp thật, lỗi này nghĩa là gõ sai tên hoặc chưa nạp tệp.'}
+}
+document.getElementById('run').onclick=run;cmd.addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+document.getElementById('undo').onclick=()=>{if(!boxes.length){ex.textContent='Không còn gì để hoàn tác.';return}boxes.pop();undo.pop();draw();ex.textContent='Một lần Ctrl+Z gỡ cả lệnh vừa chạy, vì lệnh bọc trong start_operation ... commit_operation.'};
+document.getElementById('clear').onclick=()=>{boxes=[];loaded=false;out.innerHTML='';draw();ex.textContent='Mô hình trống, tệp chưa nạp. Bắt đầu lại từ nút đầu tiên.'};
+draw();
+</script>
+</body>
+</html>

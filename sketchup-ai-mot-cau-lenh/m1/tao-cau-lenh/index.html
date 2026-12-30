@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="840">
+<title>Ghép câu lệnh 6 phần để AI viết lệnh Ruby cho SketchUp</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--ok:#15803d;--okS:#dcfce7;--bad:#b91c1c;--badS:#fee2e2;--warnS:#fef3c7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--ok:#4ade80;--okS:#12301d;--bad:#f87171;--badS:#3b1414;--warnS:#3a2e0b}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+label{display:block;font-weight:600;font-size:13.5px;margin:6px 0 2px}
+label .n{display:inline-block;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;text-align:center;font-size:12px;line-height:20px;margin-right:4px}
+@media (prefers-color-scheme:dark){label .n{color:#0f1218}}
+input,select,textarea{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px;min-height:36px}
+textarea{resize:vertical;min-height:54px}
+.cb{display:flex;gap:6px;align-items:flex-start;font-size:13.5px;margin:3px 0}
+.cb input{width:auto;min-height:0;margin-top:4px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+@media (prefers-color-scheme:dark){.btn:not(.sec){color:#0f1218}}
+.meter{display:flex;gap:4px;margin:4px 0 6px}
+.seg{flex:1;text-align:center;font-size:12px;padding:3px 0;border-radius:6px;background:var(--badS);color:var(--bad);font-weight:600}
+.seg.ok{background:var(--okS);color:var(--ok)}
+pre{white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;max-height:330px;overflow:auto;margin:0}
+.msg{font-size:13px;color:var(--muted);min-height:20px;margin-top:4px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn một mẫu hoặc tự điền 6 ô. Thanh màu cho biết phần nào còn thiếu; đủ 6 phần thì sao chép và dán cho AI. <span class="tag">Không gửi dữ liệu đi đâu</span></p>
+<div class="row" style="margin-bottom:6px"><span style="font-size:13.5px;font-weight:600">Mẫu:</span>
+<button class="btn sec" data-m="hop">Khối hộp cg_xin_chao</button><button class="btn sec" data-m="phong">Khung phòng P1</button><button class="btn sec" data-m="saosao">Lưu bản sao</button><button class="btn sec" data-m="trong">Xoá hết</button></div>
+<div class="grid">
+<div class="card">
+<label><span class="n">1</span>Vai và phần mềm</label>
+<div class="row"><select id="ver" style="flex:1"><option>SketchUp Pro 2025</option><option>SketchUp Pro 2024</option><option>SketchUp Pro 2023</option><option>SketchUp Studio 2025</option></select><select id="os" style="flex:1"><option>Windows</option><option>macOS</option></select></div>
+<label><span class="n">2</span>Việc cần làm (một việc, có kích thước)</label><textarea id="viec"></textarea>
+<label><span class="n">3</span>Đầu vào (tham số mm hoặc tệp CSV + tên cột)</label><textarea id="vao"></textarea>
+<label><span class="n">4</span>Quy ước bắt buộc</label>
+<div class="row"><input id="ten" placeholder="tên hàm, ví dụ cg_dung_phong" style="flex:1"></div>
+<div id="qu"></div>
+<label><span class="n">5</span>Đầu ra mong muốn</label><textarea id="ra"></textarea>
+<label><span class="n">6</span>Cách kiểm</label>
+<div class="cb"><input type="checkbox" id="kiem"><span>Nhờ AI liệt kê 3 điều tôi tự kiểm sau khi chạy (đo, đếm, Ctrl+Z) và các lỗi có thể gặp</span></div>
+</div>
+<div class="card">
+<div style="font-weight:600;font-size:13.5px">Đủ 6 phần chưa?</div>
+<div class="meter" id="meter"></div>
+<pre id="pv" aria-live="polite"></pre>
+<div class="row" style="margin-top:6px"><button class="btn" id="copy">Sao chép câu lệnh</button></div>
+<div class="msg" id="msg"></div>
+</div>
+</div>
+</div>
+<script>
+const Q=['Đổi mm bằng .mm (SketchUp lưu inch)','Bọc start_operation / commit_operation, rescue gọi abort_operation','Gom vào group có tên, gắn tag','Lật mặt nếu normal.z < 0 trước pushpull','Chỉ API chuẩn SketchUp, không cài gem, Ruby 2.6+','Chú thích tiếng Việt, dòng đầu # encoding: UTF-8'];
+const qu=document.getElementById('qu');
+Q.forEach((t,i)=>{qu.innerHTML+=`<div class="cb"><input type="checkbox" id="q${i}"><span>${t}</span></div>`});
+const M={
+ hop:{viec:'Vẽ một khối hộp rộng 1000, sâu 600, cao 900 mm, góc ở gốc toạ độ (giống tủ thấp).',vao:'3 tham số rong, sau, cao (mm), mặc định 1000, 600, 900.',ten:'cg_xin_chao',ra:'Khối hộp trong group CG_Hop_thu; Ruby Console in "Đã vẽ hộp <rong> x <sau> x <cao> mm".',q:[1,1,1,1,1,1],k:1},
+ phong:{viec:'Dựng khung phòng: sàn, 4 tường, trần từ kích thước thông thuỷ 7200 x 4000, cao 2700, tường dày 100 dựng ra ngoài lòng phòng.',vao:'dai (trục X), rong (trục Y), cao, day_tuong mặc định 100, ma mặc định P1 (mm).',ten:'cg_dung_phong',ra:'Group P1_Phong chứa P1_San (tag CG_San), P1_Tran (CG_Tran), 4 tường P1_Tuong_N/B/D/T (CG_Tuong); Ruby Console in kích thước lòng và diện tích sàn m².',q:[1,1,1,1,1,1],k:1},
+ saosao:{viec:'Lưu một bản sao của tệp đang mở vào cùng thư mục, tên kèm ngày giờ; tệp đang mở giữ nguyên tên.',vao:'Một tham số ghi_chu (chữ không dấu), mặc định truoc-lenh.',ten:'cg_luu_ban_sao',ra:'Tệp <tên>_<YYYYMMDD-HHMM>_<ghi_chu>.skp cạnh tệp gốc; Ruby Console in đường dẫn. Tệp chưa lưu lần nào thì in nhắc và dừng.',q:[0,0,0,0,1,1],k:1},
+ trong:{viec:'',vao:'',ten:'',ra:'',q:[0,0,0,0,0,0],k:0}};
+const $=id=>document.getElementById(id);
+function fill(m){const d=M[m];$('viec').value=d.viec;$('vao').value=d.vao;$('ten').value=d.ten;$('ra').value=d.ra;d.q.forEach((v,i)=>$('q'+i).checked=!!v);$('kiem').checked=!!d.k;upd()}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>fill(b.dataset.m));
+function upd(){
+ const qs=Q.filter((t,i)=>$('q'+i).checked);
+ const ten=$('ten').value.trim();
+ const ok=[true,$('viec').value.trim().length>8,$('vao').value.trim().length>3,ten.startsWith('cg_')&&qs.length>=3,$('ra').value.trim().length>8,$('kiem').checked];
+ const names=['Vai','Việc','Đầu vào','Quy ước','Đầu ra','Cách kiểm'];
+ $('meter').innerHTML=ok.map((v,i)=>`<div class="seg ${v?'ok':''}">${i+1}. ${names[i]}</div>`).join('');
+ let p=`1. Vai: Bạn là lập trình viên Ruby cho ${$('ver').value}, ${$('os').value}.\n`;
+ p+=`2. Việc: ${$('viec').value.trim()||'<chưa điền>'}\n3. Đầu vào: ${$('vao').value.trim()||'<chưa điền>'}\n`;
+ p+=`4. Quy ước: một hàm Ruby tên ${ten||'<cg_...>'}`+(qs.length?'; '+qs.map(t=>t.charAt(0).toLowerCase()+t.slice(1)).join('; '):'')+'.\n';
+ p+=`5. Đầu ra: ${$('ra').value.trim()||'<chưa điền>'}\n`;
+ p+=`6. Cách kiểm: ${$('kiem').checked?'liệt kê 3 điều tôi tự kiểm sau khi chạy (đo, đếm, Ctrl+Z) và các lỗi có thể gặp.':'<chưa điền>'}`;
+ $('pv').textContent=p;
+ const miss=ok.map((v,i)=>v?null:names[i]).filter(Boolean);
+ $('msg').textContent=miss.length?'Còn thiếu: '+miss.join(', ')+(!ok[3]?' (quy ước cần tên hàm bắt đầu bằng cg_ và ít nhất 3 điều).':'.'):'Đủ 6 phần. Sao chép và dán vào ChatGPT, Gemini hoặc Claude.';
+ return miss.length===0}
+document.querySelectorAll('input,select,textarea').forEach(e=>e.addEventListener('input',upd));
+document.querySelectorAll('input[type=checkbox],select').forEach(e=>e.addEventListener('change',upd));
+$('copy').onclick=async()=>{const t=$('pv').textContent;try{await navigator.clipboard.writeText(t);$('msg').textContent='Đã sao chép. Dán vào khung chat của AI.'}catch(e){const r=document.createRange();r.selectNodeContents($('pv'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('msg').textContent='Trình duyệt chặn sao chép tự động: chữ đã được chọn, bấm Ctrl+C.'}};
+fill('trong');
+</script>
+</body>
+</html>

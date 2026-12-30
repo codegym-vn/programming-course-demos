@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="520">
+<title>Mặt bằng căn hộ A2-1208 từ tệp CSV: sửa một phòng, xem dòng CSV</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--ok:#15803d;--bad:#b91c1c;--wall:#475569;--sel:#f59e0b;--con:#1e1e1e;--conText:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--ok:#4ade80;--bad:#f87171;--wall:#94a3b8;--con:#0b0d11}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:10px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+svg{width:100%;height:auto;display:block}
+svg text{font-family:system-ui,sans-serif;pointer-events:none}
+.room{cursor:pointer}
+.fields{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.fields label{font-size:12.5px;color:var(--muted)}
+input,select{width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px;min-height:36px}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:36px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:13.5px}
+.big{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+pre{white-space:pre;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--con);color:var(--conText);border-radius:8px;padding:8px;margin:6px 0 0}
+pre .hl{background:#854d0e;color:#fff}
+.msg{font-size:13px;min-height:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bấm một phòng trên mặt bằng (hoặc chọn trong danh sách), sửa số mm. Xem dòng CSV đổi theo, tổng diện tích lệnh sẽ in ra và cảnh báo phòng chồng nhau. <span class="tag">Số liệu giả định</span></p>
+<div class="grid">
+<div class="card"><svg id="plan" viewBox="0 0 500 560" role="img" aria-label="Mặt bằng căn hộ"></svg></div>
+<div class="card">
+<div style="display:flex;gap:6px;align-items:center"><select id="pick" aria-label="Chọn phòng"></select><button class="btn" id="reset">Về bảng gốc</button></div>
+<div class="fields" style="margin-top:6px">
+<div><label for="fx">x</label><input id="fx" inputmode="numeric"></div>
+<div><label for="fy">y</label><input id="fy" inputmode="numeric"></div>
+<div><label for="fd">dai</label><input id="fd" inputmode="numeric"></div>
+<div><label for="fr">rong</label><input id="fr" inputmode="numeric"></div>
+</div>
+<div style="margin-top:8px">Tổng diện tích thông thuỷ: <span class="big" id="tot"></span></div>
+<div class="msg" id="msg"></div>
+<pre id="csv" aria-label="Nội dung tệp CSV"></pre>
+</div>
+</div>
+</div>
+<script>
+const G=[["P1","Phòng khách + bếp",0,0,7200,4000,2700],["P2","Phòng ngủ master",0,5400,3600,3400,2700],["P3","Phòng ngủ 2 (bé Na)",6000,4100,3200,3000,2700],["P4","WC chung",3700,6200,2200,1600,2700],["P5","WC master",0,8900,1800,1600,2700],["P6","Logia",7300,800,1200,2400,2700],["P7a","Sảnh",4400,4100,1400,2000,2700],["P7b","Hành lang",0,4100,4400,1200,2700]];
+const COL={P1:'#fde68a',P2:'#bfdbfe',P3:'#c7d2fe',P4:'#a5f3fc',P5:'#a5f3fc',P6:'#bbf7d0',P7a:'#fed7aa',P7b:'#fed7aa'};
+let R=JSON.parse(JSON.stringify(G)),sel=0,bad={};
+const $=id=>document.getElementById(id);
+R.forEach((r,i)=>{const o=document.createElement('option');o.value=i;o.textContent=r[0]+' '+r[1];$('pick').appendChild(o)});
+const vn=v=>v.toFixed(2).replace('.',',');
+function check(){
+  const issues=[];
+  for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){
+    const a=R[i],b=R[j];if(a.some(v=>v===null)||b.some(v=>v===null))continue;
+    const p7=(a[0].startsWith('P7')&&b[0].startsWith('P7'));const gap=p7?0:100;
+    const sepX=a[2]+a[4]+gap<=b[2]||b[2]+b[4]+gap<=a[2];const sepY=a[3]+a[5]+gap<=b[3]||b[3]+b[5]+gap<=a[3];
+    if(!sepX&&!sepY){const over=!(a[2]+a[4]<=b[2]||b[2]+b[4]<=a[2]||a[3]+a[5]<=b[3]||b[3]+b[5]<=a[3]);issues.push(`${a[0]} và ${b[0]} ${over?'chồng lên nhau':'sát nhau, chưa chừa khe 100 mm cho tường'}`)}
+  }
+  return issues}
+function draw(){
+  const k=0.05,ox=12,oy=540;let s='';
+  R.forEach(r=>{if(r.some(v=>v===null))return;s+=`<rect x="${ox+(r[2]-50)*k}" y="${oy-(r[3]+r[5]+50)*k}" width="${(r[4]+100)*k}" height="${(r[5]+100)*k}" fill="var(--wall)"/>`});
+  R.forEach((r,i)=>{if(r.some(v=>v===null))return;const x=ox+r[2]*k,y=oy-(r[3]+r[5])*k,w=r[4]*k,h=r[5]*k;
+    s+=`<rect class="room" data-i="${i}" x="${x}" y="${y}" width="${w}" height="${h}" fill="${COL[r[0]]}" stroke="${i===sel?'var(--sel)':'none'}" stroke-width="4"/>`;
+    s+=`<text x="${x+w/2}" y="${y+h/2-4}" text-anchor="middle" font-size="${w>80?26:20}" font-weight="700" fill="#1d2330">${r[0]}</text><text x="${x+w/2}" y="${y+h/2+18}" text-anchor="middle" font-size="17" fill="#1d2330">${vn(r[4]*r[5]/1e6)} m²</text>`});
+  s+=`<circle cx="${ox}" cy="${oy}" r="5" fill="#dc2626"/><text x="${ox+8}" y="${oy+18}" font-size="17" fill="#dc2626">(0, 0)</text>`;
+  $('plan').innerHTML=s;
+  document.querySelectorAll('.room').forEach(el=>el.onclick=()=>{sel=+el.dataset.i;load()});
+  let tot=0,ok=true;R.forEach(r=>{if(r.some(v=>v===null))ok=false;else tot+=r[4]*r[5]/1e6});
+  const lines=['ma,ten,x,y,dai,rong,cao'].concat(R.map((r,i)=>r.map((v,j)=>v===null?bad[i+'_'+j]:v).join(',')));
+  $('csv').innerHTML=lines.map((l,i)=>i===sel+1?`<span class="hl">${l.replace(/</g,'&lt;')}</span>`:l.replace(/</g,'&lt;')).join('\n');
+  const iss=check();
+  if(!ok){const i=R.findIndex(r=>r.some(v=>v===null));const j=R[i].findIndex(v=>v===null);const col=['ma','ten','x','y','dai','rong','cao'][j];
+    $('tot').textContent='(không dựng)';$('tot').className='big bad';$('msg').className='msg bad';$('msg').textContent=`Lệnh sẽ báo: "Lỗi: Dòng ${i+2}, cột ${col}: '${bad[i+'_'+j]}' không phải số mm". Cả căn hộ không được dựng (một thao tác).`;return}
+  $('tot').textContent=vn(tot)+' m²';$('tot').className='big '+(Math.abs(tot-68)<1e-9?'ok':'bad');
+  $('msg').className='msg '+(iss.length||Math.abs(tot-68)>1e-9?'bad':'ok');
+  $('msg').textContent=(Math.abs(tot-68)<1e-9?'Khớp 68,00 m² của hồ sơ. ':`Lệch ${vn(tot-68)} m² so với hồ sơ 68,00 m². `)+(iss.length?'Cảnh báo: '+iss.join('; ')+'.':'Không phòng nào chồng nhau.');
+}
+function load(){const r=R[sel];$('pick').value=sel;[['fx',2],['fy',3],['fd',4],['fr',5]].forEach(([id,j])=>$(id).value=r[j]===null?bad[sel+'_'+j]:r[j]);draw()}
+[['fx',2],['fy',3],['fd',4],['fr',5]].forEach(([id,j])=>$(id).addEventListener('input',e=>{const t=e.target.value.trim();if(/^-?\d+$/.test(t)){R[sel][j]=parseInt(t,10);delete bad[sel+'_'+j]}else{R[sel][j]=null;bad[sel+'_'+j]=t}draw()}));
+$('pick').onchange=e=>{sel=+e.target.value;load()};
+$('reset').onclick=()=>{R=JSON.parse(JSON.stringify(G));bad={};load()};
+load();
+</script>
+</body>
+</html>
