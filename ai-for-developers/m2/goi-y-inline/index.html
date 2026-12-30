@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Ba gợi ý inline cho hàm validatePhone: nhận hay từ chối</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff; --tool:#f1f5f9;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --mark:#fff1b8; --mark-bar:#e0a800; --code:#0f172a; --code-text:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27; --tool:#141922;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --mark:#4a3d0e; --mark-bar:#e0b400; --code:#0b0f17; --code-text:#e2e8f0;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button,.chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"],.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.verdict{display:inline-block;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+[hidden]{display:none!important}
+
+.ed{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ed .top{padding:6px 10px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+pre{margin:0;padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.55;overflow-x:auto}
+.ghost{color:var(--muted);font-style:italic;background:var(--accent-soft)}
+.sugs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.act{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+td code{font-size:12.5px}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--bad);font-weight:700}
+.res{margin-top:8px}
+.res p{margin:4px 0}
+.wait{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead" id="lead"></p>
+  <div class="ed">
+    <div class="top"><span id="file"></span><span id="sname"></span></div>
+    <pre id="code"></pre>
+  </div>
+  <div class="sugs" id="sugs" role="group" aria-label="Gợi ý"></div>
+  <div class="act"><button class="btn" id="acc">Nhận gợi ý (Tab)</button><button class="btn sec" id="rej">Từ chối (Esc)</button><button class="btn sec" id="test">Chạy thử các số</button></div>
+  <div class="card res" id="res" aria-live="polite"></div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+const D = {"title": "Ba gợi ý inline cho hàm validatePhone: nhận hay từ chối", "height": 720, "lead": "Bạn vừa gõ chú thích và tên hàm, trợ lý trong IDE đưa ra 3 gợi ý khác nhau. Chọn từng gợi ý, đọc kỹ, rồi bấm <b>Nhận<\/b> hoặc <b>Từ chối<\/b>. Trang chạy thật gợi ý với các số mẫu.", "start": "Đọc gợi ý, tự đoán nó sai ở trường hợp nào, rồi mới bấm Nhận hoặc Từ chối.", "foot": "Ba gợi ý là ví dụ các lỗi hay gặp, không chép từ công cụ cụ thể. Kết quả bảng là kết quả chạy thật trong trình duyệt của bạn.", "file": "server/src/services/validate.js", "param": "phone", "head": "// R5: so dien thoai Viet Nam, 10 chu so, bat dau bang 0\nexport function validatePhone(phone) {\n  ", "tail": "\n}", "inputs": [{"v": "0912345678", "label": "10 số", "expect": true}, {"v": "091234567", "label": "9 số", "expect": false}, {"v": "09123456789", "label": "11 số", "expect": false}, {"v": "+84912345678", "label": "có +84", "expect": false}, {"v": "1912345678", "label": "không bắt đầu bằng 0", "expect": false}, {"v": "0abcdefghi", "label": "có chữ", "expect": false}], "options": [{"label": "Gợi ý 1", "code": "return /^0\\d{9}/.test(phone);", "correct": false, "why": "Biểu thức thiếu dấu $ ở cuối nên chỉ kiểm phần đầu chuỗi: số 11 chữ số vẫn qua. Lỗi biên kiểu này nhìn lướt rất khó thấy."}, {"label": "Gợi ý 2", "code": "return phone.length === 10 && phone.startsWith('0');", "correct": false, "why": "Chỉ đếm độ dài và ký tự đầu, không kiểm từng ký tự là chữ số: \"0abcdefghi\" vẫn qua."}, {"label": "Gợi ý 3", "code": "return /^0\\d{9}$/.test(phone);", "correct": true, "why": "Đúng luật R5: neo cả đầu (^) và cuối ($), đúng 9 chữ số sau số 0. Vẫn nên thêm test cho các trường hợp trong bảng."}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+$('lead').innerHTML = D.lead + ' <span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent = D.foot || '';
+$('file').textContent = D.file;
+let cur = 0;
+D.options.forEach((o, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = o.label; b.onclick = () => { cur = i; show(); }; $('sugs').appendChild(b); });
+function show(){
+  const o = D.options[cur];
+  [...$('sugs').children].forEach((b, i) => b.setAttribute('aria-pressed', i === cur));
+  $('sname').textContent = o.label + ' (chữ mờ là phần AI gợi ý)';
+  $('code').innerHTML = esc(D.head) + '<span class="ghost">' + esc(o.code) + '</span>' + esc(D.tail);
+  $('res').innerHTML = `<p class="wait">${esc(D.start)}</p>`;
+}
+function run(o){
+  const fn = new Function('return function(' + D.param + '){' + o.code + '}')();
+  return D.inputs.map(t => { let got; try { got = !!fn(t.v); } catch (e) { got = 'lỗi'; } return { ...t, got, pass: got === t.expect }; });
+}
+function table(rows){
+  return '<table><tr><th>Đầu vào</th><th>Mong đợi (R5)</th><th>Gợi ý trả</th><th></th></tr>' + rows.map(r => `<tr><td><code>${esc(JSON.stringify(r.v))}</code> ${esc(r.label)}</td><td>${r.expect}</td><td>${r.got}</td><td class="${r.pass ? 'ok' : 'no'}">${r.pass ? 'đúng' : 'SAI'}</td></tr>`).join('') + '</table>';
+}
+function decide(accept){
+  const o = D.options[cur]; const rows = run(o); const fails = rows.filter(r => !r.pass).length;
+  const right = accept === o.correct;
+  $('res').innerHTML = `<span class="verdict ${right ? 'ok' : 'bad'}">${right ? 'Quyết định hợp lý' : 'Quyết định chưa ổn'}</span>`
+    + `<p>${accept ? 'Bạn đã nhận.' : 'Bạn đã từ chối.'} ${esc(o.why)}</p>`
+    + `<p><b>${fails === 0 ? 'Qua hết' : 'Sai ' + fails + '/' + rows.length} trường hợp</b> khi chạy thật:</p>` + table(rows);
+}
+$('acc').onclick = () => decide(true);
+$('rej').onclick = () => decide(false);
+$('test').onclick = () => { const rows = run(D.options[cur]); $('res').innerHTML = '<p>Chạy thật gợi ý đang xem với các số mẫu (chưa quyết định):</p>' + table(rows); };
+document.addEventListener('keydown', e => { if (e.key === 'Tab' && e.target === document.body) { e.preventDefault(); decide(true); } if (e.key === 'Escape') decide(false); });
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd')) cur = +sp.get('vd') - 1;
+show();
+if (sp.get('chay')) $('test').click();
+</script>
+</body>
+</html>

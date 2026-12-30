@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Chọn nhóm công cụ AI theo nhiệm vụ</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff; --tool:#f1f5f9;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --mark:#fff1b8; --mark-bar:#e0a800; --code:#0f172a; --code-text:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27; --tool:#141922;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --mark:#4a3d0e; --mark-bar:#e0b400; --code:#0b0f17; --code-text:#e2e8f0;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button,.chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"],.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.verdict{display:inline-block;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+[hidden]{display:none!important}
+
+.layout{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;align-items:start}
+.layout>*{min-width:0}
+.list{display:flex;flex-direction:column;gap:6px}
+.list .chip{text-align:left;width:100%}
+.groups{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px}
+.g{border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:13px;background:var(--card);color:var(--muted);transition:all .2s}
+.g b{display:block;color:var(--text);font-size:13.5px}
+.g.on{border-color:var(--ok);background:var(--ok-soft);color:var(--text)}
+.g.alt{border-style:dashed;border-color:var(--warn)}
+.res h3{margin:0 0 6px;font-size:15px}
+.res p{margin:4px 0}
+.res .k{font-weight:700;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin-top:8px}
+.res ul{margin:2px 0;padding-left:18px}
+.wait{color:var(--muted)}
+@media (max-width:640px){ .layout{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead" id="lead"></p>
+  <div class="layout">
+    <div class="list" id="list" role="group" aria-label="Nhiệm vụ"></div>
+    <div>
+      <div class="groups" id="groups"></div>
+      <div class="card res" id="res" aria-live="polite"></div>
+    </div>
+  </div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+const D = {"title": "Chọn nhóm công cụ AI theo nhiệm vụ", "height": 600, "lead": "Bấm một nhiệm vụ của dự án CodeGym Table trong danh sách để xem nên dùng nhóm công cụ nào, vì sao, và bạn phải tự kiểm gì.", "start": "Chọn một nhiệm vụ để xem gợi ý.", "foot": "Gợi ý theo nhóm công cụ, không theo sản phẩm cụ thể. Tính năng và gói có thể thay đổi, kiểm tra trên trang của nhà cung cấp.", "groups": [{"id": "chat", "name": "Chat AI", "ex": "ChatGPT, Gemini, Claude…"}, {"id": "ide", "name": "Trợ lý trong IDE", "ex": "gợi ý inline, chat trong IDE"}, {"id": "agent", "name": "Coding agent", "ex": "đọc repo, sửa nhiều tệp, chạy lệnh"}, {"id": "special", "name": "Công cụ chuyên dụng + MCP", "ex": "thiết kế UI, review PR, nối công cụ dự án"}], "items": [{"task": "Giải thích thông báo lỗi khi chạy npm test", "group": "chat", "alt": "ide", "why": "Việc hỏi đáp một lần, chỉ cần dán thông báo lỗi và đoạn code liên quan. Không cần AI sửa tệp.", "altWhy": "chat trong IDE tiện vì tự lấy được tệp đang mở.", "check": ["Lời giải thích có khớp đúng dòng lỗi trong log không", "Tên hàm, tên gói AI nhắc có thật trong repo không", "Chạy lại test sau khi sửa"]}, {"task": "Viết hàm formatVND trong một tệp", "group": "ide", "alt": "chat", "why": "Việc nhỏ trong một tệp đang mở: gợi ý inline hoặc sửa tại chỗ nhanh nhất, bạn thấy ngay kết quả.", "altWhy": "hỏi chat AI rồi dán lại cũng được, nhưng chậm hơn.", "check": ["Đọc hết gợi ý trước khi nhận", "Thử với 0, 65000, 1250000", "Kết quả có đúng dạng \"65.000 đ\" không"]}, {"task": "Làm US-02: API khung giờ còn chỗ, sửa 6 tệp, chạy test", "group": "agent", "why": "Việc chạm nhiều tệp (route, service, test, tài liệu) và cần chạy lệnh để biết đúng sai: đúng sở trường của coding agent.", "check": ["Duyệt kế hoạch trước khi agent sửa", "Đọc diff: có tệp ngoài phạm vi, test bị sửa không", "Tự chạy npm test lại trên máy"]}, {"task": "Vẽ nhanh màn hình đặt bàn để hỏi ý chị Hà", "group": "special", "alt": "agent", "why": "Công cụ thiết kế hoặc tạo prototype từ lời mô tả cho ra giao diện xem được trong vài phút, chưa cần code thật.", "altWhy": "agent trong IDE dựng một trang HTML tĩnh cũng được (Module 3).", "check": ["Luồng có đủ bước: chi nhánh, ngày giờ, số khách, món", "Dữ liệu là giả, không dán dữ liệu khách thật", "Ghi rõ đây là bản mẫu, chưa phải sản phẩm"]}, {"task": "Review một PR 300 dòng trước khi merge", "group": "special", "alt": "chat", "why": "Công cụ review PR đọc được toàn bộ diff và để nhận xét theo dòng. Người review vẫn là bạn và anh Tuấn.", "altWhy": "dán từng phần diff vào chat AI để hỏi cũng được, nhưng dễ thiếu ngữ cảnh.", "check": ["Mỗi nhận xét của AI: tự mở code xác nhận", "Soi kỹ luật R1–R8 và quyền nhân viên", "Không merge chỉ vì AI nói ổn"]}, {"task": "Cho AI đọc task trên bảng công việc và tài liệu API", "group": "special", "why": "MCP nối AI với công cụ dự án (repo, bảng công việc, tài liệu) theo quyền được cấp, thay vì bạn chép tay từng thứ. Học kỹ ở Module 8.", "check": ["Chỉ cấp quyền đọc khi chỉ cần đọc", "Biết máy chủ MCP nào đang bật", "Cẩn thận chữ lạ trong dữ liệu đọc về (prompt injection)"]}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+$('lead').innerHTML = D.lead + ' <span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent = D.foot || '';
+D.groups.forEach(g => { const d = document.createElement('div'); d.className = 'g'; d.id = 'g-' + g.id; d.innerHTML = `<b>${esc(g.name)}</b>${esc(g.ex)}`; $('groups').appendChild(d); });
+$('res').innerHTML = `<p class="wait">${esc(D.start)}</p>`;
+D.items.forEach((it, i) => {
+  const b = document.createElement('button'); b.className = 'chip'; b.textContent = it.task; b.setAttribute('aria-pressed', 'false');
+  b.onclick = () => pick(i); $('list').appendChild(b);
+});
+function pick(i){
+  const it = D.items[i];
+  [...$('list').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+  D.groups.forEach(g => { const el = $('g-' + g.id); el.className = 'g' + (g.id === it.group ? ' on' : (it.alt === g.id ? ' alt' : '')); });
+  const gname = D.groups.find(g => g.id === it.group).name;
+  const alt = it.alt ? D.groups.find(g => g.id === it.alt).name : '';
+  $('res').innerHTML = `<h3>${esc(it.task)}</h3><span class="verdict ok">${esc(gname)}</span>`
+    + `<div class="k">Vì sao</div><p>${esc(it.why)}</p>`
+    + (alt ? `<div class="k">Cũng được (khung viền đứt)</div><p>${esc(alt)}: ${esc(it.altWhy)}</p>` : '')
+    + `<div class="k">Bạn tự kiểm</div><ul>${it.check.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
+}
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd')) pick(+sp.get('vd') - 1);
+</script>
+</body>
+</html>
