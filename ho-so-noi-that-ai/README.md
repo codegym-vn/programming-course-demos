@@ -13,3 +13,5 @@ Tình huống và số liệu trong các trang là giả định (studio CodeGym
 | 3 | Google Sheets tự đánh mã và tự lọc | [m3/ma-tu-nhay](m3/ma-tu-nhay/) | Bảng vật liệu mô phỏng: chọn nhóm, mã NHÓM-số tự nhảy theo COUNTIF; thêm, xoá dòng thấy mã lùi; công thức thiếu $ ra mã trùng; khoá mã; xem bản khách không cột giá |
 | 3 | Nhờ AI rà bảng vật liệu | [m3/ai-ra-bang](m3/ai-ra-bang/) | 8 gợi ý AI rà bảng vật liệu nháp: chọn nhận hay bỏ từng gợi ý, đối chiếu bảng màu, bản vẽ, công thức; 4 nhận, 4 bỏ |
 | 4 | Kiểm thiếu ổ cắm, chiếu sáng và kích thước lắp đặt | [m4/tim-7-loi](m4/tim-7-loi/) | Ba bản vẽ nền NT-04, NT-05, NT-06 có 7 chỗ thiếu: bấm vào bản vẽ để tìm, có gợi ý theo bản vẽ và cách sửa |
+| 5 | 5.1 Đóng gói ba bộ PDF và gửi đi | [m5/xep-trang-3-bo](m5/xep-trang-3-bo/) | Xếp 17 phần hồ sơ HS-A2-1208 vào bộ khách, xưởng, thợ; bấm Kiểm tra xem giải thích |
+| 5 | 5.1 Khi khách đổi ý: R0, R1 và bảng sửa đổi | [m5/danh-dau-r1](m5/danh-dau-r1/) | Đánh dấu tài liệu cần sửa khi phát hành R1 sau ba thay đổi ngày 14/01/2027 |

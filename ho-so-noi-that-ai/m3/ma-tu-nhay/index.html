@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Bảng vật liệu: chọn nhóm, mã tự nhảy</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#4d6b2f;--accent-soft:#eef3e6;
+--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--bad:#b91c1c;--bad-soft:#fee2e2;--formula:#f1f3f6;--in:#fffbe6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#a3c46f;
+--accent-soft:#1f2a14;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--bad:#f87171;--bad-soft:#3a1414;--formula:#202530;--in:#2a2716}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:10px 12px 14px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:5px 12px;min-height:36px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}.btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+@media (prefers-color-scheme:dark){.btn:not(.sec){color:#0f1218}}
+.fx{display:flex;gap:6px;align-items:center;background:var(--formula);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:nowrap}
+.fx b{font-family:system-ui,sans-serif;color:var(--muted);font-size:12px}
+.sheet{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+th,td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:middle}
+th{background:var(--accent-soft);font-size:12.5px;position:sticky;top:0}
+td.rn,th.rn{color:var(--muted);text-align:center;width:30px;background:var(--formula)}
+td.code{font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace}
+td.code.new{animation:pop .9s}
+td.code.dup{background:var(--bad-soft);color:var(--bad)}
+td.code.frozen{background:var(--ok-soft)}
+@keyframes pop{0%{background:var(--warn-soft)}100%{background:transparent}}
+tr.sel td{outline:2px solid var(--accent);outline-offset:-2px}
+select{font:inherit;font-size:13px;color:var(--text);background:var(--in);border:1px solid var(--line);border-radius:6px;padding:2px 4px}
+.hide-k .k{display:none}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:14px;margin-top:8px;min-height:44px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chọn <b>Nhóm</b> ở một dòng, xem cột <b>Mã</b> tự nhảy. Thử thêm, xoá dòng, khoá mã và xem bản khách. <span class="tag">Giao diện mô phỏng, giá giả định</span></p>
+<div class="fx" aria-live="polite"><b id="cell">B4</b><span id="formula">=IF(A4="","",A4&amp;"-"&amp;TEXT(COUNTIF($A$4:A4,A4),"00"))</span></div>
+<div class="bar">
+<button class="btn" id="add">+ Thêm dòng</button>
+<button class="btn sec" id="del">Xoá dòng đang chọn</button>
+<button class="btn sec" id="bug" aria-pressed="false">Công thức thiếu dấu $</button>
+<button class="btn sec" id="freeze" aria-pressed="false">Khoá mã (dán giá trị)</button>
+<button class="btn sec" id="client" aria-pressed="false">Xem bản khách</button>
+<button class="btn sec" id="reset">Làm lại</button>
+</div>
+<div class="sheet" id="sheet"><table><thead><tr><th class="rn"></th><th>A · Nhóm</th><th>B · Mã</th><th>C · Tên</th><th>D · Màu</th><th class="k">G · NCC</th><th class="k num">K · Đơn giá</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="note" id="note">Bấm vào một dòng để xem công thức của ô Mã. Đổi Nhóm của dòng 9 từ DE sang DR xem chuyện gì xảy ra.</div>
+</div>
+<script>
+const G=["SN","SG","GO","DA","KI","PK","DE","VA","DR","TB"];
+const START=[["SN","Sơn tường Kem sữa","M1","NCC-02",68000],["SN","Sơn trần Trắng ngà","M2","NCC-02",62000],["GO","MDF chống ẩm vân sồi 17 mm","M3","NCC-01",920000],["GO","Cánh laminate xanh rêu","M4","NCC-01",1150000],["DE","Downlight LED 9 W, 3000 K","–","NCC-04",210000],["DE","LED dây khe hắt 3000 K","–","NCC-04",125000],["DR","Sofa văng 2,4 m xanh rêu","M4","NCC-05",13500000],["DR","Bàn ăn sồi 1,2 × 0,8 m","M3","NCC-05",7600000],["TB","Tủ lạnh (khách mua)","–","Khách",0]];
+const EXTRA=[["DE","Đèn thả chao đồng ấm","M5","NCC-04",1850000],["DR","Bàn trà tròn Ø 0,8 m","M3","NCC-05",2200000],["KI","Kính ốp bếp sơn kem","M1","NCC-03",1350000],["PK","Tay nắm đồng ấm 160 mm","M5","NCC-01",165000]];
+let rows,sel,bug,frozen,client,extraI;
+const $=id=>document.getElementById(id);
+function init(){rows=START.map(r=>({g:r[0],t:r[1],m:r[2],n:r[3],p:r[4],fz:null}));sel=0;bug=false;frozen=false;client=false;extraI=0;
+ ["bug","freeze","client"].forEach(i=>$(i).setAttribute("aria-pressed","false"));document.body.classList.remove("hide-k");render([]);
+ $("note").innerHTML="Bấm vào một dòng để xem công thức của ô Mã. Đổi Nhóm của dòng 9 từ DE sang DR xem chuyện gì xảy ra."}
+function code(i){const r=rows[i];if(!r.g)return"";if(frozen&&r.fz)return r.fz;
+ let c=0;if(bug){c=1}else{for(let k=0;k<=i;k++)if(rows[k].g===r.g)c++}return r.g+"-"+String(c).padStart(2,"0")}
+function fmt(n){return n.toLocaleString("vi-VN")}
+function render(changed){const tb=$("tb");tb.innerHTML="";const codes=rows.map((r,i)=>code(i));
+ const cnt={};codes.forEach(c=>{if(c)cnt[c]=(cnt[c]||0)+1});
+ rows.forEach((r,i)=>{const tr=document.createElement("tr");if(i===sel)tr.className="sel";const rn=i+4;
+  const opts=['<option value="">(chọn)</option>'].concat(G.map(g=>'<option'+(g===r.g?' selected':'')+'>'+g+'</option>')).join("");
+  const cls="code"+(changed.includes(i)?" new":"")+(cnt[codes[i]]>1?" dup":"")+(frozen&&r.fz?" frozen":"");
+  tr.innerHTML='<td class="rn">'+rn+'</td><td><select aria-label="Nhóm dòng '+rn+'" data-i="'+i+'">'+opts+'</select></td><td class="'+cls+'">'+codes[i]+'</td><td>'+r.t+'</td><td>'+r.m+'</td><td class="k">'+r.n+'</td><td class="k num">'+fmt(r.p)+'</td>';
+  tr.onclick=e=>{if(e.target.tagName==="SELECT")return;sel=i;render([]);showF()};tb.appendChild(tr)});
+ tb.querySelectorAll("select").forEach(s=>s.onchange=e=>{const i=+s.dataset.i;const before=rows.map((r,k)=>code(k));rows[i].g=s.value;sel=i;
+  const after=rows.map((r,k)=>code(k));const ch=after.map((c,k)=>c!==before[k]?k:-1).filter(k=>k>=0);render(ch);showF();
+  const moved=ch.filter(k=>k!==i).map(k=>"dòng "+(k+4)+" thành "+after[k]);
+  $("note").innerHTML=(moved.length?"<span class='warn'><b>Chú ý:</b></span> đổi nhóm dòng "+(i+4)+" làm "+moved.join(", ")+". Mã đã in lên bản vẽ sẽ lệch. Khi đã phát hành, khoá mã trước khi sửa.":"<span class='ok'>Dòng "+(i+4)+" ra mã "+after[i]+".</span> COUNTIF đếm số dòng cùng nhóm từ dòng 4 tới dòng này.")+dupMsg()})}
+function dupMsg(){const c=rows.map((r,i)=>code(i)).filter(Boolean);const d=c.filter((x,i)=>c.indexOf(x)!==i);return d.length?" <span class='bad'><b>Mã trùng:</b> "+[...new Set(d)].join(", ")+".</span>":""}
+function showF(){const rn=sel+4;$("cell").textContent="B"+rn;
+ if(frozen&&rows[sel].fz){$("formula").textContent=rows[sel].fz+"   (giá trị, không còn công thức)";return}
+ $("formula").textContent=bug?'=IF(A'+rn+'="","",A'+rn+'&"-"&TEXT(COUNTIF(A'+rn+':A'+rn+',A'+rn+'),"00"))':'=IF(A'+rn+'="","",A'+rn+'&"-"&TEXT(COUNTIF($A$4:A'+rn+',A'+rn+'),"00"))'}
+$("add").onclick=()=>{const r=EXTRA[extraI%EXTRA.length];extraI++;rows.push({g:r[0],t:r[1],m:r[2],n:r[3],p:r[4],fz:null});sel=rows.length-1;render([sel]);showF();
+ $("note").innerHTML="<span class='ok'>Thêm dòng "+(sel+4)+": "+r[0]+" → "+code(sel)+".</span> Công thức đã kéo sẵn tới dòng 60 nên dòng mới tự có mã."+dupMsg()};
+$("del").onclick=()=>{if(rows.length<2)return;const gone=code(sel);const before=rows.map((r,k)=>({o:r,c:code(k)}));rows.splice(sel,1);
+ const moved=[];rows.forEach((r,k)=>{const b=before.find(x=>x.o===r);const c=code(k);if(b.c!==c)moved.push(b.c+" → "+c)});
+ sel=Math.min(sel,rows.length-1);render([]);showF();
+ $("note").innerHTML="Đã xoá dòng mã "+gone+". "+(moved.length?"<span class='warn'><b>Mã bị lùi:</b> "+moved.join(", ")+".</span> Nếu bản vẽ đã ghi mã cũ, hồ sơ lệch. Bật Khoá mã trước khi xoá.":"<span class='ok'>Không mã nào đổi.</span>")+dupMsg()};
+$("bug").onclick=()=>{bug=!bug;$("bug").setAttribute("aria-pressed",bug);render([]);showF();
+ $("note").innerHTML=bug?"<span class='bad'>Thiếu $ ở $A$4:</span> mỗi dòng chỉ đếm chính nó, nên dòng nào cũng ra -01."+dupMsg():"<span class='ok'>Đã cố định điểm đầu vùng đếm $A$4.</span> Mã đánh đúng theo nhóm."};
+$("freeze").onclick=()=>{frozen=!frozen;$("freeze").setAttribute("aria-pressed",frozen);
+ if(frozen){rows.forEach((r,i)=>{r.fz=null});rows.forEach((r,i)=>{r.fz=r.g?(()=>{let c=0;for(let k=0;k<=i;k++)if(rows[k].g===r.g)c++;return r.g+"-"+String(c).padStart(2,"0")})():null})}
+ else rows.forEach(r=>r.fz=null);render([]);showF();
+ $("note").innerHTML=frozen?"<span class='ok'>Đã khoá mã</span> (chép cột Mã, dán dạng giá trị). Giờ xoá dòng không làm mã khác đổi. Dòng thêm mới vẫn dùng công thức.":"Đã bỏ khoá: cột Mã lại tính bằng công thức."};
+$("client").onclick=()=>{client=!client;$("client").setAttribute("aria-pressed",client);document.body.classList.toggle("hide-k",client);
+ $("note").innerHTML=client?"<b>Bản khách:</b> trang BanKhach lấy cùng mã, tên, màu từ trang VatLieu nhưng không có cột NCC và đơn giá.":"Đang xem bản đủ cho studio và xưởng."};
+$("reset").onclick=init;
+document.addEventListener("keydown",e=>{if(e.target.tagName==="SELECT")return;if(e.key==="ArrowDown"){sel=Math.min(rows.length-1,sel+1);render([]);showF()}if(e.key==="ArrowUp"){sel=Math.max(0,sel-1);render([]);showF()}});
+init();
+</script>
+</body>
+</html>
