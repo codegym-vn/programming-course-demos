@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="790">
+<title>Prototype vòng lấy lửa, thắp đèn qua 5 vòng prompt</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff; --tool:#f1f5f9;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --mark:#fff1b8; --mark-bar:#e0a800; --code:#0f172a; --code-text:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27; --tool:#141922;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --mark:#4a3d0e; --mark-bar:#e0b400; --code:#0b0f17; --code-text:#e2e8f0;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button,.chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"],.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.verdict{display:inline-block;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+[hidden]{display:none!important}
+
+.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:10px;align-items:start}
+.grid>*{min-width:0}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:10px;height:var(--h,520px);display:flex;flex-direction:column}
+.head{padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+.dot{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-size:12px;color:var(--accent);font-weight:700}
+.msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:94%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;font-size:14px;line-height:1.5;border:1px solid var(--line);overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--me);border-color:transparent}
+.bot{align-self:flex-start;background:var(--bot)}
+.tool{align-self:stretch;max-width:100%;background:var(--code);color:var(--code-text);border-color:transparent;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.tool mark{color:#111}
+.who{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:2px;font-family:system-ui,sans-serif}
+.tool .who{color:#94a3b8}
+.bar{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.bar .cnt{margin-left:auto;color:var(--muted);font-size:13px}
+.side{display:flex;flex-direction:column;gap:8px;height:var(--h,520px)}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;max-height:45%;overflow-y:auto}
+.rule b{display:block;margin-bottom:2px;font-size:13.5px}
+.rule .txt{white-space:pre-wrap;color:var(--muted)}
+.prev{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0;overflow:hidden;max-height:55%;display:flex;flex-direction:column}
+.prev .ph{font-size:12px;color:var(--muted);padding:4px 8px;border-bottom:1px solid var(--line)}
+.prev .pb{padding:8px;overflow:auto;font-size:13px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;flex:1;overflow-y:auto;font-size:14px}
+.note h3{margin:0 0 6px;font-size:14.5px}
+.note .wait{color:var(--muted)}
+.note ul{margin:4px 0 0;padding-left:18px}
+@media (max-width:640px){
+  .grid{grid-template-columns:1fr}
+  .chat{height:420px}
+  .side{height:auto}
+  .rule,.prev{max-height:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead" id="lead"></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid">
+    <div class="chat">
+      <div class="head"><span class="dot" id="dot">AI</span><span id="hname"></span></div>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <div class="bar">
+        <button class="btn" id="next">Bước tiếp</button>
+        <button class="btn sec" id="all">Chạy hết</button>
+        <button class="btn sec" id="reset">Làm lại</button>
+        <span class="cnt" id="cnt"></span>
+      </div>
+    </div>
+    <div class="side">
+      <div class="rule" id="rule"></div>
+      <div class="prev" id="prev" hidden><div class="ph">Xem trước (giao diện mô phỏng)</div><div class="pb" id="pb"></div></div>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+const D = {"title": "Prototype vòng lấy lửa, thắp đèn qua 5 vòng prompt", "height": 790, "chatHeight": 640, "lead": "Xem lại một buổi vibe coding prototype Lantern Run trên nhánh proto/flame-loop. Bấm <b>Bước tiếp</b>: mỗi vòng có prompt, trả lời của AI, ảnh greybox sau vòng đó và nhận xét khi chơi thử.", "head": "Trợ lý AI · nhánh proto/flame-loop", "dot": "AI", "foot": "Câu trả lời của AI là ví dụ mô phỏng, viết lại từ script prototype đã chạy thật trên máy soạn khoá (điểm 189 so với 188 là kết quả chạy thật). Ảnh greybox vẽ lại theo vị trí trong Level01; điểm ở vòng 3, 5 là minh hoạ.", "cases": [{"tab": "5 vòng prompt", "start": "Bấm Bước tiếp để gửi prompt đầu tiên.", "turns": [{"who": "me", "text": "Vòng 1. Unity 6, Input System, scene có Lumi (Rigidbody2D) và FlameWell. Viết một script ProtoFlameLoop gắn vào Lumi: WASD để bay tốc độ 5; đứng gần FlameWell và giữ E thì lấy đốm lửa, đồng hồ 45 giây đếm ngược hiện ở góc màn hình. Chỉ tạo tệp trong Assets/_Prototype/. Nhanh, chưa cần đẹp.", "note": "Prompt nêu phiên bản, scene có gì, một thay đổi duy nhất và phạm vi thư mục. Chưa nói luật điểm: để vòng sau."}, {"who": "bot", "text": "Đã tạo Assets/_Prototype/ProtoFlameLoop.cs: đọc ==Keyboard.current== để bay, tìm FlameWell bằng ==GameObject.Find(\"FlameWell\")== mỗi khung hình, giữ E trong bán kính 1,5 thì lấy lửa, OnGUI vẽ đồng hồ ở góc trái trên. Gắn script vào Lumi rồi bấm Play.", "preview": "<svg viewBox=\"-12.2 -7.2 24.4 14.4\" style=\"width:100%;height:auto;display:block;border-radius:6px\" role=\"img\" aria-label=\"Greybox Level01\"><rect x=\"-12.2\" y=\"-7.2\" width=\"24.4\" height=\"14.4\" fill=\"#0b0e1a\"/><rect x=\"-12\" y=\"-7\" width=\"24\" height=\"14\" fill=\"#5b6178\"/><rect x=\"-11\" y=\"-6\" width=\"22\" height=\"12\" fill=\"#1d2140\"/><rect x=\"-4\" y=\"-4\" width=\"2\" height=\"5\" fill=\"#5b6178\"/><rect x=\"2\" y=\"-1\" width=\"4\" height=\"1\" fill=\"#5b6178\"/><rect x=\"-9.75\" y=\"-4.75\" width=\"1.5\" height=\"1.5\" fill=\"#ff7518\"/><rect x=\"7.6\" y=\"-4.4\" width=\"0.8\" height=\"0.8\" fill=\"#f2d95c\"/><rect x=\"7.6\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#f2d95c\"/><rect x=\"-2.4\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#f2d95c\"/><circle cx=\"-9\" cy=\"-3\" r=\".75\" fill=\"#ffbf47\" opacity=\".3\"/><circle cx=\"-9\" cy=\"-3\" r=\".4\" fill=\"#ffbf47\"/><text x=\"-10.8\" y=\"-6.3\" font-size=\".75\" fill=\"#ffffff\" font-family=\"monospace\">Lửa: 44s</text></svg><div style=\"font-size:12px;color:var(--muted);margin-top:4px\">Vòng 1: Lumi đứng ở giếng, giữ E, đồng hồ bắt đầu đếm.</div>", "verdict": ["ok", "Chơi được"], "good": ["Bay và lấy lửa chạy ngay lần đầu.", "Chỉ tạo tệp trong Assets/_Prototype/."], "bad": ["GameObject.Find mỗi khung hình: chấp nhận ở prototype, ghi vào danh sách không mang sang game."], "note": "Chơi thử một phút, ghi cảm giác vào ai-log.md: bay ổn, lấy lửa dễ."}, {"who": "me", "text": "Vòng 2. Bay vào Lantern khi đang mang lửa thì thắp: đèn đổi màu trắng, cộng điểm 100 + 2 × số giây còn lại, hiện điểm và số đèn đã thắp.", "note": "Một thay đổi: thắp đèn và điểm. Công thức lấy từ G5 nhưng viết tắt, chưa nói làm tròn."}, {"who": "bot", "text": "Đã thêm OnTriggerEnter2D: nếu đang mang lửa và chạm GameObject tên bắt đầu bằng \"Lantern\" thì ==score += 100 + (int)(timeLeft * 2)==, đổi màu SpriteRenderer sang trắng, tăng số đèn. OnGUI hiện Điểm và Đèn.", "preview": "<svg viewBox=\"-12.2 -7.2 24.4 14.4\" style=\"width:100%;height:auto;display:block;border-radius:6px\" role=\"img\" aria-label=\"Greybox Level01\"><rect x=\"-12.2\" y=\"-7.2\" width=\"24.4\" height=\"14.4\" fill=\"#0b0e1a\"/><rect x=\"-12\" y=\"-7\" width=\"24\" height=\"14\" fill=\"#5b6178\"/><rect x=\"-11\" y=\"-6\" width=\"22\" height=\"12\" fill=\"#1d2140\"/><rect x=\"-4\" y=\"-4\" width=\"2\" height=\"5\" fill=\"#5b6178\"/><rect x=\"2\" y=\"-1\" width=\"4\" height=\"1\" fill=\"#5b6178\"/><rect x=\"-9.75\" y=\"-4.75\" width=\"1.5\" height=\"1.5\" fill=\"#ff7518\"/><rect x=\"7.6\" y=\"-4.4\" width=\"0.8\" height=\"0.8\" fill=\"#ffffff\"/><circle cx=\"8\" cy=\"-4\" r=\"1.1\" fill=\"#ffe9a8\" opacity=\".35\"/><rect x=\"7.6\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#f2d95c\"/><rect x=\"-2.4\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#f2d95c\"/><path d=\"M-9 -4 L-6 -5.5 L 3 -5.5 L 8 -3.6\" stroke=\"#ffbf47\" stroke-width=\".12\" stroke-dasharray=\".3 .25\" fill=\"none\" opacity=\".8\"/><circle cx=\"8\" cy=\"-3.2\" r=\".4\" fill=\"#ffbf47\"/><text x=\"-10.8\" y=\"-6.3\" font-size=\".75\" fill=\"#ffffff\" font-family=\"monospace\">Điểm: 189  Đèn: 1/3</text></svg><div style=\"font-size:12px;color:var(--muted);margin-top:4px\">Vòng 2: Lantern_01 đã thắp, điểm 189.</div>", "verdict": ["warn", "Chơi được, có lỗi"], "bad": ["Chơi thử: bay qua lại đèn đã thắp khi mang lửa mới vẫn được cộng điểm.", "==(int)(timeLeft * 2)== nhân trước rồi mới làm tròn: còn 44,6 giây ra 189, G5 phải là 188."], "note": "Lỗi thứ nhất thấy ngay khi chơi. Lỗi thứ hai chỉ thấy khi bạn tự tính lại theo G5: ghi vào ai-log.md."}, {"who": "me", "text": "Vòng 3. Mỗi đèn chỉ thắp một lần; đèn đã thắp thì bỏ qua.", "note": "Sửa đúng lỗi vừa thấy khi chơi, không thêm gì khác."}, {"who": "bot", "text": "Đã thêm ==HashSet<string> litLanterns==; chỉ cộng điểm khi tên đèn chưa có trong tập hợp.", "preview": "<svg viewBox=\"-12.2 -7.2 24.4 14.4\" style=\"width:100%;height:auto;display:block;border-radius:6px\" role=\"img\" aria-label=\"Greybox Level01\"><rect x=\"-12.2\" y=\"-7.2\" width=\"24.4\" height=\"14.4\" fill=\"#0b0e1a\"/><rect x=\"-12\" y=\"-7\" width=\"24\" height=\"14\" fill=\"#5b6178\"/><rect x=\"-11\" y=\"-6\" width=\"22\" height=\"12\" fill=\"#1d2140\"/><rect x=\"-4\" y=\"-4\" width=\"2\" height=\"5\" fill=\"#5b6178\"/><rect x=\"2\" y=\"-1\" width=\"4\" height=\"1\" fill=\"#5b6178\"/><rect x=\"-9.75\" y=\"-4.75\" width=\"1.5\" height=\"1.5\" fill=\"#ff7518\"/><rect x=\"7.6\" y=\"-4.4\" width=\"0.8\" height=\"0.8\" fill=\"#ffffff\"/><circle cx=\"8\" cy=\"-4\" r=\"1.1\" fill=\"#ffe9a8\" opacity=\".35\"/><rect x=\"7.6\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#ffffff\"/><circle cx=\"8\" cy=\"4\" r=\"1.1\" fill=\"#ffe9a8\" opacity=\".35\"/><rect x=\"-2.4\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#f2d95c\"/><path d=\"M8 -3.2 L8 3.2\" stroke=\"#ffbf47\" stroke-width=\".12\" stroke-dasharray=\".3 .25\" fill=\"none\" opacity=\".8\"/><circle cx=\"-2\" cy=\"3.2\" r=\".4\" fill=\"#ffbf47\"/><text x=\"-10.8\" y=\"-6.3\" font-size=\".75\" fill=\"#ffffff\" font-family=\"monospace\">Điểm: 375  Đèn: 2/3</text></svg><div style=\"font-size:12px;color:var(--muted);margin-top:4px\">Vòng 3: thắp lại Lantern_01 không còn cộng điểm.</div>", "verdict": ["ok", "Vòng chơi trọn"], "bad": ["Chơi thử: từ giếng tới đèn xa nhất chỉ mất khoảng 4–5 giây, 45 giây quá dư, chưa có áp lực."], "note": "Câu hỏi thiết kế bắt đầu có câu trả lời: chỉ có đồng hồ thì chưa vội."}, {"who": "me", "text": "Vòng 4. Thêm một Bóng đi qua lại giữa hai điểm ở giữa màn; chạm vào Bóng thì mất đốm lửa đang mang.", "note": "Thay vì đổi ngay con số 45, thử thêm nguồn áp lực khác. Vẫn một thay đổi mỗi vòng."}, {"who": "bot", "text": "Đã tạo ProtoShade.cs: ==Vector2.Lerp(a, b, Mathf.PingPong(...))== giữa hai điểm. Trong ProtoFlameLoop, chạm GameObject tên bắt đầu bằng \"Shade\" thì hasFlame = false.", "preview": "<svg viewBox=\"-12.2 -7.2 24.4 14.4\" style=\"width:100%;height:auto;display:block;border-radius:6px\" role=\"img\" aria-label=\"Greybox Level01\"><rect x=\"-12.2\" y=\"-7.2\" width=\"24.4\" height=\"14.4\" fill=\"#0b0e1a\"/><rect x=\"-12\" y=\"-7\" width=\"24\" height=\"14\" fill=\"#5b6178\"/><rect x=\"-11\" y=\"-6\" width=\"22\" height=\"12\" fill=\"#1d2140\"/><rect x=\"-4\" y=\"-4\" width=\"2\" height=\"5\" fill=\"#5b6178\"/><rect x=\"2\" y=\"-1\" width=\"4\" height=\"1\" fill=\"#5b6178\"/><rect x=\"-9.75\" y=\"-4.75\" width=\"1.5\" height=\"1.5\" fill=\"#ff7518\"/><rect x=\"7.6\" y=\"-4.4\" width=\"0.8\" height=\"0.8\" fill=\"#ffffff\"/><circle cx=\"8\" cy=\"-4\" r=\"1.1\" fill=\"#ffe9a8\" opacity=\".35\"/><rect x=\"7.6\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#ffffff\"/><circle cx=\"8\" cy=\"4\" r=\"1.1\" fill=\"#ffe9a8\" opacity=\".35\"/><rect x=\"-2.4\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#f2d95c\"/><line x1=\"0\" y1=\"-2.5\" x2=\"0\" y2=\"5\" stroke=\"#a78bfa\" stroke-width=\".1\" stroke-dasharray=\".3 .3\"/><circle cx=\"0\" cy=\"1.5\" r=\".55\" fill=\"#7c3aed\"/><circle cx=\"-0.18\" cy=\"1.4\" r=\".12\" fill=\"#fff\"/><circle cx=\"0.18\" cy=\"1.4\" r=\".12\" fill=\"#fff\"/><circle cx=\"-5\" cy=\"1.5\" r=\".75\" fill=\"#ffbf47\" opacity=\".3\"/><circle cx=\"-5\" cy=\"1.5\" r=\".4\" fill=\"#ffbf47\"/><text x=\"-10.8\" y=\"-6.3\" font-size=\".75\" fill=\"#ffffff\" font-family=\"monospace\">Lửa: 31s  Đèn: 2/3</text></svg><div style=\"font-size:12px;color:var(--muted);margin-top:4px\">Vòng 4: Bóng (tím) đi qua lại giữa hai điểm, cắt ngang đường tới đèn cuối.</div>", "verdict": ["warn", "Chơi được, có lỗi"], "good": ["Bắt đầu căng: phải canh lúc Bóng đi xa mới bay qua."], "bad": ["Bóng đi xuyên tường vì đặt vị trí trực tiếp, không qua vật lý: ghi lại, chưa sửa."], "note": "Lỗi không chặn câu hỏi thiết kế thì ghi lại và đi tiếp. Prototype không phải chỗ đánh bóng."}, {"who": "me", "text": "Vòng 5. Thắp đủ 3 đèn thì hiện QUA MÀN kèm thời gian chơi, dừng điều khiển.", "note": "Vòng cuối cho prototype một đích đến để chơi trọn từ đầu tới cuối."}, {"who": "bot", "text": "Đã thêm biến won: khi litLanterns.Count >= targetLanterns thì won = true, Update bỏ qua điều khiển, OnGUI hiện QUA MÀN và thời gian.", "preview": "<svg viewBox=\"-12.2 -7.2 24.4 14.4\" style=\"width:100%;height:auto;display:block;border-radius:6px\" role=\"img\" aria-label=\"Greybox Level01\"><rect x=\"-12.2\" y=\"-7.2\" width=\"24.4\" height=\"14.4\" fill=\"#0b0e1a\"/><rect x=\"-12\" y=\"-7\" width=\"24\" height=\"14\" fill=\"#5b6178\"/><rect x=\"-11\" y=\"-6\" width=\"22\" height=\"12\" fill=\"#1d2140\"/><rect x=\"-4\" y=\"-4\" width=\"2\" height=\"5\" fill=\"#5b6178\"/><rect x=\"2\" y=\"-1\" width=\"4\" height=\"1\" fill=\"#5b6178\"/><rect x=\"-9.75\" y=\"-4.75\" width=\"1.5\" height=\"1.5\" fill=\"#ff7518\"/><rect x=\"7.6\" y=\"-4.4\" width=\"0.8\" height=\"0.8\" fill=\"#ffffff\"/><circle cx=\"8\" cy=\"-4\" r=\"1.1\" fill=\"#ffe9a8\" opacity=\".35\"/><rect x=\"7.6\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#ffffff\"/><circle cx=\"8\" cy=\"4\" r=\"1.1\" fill=\"#ffe9a8\" opacity=\".35\"/><rect x=\"-2.4\" y=\"3.6\" width=\"0.8\" height=\"0.8\" fill=\"#ffffff\"/><circle cx=\"-2\" cy=\"4\" r=\"1.1\" fill=\"#ffe9a8\" opacity=\".35\"/><circle cx=\"-2\" cy=\"3.2\" r=\".4\" fill=\"#ffbf47\"/><text x=\"-10.8\" y=\"-6.3\" font-size=\".75\" fill=\"#ffffff\" font-family=\"monospace\">Điểm: 551  Đèn: 3/3</text><rect x=\"-5\" y=\"-1.2\" width=\"10\" height=\"2.4\" rx=\".3\" fill=\"#000\" opacity=\".7\"/><text x=\"0\" y=\".3\" font-size=\"1.1\" fill=\"#fff\" text-anchor=\"middle\" font-family=\"system-ui\" font-weight=\"700\">QUA MÀN · 41s</text></svg><div style=\"font-size:12px;color:var(--muted);margin-top:4px\">Vòng 5: đủ 3 đèn, màn dừng lại.</div>", "verdict": ["ok", "Xong buổi"], "good": ["Chơi trọn vòng: lấy lửa, tránh Bóng, thắp đủ đèn."], "bad": ["Điểm vẫn lệch 1 so với G5 mỗi lần thắp.", "Code dò theo tên GameObject, Find mỗi khung hình: không mang sang game."], "note": "Dừng bấm giờ, quay video, commit nhánh proto/flame-loop. Bài sau chấm prototype này theo 8 tiêu chí."}]}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const marks = s => esc(s).replace(/==([\s\S]+?)==/g, '<mark>$1</mark>');
+document.documentElement.style.setProperty('--h', (D.chatHeight || 520) + 'px');
+$('lead').innerHTML = D.lead + ' <span class="tag">Giao diện mô phỏng, câu trả lời là ví dụ</span>';
+$('foot').textContent = D.foot || '';
+let cur = 0, step = 0, timer = null, busy = false;
+let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (D.cases.length > 1) D.cases.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.textContent = c.tab; b.setAttribute('role', 'tab');
+  b.onclick = () => { cur = i; reset(); };
+  $('tabs').appendChild(b);
+}); else $('tabs').hidden = true;
+function bubble(t){
+  const d = document.createElement('div');
+  d.className = 'msg ' + t.who;
+  $('msgs').appendChild(d); return d;
+}
+function label(t){
+  const c = D.cases[cur];
+  const n = t.label || (t.who === 'me' ? (c.meName || 'Bạn') : t.who === 'tool' ? 'Terminal' : (c.botName || 'Trợ lý AI'));
+  return `<span class="who">${esc(n)}</span>`;
+}
+function reset(){
+  clearInterval(timer); step = 0; busy = false;
+  const c = D.cases[cur];
+  [...$('tabs').children].forEach((b, i) => b.setAttribute('aria-selected', i === cur));
+  $('msgs').innerHTML = '';
+  $('hname').textContent = c.head || D.head || 'Trợ lý AI';
+  $('dot').textContent = c.dot || D.dot || 'AI';
+  if (c.ruleTitle){ $('rule').hidden = false; $('rule').innerHTML = `<b>${esc(c.ruleTitle)}</b><div class="txt">${marks(c.rule || '')}</div>`; }
+  else $('rule').hidden = true;
+  $('prev').hidden = true;
+  $('note').innerHTML = `<h3>Nhận xét</h3><p class="wait">${esc(c.start || 'Bấm Bước tiếp để bắt đầu.')}</p>`;
+  upd();
+}
+function upd(){
+  const n = D.cases[cur].turns.length;
+  $('next').disabled = busy || step >= n;
+  $('all').disabled = busy || step >= n;
+  $('cnt').textContent = `Lượt ${step}/${n}`;
+}
+function showNote(t){
+  if (t.preview !== undefined){ $('prev').hidden = false; $('pb').innerHTML = t.preview; }
+  if (!t.note && !t.verdict) return;
+  const li = a => a.map(x => `<li>${marks(x)}</li>`).join('');
+  $('note').innerHTML = '<h3>Nhận xét</h3>'
+    + (t.verdict ? `<span class="verdict ${t.verdict[0]}">${esc(t.verdict[1])}</span>` : '')
+    + (t.note ? `<p>${marks(t.note)}</p>` : '')
+    + (t.good ? `<ul>${li(t.good)}</ul>` : '')
+    + (t.bad ? `<ul>${li(t.bad)}</ul>` : '');
+}
+function next(fast){
+  const c = D.cases[cur]; if (busy || step >= c.turns.length) return;
+  const t = c.turns[step++];
+  const d = bubble(t);
+  if (t.who !== 'bot' || reduce || fast){ d.innerHTML = label(t) + marks(t.text); $('msgs').scrollTop = 1e6; showNote(t); upd(); return; }
+  busy = true; upd();
+  const w = t.text.split(/(\s+)/); let k = 0;
+  timer = setInterval(() => {
+    k = Math.min(w.length, k + 5);
+    let s = w.slice(0, k).join(''); if ((s.match(/==/g) || []).length % 2) s = s.replace(/==(?!.*==)/s, '');
+    d.innerHTML = label(t) + marks(s); $('msgs').scrollTop = 1e6;
+    if (k >= w.length){ clearInterval(timer); busy = false; showNote(t); upd(); }
+  }, 35);
+}
+$('next').onclick = () => next(false);
+$('all').onclick = () => { while (step < D.cases[cur].turns.length) next(true); };
+$('reset').onclick = reset;
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') next(false); });
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && D.cases[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+if (sp.get('buoc')) { reduce = true; for (let i = 0; i < +sp.get('buoc'); i++) next(true); }
+</script>
+</body>
+</html>
