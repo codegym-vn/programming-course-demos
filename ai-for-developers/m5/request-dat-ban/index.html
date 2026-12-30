@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Một request đặt bàn đi qua hệ thống</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --paper:#fffdf8; --mark:#fff1b8; --mark-bar:#e0a800;
+    --a:#7c3aed; --a-soft:#ede9fe;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --paper:#1b1f27; --mark:#4a3d0e; --mark-bar:#e0b400;
+      --a:#b197fc; --a-soft:#2a2140;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .flow{display:flex;align-items:stretch;gap:4px;margin-bottom:8px}
+  .node{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 6px;text-align:center;font-size:12.5px;line-height:1.3;transition:all .2s}
+  .node .ic{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .node.bot{border-style:solid;border-width:2px;border-color:var(--a-soft)}
+  .node.bot .ic{color:var(--a)}
+  .node.me{border-style:dashed}
+  .node.done{opacity:.75}
+  .node.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent);opacity:1}
+  .node.bot.on{border-color:var(--a);background:var(--a-soft);box-shadow:0 0 0 2px var(--a)}
+  .arr{align-self:center;color:var(--muted);font-weight:700;flex:none}
+  .stage{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .stage>*{min-width:0}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;height:340px;display:flex;flex-direction:column}
+  .box h3{margin:0 0 6px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+  .box h3 .who{font-size:12px;font-weight:600;border-radius:999px;padding:0 8px;background:var(--accent-soft);color:var(--accent)}
+  .box h3 .who.a{background:var(--a-soft);color:var(--a)}
+  .data{flex:1;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;line-height:1.5}
+  .data.empty{color:var(--muted);display:grid;place-items:center;text-align:center;white-space:normal}
+  .data table{border-collapse:collapse;width:100%;font-size:13px;white-space:normal;margin:2px 0 6px}
+  .data th,.data td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top}
+  .data th{background:var(--accent-soft)}
+  .data mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar);padding:0 2px}
+  .data .fix{background:var(--ok-soft);color:var(--ok);font-weight:700;border-radius:3px;padding:0 3px}
+  .data b.h{color:var(--accent)}
+  .explain{margin:8px 0 0;font-size:14px;min-height:44px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:6px 10px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .step{margin-left:auto;font-size:13px;color:var(--muted)}
+  @media (max-width:640px){
+    .flow{flex-wrap:wrap}
+    .node{flex:1 1 40%}
+    .arr{display:none}
+    .stage{grid-template-columns:1fr}
+    .box{height:250px}
+    .step{margin-left:0;width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm <b>Bước tiếp</b> để theo một request <code>POST /api/reservations</code> đi qua route, service, CSDL và quay về giao diện, khi khung giờ chỉ còn 2 chỗ. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="flow" id="flow" aria-hidden="true"></div>
+  <div class="stage">
+    <div class="box"><h3>Đầu vào <span class="who" id="inWho"></span></h3><div class="data" id="inData"></div></div>
+    <div class="box"><h3>Kết quả <span class="who" id="outWho"></span></h3><div class="data" id="outData" aria-live="polite"></div></div>
+  </div>
+  <p class="explain" id="explain" aria-live="polite"></p>
+  <div class="btns">
+    <button class="btn sec" id="back">← Lùi lại</button>
+    <button class="btn" id="next">Bước tiếp →</button>
+    <button class="btn sec" id="all">Chạy hết</button>
+    <button class="btn sec" id="reset">Làm lại</button>
+    <span class="step" id="stepNo"></span>
+  </div>
+</div>
+<script>
+// CodeGym Table (công ty giả định). Request và response lấy từ lần chạy thật bản tham chiếu (Supertest), mã đặt bàn sinh ngẫu nhiên.
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const NODES = [
+  {k:'web', ic:'Web', t:'Form đặt bàn'},
+  {k:'route', ic:'Route', t:'zod kiểm dữ liệu', bot:true},
+  {k:'svc', ic:'Service', t:'R2, R3, R6', bot:true},
+  {k:'db', ic:'CSDL', t:'R4 trong transaction', bot:true},
+  {k:'res', ic:'Web', t:'Xử lý phản hồi'},
+];
+const REQ = (n) => `POST /api/reservations
+Content-Type: application/json
+
+{
+  "branch_id": 1,
+  "customer_name": "Nguyễn Văn An",
+  "phone": "0912345678",
+  "party_size": ${n},
+  "reserved_at": "2027-01-15T19:00",
+  "items": [{ "menu_item_id": 1, "quantity": 2 }]
+}`;
+const ZOD = `createSchema.safeParse(body)
+  branch_id     số nguyên dương   ✓
+  customer_name 1–80 ký tự        ✓
+  phone         ^0\\d{9}$          ✓
+  party_size    1–20              ✓
+  reserved_at   YYYY-MM-DDTHH:mm  ✓
+→ hợp lệ, chuyển cho service`;
+const SVC = `checkTime(branch, "2027-01-15", "19:00", now)
+  R2 khung :00/:30, trong 10:00–21:00   ✓
+  R3 trước ≥ 30 phút, ≤ 60 ngày         ✓
+R6 món 1 (Gỏi cuốn) đang bán, 2 phần  ✓
+   lưu unit_price = 65000`;
+const DB = (n, ok) => `BEGIN IMMEDIATE
+SELECT SUM(party_size) FROM reservations
+ WHERE branch_id = 1
+   AND reserved_at = '2027-01-15T19:00:00+07:00'
+   AND status IN ('pending','confirmed')
+→ used = 38, capacity_per_slot = 40
+
+38 + ${n} = ${38+n} ${ok ? '≤ 40  ✓ INSERT … ; COMMIT' : '> 40  ✗ ROLLBACK'}`;
+const R409 = `HTTP/1.1 409 Conflict
+
+{
+  "error": {
+    "code": "SLOT_FULL",
+    "message": "Khung giờ đã đầy",
+    "details": [
+      { "field": "reserved_at", "remaining": 2 }
+    ]
+  }
+}`;
+const R201 = `HTTP/1.1 201 Created
+
+{
+  "code": "CGT-SEXSLZ",
+  "status": "pending",
+  "reserved_at": "2027-01-15T19:00:00+07:00"
+}`;
+const UI409 = `<b class="h">Giao diện</b>
+Khung 19:00 vừa hết chỗ (còn 2 chỗ).
+Chọn khung khác hoặc giảm số khách.
+
+- Tải lại danh sách khung giờ
+- Giữ nguyên tên, số điện thoại, món đã chọn
+- Không hiện "Lỗi 409" hay "Có lỗi xảy ra"`;
+const UI201 = `<b class="h">Giao diện</b>
+Đặt bàn thành công!
+Mã của bạn: <b>CGT-SEXSLZ</b>  [Sao chép]
+19:00 ngày 15/01/2027 · 2 khách
+Dùng mã này cùng số điện thoại để tra cứu.`;
+const STEPS = [
+  {on:['web'], inWho:'Request', inD:esc(REQ(4)), outWho:'', outD:null,
+   ex:'Khung 19:00 ngày 15/01 ở Cầu Giấy đã có 38 khách giữ chỗ (pending + confirmed), sức chứa 40. Khách An gửi đặt bàn 4 người.'},
+  {on:['route'], done:['web'], inWho:'Request', inD:esc(REQ(4)), outWho:'Route', outA:true, outD:esc(ZOD),
+   ex:'Route chỉ kiểm hình dạng dữ liệu theo hợp đồng. Sai ở đây trả 400 VALIDATION_ERROR kèm details[].field, chưa đụng tới CSDL.'},
+  {on:['svc'], done:['web','route'], inWho:'Dữ liệu đã kiểm', inD:esc(ZOD), outWho:'Service', outA:true, outD:esc(SVC),
+   ex:'Service kiểm luật nghiệp vụ không cần khoá: giờ hợp lệ, đặt đủ sớm, món còn bán. Giá món được chụp lại ngay lúc này.'},
+  {on:['db'], done:['web','route','svc'], inWho:'Service', inD:esc(SVC), outWho:'CSDL', outA:true, outD:esc(DB(4,false)),
+   ex:'R4 phải kiểm và ghi trong cùng một transaction. Nếu đếm trước rồi mới ghi ở hai bước rời, hai khách bấm cùng lúc có thể cùng lọt.'},
+  {on:['res'], done:['web','route','svc','db'], inWho:'Response', inD:esc(R409), outWho:'Frontend làm gì', outD:UI409,
+   ex:'Dữ liệu đúng hình dạng nên không phải 400; tài nguyên có nên không phải 404. Yêu cầu xung đột với trạng thái hiện tại của khung giờ: 409 với mã riêng SLOT_FULL để frontend phân biệt với INVALID_STATUS.'},
+  {on:['db'], done:['web','route','svc'], inWho:'Gửi lại với 2 khách', inD:esc(REQ(2)), outWho:'CSDL', outA:true, outD:esc(DB(2,true)),
+   ex:'Khách giảm còn 2 người và gửi lại. 38 + 2 = 40, vừa đủ (luật là ≤ sức chứa, không phải <).'},
+  {on:['res'], done:['web','route','svc','db'], inWho:'Response', inD:esc(R201), outWho:'Frontend làm gì', outD:UI201,
+   ex:'201 Created kèm mã đặt bàn. Mọi trường trong response đều có trong docs/api.md, nên frontend viết được trước khi backend xong (dùng mock trả đúng mẫu này).'},
+];
+const $ = id => document.getElementById(id);
+NODES.forEach((n,i) => {
+  if (i) { const a = document.createElement('span'); a.className = 'arr'; a.textContent = '→'; $('flow').appendChild(a); }
+  const d = document.createElement('div'); d.className = 'node' + (n.bot ? ' bot' : '') + (n.me ? ' me' : ''); d.id = 'n-' + n.k;
+  d.innerHTML = `<span class="ic">${n.ic}</span>${n.t}`; $('flow').appendChild(d);
+});
+let i = 0;
+function render(){
+  const s = STEPS[i];
+  NODES.forEach(n => { const d = $('n-' + n.k); d.classList.toggle('on', s.on.includes(n.k)); d.classList.toggle('done', (s.done||[]).includes(n.k)); });
+  $('inWho').textContent = s.inWho; $('inWho').style.display = s.inWho ? '' : 'none';
+  $('outWho').textContent = s.outWho; $('outWho').style.display = s.outWho ? '' : 'none';
+  $('outWho').className = 'who' + (s.outA ? ' a' : '');
+  $('inData').innerHTML = s.inD; $('inData').className = 'data';
+  if (s.outD === null) { $('outData').className = 'data empty'; $('outData').innerHTML = 'Chưa có. Bấm Bước tiếp để gửi request.'; }
+  else { $('outData').className = 'data' + (s.wait ? ' empty' : ''); $('outData').innerHTML = s.outD; }
+  $('inData').scrollTop = 0; $('outData').scrollTop = 0;
+  $('explain').textContent = s.ex;
+  $('stepNo').textContent = `Bước ${i + 1} / ${STEPS.length}`;
+  $('back').disabled = i === 0; $('next').disabled = $('all').disabled = i === STEPS.length - 1;
+}
+const go = n => { i = Math.max(0, Math.min(STEPS.length - 1, n)); render(); };
+$('next').onclick = () => go(i + 1);
+$('back').onclick = () => go(i - 1);
+$('all').onclick = () => go(STEPS.length - 1);
+$('reset').onclick = () => go(0);
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); });
+const b = parseInt(new URLSearchParams(location.search).get('buoc'), 10);
+go(b >= 1 ? b - 1 : 0);
+</script>
+</body>
+</html>
