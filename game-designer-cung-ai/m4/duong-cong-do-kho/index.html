@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Đường cong độ khó 12 màn Shipper Phố Cổ</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --z1:#dbeafe; --z2:#fef3c7; --z3:#e0e7ff; --z4:#dcfce7; --curve:#dc2626; --grid:#e5e7eb;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --z1:#16233b; --z2:#2e2610; --z3:#1f2140; --z4:#132a1c; --curve:#f87171; --grid:#2a303b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.top{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+svg{width:100%;height:auto;display:block;touch-action:none}
+svg text{fill:var(--muted);font-size:11px;font-family:inherit}
+.pt{cursor:grab}
+.sl{display:grid;grid-template-columns:repeat(6,1fr);gap:6px 10px;margin-top:8px}
+.sl label{display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)}
+.sl input{width:100%;accent-color:var(--accent)}
+.sl b{color:var(--text);font-size:13px}
+.res{margin-top:8px}
+.res div{border-radius:8px;padding:6px 10px;margin-top:6px;font-size:14px}
+.res .ok{background:var(--ok-soft);color:var(--ok)}
+.res .warn{background:var(--warn-soft);color:var(--warn)}
+.res .bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+@media (max-width:640px){.sl{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Kéo các chấm đỏ (hoặc thanh trượt bên dưới) để đặt độ khó 1–10 cho 12 màn đầu. Trang cảnh báo đoạn tăng quá dốc và chuỗi màn thiếu chỗ nghỉ. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="top" role="group" aria-label="Chọn đường cong mẫu">
+    <button class="chip" data-p="v1" aria-pressed="true">Bản v1 hiện tại</button>
+    <button class="chip" data-p="ai">AI đề xuất: tăng đều</button>
+    <button class="chip" data-p="saw">Răng cưa có màn thở</button>
+  </div>
+  <div class="card"><svg id="ch" viewBox="0 0 640 270" role="img" aria-label="Biểu đồ độ khó theo màn"></svg></div>
+  <div class="sl" id="sl"></div>
+  <div class="res" id="res" aria-live="polite"></div>
+  <p class="foot">Màn 1–3 Hàng Bạc, 4–6 Hàng Mã, 7–9 Tạ Hiện (bắt đầu có mưa), 10–12 Hàng Buồm. Điểm độ khó là ước lượng của designer, không phải số đo. Quy tắc cảnh báo đơn giản để luyện cách nghĩ.</p>
+</div>
+<script>
+const P = {
+  v1:  [2,3,4, 4,5,6, 9,8,8, 8,9,10],
+  ai:  [1,2,3,3,4,5,6,7,7,8,9,10],
+  saw: [2,3,4, 3,5,6, 5,6,7, 6,8,9]
+};
+const NAMES = ["HB1","HB2","HB3","HM4","HM5","HM6","TH7","TH8","TH9","HBu10","HBu11","HBu12"];
+const ZC = ["--z1","--z2","--z3","--z4"];
+let v = P.v1.slice();
+const $ = id => document.getElementById(id);
+const X0 = 40, W = 580, Y0 = 14, H = 210;
+const X = i => X0 + (i + 0.5) * W / 12;
+const Y = d => Y0 + H - (d - 0.5) * H / 10;
+
+function analyse(a){
+  const out = [];
+  for (let i = 1; i < 12; i++){
+    const j = a[i] - a[i-1];
+    if (j >= 3) out.push(["bad", `Màn ${i+1} (${NAMES[i]}) tăng ${j} bậc so với màn ${i}: quá dốc. Người chơi dễ bị "tường độ khó". Thường do thêm 2 điều mới cùng lúc.`]);
+  }
+  let st = 0;
+  for (let i = 1; i <= 12; i++){
+    if (i === 12 || a[i] < a[i-1]){
+      if (i - st >= 5) out.push(["warn", `Màn ${st+1} đến ${i} tăng hoặc giữ liên tục ${i-st} màn, không có màn thở. Thêm một màn dễ hơn để người chơi nghỉ và thấy mình đã giỏi lên.`]);
+      st = i;
+    }
+  }
+  if (a[0] >= 5) out.push(["warn", "Màn 1 có độ khó từ 5 trở lên: người chơi mới chưa kịp học đã bị thử thách."]);
+  if (a[11] <= a[5]) out.push(["warn", "Màn 12 không khó hơn màn 6: người chơi giỏi lên mà game không theo kịp, dễ chán."]);
+  if (!out.length) out.push(["ok", "Không có cảnh báo: có lúc nghỉ, không bước nào quá dốc, cuối khó hơn giữa. Bước tiếp theo: chơi thử để kiểm cảm giác thật."]);
+  return out;
+}
+function draw(){
+  let s = "";
+  for (let z = 0; z < 4; z++) s += `<rect x="${X0 + z*W/4}" y="${Y0}" width="${W/4}" height="${H}" style="fill:var(${ZC[z]})"/>`;
+  for (let d = 1; d <= 10; d++) s += `<line x1="${X0}" x2="${X0+W}" y1="${Y(d)}" y2="${Y(d)}" style="stroke:var(--grid)" stroke-width="1"/><text x="${X0-8}" y="${Y(d)+4}" text-anchor="end">${d}</text>`;
+  const res = analyse(v);
+  const badIdx = new Set();
+  for (let i = 1; i < 12; i++) if (v[i] - v[i-1] >= 3) badIdx.add(i);
+  for (let i = 1; i < 12; i++){
+    s += `<line x1="${X(i-1)}" y1="${Y(v[i-1])}" x2="${X(i)}" y2="${Y(v[i])}" style="stroke:${badIdx.has(i) ? 'var(--warn)' : 'var(--curve)'}" stroke-width="${badIdx.has(i) ? 5 : 3}" stroke-linecap="round"/>`;
+  }
+  v.forEach((d, i) => {
+    s += `<circle class="pt" data-i="${i}" cx="${X(i)}" cy="${Y(d)}" r="9" style="fill:var(--curve);stroke:var(--card)" stroke-width="2"/>`;
+    s += `<text x="${X(i)}" y="${Y0+H+16}" text-anchor="middle">${i+1}</text>`;
+  });
+  ["Hàng Bạc","Hàng Mã","Tạ Hiện","Hàng Buồm"].forEach((n, z) => s += `<text x="${X0 + z*W/4 + W/8}" y="${Y0+H+34}" text-anchor="middle" style="font-weight:600">${n}</text>`);
+  s += `<text x="12" y="${Y0+H/2}" transform="rotate(-90 12 ${Y0+H/2})" text-anchor="middle">Độ khó</text>`;
+  $('ch').innerHTML = s;
+  $('res').innerHTML = res.map(([k, t]) => `<div class="${k}">${t}</div>`).join("");
+  document.querySelectorAll('#sl input').forEach((inp, i) => { inp.value = v[i]; inp.previousElementSibling.querySelector('b').textContent = v[i]; });
+}
+$('sl').innerHTML = NAMES.map((n, i) => `<label><span>Màn ${i+1} · ${n} <b></b></span><input type="range" min="1" max="10" step="1" data-i="${i}" aria-label="Độ khó màn ${i+1}"></label>`).join("");
+$('sl').addEventListener('input', e => { const i = +e.target.dataset.i; v[i] = +e.target.value; clearPreset(); draw(); });
+function clearPreset(){ document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { v = P[b.dataset.p].slice(); clearPreset(); b.setAttribute('aria-pressed', 'true'); draw(); });
+let drag = -1;
+const svg = $('ch');
+function toD(ev){
+  const r = svg.getBoundingClientRect();
+  const y = (ev.clientY - r.top) * 270 / r.height;
+  return Math.max(1, Math.min(10, Math.round((Y0 + H - y) * 10 / H + 0.5)));
+}
+svg.addEventListener('pointerdown', e => { const c = e.target.closest('.pt'); if (!c) return; drag = +c.dataset.i; svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove', e => { if (drag < 0) return; const d = toD(e); if (d !== v[drag]){ v[drag] = d; clearPreset(); draw(); } });
+svg.addEventListener('pointerup', () => drag = -1);
+const q = new URLSearchParams(location.search).get('vd');
+if (q && P[q]){ v = P[q].slice(); clearPreset(); document.querySelector(`[data-p="${q}"]`).setAttribute('aria-pressed','true'); }
+draw();
+</script>
+</body>
+</html>

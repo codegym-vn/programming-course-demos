@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Mô phỏng tiến trình mở khu phố Shipper Phố Cổ</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --g1:#16a34a; --g2:#2563eb; --g3:#d97706;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --g1:#4ade80; --g2:#6ea0ff; --g3:#fbbf24;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.card h3{margin:0 0 6px;font-size:14.5px}
+.row{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:14px}
+.row span{flex:1}
+input[type=number]{width:72px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.res div{border-radius:8px;padding:6px 10px;margin-top:6px;font-size:14px}
+.res .ok{background:var(--ok-soft);color:var(--ok)}
+.res .warn{background:var(--warn-soft);color:var(--warn)}
+.res .bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+td.hi{font-weight:700}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Đổi mốc sao mở khu phố hoặc kiểu người chơi, xem mỗi kiểu cần bao nhiêu ca để mở từng khu. Số ca = mốc sao : số sao mỗi ca, làm tròn lên. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="grid">
+    <div class="card"><h3>Mốc tổng sao mở khu</h3><div id="th"></div></div>
+    <div class="card"><h3>Kiểu người chơi</h3><div id="pl"></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="reset">Về bản v1</button></div></div>
+  </div>
+  <div class="card" style="margin-top:8px;overflow-x:auto"><table id="tb"></table></div>
+  <div class="res" id="res" aria-live="polite"></div>
+  <p class="foot">Số liệu người chơi là giả định để luyện tính toán. Chưa tính sao mất do đơn trễ; người chơi thật sẽ chậm hơn một chút.</p>
+</div>
+<script>
+const ZONES = ["Hàng Bạc","Hàng Mã","Tạ Hiện","Hàng Buồm","Mã Mây","Hàng Đào"];
+const V1 = { th:[0,12,30,55,85,120], pl:[["Giỏi",6,2.5],["Trung bình",4,2],["Yếu",3,1.5]] };
+let S = JSON.parse(JSON.stringify(V1));
+const COLORS = ["--g1","--g2","--g3"];
+const $ = id => document.getElementById(id);
+const fmt = x => String(Math.round(x * 10) / 10).replace('.', ',');
+function build(){
+  $('th').innerHTML = ZONES.map((z, i) => `<div class="row"><span>${i+1}. ${z}</span><input type="number" min="0" max="999" step="1" data-t="${i}" value="${S.th[i]}" ${i===0?'disabled':''} aria-label="Mốc sao ${z}"></div>`).join("");
+  $('pl').innerHTML = S.pl.map((p, i) => `<div class="row"><span><i class="dot" style="background:var(${COLORS[i]})"></i>${p[0]}</span><input type="number" min="1" max="10" step="1" data-o="${i}" value="${p[1]}" aria-label="Số đơn mỗi ca, ${p[0]}"><small>đơn/ca</small><input type="number" min="1" max="3" step="0.5" data-s="${i}" value="${p[2]}" aria-label="Sao mỗi đơn, ${p[0]}"><small>sao/đơn</small></div>`).join("");
+}
+function calc(){
+  const spc = S.pl.map(p => p[1] * p[2]);
+  const ca = S.pl.map((p, k) => S.th.map(t => Math.ceil(t / spc[k])));
+  let h = `<tr><th>Khu (mốc sao)</th>${S.pl.map((p,k) => `<th><i class="dot" style="background:var(${COLORS[k]})"></i>${p[0]}<br><small>${fmt(spc[k])} sao/ca</small></th>`).join("")}</tr>`;
+  ZONES.forEach((z, i) => {
+    h += `<tr><td>${z} (${S.th[i]})</td>${ca.map(c => `<td class="${i===2?'hi':''}">${c[i]} ca</td>`).join("")}</tr>`;
+  });
+  $('tb').innerHTML = h;
+  const out = [];
+  for (let i = 1; i < 6; i++) if (S.th[i] < S.th[i-1]) out.push(["bad", `Mốc ${ZONES[i]} (${S.th[i]}) nhỏ hơn mốc ${ZONES[i-1]} (${S.th[i-1]}): khu sau mở trước khu trước.`]);
+  const tb = ca[1];
+  for (let i = 1; i < 6; i++){
+    const gap = tb[i] - tb[i-1];
+    if (gap >= 6) out.push(["warn", `Người chơi trung bình chờ ${gap} ca giữa ${ZONES[i-1]} và ${ZONES[i]}: có thể thành tường tiến trình. Thêm mốc thưởng nhỏ ở giữa hoặc hạ mốc sao.`]);
+  }
+  for (let i = 1; i < 6; i++){ const g = ca[2][i] - ca[2][i-1]; if (g >= 8) out.push(["warn", `Người chơi yếu chờ ${g} ca giữa ${ZONES[i-1]} và ${ZONES[i]}. Cân nhắc hạ mốc sao hoặc thêm mốc thưởng nhỏ ở giữa để họ không nản.`]); }
+  if (ca[2][1] > 3) out.push(["warn", `Người chơi yếu cần ${ca[2][1]} ca mới mở được khu thứ hai: người mới có thể bỏ trước khi thấy phố mới.`]);
+  if (ca[0][5] < 6) out.push(["warn", `Người chơi giỏi mở hết 6 khu chỉ sau ${ca[0][5]} ca: nội dung bị tiêu thụ quá nhanh.`]);
+  if (!out.length) out.push(["ok", "Không có cảnh báo theo các quy tắc đơn giản này. Bước tiếp theo: kiểm bằng chơi thử và số liệu thật."]);
+  $('res').innerHTML = out.map(([k,t]) => `<div class="${k}">${t}</div>`).join("");
+}
+document.addEventListener('input', e => {
+  const t = e.target; let v = parseFloat(t.value); if (isNaN(v)) return;
+  if (t.dataset.t) S.th[+t.dataset.t] = Math.max(0, Math.min(999, Math.round(v)));
+  if (t.dataset.o) S.pl[+t.dataset.o][1] = Math.max(1, Math.min(10, Math.round(v)));
+  if (t.dataset.s) S.pl[+t.dataset.s][2] = Math.max(1, Math.min(3, v));
+  calc();
+});
+$('reset').onclick = () => { S = JSON.parse(JSON.stringify(V1)); build(); calc(); };
+build(); calc();
+</script>
+</body>
+</html>

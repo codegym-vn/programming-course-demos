@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="660">
+<title>Lắp dần từng hệ thống vào prototype</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--code:#0f172a;--code-text:#e2e8f0}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--code:#0b0f17}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:260px 1fr;gap:10px}
+.grid>*{min-width:0}
+.steps{display:flex;flex-direction:column;gap:6px}
+.st{display:flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit;text-align:left;min-height:44px}
+.st .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-weight:700;font-size:13px;flex:none}
+.st.done .n{background:var(--ok);color:#fff}
+.st[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.st.lock{opacity:.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card h3{margin:0 0 6px;font-size:16px}
+.k{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:10px 0 3px}
+.prompt{background:var(--code);color:var(--code-text);border-radius:8px;padding:8px 10px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+ul{margin:2px 0;padding-left:18px}
+.q{border:1px solid var(--warn);background:var(--warn-soft);border-radius:8px;padding:8px 10px;margin-top:10px}
+.ans{border:1px solid var(--ok);background:var(--ok-soft);border-radius:8px;padding:8px 10px;margin-top:8px}
+.bar{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){.btn:not(.sec){color:#0f1218}}
+.proto{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.proto span{font-size:12.5px;border:1px dashed var(--line);border-radius:6px;padding:2px 8px;color:var(--muted)}
+.proto span.on{border-style:solid;border-color:var(--ok);color:var(--ok);font-weight:600}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+[hidden]{display:none!important}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.steps{flex-direction:row;overflow-x:auto}.st{flex:none}.st .t{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Lắp từng hệ thống vào prototype Shipper Phố Cổ, <b>mỗi lần một hệ thống</b>. Đọc prompt, trả lời câu hỏi kiểm trong đầu rồi bấm <b>Xem đáp án</b> để mở bước sau. <span class="tag">Giao diện mô phỏng</span></p>
+<div class="grid">
+<div class="steps" id="steps"></div>
+<div class="card" id="card"></div>
+</div>
+<p class="foot">Con số theo bảng cân bằng v1. Các phép tính trong đáp án làm theo đúng script đã biên dịch thử.</p>
+</div>
+<script>
+const S=[
+{t:"OrderManager",sys:"Đơn hàng",goal:"Lấy món ở quán bà Tư → giao tới nhà khách trước khi đồng hồ về 0. Tính xu, sao, combo; hết giờ thì đơn thất bại.",prompt:"Viết OrderManager.cs (Unity 6, 2D). Đơn: tới quán (Transform shop) rồi tới 1 nhà khách ngẫu nhiên. Đồng hồ đơn lấy từ GameTuning.OrderTimeForZone(zone). Giao kịp: xu = BaseCoinsFor(giây dư) x combo, sao = StarsFor(giây dư). Hết giờ: order_fail, reset combo, giao đơn mới. Đồng hồ phải đứng yên khi Time.timeScale = 0.",check:["Đơn mới bắt đầu ở bước 'Lấy món ở quán'","Console in order_fail: het_gio khi để hết giờ","Tạm dừng (timeScale = 0) thì đồng hồ đứng yên"],q:"Ở khu phố 1, bạn giao xong khi đồng hồ còn 9 giây, combo đang x1. Bạn được bao nhiêu xu và mấy sao?",a:"10 + 9 chia 2 lấy phần nguyên (4) = 14 xu, nhân combo x1 = 14 xu. Còn 9 giây ≥ 8 nên được 3 sao. Combo lên x1,2 cho đơn sau."},
+{t:"FuelSystem",sys:"Xăng",goal:"Xăng 100, giữ tăng tốc tốn 8/giây, qua cây xăng hồi đầy, hết xăng thì ca kết thúc sớm.",prompt:"Viết FuelSystem.cs: Fuel bắt đầu bằng GameTuning.FuelAtLevel(bikeLevel). Hàm ConsumeBoost(deltaTime) trừ boostFuelPerSecond x deltaTime, không xuống dưới 0. Chạm trigger tag GasStation thì Refill(). LaneMover chỉ tăng tốc khi còn xăng; OrderManager kết thúc ca khi IsEmpty.",check:["Giữ Space thì số xăng trên HUD giảm","Hết xăng thì ca kết thúc, hiện tổng kết","Chạm cây xăng thì về 100"],q:"Xe cấp 0, đầy xăng. Bạn giữ tăng tốc liên tục 5 giây. Còn bao nhiêu xăng? Giữ tối đa bao lâu thì cạn?",a:"100 − 8 × 5 = 60 xăng. Cạn sau 100 / 8 = 12,5 giây giữ liên tục. Xe cấp 1 có 110 xăng nên giữ được 13,75 giây."},
+{t:"ObstacleSpawner",sys:"Chướng ngại",goal:"Sinh xe máy, ổ gà, hàng rong ở làn ngẫu nhiên phía trước; mật độ chỉnh được.",prompt:"Viết ObstacleSpawner.cs: cứ spawnInterval / trafficDensity giây sinh 1 prefab ngẫu nhiên ở 1 trong 3 làn, cách xe 12 ô phía trước; xoá khi đã ở sau xe 6 ô. Prefab có tag Vehicle, Pothole hoặc Vendor.",check:["Chướng ngại xuất hiện đúng giữa 3 làn","Đâm xe máy hoặc hàng rong: order_fail: va_cham, combo về x1","Đi qua ổ gà: xe chậm một nửa trong 1,5 giây"],q:"spawnInterval = 1,2 giây. Bạn đặt trafficDensity = 2. Bao lâu sinh một chướng ngại? Một ca 90 giây có khoảng bao nhiêu chướng ngại?",a:"1,2 / 2 = 0,6 giây một chướng ngại. 90 / 0,6 = 150 chướng ngại một ca (với density 1 là 75). Gấp đôi mật độ có thể quá dày: chơi thử rồi mới quyết."},
+{t:"HudView",sys:"HUD",goal:"Hiện đồng hồ đơn, thời gian ca, xu, xăng, combo, chỉ dẫn đang lấy hay đang giao. Dùng UI Text cũ.",prompt:"Viết HudView.cs dùng UnityEngine.UI.Text (không TextMeshPro). Hiện: Đơn (giây, làm tròn lên), Ca, Xu, Xăng hiện/tối đa, Combo x1.0, dòng 'Lấy món ở quán bà Tư' hoặc 'Giao tới nhà khách'. Đồng hồ đơn đổi màu đỏ khi còn dưới 5 giây.",check:["Mọi số trên HUD khớp với Inspector khi đang Play","Đồng hồ đơn đỏ khi < 5 giây","Không có lỗi NullReferenceException (đã kéo đủ ô Text)"],q:"Console báo NullReferenceException ở HudView.Update ngay khi bấm Play. Nguyên nhân hay gặp nhất là gì?",a:"Chưa kéo đối tượng Text vào ô tương ứng (ví dụ Fuel Text) trên component HudView trong Inspector, nên script đọc một ô trống. Kiểm từng ô, không cần sửa code."},
+{t:"Tổng kết ca",sys:"Tổng kết",goal:"Hết 90 giây (hoặc hết xăng): dừng xe, hiện bảng tổng kết: số đơn giao, số đơn trễ/va chạm, xu, sao.",prompt:"Trong HudView, khi orders.IsShiftOver: tắt LaneMover, bật summaryPanel, hiện Giao / Trễ-va chạm / Xu / Sao. Không thêm tính năng khác.",check:["Đúng 90 giây thì hiện bảng tổng kết","Xe dừng hẳn","Số trên bảng khớp số bạn tự đếm khi chơi"],q:"Người chơi giao 4 đơn trong ca, mỗi đơn còn dư 5 giây, không trễ đơn nào. Tổng xu là bao nhiêu khi có combo?",a:"Mỗi đơn gốc 10 + 2 = 12 xu. Combo x1, x1,2, x1,5, x2 → 12 + 14 + 18 + 24 = 68 xu (14,4 làm tròn 14). Không có combo thì 48 xu, đúng mức trung bình ~48 xu/ca của bảng v1."}
+];
+let cur=0,open=0;
+const $=id=>document.getElementById(id);
+function render(){
+  $('steps').innerHTML='';
+  S.forEach((s,i)=>{const b=document.createElement('button');b.className='st'+(i<open?' done':'')+(i>open?' lock':'');b.setAttribute('aria-current',i===cur);b.innerHTML=`<span class="n">${i+1}</span><span class="t">${s.t}</span>`;b.disabled=i>open;b.onclick=()=>{cur=i;render()};$('steps').appendChild(b)});
+  const s=S[cur];
+  $('card').innerHTML=`<h3>Bước ${cur+1}: ${s.t}</h3><div>${s.goal}</div>
+  <div class="proto">${S.map((x,i)=>`<span class="${i<=cur?'on':''}">${x.sys}</span>`).join('')}</div>
+  <div class="k">Prompt giao việc (rút gọn)</div><div class="prompt">${s.prompt}</div>
+  <div class="k">Bấm Play và kiểm</div><ul>${s.check.map(c=>`<li>${c}</li>`).join('')}</ul>
+  <div class="q"><b>Câu hỏi kiểm:</b> ${s.q}</div>
+  <div class="ans" id="ans" ${cur<open?'':'hidden'}><b>Đáp án:</b> ${s.a}</div>
+  <div class="bar"><button class="btn" id="show">Xem đáp án</button><button class="btn sec" id="nx">Bước tiếp</button><button class="btn sec" id="rs">Làm lại</button></div>`;
+  $('nx').disabled=!(cur<open&&cur<S.length-1);
+  $('show').onclick=()=>{$('ans').hidden=false;if(cur===open)open=Math.min(S.length,open+1);render()};
+  $('nx').onclick=()=>{cur++;render()};
+  $('rs').onclick=()=>{cur=0;open=0;render()};
+}
+render();
+</script>
+</body>
+</html>

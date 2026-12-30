@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="800">
+<title>Mô phỏng cân bằng nâng cấp xe Shipper Phố Cổ</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --g1:#16a34a; --g2:#2563eb; --g3:#d97706;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --g1:#4ade80; --g2:#6ea0ff; --g3:#fbbf24;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.card h3{margin:0 0 6px;font-size:14.5px}
+.row{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:14px}
+.row span{flex:1}
+input[type=number]{width:72px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.res div{border-radius:8px;padding:6px 10px;margin-top:6px;font-size:14px}
+.res .ok{background:var(--ok-soft);color:var(--ok)}
+.res .warn{background:var(--warn-soft);color:var(--warn)}
+.res .bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+td.hi{font-weight:700}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.log{margin:6px 0 0;padding-left:20px;font-size:13.5px}
+.log li{margin:3px 0}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chỉnh tham số kinh tế, xem mỗi kiểu người chơi xong từng cấp xe ở ca thứ mấy. Mỗi lần chỉnh, bấm <b>Ghi lần chỉnh</b> để lưu vào changelog. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="grid">
+    <div class="card"><h3>Tham số giá và xu</h3>
+      <div class="row"><span>Giá cấp 1 (xu)</span><input type="number" id="p0" min="10" max="500" step="10" aria-label="Giá cấp 1"></div>
+      <div class="row"><span>Hệ số giá mỗi cấp</span><input type="number" id="k" min="1" max="3" step="0.1" aria-label="Hệ số giá"></div>
+      <div class="row"><span>Xu cơ bản mỗi đơn</span><input type="number" id="base" min="1" max="50" step="1" aria-label="Xu cơ bản mỗi đơn"></div>
+      <p class="foot" style="margin:4px 0 0">Giá cấp sau = giá cấp trước × hệ số, làm tròn hàng chục.</p>
+    </div>
+    <div class="card"><h3>Kiểu người chơi</h3><div id="pl"></div>
+      <p class="foot" style="margin:4px 0 0">Thưởng sớm = nửa số giây còn lại khi giao, tính trung bình.</p></div>
+  </div>
+  <div class="card" style="margin-top:8px;overflow-x:auto"><table id="tb"></table></div>
+  <div class="res" id="res" aria-live="polite"></div>
+  <div class="card" style="margin-top:8px"><h3>Changelog cân bằng</h3>
+    <ol class="log" id="log"><li>Bản v1 (điểm xuất phát)</li></ol>
+    <div class="btns"><button class="btn" id="save">Ghi lần chỉnh</button><button class="btn" id="reset">Về bản v1</button></div>
+    <div class="res" id="msg" aria-live="polite"></div>
+  </div>
+  <p class="foot">Số liệu người chơi là giả định để luyện cân bằng. Mô phỏng chỉ tính thu nhập từ giao đơn, chưa tính nhiệm vụ và vật phẩm.</p>
+</div>
+<script>
+const V1 = { p0:50, k:1.6, base:10, pl:[["Giỏi",6,3],["Trung bình",4,2],["Yếu",3,1]] };
+const NAMES = { p0:"giá cấp 1", k:"hệ số giá", base:"xu cơ bản mỗi đơn" };
+const COLORS = ["--g1","--g2","--g3"];
+const clone = o => JSON.parse(JSON.stringify(o));
+let S = clone(V1), last = clone(V1), n = 0;
+const $ = id => document.getElementById(id);
+const fmt = x => String(Math.round(x * 100) / 100).replace('.', ',');
+function prices(s){ const p=[s.p0]; for(let i=1;i<5;i++) p.push(Math.round(p[i-1]*s.k/10)*10); return p; }
+function income(s){ return s.pl.map(p => p[1] * (s.base + p[2])); }
+function finish(s){
+  const p = prices(s), inc = income(s); let c = 0;
+  const cum = p.map(x => c += x);
+  return { p, cum, inc, ca: inc.map(v => cum.map(x => Math.ceil(x / v))) };
+}
+function build(){
+  $('p0').value = S.p0; $('k').value = S.k; $('base').value = S.base;
+  $('pl').innerHTML = S.pl.map((p, i) => `<div class="row"><span><i class="dot" style="background:var(${COLORS[i]})"></i>${p[0]}</span><input type="number" min="1" max="10" step="1" data-o="${i}" value="${p[1]}" aria-label="Số đơn mỗi ca, ${p[0]}"><small>đơn/ca</small><input type="number" min="0" max="10" step="1" data-b="${i}" value="${p[2]}" aria-label="Thưởng sớm mỗi đơn, ${p[0]}"><small>xu sớm</small></div>`).join("");
+}
+function calc(){
+  const r = finish(S);
+  let h = `<tr><th>Cấp</th><th>Giá</th><th>Cộng dồn</th>${S.pl.map((p,k) => `<th><i class="dot" style="background:var(${COLORS[k]})"></i>${p[0]}<br><small>${r.inc[k]} xu/ca</small></th>`).join("")}</tr>`;
+  for (let i = 0; i < 5; i++) h += `<tr><td>${i+1}</td><td>${r.p[i]}</td><td>${r.cum[i]}</td>${r.ca.map(c => `<td class="${i===4?'hi':''}">ca ${c[i]}</td>`).join("")}</tr>`;
+  $('tb').innerHTML = h;
+  const out = [], tb = r.ca[1], yeu = r.ca[2], gioi = r.ca[0];
+  if (tb[4] < 10) out.push(["warn", `Người chơi trung bình xong cấp 5 ở ca ${tb[4]}: hố nâng cấp cạn quá sớm, xu sẽ dồn lại.`]);
+  if (tb[4] > 25) out.push(["warn", `Người chơi trung bình phải tới ca ${tb[4]} mới xong cấp 5: tiến bộ chậm, dễ nản.`]);
+  if (yeu[4] > 30) out.push(["bad", `Người chơi yếu cần ${yeu[4]} ca để xong cấp 5: gần như chắc chắn gặp tường.`]);
+  for (let i = 1; i < 5; i++){ const g = tb[i] - tb[i-1]; if (g > 8) out.push(["warn", `Người chơi trung bình chờ ${g} ca từ cấp ${i} lên cấp ${i+1}: khoảng chờ quá dài.`]); }
+  if (gioi[4] < 5) out.push(["warn", `Người chơi giỏi xong cả 5 cấp chỉ sau ${gioi[4]} ca.`]);
+  if (!out.length) out.push(["ok", "Không có cảnh báo theo các quy tắc đơn giản này. Bước tiếp theo: kiểm bằng chơi thử."]);
+  $('res').innerHTML = out.map(([k,t]) => `<div class="${k}">${t}</div>`).join("");
+}
+function diff(a, b){
+  const d = [];
+  for (const key of ["p0","k","base"]) if (a[key] !== b[key]) d.push(`${NAMES[key]} ${fmt(a[key])} → ${fmt(b[key])}`);
+  a.pl.forEach((p, i) => {
+    if (p[1] !== b.pl[i][1]) d.push(`đơn/ca người chơi ${p[0].toLowerCase()} ${p[1]} → ${b.pl[i][1]}`);
+    if (p[2] !== b.pl[i][2]) d.push(`xu sớm người chơi ${p[0].toLowerCase()} ${p[2]} → ${b.pl[i][2]}`);
+  });
+  return d;
+}
+document.addEventListener('input', e => {
+  const t = e.target; let v = parseFloat(t.value); if (isNaN(v)) return;
+  if (t.id === 'p0') S.p0 = Math.max(10, Math.min(500, Math.round(v)));
+  if (t.id === 'k') S.k = Math.max(1, Math.min(3, Math.round(v * 10) / 10));
+  if (t.id === 'base') S.base = Math.max(1, Math.min(50, Math.round(v)));
+  if (t.dataset.o) S.pl[+t.dataset.o][1] = Math.max(1, Math.min(10, Math.round(v)));
+  if (t.dataset.b) S.pl[+t.dataset.b][2] = Math.max(0, Math.min(10, Math.round(v)));
+  $('msg').innerHTML = ""; calc();
+});
+$('save').onclick = () => {
+  const d = diff(last, S);
+  if (!d.length) { $('msg').innerHTML = `<div class="warn">Chưa đổi gì so với lần ghi trước.</div>`; return; }
+  const before = finish(last).ca[1][4], after = finish(S).ca[1][4];
+  n++;
+  const li = document.createElement('li');
+  li.textContent = `Lần ${n}: ${d.join("; ")}. Trung bình xong cấp 5: ca ${before} → ca ${after}.`;
+  $('log').appendChild(li);
+  $('msg').innerHTML = d.length > 1
+    ? `<div class="warn">Lần này bạn đổi ${d.length} biến cùng lúc, nên khó biết biến nào gây ra thay đổi. Nên về bản trước và đổi từng biến một.</div>`
+    : `<div class="ok">Đã ghi. Chỉ một biến thay đổi, bạn biết rõ nguyên nhân.</div>`;
+  last = clone(S);
+};
+$('reset').onclick = () => { S = clone(V1); build(); calc(); $('msg').innerHTML = ""; };
+build(); calc();
+</script>
+</body>
+</html>
