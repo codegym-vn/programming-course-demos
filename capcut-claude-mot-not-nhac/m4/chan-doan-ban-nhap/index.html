@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Chẩn đoán bản nháp CapCut MCP</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#8B5A2B;--accent-soft:#f5e9da;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--bad:#b91c1c;--bad-soft:#fee2e2;--term:#111827;--termtext:#e5e7eb}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#e0a96d;--accent-soft:#3a2a1a;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--bad:#f87171;--bad-soft:#3a1414;--term:#0b0d12}}
+  *{box-sizing:border-box}html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .grid{display:grid;grid-template-columns:260px 1fr;gap:10px}
+  .grid>*{min-width:0}
+  .sym{display:flex;flex-direction:column;gap:5px}
+  .sym button{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:9px;padding:7px 10px;font:inherit;font-size:14px;cursor:pointer}
+  .sym button.on{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:380px}
+  .trail{font-size:13px;color:var(--muted);margin-bottom:6px}
+  .trail span{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin:2px 4px 2px 0}
+  .q{font-size:16px;font-weight:700;margin:4px 0 6px}
+  .how{font-size:14px;color:var(--muted);margin:0 0 8px}
+  .yn{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){.btn.primary{color:#0f1218}}
+  .res{border-radius:9px;padding:9px 11px;margin-top:4px}
+  .res.fix{background:var(--ok-soft)}.res.fb{background:var(--warn-soft)}
+  .res b{display:block;margin-bottom:3px}
+  .term{background:var(--term);color:var(--termtext);border-radius:8px;padding:8px 10px;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;margin-top:8px}
+  .note{font-size:12.5px;color:var(--muted);margin-top:6px}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}.card{min-height:0}.sym{flex-direction:row;flex-wrap:wrap}.sym button{flex:1 1 45%;font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn triệu chứng bạn gặp, rồi trả lời từng câu kiểm. Trang chỉ ra nguyên nhân hay gặp, cách sửa và câu lệnh nhờ Claude Code. Không sửa được thì đi đường dự phòng.</p>
+  <div class="grid">
+    <div class="sym" id="sym"></div>
+    <div class="card" id="card"></div>
+  </div>
+  <p class="note">Tổng hợp từ tài liệu và mã nguồn VectCutAPI (bản 26/12/2026) và tài liệu cộng đồng. Phiên bản CapCut khác nhau có thể cho kết quả khác.</p>
+</div>
+<script>
+const FB={k:"fb",t:"Đi đường dự phòng",d:"Dựng bản thô bằng FFmpeg theo danh sách cắt, rồi nhập video và tệp SRT vào CapCut để chỉnh tinh. Đường này không phụ thuộc định dạng bản nháp.",p:"Dựng edit/ban-dung-tho.mp4 bằng scripts/dung_tho.py\ntheo edit/danh-sach-cat.csv, kiểm bằng ffprobe.\nSau đó nhắc tôi các bước nhập video và\nedit/phu-de.srt vào CapCut."};
+const T={
+ tool:{n:"Claude không thấy công cụ MCP",s:[
+  {q:"Gõ claude mcp list: có dòng capcut-api không?",h:"Chạy trong thư mục dự án video (phạm vi mặc định là local, gắn với thư mục).",no:{k:"fix",t:"Chưa đăng ký ở thư mục này",d:"Chạy lại lệnh claude mcp add trong đúng thư mục dự án, hoặc thêm -s user để dùng ở mọi thư mục.",p:"Đọc mcp/README.md mục 2, đề xuất lệnh claude mcp add\ncho máy tôi, giải thích từng phần trước khi chạy."}},
+  {q:"capcut-api có báo kết nối được không?",h:"claude mcp list kiểm sức khoẻ từng máy chủ.",no:{k:"fix",t:"Máy chủ không khởi động",d:"Thường do đường dẫn python sai (không phải python trong venv-capcut) hoặc thiếu thư viện requirements-mcp.txt.",p:"Chạy thử mcp_server.py bằng python trong venv-capcut,\nđọc lỗi in ra, cho tôi biết thiếu gì. Chưa cài gì cả."}},
+  {q:"Đã mở phiên Claude mới sau khi đăng ký chưa?",h:"Phiên đang mở có thể chưa nạp máy chủ mới.",no:{k:"fix",t:"Phiên cũ chưa nạp máy chủ",d:"Thoát phiên (hoặc thoát hẳn Claude Desktop) rồi mở lại, gõ /mcp để xem công cụ.",p:""}}],end:FB},
+ list:{n:"Dự án không hiện trong CapCut",s:[
+  {q:"Bạn đã đóng hẳn CapCut trước khi chép, rồi mới mở lại?",h:"CapCut đọc danh sách dự án lúc khởi động.",no:{k:"fix",t:"CapCut đang mở khi chép",d:"Đóng hẳn CapCut (thoát cả ứng dụng), mở lại.",p:""}},
+  {q:"Thư mục dfd_… nằm TRỰC TIẾP trong com.lveditor.draft?",h:"Không lồng thêm thư mục drafts/ hay thư mục cha bên ngoài.",no:{k:"fix",t:"Chép sai cấp thư mục",d:"Chép đúng thư mục dfd_… (có draft_info.json bên trong) vào thẳng thư mục bản nháp.",p:"Liệt kê nội dung thư mục bản nháp CapCut (chỉ đọc),\nchỉ ra thư mục nào chứa draft_info.json."}},
+  {q:"Đường dẫn thư mục bản nháp khớp với Cài đặt của CapCut?",h:"CapCut cho đổi nơi lưu bản nháp; máy có thể khác đường dẫn mặc định.",no:{k:"fix",t:"Chép vào thư mục mặc định nhưng CapCut lưu chỗ khác",d:"Mở CapCut → Cài đặt, xem vị trí lưu bản nháp, chép vào đúng chỗ đó.",p:""}}],end:FB},
+ miss:{n:"Clip báo đỏ \"thiếu tệp\"",s:[
+  {q:"Câu lệnh dùng đường dẫn tuyệt đối tới clip?",h:"Ví dụ /Users/ten-ban/Documents/CodeGymBakery-video/raw/…, không phải raw/…",no:{k:"fix",t:"Đường dẫn tương đối",d:"Máy chủ MCP chạy ở thư mục khác nên không thấy raw/…; luôn đưa đường dẫn tuyệt đối.",p:"Lập lại bản nháp, dùng đường dẫn tuyệt đối cho mọi clip\n(lấy bằng lệnh pwd), không dùng đường dẫn tương đối."}},
+  {q:"Đường dẫn không có dấu tiếng Việt và khoảng trắng?",h:"Thư mục kiểu \"Tài liệu/Video bánh\" dễ gây lỗi.",no:{k:"fix",t:"Đường dẫn có dấu hoặc khoảng trắng",d:"Đặt dự án ở thư mục tên không dấu, không khoảng trắng, rồi tạo lại bản nháp.",p:""}},
+  {q:"Thư mục dfd_… gốc và assets/ bên trong còn nguyên?",h:"Bản nháp có thể trỏ tới tệp trong thư mục dfd_ nơi nó được tạo.",no:{k:"fix",t:"Đã xoá hoặc dời thư mục gốc",d:"Khôi phục thư mục dfd_ gốc, hoặc tạo lại bản nháp với draft_folder là thư mục drafts/ của dự án và giữ nguyên nó.",p:""}}],end:FB},
+ empty:{n:"Mở ra trống hoặc báo lỗi",s:[
+  {q:"Bạn đã sao lưu thư mục bản nháp trước khi chép?",h:"Luôn có bản sao lưu trước khi thử tiếp.",no:{k:"fix",t:"Sao lưu trước đã",d:"Đóng CapCut, chạy mcp/sao_luu_va_chep.py (chế độ xem trước) hoặc nén thư mục bản nháp, rồi mới thử tiếp.",p:""}},
+  {q:"Đã thử draft_profile khác trong config.json?",h:"capcut_legacy ghi draft_info.json; bản CapCut mới có thể đọc tệp khác.",no:{k:"fix",t:"Định dạng bản nháp không khớp phiên bản CapCut",d:"Ghi lại số phiên bản CapCut, thử profile khác theo README, xem mục Issues của dự án xem bản của bạn đã được hỗ trợ chưa.",p:"Đọc README và draft_profiles.py của VectCutAPI (chỉ đọc),\ntóm tắt profile nào hợp với CapCut bản <số bản của tôi>."}},
+  {q:"Đã cập nhật mã nguồn dự án MCP lên bản mới nhất?",h:"Dự án cộng đồng thay đổi thường xuyên.",no:{k:"fix",t:"Mã nguồn cũ",d:"git pull trong thư mục VectCutAPI, cài lại thư viện trong venv, thử lại một bản nháp nhỏ.",p:""}}],end:FB},
+ lost:{n:"Lưu xong mà không thấy dfd_ hoặc thiếu lớp",s:[
+  {q:"Mọi lượt gọi công cụ trả về CÙNG một draft_id?",h:"Bản nháp nằm trong bộ nhớ máy chủ MCP; nếu máy chủ khởi động lại, id cũ mất và công cụ tạo bản nháp mới.",no:{k:"fix",t:"Máy chủ MCP khởi động lại giữa chừng",d:"Làm lại từ create_draft trong một phiên liền mạch, kiểm draft_id sau mỗi lượt, gọi save_draft ngay khi xong.",p:"Tạo lại bản nháp từ đầu trong một lượt. Sau mỗi công cụ,\nbáo draft_id; nếu id đổi thì dừng lại báo tôi."}},
+  {q:"Câu lệnh có truyền draft_folder là thư mục drafts/ của dự án?",h:"Không truyền thì dfd_ nằm trong thư mục VectCutAPI.",no:{k:"fix",t:"Tìm nhầm chỗ",d:"Thư mục dfd_ nằm trong thư mục VectCutAPI. Lần sau truyền draft_folder và auto_deploy: false để tự kiểm soát.",p:""}}],end:FB},
+ port:{n:"Báo cổng 9001 đang bận",s:[
+  {q:"Bạn đang chạy capcut_server.py (chế độ HTTP)?",h:"mcp_server.py nói chuyện qua stdio, không mở cổng. Cổng 9001 chỉ dùng cho chế độ HTTP hoặc các bản bọc MCP khác cần máy chủ HTTP.",no:{k:"fix",t:"Không cần cổng cho mcp_server.py",d:"Lỗi cổng đến từ một chương trình khác. Đăng ký mcp_server.py như hướng dẫn, không cần chạy capcut_server.py.",p:""}},
+  {q:"Đã tắt bản capcut_server.py đang chạy ở cửa sổ Terminal khác?",h:"Chạy hai lần sẽ tranh cùng cổng.",no:{k:"fix",t:"Một bản khác đang giữ cổng",d:"Đóng cửa sổ Terminal đang chạy nó, hoặc đổi port trong config.json (ví dụ 9002).",p:"Cho tôi biết chương trình nào đang dùng cổng 9001\n(chỉ xem, không tắt gì khi chưa hỏi tôi)."}}],end:FB}};
+let cur="tool", pos=0, trail=[];
+const $=id=>document.getElementById(id);
+function card(){
+  const t=T[cur]; let h=`<div class="trail">${trail.map(x=>`<span>${x}</span>`).join("")||"&nbsp;"}</div>`;
+  if(typeof pos=="number"&&pos<t.s.length){const s=t.s[pos];
+    h+=`<div class="q">Kiểm ${pos+1}/${t.s.length}: ${s.q}</div><p class="how">${s.h}</p><div class="yn"><button class="btn primary" data-a="y">Có</button><button class="btn" data-a="n">Không</button></div>`;
+  } else { const r=typeof pos=="object"?pos:t.end;
+    h+=`<div class="res ${r.k}"><b>${r.k=="fb"?"Đã kiểm hết mà chưa được":"Nguyên nhân hay gặp"}: ${r.t}</b>${r.d}</div>`+(r.p?`<div class="term">Câu lệnh cho Claude Code:\n${r.p}</div>`:"")+(r.k!="fb"?`<div class="res fb" style="margin-top:8px"><b>Sửa rồi vẫn lỗi?</b>${FB.d}</div>`:"")+`<div class="yn" style="margin-top:8px"><button class="btn" data-a="r">Kiểm lại từ đầu</button></div>`;}
+  $("card").innerHTML=h;
+}
+function render(){ $("sym").innerHTML=Object.entries(T).map(([k,v])=>`<button class="${k==cur?'on':''}" data-k="${k}">${v.n}</button>`).join(""); card(); }
+$("sym").onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.k;pos=0;trail=[];render()}};
+$("card").onclick=e=>{const a=e.target.dataset.a;if(!a)return;const t=T[cur];
+  if(a=="r"){pos=0;trail=[];}else{const s=t.s[pos];trail.push((pos+1)+": "+(a=="y"?"có":"không"));pos=a=="n"?s.no:pos+1;}
+  card()};
+const q=new URLSearchParams(location.search).get("vd");if(q&&T[q])cur=q;
+render();
+</script>
+</body>
+</html>

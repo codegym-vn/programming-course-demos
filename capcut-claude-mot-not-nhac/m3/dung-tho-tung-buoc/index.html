@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Từ danh sách cắt đến bản dựng thô</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#8B5A2B;--accent-soft:#f5e9da;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--term:#111827;--termtext:#e5e7eb}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#e0a96d;--accent-soft:#3a2a1a;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--term:#0b0d12}}
+  *{box-sizing:border-box}html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .steps{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
+  .steps button{flex:1;min-width:90px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:8px;padding:6px 4px;font:inherit;font-size:13px;cursor:pointer}
+  .steps button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text);font-weight:700}
+  .steps button.done{color:var(--ok)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto}
+  .grid{display:grid;grid-template-columns:1.1fr 1fr;gap:10px}
+  .grid>*{min-width:0}
+  h3{margin:0 0 6px;font-size:15px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  td,th{border:1px solid var(--line);padding:2px 5px;text-align:left}
+  th{background:var(--accent-soft)}
+  tr.hl td{background:var(--warn-soft)}
+  input.t{width:108px;font:inherit;font-size:12px;font-family:ui-monospace,Menlo,monospace;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:1px 4px}
+  input.bad{border-color:#dc2626}
+  .term{background:var(--term);color:var(--termtext);border-radius:8px;padding:8px 10px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;min-height:150px;overflow-x:auto}
+  .term .g{color:#86efac}.term .y{color:#fde68a}.term .c{color:#9ca3af}
+  .bar{display:flex;height:30px;border-radius:6px;overflow:hidden;border:2px solid var(--accent);margin:8px 0 4px}
+  .bar div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:12px;border-right:1px solid #fff;transition:flex .3s}
+  .why{background:var(--accent-soft);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:14px;min-height:44px}
+  .tot{font-weight:700}.tot .ok{color:var(--ok)}.tot .warn{color:var(--warn)}
+  .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){.btn.primary{color:#0f1218}}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}.term{min-height:110px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Bấm <b>Bước tiếp</b> để xem Claude Code biến danh sách cắt thành bản dựng thô. Ở bước 1, thử sửa mốc <b>ra</b> của một dòng: tổng thời lượng tự tính lại. Số đo lấy từ lần chạy thật trên bộ khởi đầu.</p>
+  <div class="steps" id="steps"></div>
+  <div class="grid">
+    <div class="card">
+      <h3 id="ttl"></h3>
+      <table id="tbl"></table>
+      <div class="bar" id="bar"></div>
+      <div class="tot" id="tot"></div>
+    </div>
+    <div class="card">
+      <h3>Terminal</h3>
+      <div class="term" id="term"></div>
+    </div>
+  </div>
+  <div class="why" id="why"></div>
+  <div class="btns">
+    <button class="btn" id="prev">← Lùi lại</button>
+    <button class="btn primary" id="next">Bước tiếp →</button>
+    <button class="btn" id="all">Chạy hết</button>
+    <button class="btn" id="reset">Làm lại</button>
+  </div>
+</div>
+<script>
+const ROWS0=[
+ ["bk04-hau-truong-11.mp4","00:00:00.300","00:00:04.400","Móc câu: bánh + giá",4.8],
+ ["bk04-hau-truong-01.mp4","00:00:00.400","00:00:05.000","Thầy Hải giới thiệu",5.467],
+ ["bk04-hau-truong-02.mp4","00:00:00.300","00:00:03.500","Dâu tây tươi",3.876],
+ ["bk04-hau-truong-03.mp4","00:00:01.870","00:00:03.900","Đánh kem (bỏ \"ờ\")",4.176],
+ ["bk04-hau-truong-04.mp4","00:00:00.300","00:00:02.400","Cắt bánh 3 lớp",3.241],
+ ["bk04-hau-truong-06.mp4","00:00:01.682","00:00:03.800","Xếp dâu (bỏ \"à\")",4.067],
+ ["bk04-hau-truong-08.mp4","00:00:00.300","00:00:03.450","Phủ kem",3.833],
+ ["bk04-hau-truong-10.mp4","00:00:00.300","00:00:03.300","Dâu và lá bạc hà",3.7],
+ ["bk04-hau-truong-12.mp4","00:00:00.300","00:00:04.100","Câu kết",4.645]];
+const COLORS=["#E85A71","#8B5A2B","#A8324A","#B07A3B","#7A4A22","#A8324A","#8B5A2B","#B07A3B","#3B2414"];
+let rows=ROWS0.map(r=>r.slice()), step=0;
+const S=[
+ {n:"1. Danh sách cắt",t:"edit/danh-sach-cat.csv (9 dòng)",why:"Danh sách cắt là bản kế hoạch: mỗi dòng một đoạn, mốc vào/ra dạng 00:00:03.500. Bạn duyệt và sửa ở đây trước khi Claude chạy bất cứ lệnh nào."},
+ {n:"2. Kiểm mốc",t:"Claude đối chiếu mốc với độ dài clip",why:"Claude đo độ dài từng clip bằng ffprobe. Mốc ra vượt độ dài clip là lỗi hay gặp: script cảnh báo và cắt tới cuối clip, nên tổng thời lượng sẽ hụt."},
+ {n:"3. Cắt từng đoạn",t:"9 đoạn trong edit/doan/",why:"Mỗi dòng được cắt đúng mốc và mã hoá lại (cắt bằng -c copy nhanh hơn nhưng lệch mốc theo khung khoá). Mọi đoạn được đưa về 1080×1920, 30 fps, tiếng 48 kHz stereo, clip ngang đặt trên nền mờ."},
+ {n:"4. Ghép",t:"Ghép theo cột stt",why:"Vì mọi đoạn đã cùng khung, fps và kiểu tiếng, bước ghép chỉ nối tệp (không mã hoá lại), rất nhanh và không lệch tiếng."},
+ {n:"5. Kiểm kết quả",t:"edit/ban-dung-tho.mp4",why:"ffprobe báo 1080×1920, 30 fps, 28,221 giây so với dự kiến 28,10 giây: lệch 0,12 giây do mỗi đoạn được làm tròn tới khung hình gần nhất. Lệch dưới nửa giây là bình thường; lệch vài giây thì xem lại mốc."}];
+const $=id=>document.getElementById(id);
+function sec(s){const m=/^(\d\d):(\d\d):(\d\d(?:\.\d{1,3})?)$/.exec(s.trim());return m?(+m[1]*3600+ +m[2]*60+ +m[3]):NaN}
+function fmt(x){return x.toFixed(2).replace(".",",")}
+function dur(r){let a=sec(r[1]),b=sec(r[2]);if(isNaN(a)||isNaN(b))return NaN;b=Math.min(b,r[4]);return Math.max(0,b-a)}
+function render(){
+  $("steps").innerHTML=S.map((s,i)=>`<button class="${i==step?'on':''} ${i<step?'done':''}" data-i="${i}">${s.n}</button>`).join("");
+  $("ttl").textContent=S[step].t;
+  const edit=step==0;
+  let h="<tr><th>stt</th><th>tep</th><th>vao</th><th>ra</th>"+(step>=1?"<th>dài clip</th>":"")+"</tr>";
+  rows.forEach((r,i)=>{const over=sec(r[2])>r[4]+0.001;
+    h+=`<tr class="${step>=1&&over?'hl':''}"><td>${i+1}</td><td title="${r[3]}">${r[0].replace("bk04-hau-truong-","…-")}</td><td>${r[1]}</td><td>${edit?`<input class="t ${isNaN(sec(r[2]))?'bad':''}" data-i="${i}" value="${r[2]}" aria-label="Mốc ra dòng ${i+1}">`:r[2]}</td>`+(step>=1?`<td>${fmt(r[4])}s</td>`:"")+"</tr>"});
+  $("tbl").innerHTML=h;
+  const ds=rows.map(dur), tot=ds.reduce((a,b)=>a+(isNaN(b)?0:b),0);
+  $("bar").innerHTML=step>=3?ds.map((d,i)=>`<div style="flex:${isNaN(d)?0.01:d};background:${COLORS[i]}">${i+1}</div>`).join(""):"";
+  $("bar").style.display=step>=3?"flex":"none";
+  const target=28.10, ok=Math.abs(tot-target)<0.5;
+  $("tot").innerHTML=`Tổng dự kiến: <span class="${ok?'ok':'warn'}">${fmt(tot)} giây</span>`+(ok?"":" (khác 28,10 giây của danh sách mẫu)")+(ds.some(isNaN)?' · có mốc sai định dạng':'');
+  $("why").textContent=S[step].why;
+  const over=rows.map((r,i)=>[i,r]).filter(([i,r])=>sec(r[2])>r[4]+0.001);
+  let t="";
+  if(step==0)t=`<span class="c"># Câu lệnh cho Claude Code:</span>\nĐọc edit/danh-sach-cat.csv, cắt từng dòng đúng mốc, đưa về 1080x1920 30 fps, ghép theo stt, xuất edit/ban-dung-tho.mp4. Giải thích lệnh trước khi chạy. Không ghi vào raw/.`;
+  if(step>=1)t=`$ ffprobe ... raw/bk04-hau-truong-*.mp4\n`+(over.length?over.map(([i,r])=>`<span class="y">CANH BAO dong ${i+1}: moc ra ${sec(r[2]).toFixed(3)}s vuot do dai clip ${r[4].toFixed(3)}s</span>`).join("\n"):`<span class="g">9/9 moc nam trong do dai clip</span>`);
+  if(step>=2)t+=`\n$ python3 scripts/dung_tho.py edit/danh-sach-cat.csv \\\n    edit/ban-dung-tho.mp4\n`+ds.map((d,i)=>`  doan ${i+1}: ${isNaN(d)?'LOI dinh dang moc':fmt(d).replace(',','.')+'s'}`).join("\n");
+  if(step>=3)t+=`\n$ ffmpeg -f concat -i edit/doan/ghep.txt -c copy\n    edit/ban-dung-tho.mp4`;
+  if(step>=4){const real=Math.abs(tot-28.0983)<0.002;t+=`\n<span class="g">Xong: edit/ban-dung-tho.mp4 | 1080x1920 30.0 fps | ${real?'28.221':(tot+0.12).toFixed(3)}s (du kien ${tot.toFixed(2)}s) | 9 doan</span>`+(real?"":`\n<span class="c"># số giây ước tính sau khi bạn sửa mốc</span>`)}
+  $("term").innerHTML=t;
+  $("prev").disabled=step==0;$("next").disabled=step==S.length-1;
+}
+document.addEventListener("input",e=>{if(e.target.matches("input.t")){rows[+e.target.dataset.i][2]=e.target.value;const p=e.target.selectionStart;const i=e.target.dataset.i;render();const el=document.querySelector(`input.t[data-i="${i}"]`);el.focus();try{el.setSelectionRange(p,p)}catch(_){}}});
+$("steps").addEventListener("click",e=>{if(e.target.dataset.i){step=+e.target.dataset.i;render()}});
+$("prev").onclick=()=>{if(step>0){step--;render()}};
+$("next").onclick=()=>{if(step<S.length-1){step++;render()}};
+$("all").onclick=()=>{step=S.length-1;render()};
+$("reset").onclick=()=>{rows=ROWS0.map(r=>r.slice());step=0;render()};
+document.addEventListener("keydown",e=>{if(e.target.tagName=="INPUT")return;if(e.key=="ArrowRight")$("next").click();if(e.key=="ArrowLeft")$("prev").click()});
+const q=new URLSearchParams(location.search).get("buoc");if(q)step=Math.max(0,Math.min(S.length-1,(+q||1)-1));
+render();
+</script>
+</body>
+</html>

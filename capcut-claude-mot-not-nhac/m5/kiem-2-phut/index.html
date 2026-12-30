@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="480">
+<title>Danh sách kiểm 2 phút có đồng hồ</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#8B5A2B;--accent-soft:#f5e9da;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--bad:#b91c1c;--bad-soft:#fee2e2}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#e0a96d;--accent-soft:#3a2a1a;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--bad:#f87171;--bad-soft:#3b1414}}
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);min-height:38px}
+  .clock{font:700 26px/1 ui-monospace,Menlo,Consolas,monospace;padding:6px 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent);min-width:96px;text-align:center}
+  .clock.late{background:var(--bad-soft);color:var(--bad)}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){.btn.primary{color:#0f1218}}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .h{font-weight:700;font-size:14px;margin:0 0 6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{border-top:1px solid var(--line);padding:4px 4px;vertical-align:top}
+  td.v{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+  .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;gap:8px;align-items:flex-start;padding:5px 2px;border-top:1px solid var(--line);font-size:14px}
+  li input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--accent)}
+  .result{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:14px;min-height:42px;background:var(--bg)}
+  .result.ok{background:var(--ok-soft)}.result.bad{background:var(--warn-soft);color:var(--text)}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}.clock{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn một video trong lô. Bên trái là báo cáo Claude đã kiểm trước; bấm <b>Bắt đầu 2 phút</b> rồi tự xem và đánh dấu phần của bạn. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="top">
+    <select id="vid" aria-label="Chọn video"></select>
+    <span class="clock" id="clock" aria-live="polite">2:00</span>
+    <button class="btn primary" id="start">Bắt đầu 2 phút</button>
+    <button class="btn" id="reset">Làm lại</button>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <p class="h">A. Claude đã kiểm (bao-cao-kiem.csv)</p>
+      <table id="auto"></table>
+    </div>
+    <div class="card">
+      <p class="h">B. Bạn xem lần cuối</p>
+      <ul id="manual"></ul>
+      <div class="result" id="result"></div>
+    </div>
+  </div>
+</div>
+<script>
+// Số liệu giả định của khoá học: tiệm CodeGym Bakery, lô video tuần 04/01/2027.
+const VIDEOS = [
+  {ten:'2027-01-04_bk02-review_9x16.mp4', giay:'20.1', khung:'1080x1920', fps:'30', lufs:'-14.1', gia:'60.000đ khớp bảng giá', uudai:'còn hạn (15/01)', ghichu:'', van_de:''},
+  {ten:'2027-01-06_bk03-review_9x16.mp4', giay:'19.8', khung:'1080x1920', fps:'30', lufs:'-13.9', gia:'85.000đ khớp bảng giá', uudai:'không có', ghichu:'', van_de:'Chữ giá ở mép phải, có thể bị nút Thích che: xem kỹ mục "không chữ nào bị che".'},
+  {ten:'2027-01-08_bk04-review_9x16.mp4', giay:'21.4', khung:'1080x1920', fps:'30', lufs:'-18.6', gia:'320.000đ khớp bảng giá', uudai:'không có', ghichu:'âm lượng thấp', van_de:'Claude đã báo âm lượng thấp: cho Claude chạy loudnorm rồi kiểm lại trước khi xem.'},
+];
+const MANUAL = [
+  'Xem trọn video trên điện thoại, bật tiếng',
+  '3 giây đầu có giữ chân người xem',
+  'Không chữ nào bị nút của ứng dụng che',
+  'Phụ đề khớp lời, đúng tên, đúng giá',
+  'Nhạc có quyền dùng',
+  'Không lộ thông tin khách',
+  'Video này tôi dám đứng tên',
+];
+const $ = id => document.getElementById(id);
+VIDEOS.forEach((v,i) => { const o = document.createElement('option'); o.value = i; o.textContent = v.ten; $('vid').appendChild(o); });
+MANUAL.forEach((m,i) => { const li = document.createElement('li'); li.innerHTML = `<input type="checkbox" id="m${i}"><label for="m${i}">${m}</label>`; $('manual').appendChild(li); });
+let timer = null, left = 120;
+function showAuto(){
+  const v = VIDEOS[$('vid').value];
+  const okL = parseFloat(v.lufs) >= -16 && parseFloat(v.lufs) <= -12;
+  const rows = [['Khung', v.khung, v.khung==='1080x1920'], ['fps', v.fps, v.fps==='30'], ['Thời lượng', v.giay+' giây', true], ['Âm lượng', v.lufs+' LUFS', okL], ['Giá trên khung hình', v.gia, true], ['Ưu đãi', v.uudai, true]];
+  $('auto').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td class="v">${r[1]}</td><td class="${r[2]?'ok':'bad'}">${r[2]?'đạt':'lỗi'}</td></tr>`).join('') +
+    `<tr><td colspan="3" style="color:var(--muted)">${v.van_de || 'Claude không thấy lỗi đo được. Phần còn lại là con mắt của bạn.'}</td></tr>`;
+}
+function tick(){
+  left--; draw();
+  if (left <= 0) { clearInterval(timer); timer = null; check(true); }
+}
+function draw(){
+  const m = Math.floor(Math.max(left,0)/60), s = String(Math.max(left,0)%60).padStart(2,'0');
+  $('clock').textContent = `${m}:${s}`;
+  $('clock').classList.toggle('late', left <= 20);
+}
+function check(timeout){
+  const done = MANUAL.filter((_,i) => $('m'+i).checked).length;
+  const r = $('result');
+  if (done === MANUAL.length) {
+    clearInterval(timer); timer = null;
+    r.className = 'result ok';
+    r.textContent = `Đủ ${done}/${MANUAL.length} mục sau ${120-left} giây. Video sẵn sàng đăng.`;
+  } else if (timeout) {
+    r.className = 'result bad';
+    r.textContent = `Hết 2 phút, mới xong ${done}/${MANUAL.length} mục. Mục nào hay làm chậm, hãy nhờ Claude kiểm trước phần đo được.`;
+  } else {
+    r.className = 'result';
+    r.textContent = `Đã đánh dấu ${done}/${MANUAL.length} mục.`;
+  }
+}
+function reset(){
+  clearInterval(timer); timer = null; left = 120; draw();
+  MANUAL.forEach((_,i) => $('m'+i).checked = false);
+  $('result').className = 'result'; $('result').textContent = 'Bấm "Bắt đầu 2 phút" rồi đánh dấu từng mục.';
+  showAuto();
+}
+$('start').onclick = () => { if (!timer && left > 0) timer = setInterval(tick, 1000); };
+$('reset').onclick = reset;
+$('vid').onchange = reset;
+$('manual').addEventListener('change', () => check(false));
+reset();
+</script>
+</body>
+</html>
