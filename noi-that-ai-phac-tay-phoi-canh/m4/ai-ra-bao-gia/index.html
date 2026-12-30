@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>AI rà báo giá P1 trước khi gửi khách</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2f6f5e; --accent-soft:#e3f1ec; --me:#e3f1ec; --bot:#ffffff;
+    --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --mark:#fff1b8; --mark-bar:#e0a800;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6cc4a8; --accent-soft:#16302a; --me:#16302a; --bot:#1b1f27;
+      --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --mark:#4a3d0e; --mark-bar:#e0b400;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:10px;align-items:start}
+  .grid>*{min-width:0}
+  .chat{background:var(--card);border:1px solid var(--line);border-radius:10px;height:510px;display:flex;flex-direction:column}
+  .head{padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+  .dot{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-size:13px;color:var(--accent);font-weight:700}
+  .msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:92%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;font-size:14px;line-height:1.5;border:1px solid var(--line)}
+  .me{align-self:flex-end;background:var(--me);border-color:transparent}
+  .bot{align-self:flex-start;background:var(--bot)}
+  .msg mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+  .bar{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line);align-items:center}
+  .bar .cnt{margin-left:auto;color:var(--muted);font-size:13px}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  .side{display:flex;flex-direction:column;gap:8px;height:510px}
+  .rule{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;max-height:230px;overflow-y:auto}
+  .dt{border-collapse:collapse;width:100%;font-size:12px;margin-top:4px}.dt td{padding:2px 3px;border-bottom:1px solid var(--line);white-space:nowrap}.dt td.n{text-align:right;font-variant-numeric:tabular-nums}
+
+  .rule b{display:block;margin-bottom:2px;font-size:13.5px}
+  .rule .txt{white-space:pre-wrap;color:var(--muted)}
+  .rule.new{border-color:var(--ok)}
+  .rule.new .txt{color:var(--text)}
+  .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;flex:1;overflow-y:auto;font-size:14px}
+  .note h3{margin:0 0 6px;font-size:14.5px}
+  .note .wait{color:var(--muted)}
+  .note ul{margin:4px 0 0;padding-left:18px}
+  .verdict{display:inline-block;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+  .verdict.ok{background:var(--ok-soft);color:var(--ok)}
+  .verdict.warn{background:var(--warn-soft);color:var(--warn)}
+  .verdict.bad{background:#fee2e2;color:#b91c1c}
+  @media (prefers-color-scheme: dark){.verdict.bad{background:#3b1515;color:#f87171}}
+  @media (max-width:640px){
+    .grid{grid-template-columns:1fr}
+    .chat{height:430px}
+    .side{height:auto}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Ngọc nhờ AI rà bản nháp báo giá P1 (gói Tiêu chuẩn) trước khi gửi chị Mai. Bấm <b>Bước tiếp</b> để chạy từng lượt, đọc khung <b>Nhận xét</b>: lỗi nào AI bắt đúng, câu nào không nên tin. <span class="tag">Giao diện mô phỏng, câu trả lời là ví dụ</span></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid">
+    <div class="chat">
+      <div class="head"><span class="dot">AI</span>Chat AI (Gemini hoặc ChatGPT)</div>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <div class="bar">
+        <button class="btn" id="next">Bước tiếp</button>
+        <button class="btn sec" id="reset">Làm lại</button>
+        <span class="cnt" id="cnt"></span>
+      </div>
+    </div>
+    <div class="side">
+      <div class="rule" id="rule"></div>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+</div>
+<script>
+// Tình huống giả định: CodeGym Home, căn hộ A2-1208. ==...== là chỗ tô vàng.
+const DRAFT = {"rows": [["SG01", "28,80 m²", "420.000", "12.096.000"], ["SN01", "81,54 m²", "95.000", "7.746.300"], ["TR01", "28,80 m²", "190.000", "5.472.000"], ["TR02", "18,00 md", "260.000", "4.680.000"], ["TB01", "3,20 md", "4.200.000", "13.440.000"], ["TB02", "3,20 md", "3.400.000", "10.880.000"], ["DB01", "3,20 md", "1.800.000", "5.760.000"], ["KT01", "2,40 md", "3.000.000", "7.200.000"], ["SF01", "1 bộ", "14.000.000", "14.000.000"], ["BA01", "1 bộ", "8.000.000", "8.000.000"], ["DE01", "120 cái", "280.000", "33.600.000"]], "tot": [["Tổng hạng mục", "122.874.300"], ["VAT 10%", "12.287.430"], ["TỔNG CỘNG", "135.161.730"]]};
+const CASES = [
+ {tab:'AI rà bản nháp V1',
+  ruleTitle:'Bản nháp V1 của Ngọc (đã xoá tên, số điện thoại khách)', ruleNew:false,
+  rule:DRAFT,
+  turns:[
+   {who:'me', text:'Bạn là người kiểm báo giá nội thất. Dưới đây là báo giá sơ bộ phòng khách + bếp 28,8 m², trần 2,7 m. Ảnh phối cảnh có: sàn gỗ, khe đèn hắt, bếp chữ I 3,2 m, kệ tivi, sofa, bàn ăn 4 ghế, ==rèm cửa kính==, đèn downlight.\n\nHãy rà và liệt kê từng vấn đề kèm đề xuất:\n1. Hạng mục có trong ảnh mà báo giá thiếu.\n2. Khối lượng bất thường so với diện tích phòng.\n3. Đơn vị tính sai.\n4. Thiếu dòng dự phòng, thuế, cộng sai.\n==Không nhận xét đơn giá cao hay thấp.==\n\n[dán bảng báo giá]',
+    note:'Câu lệnh nêu bối cảnh (diện tích, trần), liệt kê thứ có trong ảnh để AI so, và chia 4 nhóm lỗi cần tìm. Không có tên, số điện thoại khách.'},
+   {who:'bot', text:'Mình thấy 4 điểm cần xem:\n\n1. Thiếu hạng mục: ==ảnh có rèm cửa kính nhưng báo giá không có dòng rèm==. Đề xuất thêm RM01 Rèm vải 2 lớp, khối lượng theo kích thước cửa kính.\n\n2. DE01: ==120 đèn downlight cho phòng 28,8 m² là bất thường== (hơn 4 đèn/m²). Có thể gõ thừa số 0 (12 đèn).\n\n3. Dòng tổng: ==không có dòng dự phòng phát sinh==, VAT đang tính thẳng trên tổng hạng mục. Đề xuất thêm dự phòng theo tỉ lệ studio quy định, trước VAT.\n\n4. SG01: ==đơn giá sàn 420.000 đ/m² có vẻ thấp hơn thị trường==, cân nhắc tăng.\n\nCác dòng còn lại: đơn vị và phép nhân khớp.',
+    verdict:['warn','Ba lỗi đúng, một câu không nên tin'],
+    good:['Bắt được dòng rèm bị thiếu nhờ bạn liệt kê thứ có trong ảnh.','Bắt được DE01 = 120 cái: khối lượng bất thường so với diện tích.','Bắt được thiếu dự phòng.'],
+    bad:['Câu "đơn giá sàn thấp hơn thị trường": AI không biết giá thật của studio và nhà cung cấp, dù bạn đã dặn không nhận xét giá. Bỏ qua câu này; đơn giá do anh Quân giữ.'],
+    note:'Ghi lại cả câu AI làm sai dặn dò: lần sau vẫn phải đọc lại, không sửa theo AI một cách máy móc.'},
+   {who:'me', text:'Mình đã sửa: DE01 = 12 cái, thêm RM01 = 6,24 m² (cửa kính 2,4 × 2,6), thêm dự phòng 5% trước VAT. ==Hãy kiểm lại phép tính dòng tổng== và chỉ ra dòng nào còn lệch.',
+    note:'Bạn tự sửa trong Google Sheets. AI chỉ kiểm lại. Đừng dán cả bảng tính mới vào để AI "tính hộ": số chốt lấy từ bảng tính có công thức.'},
+   {who:'bot', text:'Với gói Tiêu chuẩn sau khi sửa:\n- DE01: 12 × 280.000 = 3.360.000\n- RM01: 6,24 × 550.000 = 3.432.000\n- Tổng hạng mục: ==96.066.300==\n- Dự phòng 5%: 4.803.315\n- Cộng trước thuế: 100.869.615\n- VAT 10%: 10.086.962 (làm tròn)\n- Tổng cộng: ==110.956.577==\n\nKhớp nếu bảng tính của bạn ra cùng số. Nhắc: ghi hiệu lực báo giá và câu "ảnh minh hoạ ý tưởng" ở cuối trang.',
+    verdict:['ok','Dùng được'],
+    good:['Tổng khớp với bảng tính có công thức (110.956.577 đ).','Nhắc thêm hiệu lực báo giá và nhãn ảnh minh hoạ.'],
+    note:'Bảng tính là nơi chốt số. AI giúp bạn soát lần hai. Cuối cùng vẫn chạy checklist của anh Quân trước khi gửi.'}
+  ]},
+];
+const $ = id => document.getElementById(id);
+let cur = 0, step = 0, timer = null, busy = false;
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const marks = s => esc(s).replace(/==([\s\S]+?)==/g, '<mark>$1</mark>');
+let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (CASES.length < 2) document.getElementById('tabs').style.display='none';
+CASES.forEach((c,i) => {
+  const b = document.createElement('button');
+  b.textContent = c.tab; b.setAttribute('role','tab');
+  b.onclick = () => { cur = i; reset(); };
+  $('tabs').appendChild(b);
+});
+function bubble(cls){ const d = document.createElement('div'); d.className = 'msg ' + cls; $('msgs').appendChild(d); return d; }
+function reset(){
+  clearInterval(timer); step = 0; busy = false;
+  const c = CASES[cur];
+  [...$('tabs').children].forEach((b,i) => b.setAttribute('aria-selected', i === cur));
+  $('msgs').innerHTML = '';
+  $('rule').className = 'rule' + (c.ruleNew ? ' new' : '');
+  $('rule').innerHTML = `<b>${esc(c.ruleTitle)}</b><table class="dt"><tr><td><b>Mã</b></td><td class="n"><b>KL</b></td><td class="n"><b>Đơn giá</b></td><td class="n"><b>Thành tiền</b></td></tr>${c.rule.rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td></tr>`).join('')}${c.rule.tot.map(t=>`<tr><td colspan="3"><b>${t[0]}</b></td><td class="n"><b>${t[1]}</b></td></tr>`).join('')}</table>`;
+  $('note').innerHTML = '<h3>Nhận xét</h3><p class="wait">Bấm Bước tiếp để gửi câu lệnh rà soát.</p>';
+  upd();
+}
+function upd(){
+  const n = CASES[cur].turns.length;
+  $('next').disabled = busy || step >= n;
+  $('cnt').textContent = `Lượt ${step}/${n}`;
+}
+function showNote(t){
+  const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+  $('note').innerHTML = '<h3>Nhận xét</h3>'
+    + (t.verdict ? `<span class="verdict ${t.verdict[0]}">${t.verdict[1]}</span>` : '')
+    + `<p>${esc(t.note)}</p>`
+    + (t.good ? `<ul>${li(t.good)}</ul>` : '')
+    + (t.bad ? `<ul>${li(t.bad)}</ul>` : '');
+}
+function next(){
+  const c = CASES[cur]; if (busy || step >= c.turns.length) return;
+  const t = c.turns[step++];
+  const d = bubble(t.who);
+  if (t.who === 'me' || reduce){ d.innerHTML = marks(t.text); $('msgs').scrollTop = 1e6; showNote(t); upd(); return; }
+  busy = true; upd();
+  const w = t.text.split(/(\s+)/); let k = 0;
+  timer = setInterval(() => {
+    k = Math.min(w.length, k + 4);
+    let s = w.slice(0, k).join(''); if ((s.match(/==/g) || []).length % 2) s = s.replace(/==(?!.*==)/s, '');
+    d.innerHTML = marks(s); $('msgs').scrollTop = 1e6;
+    if (k >= w.length){ clearInterval(timer); busy = false; showNote(t); upd(); }
+  }, 40);
+}
+$('next').onclick = next; $('reset').onclick = reset;
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') next(); });
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && CASES[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+if (sp.get('buoc')) { reduce = true; for (let i = 0; i < +sp.get('buoc'); i++) next(); }
+</script>
+</body>
+</html>
