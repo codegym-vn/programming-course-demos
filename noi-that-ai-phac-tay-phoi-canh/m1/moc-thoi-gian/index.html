@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="440">
+<title>Bảng mốc thời gian trước và sau khoá</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+    --accent:#2563eb; --accent-soft:#e7eefc; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+    --me:#e7eefc; --mark:#fff1b8; --mark-bar:#e0a800;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+      --me:#1e2a44; --mark:#4a3d0e; --mark-bar:#e0b400;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+  .btn.sec{background:transparent;color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+  table{width:100%;border-collapse:separate;border-spacing:0 6px}
+  th{font-size:13px;color:var(--muted);text-align:left;font-weight:600;padding:0 6px}
+  td{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:middle}
+  td:first-child{border-left:1px solid var(--line);border-radius:10px 0 0 10px;font-weight:600;width:34%}
+  td:last-child{border-right:1px solid var(--line);border-radius:0 10px 10px 0;width:16%}
+  .in{display:flex;gap:4px}
+  input,select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 6px;min-height:38px}
+  input{width:70px}
+  .gain{font-weight:700;color:var(--ok);font-variant-numeric:tabular-nums}
+  .hint{font-size:12.5px;color:var(--muted);font-weight:400;display:block}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  .msg{font-size:13.5px;color:var(--muted)}
+  @media (max-width:640px){
+    table,tbody,tr,td,th{display:block;width:100%!important}
+    thead{display:none}
+    tr{margin-bottom:8px}
+    td{border:1px solid var(--line)!important;border-radius:0!important;border-top:0!important}
+    td:first-child{border-top:1px solid var(--line)!important;border-radius:10px 10px 0 0!important}
+    td:last-child{border-radius:0 0 10px 10px!important}
+    td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Ghi thời gian bạn đang mất cho 3 việc (cột <b>Trước khoá</b>). Ở dự án cuối khoá, quay lại điền cột <b>Sau khoá</b>. <span class="tag">Chỉ lưu trong trình duyệt của bạn</span></p>
+  <table>
+    <thead><tr><th>Việc</th><th>Trước khoá</th><th>Sau khoá</th><th>Giảm</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="bar">
+    <button class="btn" id="copy">Sao chép bảng</button>
+    <button class="btn sec" id="demo">Xem ví dụ của chị Linh</button>
+    <button class="btn sec" id="clear">Xoá hết</button>
+    <span class="msg" id="msg" aria-live="polite"></span>
+  </div>
+</div>
+<script>
+// Lưu vào localStorage (có try/catch). Đơn vị đổi về phút: 1 giờ = 60, 1 ngày làm việc = 8 giờ = 480 phút.
+const KEY = 'nta-moc-thoi-gian-v1';
+const TASKS = [['Có ảnh phối cảnh đầu tiên gửi khách','từ lúc nhận bản phác'],['Có báo giá sơ bộ','từ lúc có bản phác và kích thước'],['Khách chốt phương án','từ buổi gặp đầu']];
+const UNIT = {'phút':1,'giờ':60,'ngày':480};
+const $ = id => document.getElementById(id);
+let data = TASKS.map(() => ({b:'',bu:'ngày',a:'',au:'phút'}));
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s) && s.length === 3) data = s; } catch (e) {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+const mins = (v, u) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n * UNIT[u] : null; };
+function sel(v){ return Object.keys(UNIT).map(u => '<option' + (u === v ? ' selected' : '') + '>' + u + '</option>').join(''); }
+function gain(r){ const b = mins(r.b, r.bu), a = mins(r.a, r.au); if (!b || !a) return '–'; const p = Math.round((1 - a / b) * 100); return p >= 0 ? 'giảm ' + p + '%' : 'tăng ' + (-p) + '%'; }
+function render(){
+  $('rows').innerHTML = '';
+  TASKS.forEach((t, i) => {
+    const r = data[i], tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + t[0] + '<span class="hint">' + t[1] + '</span></td>'
+      + '<td data-l="Trước khoá"><div class="in"><input inputmode="decimal" aria-label="Trước khoá: ' + t[0] + '" value="' + r.b + '"><select aria-label="đơn vị">' + sel(r.bu) + '</select></div></td>'
+      + '<td data-l="Sau khoá"><div class="in"><input inputmode="decimal" aria-label="Sau khoá: ' + t[0] + '" value="' + r.a + '"><select aria-label="đơn vị">' + sel(r.au) + '</select></div></td>'
+      + '<td data-l="Giảm"><span class="gain">' + gain(r) + '</span></td>';
+    const [ib, ia] = tr.querySelectorAll('input'), [sb, sa] = tr.querySelectorAll('select');
+    const up = () => { r.b = ib.value.slice(0, 6); r.bu = sb.value; r.a = ia.value.slice(0, 6); r.au = sa.value; save(); tr.querySelector('.gain').textContent = gain(r); };
+    [ib, ia, sb, sa].forEach(el => el.addEventListener('input', up));
+    $('rows').appendChild(tr);
+  });
+}
+$('copy').onclick = () => {
+  const lines = ['Việc | Trước khoá | Sau khoá | Giảm'].concat(TASKS.map((t, i) => { const r = data[i]; return t[0] + ' | ' + (r.b ? r.b + ' ' + r.bu : '') + ' | ' + (r.a ? r.a + ' ' + r.au : '') + ' | ' + gain(r); }));
+  const txt = lines.join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => $('msg').textContent = 'Đã sao chép. Dán vào ghi chú hoặc bảng tính của bạn.', () => $('msg').textContent = 'Trình duyệt chặn sao chép: hãy chụp màn hình bảng này.');
+};
+$('demo').onclick = () => { data = [{b:'2,5',bu:'ngày',a:'12',au:'phút'},{b:'1',bu:'ngày',a:'30',au:'phút'},{b:'10',bu:'ngày',a:'3',au:'ngày'}]; save(); render(); $('msg').textContent = 'Ví dụ giả định của chị Linh. Bấm Xoá hết để nhập số của bạn.'; };
+$('clear').onclick = () => { data = TASKS.map(() => ({b:'',bu:'ngày',a:'',au:'phút'})); save(); render(); $('msg').textContent = ''; };
+render();
+</script>
+</body>
+</html>
