@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="720">
+<title>Chọn vùng cắt khung dọc 9:16 từ khung hình ngang</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#8B5A2B;--accent-soft:#f5e9da;--ok:#15803d;--ok-soft:#dcfce7;--bad:#b91c1c;--bad-soft:#fee2e2;--warn:#b45309;--warn-soft:#fef3c7;--code:#f1f3f6}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#e0a96d;--accent-soft:#3a2a1a;--ok:#4ade80;--ok-soft:#12301d;--bad:#f87171;--bad-soft:#3b1414;--warn:#fbbf24;--warn-soft:#3a2e0b;--code:#11151c}}
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+  .lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+  .btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 10px;min-height:36px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:13px}
+  .btn[aria-pressed="true"]{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){.btn[aria-pressed="true"]{color:#0f1218}}
+  .lbl{font-size:13px;color:var(--muted);margin-right:2px}
+  .grid{display:grid;grid-template-columns:1fr 190px;gap:12px;align-items:start}
+  .grid>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .h{font-weight:700;font-size:13px;margin:0 0 6px;color:var(--muted)}
+  svg{display:block;width:100%;height:auto}
+  .phone{width:170px;margin:0 auto;border:3px solid var(--text);border-radius:18px;overflow:hidden;background:#000}
+  input[type=range]{width:100%;accent-color:var(--accent);min-height:30px}
+  .cmd{font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:8px;white-space:pre-wrap;word-break:break-all;margin-top:8px}
+  .res{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:14px}
+  .res.ok{background:var(--ok-soft)}.res.bad{background:var(--bad-soft)}.res.warn{background:var(--warn-soft)}
+  .chk{font-size:13px;display:flex;gap:6px;align-items:center;margin-top:8px;justify-content:center}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}.phone{width:150px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead">Chọn cảnh và cách cắt, kéo thanh trượt để dời vùng cắt. Khung bên phải là Short sau khi cắt. <span class="tag">Giao diện mô phỏng</span></p>
+  <div class="bar" role="group" aria-label="Chọn cảnh">
+    <span class="lbl">Cảnh:</span>
+    <button class="btn" data-scene="0">Thầy Hải đứng giữa</button>
+    <button class="btn" data-scene="1">Thầy Hải lệch trái</button>
+    <button class="btn" data-scene="2">Khay bánh trải ngang</button>
+  </div>
+  <div class="bar" role="group" aria-label="Chọn cách cắt">
+    <span class="lbl">Cách cắt:</span>
+    <button class="btn" data-mode="giua">Cắt giữa</button>
+    <button class="btn" data-mode="lech">Cắt lệch theo người</button>
+    <button class="btn" data-mode="nen-mo">Nền mờ, giữ cả khung</button>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <p class="h">Khung ngang 1920×1080 (vùng sáng là phần giữ lại)</p>
+      <svg id="wide" viewBox="0 0 1920 1080" aria-label="Khung hình ngang"></svg>
+      <label class="lbl" for="pos" id="poslbl">Tâm vùng cắt: 50%</label>
+      <input type="range" id="pos" min="0" max="100" value="50">
+      <div class="cmd" id="cmd"></div>
+    </div>
+    <div class="card">
+      <p class="h" style="text-align:center">Short 1080×1920</p>
+      <div class="phone"><svg id="tall" viewBox="0 0 1080 1920" aria-label="Xem trước khung dọc"></svg></div>
+      <label class="chk"><input type="checkbox" id="safe" checked> Hiện vùng nút che (ước lượng)</label>
+    </div>
+  </div>
+  <div class="res" id="res" aria-live="polite"></div>
+</div>
+<script>
+// Cảnh vẽ lại, số liệu giả định của kênh Bếp Bánh CodeGym.
+const SCENES = [
+  {ten:'Thầy Hải đứng giữa', person:960, face:[900,250,120,130], tray:null},
+  {ten:'Thầy Hải lệch trái', person:520, face:[460,250,120,130], tray:null},
+  {ten:'Khay bánh trải ngang', person:null, face:null, tray:[260,560,1400,260]},
+];
+const CW = 608; // 1080 * 9 / 16 = 607.5, làm tròn số chẵn
+let scene = 0, mode = 'giua', pos = 50;
+const $ = id => document.getElementById(id);
+
+function sceneSVG(s){
+  let g = `<rect width="1920" height="1080" fill="#FFF4E0"/>
+  <rect y="820" width="1920" height="260" fill="#C9A27A"/>
+  <rect x="1500" y="300" width="300" height="300" rx="16" fill="#3B2414"/>
+  <rect x="1530" y="340" width="240" height="190" rx="8" fill="#E8B04B" opacity=".85"/>
+  <circle cx="1570" cy="565" r="12" fill="#ddd"/><circle cx="1620" cy="565" r="12" fill="#ddd"/>
+  <rect x="120" y="140" width="260" height="170" rx="10" fill="#fff" stroke="#8B5A2B" stroke-width="6"/>
+  <text x="250" y="240" font-size="44" text-anchor="middle" fill="#8B5A2B" font-family="system-ui">Bếp Bánh</text>`;
+  if (s.person !== null){
+    const x = s.person;
+    g += `<rect x="${x-110}" y="390" width="220" height="440" rx="60" fill="#fff" stroke="#8B5A2B" stroke-width="6"/>
+    <rect x="${x-80}" y="460" width="160" height="300" rx="20" fill="#E85A71"/>
+    <circle cx="${x}" cy="315" r="80" fill="#E9B98F"/>
+    <rect x="${x-70}" y="210" width="140" height="50" rx="20" fill="#fff" stroke="#8B5A2B" stroke-width="5"/>
+    <circle cx="${x-28}" cy="315" r="8" fill="#3B2414"/><circle cx="${x+28}" cy="315" r="8" fill="#3B2414"/>
+    <path d="M${x-25} 350 Q ${x} 370 ${x+25} 350" stroke="#3B2414" stroke-width="6" fill="none"/>
+    <text x="${x}" y="880" font-size="34" text-anchor="middle" fill="#3B2414" font-family="system-ui">thầy Hải</text>`;
+  }
+  if (s.tray){
+    const [tx,ty,tw,th] = s.tray;
+    g += `<rect x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="14" fill="#9aa3b2"/>`;
+    for (let i=0;i<8;i++) g += `<ellipse cx="${tx+90+i*175}" cy="${ty+130}" rx="70" ry="55" fill="#E3A857" stroke="#8B5A2B" stroke-width="5"/>`;
+    g += `<text x="960" y="${ty+th+60}" font-size="34" text-anchor="middle" fill="#3B2414" font-family="system-ui">khay 8 bánh su vừa ra lò</text>`;
+  }
+  return g;
+}
+function cropX(){
+  const s = SCENES[scene];
+  if (mode === 'giua') return Math.round(960 - CW/2);
+  const c = pos/100*1920;
+  return Math.max(0, Math.min(1920-CW, Math.round(c - CW/2)));
+}
+function render(){
+  const s = SCENES[scene];
+  document.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.scene === scene));
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  $('pos').disabled = mode !== 'lech';
+  $('poslbl').textContent = mode === 'lech' ? `Tâm vùng cắt: ${pos}%` : (mode === 'giua' ? 'Cắt giữa: tâm cố định 50%' : 'Nền mờ: giữ cả khung, không cần chọn tâm');
+  const inner = sceneSVG(s);
+  const x = cropX();
+  let wide = inner;
+  if (mode !== 'nen-mo'){
+    wide += `<rect x="0" y="0" width="${x}" height="1080" fill="#000" opacity=".55"/>
+    <rect x="${x+CW}" y="0" width="${1920-x-CW}" height="1080" fill="#000" opacity=".55"/>
+    <rect x="${x}" y="3" width="${CW}" height="1074" fill="none" stroke="#E85A71" stroke-width="8"/>`;
+  } else {
+    wide += `<rect x="4" y="4" width="1912" height="1072" fill="none" stroke="#E85A71" stroke-width="8"/>`;
+  }
+  $('wide').innerHTML = wide;
+  let tall;
+  if (mode === 'nen-mo'){
+    const h = Math.round(1080*1080/1920); // 608
+    tall = `<defs><filter id="bl"><feGaussianBlur stdDeviation="40"/></filter></defs>
+      <g filter="url(#bl)"><svg x="-1167" y="0" width="3413" height="1920" viewBox="0 0 1920 1080" preserveAspectRatio="none">${inner}</svg></g>
+      <rect width="1080" height="1920" fill="#000" opacity=".25"/>
+      <svg x="0" y="${(1920-h)/2}" width="1080" height="${h}" viewBox="0 0 1920 1080">${inner}</svg>`;
+  } else {
+    tall = `<svg x="0" y="0" width="1080" height="1920" viewBox="${x} 0 ${CW} 1080" preserveAspectRatio="none">${inner}</svg>`;
+  }
+  if ($('safe').checked){
+    tall += `<rect x="0" y="0" width="1080" height="200" fill="#1d4ed8" opacity=".28"/>
+      <rect x="0" y="1520" width="1080" height="400" fill="#1d4ed8" opacity=".28"/>
+      <rect x="900" y="900" width="180" height="620" fill="#1d4ed8" opacity=".28"/>
+      <text x="540" y="1740" font-size="56" fill="#fff" text-anchor="middle" font-family="system-ui">tiêu đề, nút</text>`;
+  }
+  $('tall').innerHTML = tall;
+  const vf = mode === 'nen-mo'
+    ? '-vf "split=2[n][h];[n]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=30[n2];[h]scale=1080:-2[h2];[n2][h2]overlay=0:(H-h)/2"'
+    : `-vf "crop=${CW}:1080:${x}:0,scale=1080:1920"`;
+  $('cmd').textContent = `ffmpeg -ss 00:01:55 -to 00:02:27 -i out/v01-ban-dung-tho.mp4 \\\n  ${vf} \\\n  out/shorts/v01-s01.mp4\n# cột khung trong danh-sach-shorts.csv: ${mode==='lech' ? 'lech:'+(pos/100).toFixed(2) : mode}`;
+  // Đánh giá
+  const r = $('res');
+  if (mode === 'nen-mo'){
+    r.className = 'res warn';
+    r.textContent = s.tray ? 'Giữ được cả khay 8 bánh, nhưng hình nhỏ, chỉ chiếm khoảng một phần ba màn hình dọc. Hợp với cảnh rộng ngắn vài giây, không hợp cho cả Short.' : 'Không mất gì, nhưng thầy Hải nhỏ đi nhiều. Người xem trên điện thoại khó thấy tay và nét mặt: chỉ dùng khi cảnh thật sự cần cả khung.';
+    return;
+  }
+  if (s.face){
+    const [fx,,fw] = s.face;
+    const inside = fx >= x && fx+fw <= x+CW;
+    const part = fx+fw > x && fx < x+CW;
+    if (inside){ r.className = 'res ok'; r.textContent = `Giữ trọn mặt thầy Hải (vùng cắt x = ${x} đến ${x+CW}). Kiểm tiếp: chữ trên màn hình có nằm ngoài vùng xanh không.`; }
+    else if (part){ r.className = 'res bad'; r.textContent = 'Mặt bị cắt mất một phần. Dời tâm vùng cắt về phía người, hoặc chọn "Cắt lệch theo người".'; }
+    else { r.className = 'res bad'; r.textContent = 'Vùng cắt không có người: Short chỉ còn nền bếp. Với cảnh người đứng lệch, cắt giữa là sai cách.'; }
+  } else {
+    const [tx,,tw] = s.tray;
+    const pct = Math.round(CW / tw * 100);
+    r.className = 'res warn';
+    r.textContent = `Vùng cắt dọc chỉ chứa khoảng ${pct}% chiều ngang khay (khoảng 3 trên 8 bánh). Cảnh trải ngang: thử "Nền mờ", hoặc quay lại cảnh này dọc ngay từ đầu.`;
+  }
+}
+document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { scene = +b.dataset.scene; render(); });
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; if (mode==='lech' && SCENES[scene].person!==null) { /* giữ pos người dùng */ } render(); });
+$('pos').oninput = e => { pos = +e.target.value; render(); };
+$('safe').onchange = render;
+const q = new URLSearchParams(location.search);
+if (q.has('canh')) scene = Math.max(0, Math.min(2, +q.get('canh')||0));
+if (q.has('cat')) mode = q.get('cat');
+if (q.has('tam')) pos = +q.get('tam');
+render();
+</script>
+</body>
+</html>
