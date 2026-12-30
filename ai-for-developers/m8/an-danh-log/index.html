@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="780">
+<title>Ẩn danh log trước khi dán cho AI</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff; --tool:#f1f5f9;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --mark:#fff1b8; --mark-bar:#e0a800; --code:#0f172a; --code-text:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27; --tool:#141922;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --mark:#4a3d0e; --mark-bar:#e0b400; --code:#0b0f17; --code-text:#e2e8f0;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button,.chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"],.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.verdict{display:inline-block;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+[hidden]{display:none!important}
+
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.two>*{min-width:0}
+textarea{width:100%;min-height:220px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+.out{white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;min-height:220px;background:var(--code);color:var(--code-text);border-radius:8px;padding:8px;overflow-wrap:anywhere}
+.out mark{color:#111;background:#fde68a}
+h3{font-size:14.5px;margin:0 0 6px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px}
+td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;overflow-wrap:anywhere}
+th{color:var(--muted)}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+@media (max-width:640px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<p class="lead">Dán log vào ô <b>Log gốc</b>. Trang tô và thay số điện thoại, email, token, bí mật bằng mã giả <b>ngay trong trình duyệt</b>, không gửi đi đâu. <span class="tag">Giao diện mô phỏng</span></p>
+<div class="two">
+  <div class="card"><h3>Log gốc (dữ liệu giả)</h3><textarea id="in" spellcheck="false" aria-label="Log gốc"></textarea>
+    <div class="actions"><button class="btn sec" id="sample">Log mẫu</button><button class="btn sec" id="copy">Chép bản đã ẩn danh</button></div></div>
+  <div class="card"><h3>Bản để dán cho AI</h3><div class="out" id="out" aria-live="polite"></div>
+    <table><thead><tr><th>Loại</th><th>Giá trị gốc</th><th>Mã giả</th></tr></thead><tbody id="map"></tbody></table></div>
+</div>
+<p class="foot">Giao diện mô phỏng. Bộ lọc chỉ bắt các dạng phổ biến (số điện thoại 10 số bắt đầu bằng 0, email, JWT, Bearer, KEY=giá trị); tên người như "Nguyen Van A" không bị bắt, bạn tự thay và đọc lại trước khi dán. Không dán dữ liệu khách thật vào trang này hay vào AI.</p>
+
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const SAMPLE=`2026-12-24T19:02:11+07:00 POST /api/reservations 409
+  body {"customer_name":"Nguyen Van A","phone":"0912345678",
+        "email":"vana@example.com","party_size":4}
+  auth Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOjd9.abc123XYZ
+2026-12-24T19:05:40+07:00 POST /api/staff/login 200 user=thu.nv@example.com
+  env JWT_SECRET=dev-secret-khong-dung-that
+2026-12-24T19:06:02+07:00 GET /api/reservations/CGT-4F7K2Q?phone=0987654321 200`;
+const RULES=[
+ ["JWT",/eyJ[\w-]+\.[\w-]+\.[\w-]+/g,(n)=>`<TOKEN_${n}>`],
+ ["Bí mật",/\b([A-Z][A-Z0-9_]*(?:SECRET|KEY|TOKEN|PASSWORD)[A-Z0-9_]*)=(\S+)/g,(n)=>`<SECRET_${n}>`],
+ ["Email",/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,(n)=>`user${n}@example.test`],
+ ["Điện thoại",/(?<!\d)0\d{9}(?!\d)/g,(n)=>'09'+String(n).padStart(8,'0')]];
+function run(){
+  const src=$('in').value; const map=new Map(); const cnt={}; const spans=[];
+  RULES.forEach(([kind,re,mk])=>{ re.lastIndex=0; let m;
+    while((m=re.exec(src))){ let start=m.index, val=m[0];
+      if(kind==='Bí mật'){ start=m.index+m[1].length+1; val=m[2]; }
+      const end=start+val.length;
+      if(spans.some(s=>start<s.end&&end>s.start)) continue;
+      const k=kind+'|'+val; if(!map.has(k)){ cnt[kind]=(cnt[kind]||0)+1; map.set(k,{kind,val,code:mk(cnt[kind])}); }
+      spans.push({start,end,code:map.get(k).code}); } });
+  spans.sort((a,b)=>a.start-b.start); let out='',p=0;
+  spans.forEach(s=>{ out+=esc(src.slice(p,s.start))+'<mark>'+esc(s.code)+'</mark>'; p=s.end; });
+  out+=esc(src.slice(p)); $('out').innerHTML=out||'<span style="color:#94a3b8">Chưa có log.</span>';
+  $('map').innerHTML=[...map.values()].map(v=>`<tr><td>${v.kind}</td><td class="mono">${esc(v.val.length>24?v.val.slice(0,12)+'…':v.val)}</td><td class="mono">${esc(v.code)}</td></tr>`).join('')||'<tr><td colspan="3">Không tìm thấy gì cần ẩn.</td></tr>';
+}
+function plain(){ return $('out').textContent; }
+$('in').addEventListener('input',run);
+$('sample').onclick=()=>{$('in').value=SAMPLE;run();};
+$('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText(plain()); $('copy').textContent='Đã chép'; }catch(e){ $('copy').textContent='Không chép được, hãy bôi đen để chép'; } setTimeout(()=>$('copy').textContent='Chép bản đã ẩn danh',1800); };
+$('in').value=SAMPLE; run();
+
+</script>
+</body>
+</html>
