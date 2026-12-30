@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="660">
+<title>Cảm giác điều khiển: gia tốc, giảm tốc, tốc độ tối đa</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--lumi:#d97706;--grid:#eef0f4;--ok:#15803d}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--lumi:#fbbf24;--grid:#1f2430;--ok:#4ade80}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:270px 1fr;gap:10px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 6px;font-size:14.5px}
+label{display:block;margin:6px 0;font-size:14px}
+input[type=range]{width:100%}
+.val{font-weight:700}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px;touch-action:none;user-select:none}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn.on{box-shadow:0 0 0 3px var(--accent-soft)}
+@media (prefers-color-scheme: dark){.btn:not(.sec){color:#0f1218}}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+canvas{width:100%;display:block;border-radius:8px;background:var(--grid)}
+.ctl{display:flex;gap:8px;justify-content:center;margin:8px 0}
+.ctl .btn{min-width:110px;min-height:48px}
+.stat{font-size:14px;margin:6px 0 0}
+.verdict{font-size:14px;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--accent-soft)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Giữ nút <b>◀ Trái</b> hoặc <b>Phải ▶</b> (hoặc phím mũi tên) để Lumi bay, rồi thả ra. Kéo thanh bên trái và xem quỹ đạo, đồ thị vận tốc thay đổi. <span class="tag">Mô phỏng đơn giản</span></p>
+<div class="grid">
+<div class="card">
+<h3>Thông số</h3>
+<label>Tốc độ tối đa: <span class="val" id="mv"></span> đv/giây<input type="range" id="max" min="2" max="10" step="0.5" value="5"></label>
+<label>Gia tốc: <span class="val" id="av"></span> đv/giây²<input type="range" id="acc" min="5" max="120" step="5" value="60"></label>
+<label>Giảm tốc khi thả phím: <span class="val" id="dv"></span> đv/giây²<input type="range" id="dec" min="1" max="120" step="1" value="60"></label>
+<div class="btns"><button class="btn sec" data-p="ice">Trượt băng</button><button class="btn sec" data-p="heavy">Nặng nề</button><button class="btn sec" data-p="good">Vừa tay</button></div>
+<div class="verdict" id="verdict"></div>
+</div>
+<div class="card">
+<h3>Đường bay của Lumi</h3>
+<canvas id="track" width="700" height="90"></canvas>
+<div class="ctl"><button class="btn" id="left">◀ Trái</button><button class="btn" id="right">Phải ▶</button></div>
+<h3>Vận tốc theo thời gian (4 giây gần nhất)</h3>
+<canvas id="graph" width="700" height="170"></canvas>
+<p class="stat" id="stat"></p>
+</div>
+</div>
+<p class="foot">Mỗi bước tính v = MoveTowards(v, đích, tốc độ đổi × dt) với dt = 0,02 giây như FixedUpdate mặc định. Thời gian dừng hiện trong trang là tính theo công thức, không đo trong Unity.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const P={ice:[5,20,3],heavy:[5,8,8],good:[5,60,60]};
+let x=0,v=0,input=0,hist=[],t=0,keys={l:0,r:0};
+const DT=0.02,W=4;
+function mt(c,tg,d){return Math.abs(tg-c)<=d?tg:c+Math.sign(tg-c)*d}
+function vals(){return{max:+$('max').value,acc:+$('acc').value,dec:+$('dec').value}}
+function label(){const s=vals();$('mv').textContent=s.max.toString().replace('.',',');$('av').textContent=s.acc;$('dv').textContent=s.dec;
+ const ta=s.max/s.acc,td=s.max/s.dec,sd=s.max*s.max/(2*s.dec);
+ let msg=`Từ đứng yên tới tối đa: ${f(ta)} giây. Từ tối đa tới dừng: ${f(td)} giây, trượt thêm ${f(sd)} đơn vị.`;
+ let k=td>0.5?' Thả phím mà còn trượt xa: người chơi thấy "trơn như băng".':ta>0.4?' Bấm mà lâu mới đạt tốc độ: người chơi thấy "nặng, ì".':' Phản hồi nhanh, dừng gọn: hợp với game né Bóng.';
+ $('verdict').textContent=msg+k}
+function f(n){return (Math.round(n*100)/100).toString().replace('.',',')}
+['max','acc','dec'].forEach(id=>$(id).oninput=label);
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=P[b.dataset.p];$('max').value=p[0];$('acc').value=p[1];$('dec').value=p[2];label()});
+function bindHold(el,k){const on=e=>{e.preventDefault();keys[k]=1;el.classList.add('on')},off=()=>{keys[k]=0;el.classList.remove('on')};
+ el.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(n=>el.addEventListener(n,off))}
+bindHold($('left'),'l');bindHold($('right'),'r');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){keys.l=1;e.preventDefault()}if(e.key==='ArrowRight'){keys.r=1;e.preventDefault()}});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft')keys.l=0;if(e.key==='ArrowRight')keys.r=0});
+function step(){const s=vals();input=keys.r-keys.l;const tg=input*s.max;const rate=input!==0?s.acc:s.dec;
+ v=mt(v,tg,rate*DT);x+=v*DT;if(x>9){x=9;v=Math.min(v,0)}if(x<-9){x=-9;v=Math.max(v,0)}
+ t+=DT;hist.push([t,v,input]);while(hist.length&&hist[0][0]<t-W)hist.shift()}
+function css(n){return getComputedStyle(document.body).getPropertyValue(n).trim()}
+function draw(){const c=$('track'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+ g.strokeStyle=css('--line');g.lineWidth=1;for(let i=-9;i<=9;i++){const px=350+i*36;g.beginPath();g.moveTo(px,70);g.lineTo(px,80);g.stroke()}
+ g.fillStyle=css('--muted');g.font='12px system-ui';g.fillText('mỗi vạch = 1 đơn vị',8,16);
+ const px=350+x*36;g.fillStyle=css('--lumi');g.beginPath();g.arc(px,45,14,0,7);g.fill();
+ g.strokeStyle=css('--accent');g.lineWidth=3;g.beginPath();g.moveTo(px,45);g.lineTo(px+v*12,45);g.stroke();
+ const G=$('graph'),h=G.getContext('2d'),gw=G.width,gh=G.height;h.clearRect(0,0,gw,gh);
+ const s=vals(),ym=10,y=vv=>gh/2-vv/ym*(gh/2-10);
+ h.strokeStyle=css('--line');h.beginPath();h.moveTo(0,gh/2);h.lineTo(gw,gh/2);h.stroke();
+ h.setLineDash([4,4]);[s.max,-s.max].forEach(m=>{h.beginPath();h.moveTo(0,y(m));h.lineTo(gw,y(m));h.stroke()});h.setLineDash([]);
+ h.fillStyle=css('--muted');h.font='12px system-ui';h.fillText('+'+f(s.max),4,y(s.max)-3);h.fillText('0',4,gh/2-3);
+ h.fillStyle=css('--accent-soft');hist.forEach(p=>{if(p[2]!==0){const px=(p[0]-(t-W))/W*gw;h.fillRect(px,0,gw/(W/DT)+1,gh)}});
+ h.strokeStyle=css('--lumi');h.lineWidth=2.5;h.beginPath();hist.forEach((p,i)=>{const px=(p[0]-(t-W))/W*gw;i?h.lineTo(px,y(p[1])):h.moveTo(px,y(p[1]))});h.stroke();
+ $('stat').textContent=`Vận tốc hiện tại: ${f(v)} đv/giây. Vùng nền xanh nhạt = đang giữ phím.`}
+let acc=0,last=performance.now();
+function loop(now){acc+=Math.min(0.1,(now-last)/1000);last=now;while(acc>=DT){step();acc-=DT}draw();requestAnimationFrame(loop)}
+const q=new URLSearchParams(location.search);if(P[q.get('vd')]){const p=P[q.get('vd')];$('max').value=p[0];$('acc').value=p[1];$('dec').value=p[2]}
+label();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

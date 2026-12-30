@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="860">
+<title>FSM của Bóng: kéo Lumi, xem trạng thái chuyển</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--field:#eef0f4;--wall:#4b5563;--shade:#6b21a8;--lumi:#d97706;
+--P:#2563eb;--C:#dc2626;--R:#0d9488;--S:#a16207}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--field:#1a1f29;--wall:#9aa3b2;--shade:#c084fc;--lumi:#fbbf24;
+--P:#6ea0ff;--C:#f87171;--R:#2dd4bf;--S:#facc15}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:1fr 260px;gap:10px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 6px;font-size:14.5px}
+canvas{width:100%;display:block;border-radius:8px;touch-action:none;cursor:grab}
+.states{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.st{border:2px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-weight:600;font-size:14px;color:var(--muted)}
+.st.on{color:#fff}
+.st.on.P{background:var(--P);border-color:var(--P)}.st.on.C{background:var(--C);border-color:var(--C)}
+.st.on.R{background:var(--R);border-color:var(--R)}.st.on.S{background:var(--S);border-color:var(--S)}
+@media (prefers-color-scheme: dark){.st.on{color:#0f1218}}
+.info{font-size:14px;margin:8px 0}
+.info b{font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+@media (prefers-color-scheme: dark){.btn:not(.sec){color:#0f1218}}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.log{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:150px;overflow:auto;background:var(--field);border-radius:8px;padding:6px 8px;margin:6px 0 0;white-space:pre-wrap}
+.lh{display:none;margin:0 0 4px}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lh{display:block}}
+@media (max-width:560px){.side{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Kéo Lumi (chấm cam) lại gần hoặc ra xa Bóng (chấm tím), nấp sau tường, hoặc bấm <b>Dash xuyên Bóng</b> (dash đi được 3 đơn vị: 15 × 0,2 giây). Xem trạng thái và log chuyển trạng thái. <span class="tag">Mô phỏng luật G7</span></p>
+<div class="grid">
+<div class="card"><canvas id="cv" width="640" height="360"></canvas></div>
+<div class="card side"><div>
+<h3>Trạng thái của Bóng</h3>
+<div class="states"><div class="st P" id="sP">Patrol</div><div class="st C" id="sC">Chase</div><div class="st R" id="sR">Return</div><div class="st S" id="sS">Stunned</div></div>
+<div class="info" id="info"></div>
+<div class="btns"><button class="btn" id="dash">Dash xuyên Bóng</button><button class="btn sec" id="pause">Tạm dừng</button><button class="btn sec" id="reset">Làm lại</button></div></div>
+<div><h3 class="lh">Log chuyển trạng thái</h3><div class="log" id="log"></div></div>
+</div>
+</div>
+<p class="foot">Số theo luật G7: bán kính phát hiện 4, tốc độ đuổi 4,5, mất dấu 3 giây thì Return, Stunned 2 giây. Tốc độ tuần tra 2 là số ví dụ. 1 ô lưới = 1 đơn vị. Không phải Unity thật.</p>
+</div>
+<script>
+const U=40,W=16,H=9,DT=0.02,R={det:4,chase:4.5,patrol:2,lose:3,stun:2};
+const wall={x:8,y:1.5,w:0.5,h:4.5};
+const route=[[3,7],[6,7],[6,4],[3,4]];
+const $=id=>document.getElementById(id);
+let S,paused=false;
+function init(){S={sx:3,sy:7,lx:12,ly:2,st:'Patrol',ri:1,lost:0,stun:0,lastx:0,lasty:0,t:0,inv:0,hp:3,dashT:0,see:false,log:[]};addLog('Bắt đầu ở Patrol')}
+function addLog(m){S.log.unshift(`t=${S.t.toFixed(2)} ${m}`);if(S.log.length>40)S.log.pop();$('log').textContent=S.log.join('\n')}
+function segHit(x1,y1,x2,y2,r){const ts=[];const dx=x2-x1,dy=y2-y1;let t0=0,t1=1;const p=[-dx,dx,-dy,dy],q=[x1-r.x,r.x+r.w-x1,y1-r.y,r.y+r.h-y1];
+ for(let i=0;i<4;i++){if(p[i]===0){if(q[i]<0)return false}else{const t=q[i]/p[i];if(p[i]<0){if(t>t1)return false;if(t>t0)t0=t}else{if(t<t0)return false;if(t<t1)t1=t}}}return true}
+function inWall(x,y){return x>wall.x-0.35&&x<wall.x+wall.w+0.35&&y>wall.y-0.35&&y<wall.y+wall.h+0.35}
+function go(id){if(S.st===id)return;const from=S.st;S.st=id;if(id==='Chase')S.lost=0;if(id==='Stunned')S.stun=R.stun;addLog(`${from} -> ${id}`)}
+function moveTo(tx,ty,sp){const dx=tx-S.sx,dy=ty-S.sy,d=Math.hypot(dx,dy);if(d<0.05)return true;const s=Math.min(d,sp*DT);let nx=S.sx+dx/d*s,ny=S.sy+dy/d*s;
+ if(inWall(nx,ny)){if(!inWall(nx,S.sy))ny=S.sy;else if(!inWall(S.sx,ny))nx=S.sx;else{ny=S.sy+ (ty>S.sy?1:-1)*s;nx=S.sx}}S.sx=nx;S.sy=ny;return d<0.1}
+function step(){S.t+=DT;if(S.inv>0)S.inv-=DT;if(S.dashT>0)S.dashT-=DT;
+ const d=Math.hypot(S.lx-S.sx,S.ly-S.sy);const los=!segHit(S.sx,S.sy,S.lx,S.ly,wall);S.see=d<=R.det&&los;if(los){S.lastx=S.lx;S.lasty=S.ly}
+ if(S.st==='Patrol'){if(S.see)go('Chase');else{const p=route[S.ri];if(moveTo(p[0],p[1],R.patrol))S.ri=(S.ri+1)%route.length}}
+ else if(S.st==='Chase'){S.lost=S.see?0:S.lost+DT;if(S.lost>=R.lose)go('Return');else moveTo(S.lastx,S.lasty,R.chase)}
+ else if(S.st==='Return'){if(S.see)go('Chase');else{let bi=0,bd=1e9;route.forEach((p,i)=>{const q=Math.hypot(p[0]-S.sx,p[1]-S.sy);if(q<bd){bd=q;bi=i}});if(moveTo(route[bi][0],route[bi][1],R.patrol)){S.ri=bi;go('Patrol')}}}
+ else if(S.st==='Stunned'){S.stun-=DT;if(S.stun<=0)go('Return')}
+ if(d<0.6&&S.st!=='Stunned'){if(S.dashT>0){go('Stunned')}else if(S.inv<=0){S.hp=Math.max(0,S.hp-1);S.inv=1.5;addLog(`Bóng chạm Lumi: −1 máu (còn ${S.hp})`)}}}
+function css(n){return getComputedStyle(document.body).getPropertyValue(n).trim()}
+function draw(){const c=$('cv'),g=c.getContext('2d');g.fillStyle=css('--field');g.fillRect(0,0,c.width,c.height);
+ g.strokeStyle=css('--line');g.lineWidth=1;for(let i=0;i<=W;i++){g.beginPath();g.moveTo(i*U,0);g.lineTo(i*U,H*U);g.stroke()}for(let j=0;j<=H;j++){g.beginPath();g.moveTo(0,j*U);g.lineTo(W*U,j*U);g.stroke()}
+ g.setLineDash([3,5]);g.strokeStyle=css('--muted');g.beginPath();route.forEach((p,i)=>i?g.lineTo(p[0]*U,p[1]*U):g.moveTo(p[0]*U,p[1]*U));g.closePath();g.stroke();g.setLineDash([]);
+ g.fillStyle=css('--wall');g.fillRect(wall.x*U,wall.y*U,wall.w*U,wall.h*U);
+ const col={Patrol:'--P',Chase:'--C',Return:'--R',Stunned:'--S'}[S.st];
+ g.strokeStyle=css('--C');g.setLineDash([6,5]);g.beginPath();g.arc(S.sx*U,S.sy*U,R.det*U,0,7);g.stroke();g.setLineDash([]);
+ const los=!segHit(S.sx,S.sy,S.lx,S.ly,wall);g.strokeStyle=los?'#16a34a':'#9ca3af';g.lineWidth=2;g.beginPath();g.moveTo(S.sx*U,S.sy*U);g.lineTo(S.lx*U,S.ly*U);g.stroke();
+ g.fillStyle=css('--shade');g.beginPath();g.arc(S.sx*U,S.sy*U,14,0,7);g.fill();
+ g.fillStyle=css(col);g.font='bold 14px ui-monospace,Menlo,monospace';g.textAlign='center';g.fillText(S.st,S.sx*U,S.sy*U-22);
+ g.globalAlpha=S.inv>0&&Math.floor(S.t*10)%2?0.35:1;g.fillStyle=css('--lumi');g.beginPath();g.arc(S.lx*U,S.ly*U,S.dashT>0?16:12,0,7);g.fill();g.globalAlpha=1;
+ ['P','C','R','S'].forEach(k=>$('s'+k).classList.toggle('on',S.st.startsWith({P:'Patrol',C:'Chase',R:'Return',S:'Stunned'}[k])));
+ const d=Math.hypot(S.lx-S.sx,S.ly-S.sy);
+ let extra=S.st==='Chase'?`<br>Mất dấu: <b>${S.lost.toFixed(1)}</b> / 3 giây`:S.st==='Stunned'?`<br>Còn choáng: <b>${Math.max(0,S.stun).toFixed(1)}</b> giây`:'';
+ $('info').innerHTML=`Khoảng cách: <b>${d.toFixed(1)}</b> (phát hiện khi ≤ 4)<br>Đường nhìn: <b>${los?'có':'bị tường chặn'}</b><br>Máu Lumi: <b>${S.hp}</b>${extra}`}
+let drag=false;const cv=$('cv');
+function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
+cv.addEventListener('pointerdown',e=>{const[x,y]=pos(e);if(Math.hypot(x-S.lx,y-S.ly)<1.2){drag=true;cv.setPointerCapture(e.pointerId)}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;let[x,y]=pos(e);x=Math.min(W-0.3,Math.max(0.3,x));y=Math.min(H-0.3,Math.max(0.3,y));if(!inWall(x,y)){S.lx=x;S.ly=y}});
+cv.addEventListener('pointerup',()=>drag=false);
+$('dash').onclick=()=>{const dx=S.sx-S.lx,dy=S.sy-S.ly,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;S.dashT=0.2;
+ if(d<=3){let nx=S.sx+ux*(3-d+0.8),ny=S.sy+uy*(3-d+0.8);nx=Math.min(W-0.3,Math.max(0.3,nx));ny=Math.min(H-0.3,Math.max(0.3,ny));
+  if(inWall(nx,ny)){nx=S.sx+ux*0.8;ny=S.sy+uy*0.8}S.lx=nx;S.ly=ny;addLog('Lumi dash xuyên qua Bóng');if(S.st!=='Stunned')go('Stunned')}
+ else{let nx=S.lx+ux*3,ny=S.ly+uy*3;if(!inWall(nx,ny)){S.lx=nx;S.ly=ny}addLog(`Lumi dash 3 đơn vị, chưa tới Bóng (cách ${d.toFixed(1)})`)}};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Chạy tiếp':'Tạm dừng'};
+$('reset').onclick=()=>{init();draw()};
+init();
+const q=new URLSearchParams(location.search);if(q.get('vd')==='chase'){S.lx=5;S.ly=5}if(q.get('vd')==='tuong'){S.sx=10;S.sy=3.5;S.lx=6.5;S.ly=3.5}
+let acc=0,last=performance.now();
+function loop(now){acc+=Math.min(0.1,(now-last)/1000);last=now;while(acc>=DT){if(!paused)step();acc-=DT}draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Behavior Tree của Cú Gác: duyệt cây từng nút</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#dcfce7;--bad:#b91c1c;--bad-soft:#fee2e2;--run:#b45309;--run-soft:#fef3c7;--skip:#9aa3b2}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#12301d;--bad:#f87171;--bad-soft:#3b1414;--run:#fbbf24;--run-soft:#3a2e0b;--skip:#5d6676}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:260px 1fr;gap:10px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 6px;font-size:14.5px}
+label{display:block;margin:6px 0;font-size:14px}
+input[type=range]{width:100%}
+.sw{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.sw input{width:20px;height:20px}
+.val{font-weight:700}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+@media (prefers-color-scheme: dark){.btn:not(.sec){color:#0f1218}}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+ul.tree{list-style:none;margin:0;padding-left:0}
+ul.tree ul{list-style:none;margin:4px 0 4px 14px;padding-left:12px;border-left:2px solid var(--line)}
+.node{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1.5px solid var(--line);border-radius:8px;padding:4px 8px;margin:4px 0;background:var(--card);font-size:14px}
+.kind{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--muted);min-width:22px}
+.st{margin-left:auto;font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px}
+.S{border-color:var(--ok)} .S .st{background:var(--ok-soft);color:var(--ok)}
+.F{border-color:var(--bad)} .F .st{background:var(--bad-soft);color:var(--bad)}
+.R{border-color:var(--run)} .R .st{background:var(--run-soft);color:var(--run)}
+.N{opacity:.45} .N .st{color:var(--skip)}
+.cur{box-shadow:0 0 0 3px var(--accent-soft);border-color:var(--accent)}
+.out{margin-top:8px;font-size:14px}
+.out b{color:var(--accent)}
+.log{font-size:13px;color:var(--muted);margin:6px 0 0;padding-left:18px}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chỉnh tình huống bên trái, bấm <b>Duyệt cây</b> để xem từng nút trả Success, Failure hay Running. Nút mờ là nút không được duyệt. <span class="tag">Giao diện mô phỏng</span></p>
+<div class="grid">
+<div class="card">
+<h3>Tình huống</h3>
+<label class="sw"><input type="checkbox" id="flame"> Lumi đang mang đốm lửa</label>
+<label>Khoảng cách Lumi tới cú: <span class="val" id="dv"></span><input type="range" id="dist" min="0" max="10" step="0.5" value="7"></label>
+<label>Sức bền của cú: <span class="val" id="sv"></span> <span id="low" class="tag"></span><input type="range" id="stam" min="0" max="100" step="5" value="80"></label>
+<div class="btns"><button class="btn" id="step">Bước tiếp</button><button class="btn sec" id="all">Duyệt cây</button><button class="btn sec" id="reset">Làm lại</button></div>
+<div class="out" id="out"></div>
+</div>
+<div class="card">
+<h3>Cây hành vi Cú Gác (luật G8)</h3>
+<ul class="tree" id="tree"></ul>
+<ol class="log" id="log"></ol>
+</div>
+</div>
+<p class="foot">Ngưỡng dùng trong trang: bán kính đuổi 5 (luật G8), sức bền thấp khi dưới 30 (số ví dụ, khớp OwlGuardTree trong bài). Không gọi AI thật.</p>
+</div>
+<script>
+const T={id:'root',k:'?',name:'Selector (gốc)',c:[
+ {id:'s1',k:'→',name:'Sequence "Đuổi Lumi"',c:[
+   {id:'c1',k:'◇',name:'Lumi mang lửa VÀ cách ≤ 5',cond:s=>s.flame&&s.dist<=5},
+   {id:'a1',k:'▭',name:'Bay đuổi Lumi',act:'đuổi Lumi'}]},
+ {id:'s2',k:'→',name:'Sequence "Về tổ nghỉ"',c:[
+   {id:'c2',k:'◇',name:'Sức bền thấp (< 30)',cond:s=>s.stam<30},
+   {id:'a2',k:'▭',name:'Bay về tổ và nghỉ',act:'bay về tổ nghỉ'}]},
+ {id:'a3',k:'▭',name:'Bay tuần quanh giếng',act:'bay tuần quanh giếng'}]};
+const $=id=>document.getElementById(id);
+const L={S:'Success',F:'Failure',R:'Running'};
+let trace=[],shown=0,result=null;
+function sim(){
+  const s={flame:$('flame').checked,dist:+$('dist').value,stam:+$('stam').value};
+  trace=[];result=null;
+  function tick(n){
+    let r;
+    if(n.cond){r=n.cond(s)?'S':'F';trace.push([n.id,r,n.name+(r==='S'?': đúng':': sai')]);return r;}
+    if(n.act){r='R';result=n.act;trace.push([n.id,r,n.name+': đang làm']);return r;}
+    trace.push([n.id,null,'Duyệt '+n.name]);
+    if(n.k==='?'){for(const c of n.c){r=tick(c);if(r!=='F'){trace.push([n.id,r,n.name+' dừng ở con này, trả '+L[r]]);return r;}}r='F';}
+    else{for(const c of n.c){r=tick(c);if(r!=='S'){trace.push([n.id,r,n.name+' dừng, trả '+L[r]]);return r;}}r='S';}
+    trace.push([n.id,r,n.name+' trả '+L[r]]);return r;
+  }
+  tick(T);
+}
+function render(){
+  const st={},seen=new Set();let cur=null;
+  trace.slice(0,shown).forEach(([id,r])=>{seen.add(id);if(r)st[id]=r;cur=id;});
+  function li(n){
+    const cls=st[n.id]||(seen.has(n.id)?'':'N');
+    const lab=st[n.id]?L[st[n.id]]:(seen.has(n.id)?'đang duyệt':'chưa duyệt');
+    return `<li><div class="node ${cls} ${n.id===cur?'cur':''}"><span class="kind">${n.k}</span>${n.name}<span class="st">${lab}</span></div>${n.c?'<ul>'+n.c.map(li).join('')+'</ul>':''}</li>`;
+  }
+  $('tree').innerHTML=li(T);
+  $('log').innerHTML=trace.slice(0,shown).map(t=>`<li>${t[2]}</li>`).join('');
+  $('out').innerHTML=shown>=trace.length&&trace.length?`Kết quả: cú <b>${result}</b>.`:`Bước ${shown}/${trace.length}`;
+  $('step').disabled=shown>=trace.length;
+}
+function upd(){
+  $('dv').textContent=$('dist').value;$('sv').textContent=$('stam').value;
+  $('low').textContent=+$('stam').value<30?'thấp':'không thấp';
+  sim();shown=0;render();
+}
+['flame','dist','stam'].forEach(id=>$(id).addEventListener('input',upd));
+$('step').onclick=()=>{if(shown<trace.length){shown++;render();}};
+$('all').onclick=()=>{shown=trace.length;render();};
+$('reset').onclick=()=>{$('flame').checked=false;$('dist').value=7;$('stam').value=80;upd();};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('step').click();});
+const sp=new URLSearchParams(location.search);
+if(sp.get('vd')==='2'){$('flame').checked=true;$('dist').value=3;$('stam').value=20;}
+upd();
+if(sp.get('buoc')){shown=Math.min(trace.length,+sp.get('buoc'));render();}
+</script>
+</body>
+</html>
