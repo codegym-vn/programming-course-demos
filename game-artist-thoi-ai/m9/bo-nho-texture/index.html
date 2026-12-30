@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="440">
+<title>Tính bộ nhớ texture</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--bad:#b91c1c;--bad-soft:#fee2e2;--ai:#7c3aed;--ai-soft:#ede9fe}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--bad:#f87171;--bad-soft:#3b1414;--ai:#c4b5fd;--ai-soft:#2a2144}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.primary{background:var(--accent);color:#fff}@media (prefers-color-scheme: dark){.btn.primary{color:#0f1218}}
+.btn.on{background:var(--accent-soft)}.btn:disabled{opacity:.45;cursor:default}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.explain{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;min-height:56px}
+label{font-size:14px}select,input[type=number]{font:inherit;padding:4px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);min-height:34px}
+.rows{display:flex;flex-direction:column;gap:8px}.r{display:grid;grid-template-columns:1fr 1fr 70px 80px 34px;gap:6px;align-items:center}
+.r>*{min-width:0}.r select,.r input{width:100%}.r label{display:flex;align-items:center;gap:4px}.mb{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.tot{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin-top:6px}.bar span{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.hd{display:grid;grid-template-columns:1fr 1fr 70px 80px 34px;gap:6px;font-size:12.5px;color:var(--muted)}.x{border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer}
+@media (max-width:520px){.r,.hd{grid-template-columns:1fr 1fr 56px 64px 28px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Tính bộ nhớ GPU của các texture trong một asset. Chọn kích thước, định dạng nén, bật/tắt mipmap. <span class="tag">1 MB = 1.048.576 byte; con số là ước lượng lý thuyết</span></p>
+<div class="ctrl" style="margin:0 0 8px"><span style="font-size:14px">Mẫu nhanh:</span><button class="btn" data-p="may">Mây (BaseColor + Normal 2048)</button><button class="btn" data-p="prop">Prop nhỏ 512</button><button class="btn" data-p="atlas">Atlas môi trường 2048</button></div>
+<div class="card"><div class="hd"><span>Kích thước</span><span>Định dạng</span><span>Mipmap</span><span style="text-align:right">MB</span><span></span></div><div class="rows" id="rows"></div>
+<div class="ctrl"><button class="btn" id="add">+ Thêm texture</button><span style="margin-left:auto;font-size:14px">Tổng:</span><span class="tot" id="tot">0</span><span>MB</span></div>
+<div class="bar"><span id="bar"></span></div><div style="font-size:12.5px;color:var(--muted);margin-top:3px">Thanh đầy = 32 MB (để so sánh).</div></div>
+<div class="explain" id="ex"></div></div>
+<script>
+const F={rgba32:{n:'RGBA 32 bit chưa nén',bpp:32,b:1},bc7:{n:'Nén 8 bit/px (BC7, ASTC 4×4)',bpp:8,b:4},bc1:{n:'Nén 4 bit/px (BC1, ETC2 RGB)',bpp:4,b:4},astc6:{n:'ASTC 6×6 (≈3,56 bit/px)',bytes:16,b:6},astc8:{n:'ASTC 8×8 (2 bit/px)',bytes:16,b:8}};
+const S=[256,512,1024,2048,4096];
+function lvl(s,f){const k=F[f];if(k.bytes){const n=Math.ceil(s/k.b);return n*n*k.bytes;}if(k.b>1){const n=Math.ceil(s/k.b)*k.b;return n*n*k.bpp/8;}return s*s*k.bpp/8;}
+function bytes(s,f,mip){let t=0;for(let x=s;;x=Math.max(1,x>>1)){t+=lvl(x,f);if(!mip||x===1)break;}return t;}
+const rows=document.getElementById('rows');
+function addRow(s=2048,f='rgba32',m=true){const d=document.createElement('div');d.className='r';
+d.innerHTML='<select class="s">'+S.map(v=>'<option'+(v==s?' selected':'')+' value="'+v+'">'+v+'×'+v+'</option>').join('')+'</select><select class="f">'+Object.entries(F).map(([k,v])=>'<option value="'+k+'"'+(k==f?' selected':'')+'>'+v.n+'</option>').join('')+'</select><label><input type="checkbox" class="m"'+(m?' checked':'')+'> có</label><span class="mb">0</span><button class="x" title="Xoá">×</button>';
+d.querySelectorAll('select,input').forEach(e=>e.onchange=calc);d.querySelector('.x').onclick=()=>{d.remove();calc();};rows.appendChild(d);calc();}
+function fmt(v){return v.toLocaleString('vi-VN',{maximumFractionDigits:2});}
+function calc(){let t=0,info=[];rows.querySelectorAll('.r').forEach(r=>{const s=+r.querySelector('.s').value,f=r.querySelector('.f').value,m=r.querySelector('.m').checked;const b=bytes(s,f,m)/1048576;t+=b;r.querySelector('.mb').textContent=fmt(b);info.push([s,f,m,b]);});
+document.getElementById('tot').textContent=fmt(t);document.getElementById('bar').style.width=Math.min(100,t/32*100)+'%';
+let ex='';if(!info.length)ex='Thêm ít nhất một texture.';else{const a=info[0];ex='Texture đầu: '+a[0]+'×'+a[0]+' = '+(a[0]*a[0]).toLocaleString('vi-VN')+' điểm ảnh × '+(F[a[1]].bpp||+(16*8/(F[a[1]].b**2)).toFixed(2))+' bit ÷ 8 = '+fmt(lvl(a[0],a[1])/1048576)+' MB cho mức gốc'+(a[2]?'; cộng chuỗi mipmap (mỗi mức nhỏ bằng 1/4 mức trước) thành khoảng ×4/3 → '+fmt(a[3])+' MB.':'; không mipmap.');
+if(info.some(x=>x[1]==='rgba32'&&x[0]>=2048))ex+=' Texture 2048 chưa nén rất tốn bộ nhớ: thử định dạng nén hoặc giảm kích thước nếu vật ít khi đến gần camera.';
+if(info.some(x=>!x[2]))ex+=' Tắt mipmap chỉ nên cho UI và sprite pixel luôn hiện đúng kích thước; vật 3D ở xa sẽ bị lấp lánh (răng cưa) nếu tắt.';}
+document.getElementById('ex').textContent=ex;}
+const P={may:[[2048,'bc7',true],[2048,'bc7',true]],prop:[[512,'bc7',true]],atlas:[[2048,'bc7',true]]};
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rows.innerHTML='';P[b.dataset.p].forEach(r=>addRow(...r));});
+document.getElementById('add').onclick=()=>addRow(1024,'bc7',true);
+addRow(2048,'rgba32',false);
+</script>
+</body>
+</html>

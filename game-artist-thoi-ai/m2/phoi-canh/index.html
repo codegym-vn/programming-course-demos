@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kéo đường chân trời và điểm tụ</title>
+<style>:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff; --tool:#f1f5f9;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --mark:#fff1b8; --mark-bar:#e0a800; --code:#0f172a; --code-text:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27; --tool:#141922;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --mark:#4a3d0e; --mark-bar:#e0b400; --code:#0b0f17; --code-text:#e2e8f0;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button,.chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"],.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.verdict{display:inline-block;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+[hidden]{display:none!important}
+
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+canvas{width:100%;height:340px;display:block;border-radius:10px;border:1px solid var(--line);touch-action:none;cursor:grab}
+.info{margin-top:8px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:8px 12px;font-size:14px;min-height:60px}
+.note{color:var(--muted);font-size:12px;margin-top:6px}
+</style></head><body><div class="wrap">
+<p class="lead">Kéo <b>chấm vàng</b> bên trái để nâng hạ đường chân trời (tầm mắt camera). Kéo <b>chấm đỏ</b> để dời điểm tụ. Quan sát khối hộp nhà gỗ và lưới mặt đất.</p>
+<div class="bar">
+ <button class="chip" id="m1" aria-pressed="false">Phối cảnh 1 điểm</button>
+ <button class="chip" id="m2" aria-pressed="true">Phối cảnh 2 điểm</button>
+ <button class="chip" id="rs">Làm lại</button>
+</div>
+<canvas id="c" aria-label="Lưới phối cảnh có thể kéo"></canvas>
+<div class="info" id="info"></div>
+<p class="note">Mô phỏng phục vụ học tập: hộp được dựng gần đúng theo các đường tụ, không phải camera 3D thật.</p>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),info=document.getElementById('info');
+let W,H,mode=2,hz,v1,v2,vc,drag=null;
+const q=new URLSearchParams(location.search);if(q.get('mode')==='1')mode=1;
+function reset(){W=cv.clientWidth;H=cv.clientHeight;hz=H*0.42;v1=W*0.12;v2=W*0.88;vc=W*0.5}
+function size(){const r=devicePixelRatio||1;cv.width=cv.clientWidth*r;cv.height=cv.clientHeight*r;ctx.setTransform(r,0,0,r,0,0)}
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function line(x1,y1,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w||1;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function lerp(a,b,t){return a+(b-a)*t}
+function poly(pts,fill){ctx.fillStyle=fill;ctx.strokeStyle='#2B2240';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.stroke()}
+function dot(x,y,c){ctx.fillStyle=c;ctx.strokeStyle='#2B2240';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fill();ctx.stroke()}
+function draw(){size();ctx.clearRect(0,0,W,H);
+ const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+ ctx.fillStyle=dark?'#1f3a5f':'#9FD3E6';ctx.fillRect(0,0,W,hz);ctx.fillStyle=dark?'#3F7D4E':'#8CC56B';ctx.fillRect(0,hz,W,H-hz);
+ const gl=dark?'#ffffff40':'#2B224040';
+ const top=H*0.55,bot=H*0.88; // cạnh đứng gần nhất
+ let txt='';
+ if(mode===1){
+  for(let i=-8;i<=8;i++)line(vc,hz,W/2+i*W/8,H,gl);
+  for(let k=1;k<9;k++){const y=hz+(H-hz)*Math.pow(k/9,2);line(0,y,W,y,gl)}
+  const fw=W*0.26,x0=W/2-fw/2,x1=W/2+fw/2,y0=top-H*0.12,y1=bot,t=0.35;
+  const P=(x,y)=>[lerp(x,vc,t),lerp(y,hz,t)];
+  const fl=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+  if(hz<y0)poly([[x0,y0],[x1,y0],P(x1,y0),P(x0,y0)],'#D9483B');
+  if(hz>y1)poly([[x0,y1],[x1,y1],P(x1,y1),P(x0,y1)],'#5E3A22');
+  if(vc>x1)poly([[x1,y0],P(x1,y0),P(x1,y1),[x1,y1]],'#5E3A22');
+  if(vc<x0)poly([[x0,y0],P(x0,y0),P(x0,y1),[x0,y1]],'#5E3A22');
+  [[x0,y0],[x1,y0],[x1,y1],[x0,y1]].forEach(p=>line(p[0],p[1],vc,hz,'#D9483B88',1.2));
+  poly(fl,'#A86B3C');
+  line(0,hz,W,hz,'#F2C14E',3);dot(vc,hz,'#D9483B');
+  txt='1 điểm tụ: các cạnh hướng vào sâu đều đi về chấm đỏ; cạnh ngang và đứng giữ song song. ';
+ }else{
+  for(let i=0;i<=14;i++){const x=-W+i*W*3/14;line(v1,hz,x,H,gl);line(v2,hz,x,H,gl)}
+  const cx=W*0.5,ta=0.42,tb=0.42;
+  const A=(y)=>[lerp(cx,v1,ta),lerp(y,hz,ta)],B=(y)=>[lerp(cx,v2,tb),lerp(y,hz,tb)];
+  const a0=A(top),a1=A(bot),b0=B(top),b1=B(bot);
+  if(hz<top){ // thấy mặt trên: tìm góc sau bằng giao hai đường tụ
+   const X=(p1,v,p2,w)=>{const [x1,y1]=p1,[x2,y2]=[v,hz],[x3,y3]=p2,[x4,y4]=[w,hz];const d=(x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);if(Math.abs(d)<1e-6)return null;const t=((x1-x3)*(y3-y4)-(y1-y3)*(x3-x4))/d;return [x1+t*(x2-x1),y1+t*(y2-y1)]};
+   const back=X(a0,v2,b0,v1);if(back)poly([[cx,top],a0,back,b0],'#D9483B');
+  }
+  poly([[cx,top],a0,a1,[cx,bot]],'#A86B3C');poly([[cx,top],b0,b1,[cx,bot]],'#5E3A22');
+  [[cx,top],[cx,bot],a0,a1].forEach(p=>line(p[0],p[1],v1,hz,'#D9483B88',1.2));
+  [[cx,top],[cx,bot],b0,b1].forEach(p=>line(p[0],p[1],v2,hz,'#D9483B88',1.2));
+  line(0,hz,W,hz,'#F2C14E',3);dot(v1,hz,'#D9483B');dot(v2,hz,'#D9483B');
+  const gap=Math.abs(v2-v1)/W;
+  txt='2 điểm tụ: cạnh ngang của hai mặt nhà đi về hai chấm đỏ, cạnh đứng thẳng đứng. '+(gap<0.5?'Hai điểm tụ quá gần nhau: hộp bị méo, góc nhà nhọn bất thường. ':'');
+ }
+ dot(14,hz,'#F2C14E');
+ const top0=mode===1?top-H*0.12:top;
+ if(hz<top0)txt+='Đường chân trời cao hơn nóc hộp: camera ở trên cao, bạn thấy <b>mặt trên</b> (mái đỏ).';
+ else if(hz>bot)txt+='Đường chân trời dưới chân hộp: camera sát đất nhìn lên, thấy <b>mặt dưới</b>, nhà trông cao lớn.';
+ else txt+='Đường chân trời cắt ngang hộp: camera ngang tầm, không thấy mặt trên lẫn mặt dưới, giống tầm mắt Mây.';
+ info.innerHTML=txt;
+}
+function pos(e){const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+cv.addEventListener('pointerdown',e=>{const [x,y]=pos(e);const near=(px,py)=>Math.hypot(px-x,py-y)<26;
+ if(mode===2&&near(v1,hz))drag='v1';else if(mode===2&&near(v2,hz))drag='v2';else if(mode===1&&near(vc,hz))drag='vc';else if(x<60||Math.abs(y-hz)<14)drag='hz';else drag=null;
+ if(drag){cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const [x,y]=pos(e);const cy=Math.max(10,Math.min(H-10,y)),cx=Math.max(-W*0.5,Math.min(W*1.5,x));
+ if(drag==='hz')hz=cy;else{hz=cy;if(drag==='v1')v1=Math.min(cx,W*0.45);if(drag==='v2')v2=Math.max(cx,W*0.55);if(drag==='vc')vc=Math.max(10,Math.min(W-10,cx))}draw()});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+function setMode(m){mode=m;document.getElementById('m1').setAttribute('aria-pressed',m===1);document.getElementById('m2').setAttribute('aria-pressed',m===2);draw()}
+document.getElementById('m1').onclick=()=>setMode(1);document.getElementById('m2').onclick=()=>setMode(2);
+document.getElementById('rs').onclick=()=>{reset();draw()};
+addEventListener('resize',()=>{const oh=H,ow=W;W=cv.clientWidth;H=cv.clientHeight;hz=hz*H/oh;v1=v1*W/ow;v2=v2*W/ow;vc=vc*W/ow;draw()});
+reset();if(q.get('hz'))hz=H*(+q.get('hz'));setMode(mode);
+</script></body></html>

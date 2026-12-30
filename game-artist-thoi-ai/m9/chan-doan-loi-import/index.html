@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="600">
+<title>Chẩn đoán lỗi import asset vào Unity</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--bad:#b91c1c;--bad-soft:#fee2e2;--ai:#7c3aed;--ai-soft:#ede9fe}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--bad:#f87171;--bad-soft:#3b1414;--ai:#c4b5fd;--ai-soft:#2a2144}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.primary{background:var(--accent);color:#fff}@media (prefers-color-scheme: dark){.btn.primary{color:#0f1218}}
+.btn.on{background:var(--accent-soft)}.btn:disabled{opacity:.45;cursor:default}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.explain{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;min-height:56px}
+label{font-size:14px}select,input[type=number]{font:inherit;padding:4px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);min-height:34px}
+.sy{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sy button{text-align:left;min-height:52px;font-weight:600}
+.step{border-left:4px solid var(--accent);padding:6px 10px;margin:6px 0;background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:14px}.step .a{color:var(--muted);margin-top:3px}
+.fin{border-left-color:var(--ok);background:var(--ok-soft)}.ph{min-height:250px}
+@media (max-width:560px){.sy{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Anh Minh báo một triệu chứng khi đưa asset vào Unity. Chọn triệu chứng, rồi bấm <b>Bước tiếp</b> để kiểm lần lượt từ chỗ dễ nhất. <span class="tag">Tên mục theo Blender 5.x, Unity 6 bản tiếng Anh; có thể khác chút giữa các bản</span></p>
+<div class="sy" id="sy"></div>
+<div class="card ph" style="margin-top:8px"><div id="title" style="font-weight:700"></div><div id="steps"></div></div>
+<div class="ctrl"><button class="btn" id="back">Lùi lại</button><button class="btn primary" id="next">Bước tiếp</button><button class="btn" id="all">Xem hết</button><span id="cnt" style="margin-left:auto;color:var(--muted);font-size:13px"></span></div></div>
+<script>
+const D={"scale": {"t": "Mây to như toà nhà (to gấp khoảng 100 lần)", "q": [["Trong Unity, chọn tệp FBX, xem Model > Scale Factor và Convert Units.", "Nếu Scale Factor khác 1 hoặc Convert Units bị tắt: đưa về Scale Factor 1, bật Convert Units, bấm Apply."], ["Trong Blender, chọn mesh, xem Object Properties > Scale.", "Scale khác 1 (ví dụ 100): Object > Apply > Scale (Ctrl+A), rồi xuất lại."], ["Kiểm đơn vị cảnh: Scene Properties > Units.", "Đảo Gió dùng mét, Unit Scale 1. Mây cao 1,4 m: đo bằng kích thước Dimensions trong Blender."], ["Kiểm thiết lập xuất FBX.", "Scale 1, Apply Scalings và Apply Transform đúng checklist xuất của studio; xuất thử một khối 1 m để đối chiếu trong Unity."]], "f": "Nguyên nhân phía art hay gặp nhất: scale chưa Apply trong Blender hoặc đơn vị xuất lệch cm/m. Sửa ở tệp nguồn rồi xuất lại, đừng chỉ chỉnh scale trong Unity."}, "rot": {"t": "Mây nằm ngửa hoặc quay lưng về camera", "q": [["Xem Rotation của mesh trong Blender (Object Properties).", "Còn số xoay (ví dụ X = 90°): Object > Apply > Rotation, rồi xuất lại."], ["Xem thiết lập trục khi xuất FBX.", "Forward -Z, Up Y theo quy ước Đảo Gió."], ["Kiểm mặt nhân vật trong Blender hướng về đâu.", "Mặt Mây hướng -Y trong Blender theo quy ước; sai hướng thì xoay mesh rồi Apply Rotation."]], "f": "Hai nguyên nhân hay đi cùng nhau: còn rotation chưa Apply và trục xuất sai. Kiểm cả hai trước khi gửi lại."}, "normal": {"t": "Một số mặt bị \"trong suốt\", nhìn xuyên qua được", "q": [["Trong Blender bật Viewport Overlays > Face Orientation.", "Mặt màu đỏ là mặt quay vào trong."], ["Chọn mesh, vào Edit Mode, chọn hết, Mesh > Normals > Recalculate Outside (Shift+N).", "Mặt đỏ chuyển xanh là đã đúng."], ["Kiểm mesh có scale âm (lật gương) không.", "Scale âm làm lật normal: Apply Scale rồi Recalculate lại."]], "f": "Unity mặc định không vẽ mặt sau (backface culling), nên mặt có normal quay vào trong sẽ biến mất. Sửa normal trong Blender, không bật vẽ hai mặt cho cả material chỉ để che lỗi."}, "blur": {"t": "Sprite pixel art bị mờ, nhoè", "q": [["Chọn ảnh trong Unity, xem Filter Mode.", "Đổi sang Point (no filter)."], ["Xem Compression.", "Đặt None cho pixel art (theo thông số Đảo Gió)."], ["Xem Pixels Per Unit và Max Size.", "PPU 32; Max Size không nhỏ hơn kích thước thật của ảnh (ví dụ tileset 256 thì Max Size ≥ 256)."]], "f": "Pixel art mờ gần như luôn do lọc (Bilinear) hoặc nén. Lưu thiết lập đúng thành Preset để áp cho cả thư mục."}, "edge": {"t": "Viền trắng hoặc viền lạ quanh sprite", "q": [["Mở ảnh gốc trong Krita, xem vùng trong suốt sát mép.", "Vùng trong suốt còn màu nền cũ: tô lại màu viền giống nhân vật trước khi xuất, hoặc xuất từ lớp không có nền."], ["Kiểm sprite trong sheet/atlas có sát nhau không.", "Thêm khoảng đệm (padding) 2–4 px giữa các khung khi đóng gói."], ["Kiểm Filter Mode và Alpha Is Transparency.", "Pixel art dùng Point; ảnh có viền mềm bật Alpha Is Transparency."]], "f": "Viền lạ thường đến từ màu \"rác\" ở pixel trong suốt hoặc khung dính nhau trong atlas. Sửa từ tệp nguồn và thiết lập đóng gói."}, "color": {"t": "Màu trong Unity nhạt, bệch hơn trong Krita", "q": [["Chọn texture màu (BaseColor), xem ô sRGB (Color Texture).", "Texture màu phải bật sRGB."], ["Kiểm texture dữ liệu (normal, ORM).", "Normal chọn Texture Type Normal map; ORM tắt sRGB. Đảo ngược là sai."], ["So ảnh trong cùng điều kiện ánh sáng.", "Ánh sáng cảnh và hậu kỳ (post-processing) cũng đổi màu: so trên cảnh xem trước trung tính trước khi kết luận."]], "f": "Nhầm sRGB là lỗi \"một dấu tick\" hay gặp nhất. Ghi vào checklist import và Preset."}};
+let cur=Object.keys(D)[0],n=0;const $=id=>document.getElementById(id);
+const sy=$('sy');Object.entries(D).forEach(([k,v])=>{const b=document.createElement('button');b.className='btn';b.textContent=v.t;b.onclick=()=>{cur=k;n=0;render();};b.dataset.k=k;sy.appendChild(b);});
+function render(){const d=D[cur];sy.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===cur));$('title').textContent='Triệu chứng: '+d.t;
+let h='';for(let i=0;i<Math.min(n,d.q.length);i++)h+='<div class="step"><b>Kiểm '+(i+1)+':</b> '+d.q[i][0]+'<div class="a">→ '+d.q[i][1]+'</div></div>';
+if(n>d.q.length)h+='<div class="step fin"><b>Kết luận:</b> '+d.f+'</div>';if(n===0)h='<p style="color:var(--muted);font-size:14px">Bấm Bước tiếp để bắt đầu kiểm.</p>';
+$('steps').innerHTML=h;$('cnt').textContent='Bước '+n+'/'+(d.q.length+1);$('back').disabled=n===0;$('next').disabled=n>d.q.length;}
+$('next').onclick=()=>{n++;render();};$('back').onclick=()=>{n=Math.max(0,n-1);render();};$('all').onclick=()=>{n=D[cur].q.length+1;render();};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click();});
+const q=new URLSearchParams(location.search).get('vd');if(q&&D[q])cur=q;render();
+</script>
+</body>
+</html>

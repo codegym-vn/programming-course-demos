@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="440">
+<title>Texel density 512 px/m</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--bad:#b91c1c;--bad-soft:#fee2e2}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b;--bad:#f87171;--bad-soft:#3b1414}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+canvas{display:block;width:100%;height:auto;border-radius:6px}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+label{font-size:14px}input[type=range]{width:200px;min-height:30px;vertical-align:middle}
+select{font:inherit;padding:4px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);min-height:34px}
+.big{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.explain{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;min-height:56px}
+.explain.ok{border-color:var(--ok);background:var(--ok-soft)}.explain.warn{border-color:var(--warn);background:var(--warn-soft)}.explain.bad{border-color:var(--bad);background:var(--bad-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Một bề mặt trải hết chiều ngang texture. Đổi chiều dài bề mặt và kích thước texture để xem mật độ texel so với chuẩn môi trường Đảo Gió. <span class="tag">mật độ = pixel ÷ mét; chuẩn 512 px/m</span></p>
+<div class="card"><canvas id="cv" width="960" height="250" aria-label="Bề mặt phủ checker so với người tham chiếu 1,4 m"></canvas>
+<div class="ctrl"><label>Chiều dài bề mặt: <b id="lv">2</b> m <input type="range" id="len" min="0.5" max="8" step="0.5" value="2"></label>
+<label>Texture: <select id="tex"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select> px</label>
+<span style="margin-left:auto">Mật độ: <span class="big" id="dv">512</span> px/m</span></div>
+<div class="ctrl"><span style="font-size:14px">Mẫu:</span><button class="btn" data-p="2,1024">Tường 2 m, 1024</button><button class="btn" data-p="4,1024">Tường 4 m, 1024</button><button class="btn" data-p="8,2048">Hàng rào 8 m, 2048</button><button class="btn" data-p="1,1024">Thùng thư 1 m, 1024</button></div></div>
+<div class="explain" id="ex"></div></div>
+<script>
+const cv=document.getElementById('cv'),g=cv.getContext('2d'),S=id=>document.getElementById(id);
+const W=960,H=250,PXM=110; // 1 m = 110 px tren man hinh
+function fmt(v){return Number(v).toLocaleString('vi-VN',{maximumFractionDigits:1});}
+function draw(L,T){const d=T/L;g.clearRect(0,0,W,H);
+ const dark=matchMedia('(prefers-color-scheme: dark)').matches;g.fillStyle=dark?'#181c24':'#ffffff';g.fillRect(0,0,W,H);
+ const sc=Math.min(PXM,(W-130)/L),x0=110,y0=40,w=L*sc,h=1.5*sc;
+ // checker: moi o = 64 px texture => do dai o (m) = 64/d
+ const cell=64/d*sc;const nx=Math.ceil(w/cell),ny=Math.ceil(h/cell);
+ g.save();g.beginPath();g.rect(x0,y0+170-h,w,h);g.clip();
+ const blur=d<512?Math.min(6,(512/d-1)*3):0;g.filter=blur?'blur('+blur.toFixed(1)+'px)':'none';
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){g.fillStyle=((i+j)%2)?'#A86B3C':'#F4F1E8';g.fillRect(x0+i*cell,y0+170-h+j*cell,cell+1,cell+1);}
+ g.restore();g.filter='none';g.strokeStyle='#5E3A22';g.lineWidth=2;g.strokeRect(x0,y0+170-h,w,h);
+ // nguoi tham chieu 1,4 m
+ const ph=1.4*sc;g.fillStyle='#3E7CB1';g.fillRect(40,y0+170-ph*0.75,24,ph*0.75);g.fillStyle='#F0C29A';g.beginPath();g.arc(52,y0+170-ph*0.75-ph*0.12,ph*0.12,0,7);g.fill();g.fillStyle='#D9483B';g.fillRect(40,y0+170-ph*0.75,24,4);
+ g.fillStyle=dark?'#e6e9ef':'#1d2330';g.font='14px system-ui';g.fillText('Mây 1,4 m',22,y0+190);
+ g.fillText(fmt(L)+' m · '+T+' px · mỗi ô checker = 64 px texture',x0,y0+190);
+ g.strokeStyle=dark?'#9aa3b2':'#5d6676';g.beginPath();g.moveTo(x0,y0+178);g.lineTo(x0+w,y0+178);g.stroke();}
+function update(){const L=+S('len').value,T=+S('tex').value,d=T/L;S('lv').textContent=fmt(L);S('dv').textContent=fmt(d);draw(L,T);
+ const need=L*512;let p2=256;while(p2<need)p2*=2;const e=S('ex');let s,k;
+ if(Math.abs(d-512)<1){s='Đạt chuẩn: '+T+' ÷ '+fmt(L)+' = 512 px/m. Ô checker cùng cỡ với mọi vật môi trường khác, đặt cạnh nhau không vật nào nhoè hơn.';k='ok';}
+ else if(d<512){s='Thiếu: '+T+' ÷ '+fmt(L)+' = '+fmt(d)+' px/m, chỉ bằng '+fmt(d/512*100)+'% chuẩn. Ô checker to hơn, bề mặt nhoè hơn tường bên cạnh. Cần '+fmt(L)+' × 512 = '+fmt(need)+' px (texture '+p2+'), hoặc làm một đoạn ngắn rồi lặp UV, hoặc dùng trim sheet.';k=d<300?'bad':'warn';}
+ else{s='Dư: '+fmt(d)+' px/m, cao hơn chuẩn '+fmt(d/512)+' lần. Vật này sắc hơn xung quanh và tốn bộ nhớ. Với môi trường, '+fmt(L)+' m chỉ cần '+fmt(need)+' px (texture '+p2+'); có thể dồn chung atlas với prop khác. Nhân vật thì được phép cao hơn chuẩn.';k='warn';}
+ e.textContent=s;e.className='explain '+k;}
+S('len').oninput=update;S('tex').onchange=update;
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const[l,t]=b.dataset.p.split(',');S('len').value=l;S('tex').value=t;update();});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',update);update();
+</script>
+</body>
+</html>

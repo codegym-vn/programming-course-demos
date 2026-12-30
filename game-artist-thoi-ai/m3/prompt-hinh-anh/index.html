@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="760">
+<title>Ghép prompt hình ảnh 7 phần cho concept</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff; --tool:#f1f5f9;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --mark:#fff1b8; --mark-bar:#e0a800; --code:#0f172a; --code-text:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27; --tool:#141922;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --mark:#4a3d0e; --mark-bar:#e0b400; --code:#0b0f17; --code-text:#e2e8f0;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button,.chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"],.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.verdict{display:inline-block;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+[hidden]{display:none!important}
+
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.layout>*{min-width:0}
+.f{margin-bottom:8px}
+.f label{display:flex;justify-content:space-between;gap:6px;font-weight:600;font-size:13.5px;margin-bottom:3px}
+.f label .st{font-weight:600;font-size:12px;border-radius:6px;padding:0 6px}
+.st.empty{background:var(--line);color:var(--muted)} .st.weak{background:var(--warn-soft);color:var(--warn)} .st.good{background:var(--ok-soft);color:var(--ok)}
+textarea{width:100%;font:inherit;font-size:13.5px;line-height:1.4;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);color:var(--text);resize:vertical;min-height:44px}
+.hint{font-size:12px;color:var(--muted);margin-top:2px}
+.out{background:var(--code);color:var(--code-text);border-radius:10px;padding:10px;white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;min-height:150px;max-height:300px;overflow:auto}
+.meter{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:6px 0}
+.meter span{display:block;height:100%;background:var(--ok);transition:width .3s}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cmp{margin-top:8px;font-size:13px}
+.cmp .bad{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:6px 8px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.msg{font-size:13px;color:var(--muted);min-height:18px}
+@media (max-width:640px){ .layout{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead" id="lead"></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="layout">
+    <div id="fields"></div>
+    <div>
+      <div class="card">
+        <b id="score"></b>
+        <div class="meter"><span id="bar" style="width:0"></span></div>
+        <div class="out" id="out" aria-live="polite"></div>
+        <div class="btns">
+          <button class="btn" id="copy">Sao chép</button>
+          <button class="btn sec" id="sample">Điền mẫu</button>
+          <button class="btn sec" id="clear">Xoá hết</button>
+        </div>
+        <div class="msg" id="msg"></div>
+        <div class="cmp"><div>So với prompt một dòng thường gặp:</div><div class="bad" id="bad"></div></div>
+      </div>
+    </div>
+  </div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+const D = {"title": "Ghép prompt hình ảnh 7 phần cho concept", "height": 760, "join": "comma", "done": ": prompt đủ thành phần", "lead": "Chọn một đề, điền 7 ô (tiếng Anh thường cho kết quả ổn định hơn với nhiều công cụ). Trang ghép thành prompt và chấm từng phần: <b>trống<\/b>, <b>còn mơ hồ<\/b> hay <b>rõ<\/b>. Bấm Điền mẫu để xem một bản đạt.", "foot": "Trang chấm theo vài từ khoá đơn giản, chỉ để gợi ý. Ô Phong cách bị đánh mơ hồ nếu thiếu từ mô tả đặc điểm; không dùng tên hoạ sĩ, tên game hay nhân vật có bản quyền.", "parts": [{"label": "Chủ thể", "hint": "Ai/cái gì, đặc điểm nhận dạng chính.", "need": [], "min": 15}, {"label": "Hành động, tư thế", "hint": "Đang làm gì, toàn thân hay nửa người.", "need": ["full body", "standing", "running", "holding", "pose", "toàn thân", "jump", "walking", "sitting"], "weak": "chưa rõ tư thế hoặc khung người"}, {"label": "Phong cách", "hint": "Mô tả đặc điểm: hình khối, nét, cách tô, độ chi tiết.", "need": ["shape", "outline", "shaded", "flat", "painted", "line", "cel", "low detail", "simple"], "weak": "thiếu đặc điểm nhìn thấy được"}, {"label": "Bố cục, góc máy", "hint": "Góc nhìn, vị trí trong khung, tỉ lệ khung.", "need": ["view", "angle", "centered", "eye level", "side", "front", "3/4", "close", "wide"], "weak": "chưa có góc nhìn"}, {"label": "Ánh sáng", "hint": "Hướng, màu, thời điểm.", "need": ["light", "sun", "shadow", "glow", "lit"], "weak": "chưa có hướng hoặc màu sáng"}, {"label": "Bảng màu", "hint": "Giới hạn màu theo style guide.", "need": ["palette", "color", "colour", "limited", "#"], "weak": "chưa giới hạn màu"}, {"label": "Ràng buộc", "hint": "Nền, không chữ, không watermark, những gì cấm.", "need": ["no ", "plain", "background", "without"], "weak": "chưa có điều cấm"}], "cases": [{"tab": "Mây toàn thân", "bad": "cute girl mail courier, beautiful, high quality, in the style of [tên hoạ sĩ nổi tiếng]", "ph": ["a young courier girl, leather cap with goggles, red scarf", "running, holding a letter, full body", "flat cel-shaded game art, rounded shapes, thin purple outlines", "3/4 view, centered, eye level", "warm light from upper left, purple shadows", "limited palette: sky blue, wood brown, warm yellow, red accent", "plain light background, no text, no watermark"], "sample": ["a 12-year-old courier girl with a leather cap, round goggles, a red scarf and a small brown mail bag", "running forward while holding a letter, full body visible", "flat cel-shaded game art, simple rounded shapes, thin dark-purple outlines, low detail", "3/4 view, character centered, eye level, square frame", "warm morning sunlight from the upper left, cool purple shadows", "limited palette of sky blue, deep blue, wood brown, warm yellow and one red accent", "plain light background, no text, no watermark, no extra characters"]}, {"tab": "Cối xay Làng Neo", "bad": "epic fantasy windmill, 8k, ultra detailed, masterpiece", "ph": ["a small wooden windmill on a floating island", "blades turning slightly, whole building visible", "hand-painted game prop, chunky simple shapes", "side view, centered", "soft morning light from the left", "wood browns, cream blades, red flag accent", "plain background, no text"], "sample": ["a small wooden windmill with cream canvas blades and a red flag, standing on a grassy floating island", "blades frozen mid-turn, the whole building visible from base to blade tips", "stylized game prop, chunky simple shapes, flat colors with two-tone shading, thin dark outlines", "strict side view for a 2D side-scrolling game, centered", "warm morning light from the left, cool purple shadow side", "limited palette: wood brown, dark brown, cream, grass green, one red accent", "plain light-blue background, no text, no watermark, no people"]}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+$('lead').innerHTML = D.lead + ' <span class="tag">Giao diện mô phỏng</span>';
+$('foot').textContent = D.foot || '';
+let cur = 0; const vals = D.cases.map(() => D.parts.map(() => ''));
+D.cases.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c.tab; b.setAttribute('role','tab'); b.onclick = () => { cur = i; render(); }; $('tabs').appendChild(b); });
+function grade(i, v){
+  if (!v.trim()) return ['empty', 'trống'];
+  const p = D.parts[i];
+  const ok = (p.need || []).length === 0 || p.need.some(k => v.toLowerCase().includes(k.toLowerCase()));
+  return (ok && v.trim().length >= (p.min || 8)) ? ['good', 'rõ'] : ['weak', p.weak || 'còn mơ hồ'];
+}
+function render(){
+  [...$('tabs').children].forEach((b, i) => b.setAttribute('aria-selected', i === cur));
+  const c = D.cases[cur];
+  $('fields').innerHTML = D.parts.map((p, i) => `<div class="f"><label for="f${i}">${esc(p.label)} <span class="st" id="s${i}"></span></label><textarea id="f${i}" rows="2" maxlength="600" placeholder="${esc(c.ph[i])}"></textarea><div class="hint">${esc(p.hint)}</div></div>`).join('');
+  D.parts.forEach((p, i) => { const t = $('f' + i); t.value = vals[cur][i]; t.oninput = () => { vals[cur][i] = t.value; upd(); }; });
+  $('bad').textContent = c.bad;
+  $('msg').textContent = '';
+  upd();
+}
+function upd(){
+  let good = 0; const lines = [];
+  D.parts.forEach((p, i) => { const v = vals[cur][i].trim(); const g = grade(i, v); const s = $('s' + i); s.className = 'st ' + g[0]; s.textContent = g[1]; if (g[0] === 'good') good++; if (v) lines.push(D.join === 'comma' ? v.replace(/[.,;\s]+$/,'') : p.label + ': ' + v); });
+  $('out').textContent = lines.length ? lines.join(D.join === 'comma' ? ', ' : '\n') : 'Prompt ghép từ các ô bên cạnh sẽ hiện ở đây.';
+  $('bar').style.width = (good / D.parts.length * 100) + '%';
+  $('score').textContent = `Đủ ${good}/${D.parts.length} phần` + (good === D.parts.length ? (D.done || ': sẵn sàng giao việc') : '');
+}
+$('sample').onclick = () => { vals[cur] = D.cases[cur].sample.slice(); render(); };
+$('clear').onclick = () => { vals[cur] = D.parts.map(() => ''); render(); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('out').textContent); $('msg').textContent = 'Đã sao chép.'; } catch (e) { $('msg').textContent = 'Trình duyệt chặn sao chép: hãy bôi đen khung prompt và sao chép tay.'; } };
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && D.cases[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+render();
+if (sp.get('mau')) $('sample').click();
+</script>
+</body>
+</html>

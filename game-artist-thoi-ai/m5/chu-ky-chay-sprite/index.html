@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="480">
+<title>Chu kỳ chạy sprite của Mây</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.top{display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:start}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#big{width:192px;height:192px;background:#9FD3E6;border-radius:6px}
+#sheet{width:100%;height:auto;background:#e9edf2;border-radius:6px;cursor:pointer}
+@media (prefers-color-scheme: dark){#sheet{background:#232936}}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.on{background:var(--accent-soft)}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+label{font-size:14px}input[type=range]{width:180px;min-height:30px;vertical-align:middle}
+.stat{font-size:14px;margin-top:4px}.stat b{font-variant-numeric:tabular-nums;font-size:18px}
+.explain{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;min-height:56px}
+.explain.ok{border-color:var(--ok);background:var(--ok-soft)}.explain.warn{border-color:var(--warn);background:var(--warn-soft)}
+@media (max-width:520px){.top{grid-template-columns:1fr}#big{margin:0 auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Chu kỳ chạy 6 khung của Mây (sprite 32×32, phóng ×6). Đổi fps, bật onion skin, bấm vào sprite sheet để xem từng khung. <span class="tag">thời gian chu kỳ = số khung ÷ fps</span></p>
+<div class="card"><div class="top"><canvas id="big" width="32" height="32" aria-label="Mây đang chạy"></canvas>
+<div><canvas id="sheet" width="192" height="40" aria-label="Sprite sheet 6 khung"></canvas>
+<div class="stat">Khung đang hiện: <b id="fi">1</b> / <b id="fn">6</b> · <span id="pose"></span></div>
+<div class="stat">Mỗi khung: <b id="ms">83</b> ms · Một chu kỳ: <b id="cy">0,50</b> giây</div></div></div>
+<div class="ctrl"><label>fps: <b id="fv">12</b> <input type="range" id="fps" min="4" max="24" step="1" value="12"></label>
+<button class="btn on" id="play">⏸ Dừng</button><button class="btn" id="step">Khung tiếp ▶</button><button class="btn" id="onion">Onion skin</button><button class="btn" id="dup">Thêm khung 7 = khung 1</button><button class="btn" id="std">Về 12 fps</button></div></div>
+<div class="explain" id="ex"></div></div>
+<script>
+const P={p02:'#9FD3E6',p03:'#3E7CB1',p05:'#8CC56B',p09:'#A86B3C',p10:'#5E3A22',p12:'#D9483B',p13:'#F0C29A',p14:'#2B2240'};
+const POSE=['Chạm đất (chân phải trước)','Nhún xuống, người thấp nhất','Bật lên, người cao nhất','Chạm đất (chân trái trước)','Nhún xuống','Bật lên'];
+// do lech than (y) va vi tri chan theo khung
+const BODY=[0,1,-1,0,1,-1],LEG=[[ -4,4],[-2,2],[2,-2],[4,-4],[2,-2],[-2,2]],ARM=[3,1,-1,-3,-1,1],SCARF=[1,2,0,1,2,0];
+function draw(g,f,ox,alpha){g.globalAlpha=alpha;const y=BODY[f],[a,b]=LEG[f];const R=(c,x,yy,w,h)=>{g.fillStyle=c;g.fillRect(ox+x,yy,w,h);};
+ R(P.p10,13+a,25,3,5);R(P.p10,16+b,25,3,5);R(P.p14,12+a,29,5,1);R(P.p14,15+b,29,5,1);
+ R(P.p03,11,14+y,11,11);R(P.p03,15+ARM[f],16+y,3,6);
+ R(P.p13,11,5+y,11,10);R(P.p14,18,9+y,1,2);
+ R(P.p10,10,2+y,13,5);R(P.p02,16,5+y,4,2);
+ R(P.p12,11,14+y,11,2);R(P.p12,5,14+y+SCARF[f],6,2);R(P.p12,3,15+y+SCARF[f],3,2);
+ R(P.p09,8,17+y,4,5);g.globalAlpha=1;}
+const big=document.getElementById('big'),bg=big.getContext('2d'),sh=document.getElementById('sheet'),sg=sh.getContext('2d');
+let fps=12,cur=0,play=true,onion=false,dup=false,acc=0,last=performance.now();
+const S=id=>document.getElementById(id);
+function n(){return dup?7:6;}
+function fr(i){return i%6;}
+function render(){bg.clearRect(0,0,32,32);bg.fillStyle=P.p05;bg.fillRect(0,30,32,2);
+ if(onion){const p=(cur-1+n())%n(),q=(cur+1)%n();draw(bg,fr(p),0,.25);draw(bg,fr(q),0,.25);}
+ draw(bg,fr(cur),0,1);
+ sh.width=32*n();sg.clearRect(0,0,sh.width,40);for(let i=0;i<n();i++){draw(sg,fr(i),i*32,1);}
+ sg.fillStyle='rgba(37,99,235,.9)';sg.fillRect(cur*32,36,32,4);if(dup){sg.fillStyle='rgba(180,83,9,.9)';sg.fillRect(6*32,0,32,2);}
+ S('fi').textContent=cur+1;S('fn').textContent=n();S('pose').textContent=(dup&&cur===6)?'Khung 7 trùng khung 1':POSE[fr(cur)];}
+function stats(){S('fv').textContent=fps;S('ms').textContent=Math.round(1000/fps);S('cy').textContent=(n()/fps).toFixed(2).replace('.',',');
+ const e=S('ex');let s,k='';
+ if(dup){s='Khung 7 giống hệt khung 1, nên mỗi vòng tư thế "chạm đất" hiện hai lần liền: Mây khựng nhẹ ở chỗ lặp. Chu kỳ cũng dài thêm 1 khung ('+n()+' ÷ '+fps+' = '+(n()/fps).toFixed(2).replace('.',',')+' giây). Bỏ khung trùng khỏi clip.';k='warn';}
+ else if(fps===12){s='Đúng quy ước Đảo Gió: 6 khung ở 12 fps, mỗi khung khoảng 83 ms, một chu kỳ 6 ÷ 12 = 0,5 giây (mỗi bước chân 0,25 giây).';k='ok';}
+ else if(fps<10){s=fps+' fps: mỗi khung '+Math.round(1000/fps)+' ms, chu kỳ '+(6/fps).toFixed(2).replace('.',',')+' giây. Mây trông như chạy trong nước. Hợp hơn cho idle (4 khung ở 8 fps).';k='warn';}
+ else if(fps>16){s=fps+' fps: chu kỳ chỉ '+(6/fps).toFixed(2).replace('.',',')+' giây, chân đảo nhanh đến rung. Nếu muốn chạy nhanh hơn, tăng sải chân hoặc tốc độ di chuyển chứ không chỉ tăng fps.';k='warn';}
+ else{s=fps+' fps: chu kỳ '+(6/fps).toFixed(2).replace('.',',')+' giây. Vẫn chấp nhận được; quy ước dự án là 12 fps để mọi clip cùng nhịp.';}
+ if(onion)s+=' Onion skin: thấy mờ khung trước và sau, giúp giữ đầu, mũ, túi đúng chỗ và chỉ đổi phần chuyển động.';
+ e.textContent=s;e.className='explain '+k;}
+function loop(now){const dt=(now-last)/1000;last=now;if(play){acc+=dt;const d=1/fps;while(acc>=d){acc-=d;cur=(cur+1)%n();render();}}requestAnimationFrame(loop);}
+S('fps').oninput=e=>{fps=+e.target.value;stats();};
+S('play').onclick=()=>{play=!play;S('play').textContent=play?'⏸ Dừng':'▶ Chạy';S('play').classList.toggle('on',play);};
+S('step').onclick=()=>{play=false;S('play').textContent='▶ Chạy';S('play').classList.remove('on');cur=(cur+1)%n();render();};
+S('onion').onclick=()=>{onion=!onion;S('onion').classList.toggle('on',onion);render();stats();};
+S('dup').onclick=()=>{dup=!dup;S('dup').classList.toggle('on',dup);cur=0;render();stats();};
+S('std').onclick=()=>{fps=12;S('fps').value=12;dup=false;S('dup').classList.remove('on');stats();render();};
+sh.onclick=e=>{const r=sh.getBoundingClientRect();cur=Math.min(n()-1,Math.floor((e.clientX-r.left)/r.width*n()));play=false;S('play').textContent='▶ Chạy';S('play').classList.remove('on');render();};
+render();stats();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="640">
+<title>Gia sư AI nhận xét bài vẽ khối (mô phỏng)</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6676; --line:#e2e5eb;
+  --accent:#2563eb; --accent-soft:#e7eefc; --me:#e7eefc; --bot:#ffffff; --tool:#f1f5f9;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --mark:#fff1b8; --mark-bar:#e0a800; --code:#0f172a; --code-text:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1218; --card:#181c24; --text:#e6e9ef; --muted:#9aa3b2; --line:#2a303b;
+    --accent:#6ea0ff; --accent-soft:#1e2a44; --me:#1e2a44; --bot:#1b1f27; --tool:#141922;
+    --ok:#4ade80; --ok-soft:#12301d; --warn:#fbbf24; --warn-soft:#3a2e0b; --bad:#f87171; --bad-soft:#3b1414;
+    --mark:#4a3d0e; --mark-bar:#e0b400; --code:#0b0f17; --code-text:#e2e8f0;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button,.chip{border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;padding:6px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"],.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){ .btn:not(.sec){color:#0f1218} }
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--mark-bar)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.verdict{display:inline-block;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+[hidden]{display:none!important}
+
+.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:10px;align-items:start}
+.grid>*{min-width:0}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:10px;height:var(--h,520px);display:flex;flex-direction:column}
+.head{padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+.dot{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-size:12px;color:var(--accent);font-weight:700}
+.msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:94%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;font-size:14px;line-height:1.5;border:1px solid var(--line);overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--me);border-color:transparent}
+.bot{align-self:flex-start;background:var(--bot)}
+.tool{align-self:stretch;max-width:100%;background:var(--code);color:var(--code-text);border-color:transparent;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.tool mark{color:#111}
+.who{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:2px;font-family:system-ui,sans-serif}
+.tool .who{color:#94a3b8}
+.bar{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.bar .cnt{margin-left:auto;color:var(--muted);font-size:13px}
+.side{display:flex;flex-direction:column;gap:8px;height:var(--h,520px)}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;max-height:45%;overflow-y:auto}
+.rule b{display:block;margin-bottom:2px;font-size:13.5px}
+.rule .txt{white-space:pre-wrap;color:var(--muted)}
+.prev{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0;overflow:hidden;max-height:55%;display:flex;flex-direction:column}
+.prev .ph{font-size:12px;color:var(--muted);padding:4px 8px;border-bottom:1px solid var(--line)}
+.prev .pb{padding:8px;overflow:auto;font-size:13px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;flex:1;overflow-y:auto;font-size:14px}
+.note h3{margin:0 0 6px;font-size:14.5px}
+.note .wait{color:var(--muted)}
+.note ul{margin:4px 0 0;padding-left:18px}
+@media (max-width:640px){
+  .grid{grid-template-columns:1fr}
+  .chat{height:420px}
+  .side{height:auto}
+  .rule,.prev{max-height:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lead" id="lead"></p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid">
+    <div class="chat">
+      <div class="head"><span class="dot" id="dot">AI</span><span id="hname"></span></div>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <div class="bar">
+        <button class="btn" id="next">Bước tiếp</button>
+        <button class="btn sec" id="all">Chạy hết</button>
+        <button class="btn sec" id="reset">Làm lại</button>
+        <span class="cnt" id="cnt"></span>
+      </div>
+    </div>
+    <div class="side">
+      <div class="rule" id="rule"></div>
+      <div class="prev" id="prev" hidden><div class="ph">Xem trước (giao diện mô phỏng)</div><div class="pb" id="pb"></div></div>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+const D = {"title": "Gia sư AI nhận xét bài vẽ khối (mô phỏng)", "height": 640, "chatHeight": 540, "lead": "Vy gửi ảnh bài luyện “5 khối hộp phối cảnh 2 điểm” cho chat AI có xem ảnh. Bấm <b>Bước tiếp<\/b>; thử tự tìm nhận xét sai trước khi đọc ghi chú.", "head": "Chat AI · gia sư vẽ", "foot": "Câu trả lời của AI là ví dụ mô phỏng các lỗi hay gặp, không chép từ công cụ cụ thể. Tình huống là giả định.", "cases": [{"tab": "Bài khối hộp", "ruleTitle": "Bài của Vy (mô tả ảnh đã gửi)", "rule": "Đề: 5 khối hộp, phối cảnh 2 điểm,\nđường chân trời ở giữa khung.\nThực tế trong ảnh:\n- Hộp 1–4: mép đi về 2 điểm tụ đúng\n- Hộp 5 (bên phải): mép trên đi về\n  một điểm cao hơn đường chân trời\n- Chỉ tô 2 mức xám: mặt sáng, mặt tối\n- 5 hộp xếp thành một hàng ngang đều nhau", "start": "Bấm Bước tiếp để gửi ảnh và prompt.", "turns": [{"who": "me", "text": "[Ảnh bài vẽ] Đề bài tôi tự đặt: 5 khối hộp phối cảnh 2 điểm, đường chân trời ở giữa. Nhận xét theo 4 tiêu chí: khối, value, phối cảnh, bố cục. Mỗi tiêu chí 1 điểm tốt, 1 điểm cần sửa, chỉ rõ vị trí. Không vẽ lại, không tạo ảnh. Cuối cùng đề xuất 1 bài luyện 10 phút cho ngày mai.", "note": "Prompt có đề bài, 4 tiêu chí, định dạng trả lời và câu cấm vẽ lại."}, {"who": "bot", "text": "1) Khối: Tốt: các hộp có thể tích rõ, thấy 2–3 mặt. Sửa: hộp 2 hơi dẹt, kéo cao thêm.\n2) Value: Tốt: mặt sáng và mặt tối tách nhau. Sửa: chỉ có 2 mức, thêm một mức trung gian cho mặt thứ ba.\n3) Phối cảnh: Tốt: ==cả 5 hộp đều đi về đúng 2 điểm tụ trên đường chân trời==. Sửa: thử thêm hộp nhìn từ dưới lên.\n4) Bố cục: Tốt: các hộp không chồng lấn. Sửa: 5 hộp cách đều thành hàng ngang, nên nhóm lớn – nhỏ để có nhịp.\n\nBài luyện ngày mai: 3 khối hộp ở 3 độ cao khác nhau so với đường chân trời, tô đủ 3 mức value.", "note": "Đọc kỹ dòng tô vàng rồi nhìn lại khung bài của Vy bên cạnh: có khớp không?"}, {"who": "me", "text": "Tôi kẻ tiếp mép trên của hộp 5 thì thấy nó đi về một điểm cao hơn đường chân trời. Với phối cảnh 2 điểm, mép song song của hộp 5 phải đi về đâu? Hộp 5 có lỗi không?", "note": "Vy dùng phép thử (kẻ tiếp đường tụ) và hỏi lại cụ thể thay vì tin lời khen."}, {"who": "bot", "text": "Bạn đúng, tôi nhận xét sai. Với phối cảnh 2 điểm, mọi mép ngang song song của hộp phải đi về một trong hai điểm tụ nằm trên đường chân trời. Mép trên hộp 5 đi về một điểm cao hơn, nên hộp 5 bị lệch phối cảnh. Cách sửa: kẻ lại từ góc gần nhất của hộp 5 về hai điểm tụ cũ, rồi dựng cạnh đứng thẳng.\n\nBài luyện ngày mai cập nhật: 5 hộp, kẻ đường tụ bằng thước trước khi vẽ, kiểm lại từng hộp bằng cách kẻ tiếp mép.", "note": "Vy ghi vào ai-log.md: “AI khen phối cảnh cả 5 hộp; thực tế hộp 5 lệch. Phát hiện bằng kẻ tiếp mép.” Nhận xét value và bố cục của AI thì đúng, Vy giữ lại."}]}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const marks = s => esc(s).replace(/==([\s\S]+?)==/g, '<mark>$1</mark>');
+document.documentElement.style.setProperty('--h', (D.chatHeight || 520) + 'px');
+$('lead').innerHTML = D.lead + ' <span class="tag">Giao diện mô phỏng, câu trả lời là ví dụ</span>';
+$('foot').textContent = D.foot || '';
+let cur = 0, step = 0, timer = null, busy = false;
+let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (D.cases.length > 1) D.cases.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.textContent = c.tab; b.setAttribute('role', 'tab');
+  b.onclick = () => { cur = i; reset(); };
+  $('tabs').appendChild(b);
+}); else $('tabs').hidden = true;
+function bubble(t){
+  const d = document.createElement('div');
+  d.className = 'msg ' + t.who;
+  $('msgs').appendChild(d); return d;
+}
+function label(t){
+  const c = D.cases[cur];
+  const n = t.label || (t.who === 'me' ? (c.meName || 'Bạn') : t.who === 'tool' ? 'Terminal' : (c.botName || 'Trợ lý AI'));
+  return `<span class="who">${esc(n)}</span>`;
+}
+function reset(){
+  clearInterval(timer); step = 0; busy = false;
+  const c = D.cases[cur];
+  [...$('tabs').children].forEach((b, i) => b.setAttribute('aria-selected', i === cur));
+  $('msgs').innerHTML = '';
+  $('hname').textContent = c.head || D.head || 'Trợ lý AI';
+  $('dot').textContent = c.dot || D.dot || 'AI';
+  if (c.ruleTitle){ $('rule').hidden = false; $('rule').innerHTML = `<b>${esc(c.ruleTitle)}</b><div class="txt">${marks(c.rule || '')}</div>`; }
+  else $('rule').hidden = true;
+  $('prev').hidden = true;
+  $('note').innerHTML = `<h3>Nhận xét</h3><p class="wait">${esc(c.start || 'Bấm Bước tiếp để bắt đầu.')}</p>`;
+  upd();
+}
+function upd(){
+  const n = D.cases[cur].turns.length;
+  $('next').disabled = busy || step >= n;
+  $('all').disabled = busy || step >= n;
+  $('cnt').textContent = `Lượt ${step}/${n}`;
+}
+function showNote(t){
+  if (t.preview !== undefined){ $('prev').hidden = false; $('pb').innerHTML = t.preview; }
+  if (!t.note && !t.verdict) return;
+  const li = a => a.map(x => `<li>${marks(x)}</li>`).join('');
+  $('note').innerHTML = '<h3>Nhận xét</h3>'
+    + (t.verdict ? `<span class="verdict ${t.verdict[0]}">${esc(t.verdict[1])}</span>` : '')
+    + (t.note ? `<p>${marks(t.note)}</p>` : '')
+    + (t.good ? `<ul>${li(t.good)}</ul>` : '')
+    + (t.bad ? `<ul>${li(t.bad)}</ul>` : '');
+}
+function next(fast){
+  const c = D.cases[cur]; if (busy || step >= c.turns.length) return;
+  const t = c.turns[step++];
+  const d = bubble(t);
+  if (t.who !== 'bot' || reduce || fast){ d.innerHTML = label(t) + marks(t.text); $('msgs').scrollTop = 1e6; showNote(t); upd(); return; }
+  busy = true; upd();
+  const w = t.text.split(/(\s+)/); let k = 0;
+  timer = setInterval(() => {
+    k = Math.min(w.length, k + 5);
+    let s = w.slice(0, k).join(''); if ((s.match(/==/g) || []).length % 2) s = s.replace(/==(?!.*==)/s, '');
+    d.innerHTML = label(t) + marks(s); $('msgs').scrollTop = 1e6;
+    if (k >= w.length){ clearInterval(timer); busy = false; showNote(t); upd(); }
+  }, 35);
+}
+$('next').onclick = () => next(false);
+$('all').onclick = () => { while (step < D.cases[cur].turns.length) next(true); };
+$('reset').onclick = reset;
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') next(false); });
+const sp = new URLSearchParams(location.search);
+if (sp.get('vd') && D.cases[+sp.get('vd') - 1]) cur = +sp.get('vd') - 1;
+reset();
+if (sp.get('buoc')) { reduce = true; for (let i = 0; i < +sp.get('buoc'); i++) next(true); }
+</script>
+</body>
+</html>

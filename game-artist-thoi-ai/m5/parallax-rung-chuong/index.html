@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="740">
+<title>Parallax 3 lớp Rừng Chuông</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;--ok:#4ade80;--ok-soft:#12301d;--warn:#fbbf24;--warn-soft:#3a2e0b}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;border-radius:6px;background:#9FD3E6}
+.btn{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 12px;min-height:38px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.on{background:var(--accent-soft)}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.sl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.sl label{font-size:13.5px;display:flex;flex-direction:column;gap:2px}
+.sl b{font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;min-height:30px}
+.explain{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;min-height:56px}
+.explain.ok{border-color:var(--ok);background:var(--ok-soft)}.explain.warn{border-color:var(--warn);background:var(--warn-soft)}
+@media (max-width:520px){.sl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Camera cuộn ngang qua Rừng Chuông. Chỉnh hệ số cuộn của từng lớp so với camera và xem cảm giác chiều sâu thay đổi. <span class="tag">màn gốc 480×270, chỉ dùng màu Đảo Gió</span></p>
+<div class="card"><canvas id="cv" width="480" height="270" aria-label="Cảnh parallax 3 lớp với Mây"></canvas>
+<div class="sl">
+<label>Lớp xa (far): <b id="vf">0,2×</b><input type="range" id="f" min="0" max="1.5" step="0.1" value="0.2"></label>
+<label>Lớp giữa (mid): <b id="vm">0,5×</b><input type="range" id="m" min="0" max="1.5" step="0.1" value="0.5"></label>
+<label>Lớp gần (near): <b id="vn">1,0×</b><input type="range" id="n" min="0" max="1.5" step="0.1" value="1"></label>
+</div>
+<div class="ctrl"><button class="btn on" id="play">⏸ Dừng</button><button class="btn" id="same">Cả 3 lớp cùng 1×</button><button class="btn" id="rev">Đảo thứ tự tốc độ</button><button class="btn" id="std">Về mặc định 0,2 / 0,5 / 1</button><button class="btn" id="gray">Xem thang xám</button></div></div>
+<div class="explain" id="ex"></div></div>
+<script>
+const P={p01:'#F4F1E8',p02:'#9FD3E6',p03:'#3E7CB1',p04:'#1F3A5F',p05:'#8CC56B',p06:'#3F7D4E',p07:'#8A8F98',p08:'#4A4E57',p09:'#A86B3C',p10:'#5E3A22',p11:'#F2C14E',p12:'#D9483B',p13:'#F0C29A',p14:'#2B2240'};
+const cv=document.getElementById('cv'),c=cv.getContext('2d');c.imageSmoothingEnabled=false;
+const W=480,H=270;
+function mk(w,draw){const o=document.createElement('canvas');o.width=w;o.height=H;const g=o.getContext('2d');draw(g,w);return o;}
+function rnd(s){return()=>{s=(s*16807)%2147483647;return s/2147483647;};}
+const far=mk(480,(g,w)=>{g.fillStyle=P.p02;g.fillRect(0,0,w,H);g.fillStyle=P.p01;
+ for(const[x,y,r]of[[60,40,14],[80,36,18],[100,42,12],[300,30,16],[322,26,20],[345,32,13]]){g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+ g.fillStyle='#B9C9D6';g.beginPath();g.moveTo(0,190);for(let x=0;x<=w;x+=4){g.lineTo(x,150+22*Math.sin(x/w*Math.PI*4)+10*Math.sin(x/w*Math.PI*10));}g.lineTo(w,H);g.lineTo(0,H);g.fill();});
+const mid=mk(480,(g,w)=>{const r=rnd(7);g.fillStyle=P.p05;g.fillRect(0,200,w,70);
+ for(let i=0;i<8;i++){const x=i*60+r()*20,h=70+r()*40;g.fillStyle=P.p10;g.fillRect(x+18,200-h*0.4,6,h*0.4+10);g.fillStyle=P.p06;g.beginPath();g.moveTo(x,200-h*0.35);g.lineTo(x+21,200-h);g.lineTo(x+42,200-h*0.35);g.fill();g.fillStyle=P.p11;g.fillRect(x+20,200-h*0.33,3,4);}});
+const near=mk(480,(g,w)=>{g.fillStyle=P.p14;g.fillRect(0,250,w,20);
+ for(const x of[30,190,350]){g.fillStyle=P.p14;g.fillRect(x,0,14,252);g.fillStyle=P.p04;g.beginPath();g.ellipse(x+7,8,50,26,0,0,7);g.fill();g.fillStyle=P.p11;g.fillRect(x+30,30,2,14);g.fillRect(x+28,44,6,5);}
+ for(let x=0;x<w;x+=40){g.fillStyle=P.p04;g.beginPath();g.ellipse(x+20,252,22,10,0,0,7);g.fill();}});
+const ground=mk(480,(g,w)=>{g.fillStyle=P.p09;g.fillRect(0,224,w,46);g.fillStyle=P.p05;g.fillRect(0,224,w,4);g.fillStyle=P.p10;for(let x=0;x<w;x+=32)g.fillRect(x,228,1,42);});
+function may(g,x,y,t){const f=Math.floor(t*12)%6,b=(f%3==1)?1:0,l=(f<3)?2:-2;
+ g.fillStyle=P.p10;g.fillRect(x+10+l,y+22,4,6);g.fillRect(x+16-l,y+22,4,6);
+ g.fillStyle=P.p03;g.fillRect(x+9,y+12+b,14,11);
+ g.fillStyle=P.p13;g.fillRect(x+10,y+3+b,12,10);
+ g.fillStyle=P.p10;g.fillRect(x+9,y+1+b,14,5);g.fillStyle=P.p02;g.fillRect(x+12,y+5+b,3,2);g.fillRect(x+17,y+5+b,3,2);
+ g.fillStyle=P.p12;g.fillRect(x+9,y+12+b,14,3);g.fillRect(x+3,y+12+b+((f%2)?1:0),7,2);g.fillRect(x+1,y+14+b,3,2);
+ g.fillStyle=P.p09;g.fillRect(x+20,y+15+b,5,6);}
+const S=document.getElementById.bind(document);
+let cam=0,play=true,gray=false,last=performance.now(),t=0;
+function vals(){return[+S('f').value,+S('m').value,+S('n').value];}
+function fmt(v){return v.toFixed(1).replace('.',',')+'×';}
+function wrap(img,off){const w=img.width;let x=-(((off%w)+w)%w);for(;x<W;x+=w)c.drawImage(img,Math.round(x),0);}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(play){cam+=40*dt;t+=dt;}
+ const[a,b,n]=vals();
+ wrap(far,cam*a);wrap(mid,cam*b);wrap(ground,cam);may(c,140,196,t);wrap(near,cam*n);requestAnimationFrame(frame);}
+function explain(){const[a,b,n]=vals();S('vf').textContent=fmt(a);S('vm').textContent=fmt(b);S('vn').textContent=fmt(n);const e=S('ex');
+ let s,k='';
+ if(a===b&&b===n){s='Ba lớp cuộn cùng tốc độ: cả nền trôi như một tấm ảnh phẳng, mất hết chiều sâu. Đây là lý do phải tách lớp.';k='warn';}
+ else if(a<b&&b<=n){s='Đúng thứ tự: lớp càng xa cuộn càng chậm ('+fmt(a)+' < '+fmt(b)+' ≤ '+fmt(n)+'). Mắt hiểu lớp chậm là ở xa, nên cảnh có chiều sâu. Mặt đất luôn cuộn 1× cùng Mây.';k='ok';}
+ else{s='Thứ tự sai: có lớp xa cuộn nhanh hơn lớp gần hơn nó. Cảnh trông rối, như các lớp trượt lệch nhau. Lớp xa phải chậm nhất.';k='warn';}
+ if(a===0)s+=' Lớp xa 0× đứng yên hẳn, hợp cho bầu trời rất xa.';
+ if(n>1)s+=' Lớp gần nhanh hơn 1× tạo cảm giác tiền cảnh lướt sát ống kính; dùng ít, tránh che Mây.';
+ if(gray)s+=' Thang xám: lớp xa sáng nhạt, lớp gần tối nhất, Mây vẫn nổi trên lớp giữa.';
+ e.textContent=s;e.className='explain '+k;}
+['f','m','n'].forEach(i=>S(i).oninput=explain);
+S('play').onclick=()=>{play=!play;S('play').textContent=play?'⏸ Dừng':'▶ Chạy';S('play').classList.toggle('on',play);};
+S('same').onclick=()=>{S('f').value=1;S('m').value=1;S('n').value=1;explain();};
+S('rev').onclick=()=>{S('f').value=1;S('m').value=0.5;S('n').value=0.2;explain();};
+S('std').onclick=()=>{S('f').value=0.2;S('m').value=0.5;S('n').value=1;explain();};
+S('gray').onclick=()=>{gray=!gray;cv.style.filter=gray?'grayscale(1)':'';S('gray').classList.toggle('on',gray);explain();};
+explain();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
