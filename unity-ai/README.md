@@ -14,3 +14,7 @@ Trang tương tác nhúng trong khoá "Làm game Unity cùng AI" (CodeGym Learn,
 | 5 | [m5/cam-giac-dieu-khien](m5/cam-giac-dieu-khien/) | 20710 | Kéo gia tốc, giảm tốc, tốc độ tối đa, xem quãng trượt và đồ thị vận tốc |
 | 6 | [m6/fsm-bong](m6/fsm-bong/) | 20716 | FSM của Bóng theo luật G7: kéo Lumi, nấp sau tường, dash xuyên |
 | 6 | [m6/bt-cu-gac](m6/bt-cu-gac/) | 20719 | Duyệt Behavior Tree của Cú Gác từng nút |
+| 7 | [m7/star-calc](m7/star-calc/) | 20729 | Tính sao G6 bằng so sánh số nguyên, ca biên 70%/90%, điểm một đèn G5 |
+| 8 | [m8/viec-giao-mcp](m8/viec-giao-mcp/) | 20735 | Xếp 10 thao tác MCP vào An toàn / Cần duyệt / Không giao, chấm và giải thích |
+| 9 | [m9/debug-chat-replay](m9/debug-chat-replay/) | 20742 | Hai cách hỏi AI gỡ MissingReferenceException: che triệu chứng và tìm nguyên nhân gốc |
+| 9 | [m9/toi-uu-truoc-sau](m9/toi-uu-truoc-sau/) | 20748 | Chọn một đề xuất tối ưu, đo trước/sau; cảnh báo khi đổi nhiều thứ cùng lúc |

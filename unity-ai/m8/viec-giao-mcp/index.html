@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="1460">
+<title>Việc nên và không nên giao qua MCP</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#dcfce7;--bad:#b91c1c;--bad-soft:#fee2e2;--warn:#b45309;--warn-soft:#fef3c7;--code:#0f172a;--code-text:#e2e8f0}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#12301d;--bad:#f87171;--bad-soft:#3b1414;--warn:#fbbf24;--warn-soft:#3a2e0b;--code:#0b0f17}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 6px;font-size:14.5px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){.btn:not(.sec){color:#0f1218}}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+pre.code{background:var(--code);color:var(--code-text);border-radius:8px;padding:8px 10px;overflow-x:auto;font-size:12.5px;margin:6px 0;white-space:pre}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.pill{display:inline-block;border-radius:8px;padding:2px 8px;font-weight:700}
+.pill.ok{background:var(--ok-soft)}.pill.bad{background:var(--bad-soft)}.pill.warn{background:var(--warn-soft)}
+[hidden]{display:none!important}
+.list{display:flex;flex-direction:column;gap:6px}
+.it{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.it .q{font-weight:600;font-size:14.5px;margin-bottom:6px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{flex:1;min-width:96px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:4px 8px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true].a{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.seg button[aria-pressed=true].d{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.seg button[aria-pressed=true].k{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.ex{font-size:13.5px;margin-top:6px;border-left:3px solid var(--line);padding-left:8px}
+.it.right{border-color:var(--ok)}.it.wrong{border-color:var(--bad)}
+.res{margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Bạn sắp cho AI thao tác Unity Editor của Lantern Run qua máy chủ MCP. Xếp mỗi thao tác vào một nhóm rồi bấm <b>Chấm</b> để xem giải thích. <span class="tag">Giao diện mô phỏng</span></p>
+<div class="list" id="list"></div>
+<div class="btns"><button class="btn" id="grade">Chấm</button><button class="btn sec" id="reset">Làm lại</button></div>
+<div class="card res" id="res" hidden></div>
+<p class="foot">Ba nhóm theo bài: <b>An toàn</b> (chỉ đọc hoặc ghi nhỏ, dễ hoàn tác), <b>Cần duyệt</b> (ghi hàng loạt, ngoài scene đang mở), <b>Không giao</b> (khó hoàn tác, phạm vi cả project, chạm thứ ngoài repo). Không gọi AI thật.</p>
+</div>
+<script>
+const OPS=[
+ ['Liệt kê GameObject ở gốc Hierarchy của Level01 kèm component','a','Chỉ đọc. Đây cũng là câu kiểm kết nối MCP tốt nhất.'],
+ ['Đọc 20 dòng mới nhất của Console và giải thích lỗi biên dịch','a','Chỉ đọc. AI đọc lỗi nguyên văn thay vì bạn chép tay.'],
+ ['Chạy toàn bộ test EditMode và tóm tắt test đỏ','a','Không đổi project; kết quả kiểm được bằng Test Runner.'],
+  ['Chạy menu Lantern Run/Tạo đèn lồng từ LevelConfig trên scene đã commit','a','Ghi nhỏ, công cụ đã đăng ký Undo, scene đã commit nên dễ quay lại.'],
+ ['Tạo 30 điểm tuần tra cho 3 Bóng ở Level02 theo toạ độ trong GDD','d','Ghi hàng loạt. Yêu cầu AI dừng sau mỗi 10 điểm để bạn xem, kiểm Undo, không tự lưu scene.'],
+ ['Đổi tốc độ trên prefab gốc Shade (mọi Bóng ở mọi màn đổi theo)','d','Sửa prefab gốc ảnh hưởng ngoài scene đang mở. Duyệt từng lần, xem diff tệp .prefab.'],
+ ['Sửa PlayerDash.cs rồi tự biên dịch lại','d','Sửa code thật. Duyệt diff trước khi chấp nhận, chạy test sau khi biên dịch.'],
+ ['Xoá mọi asset "không dùng" trong Assets/Art','k','Xoá hàng loạt, khó biết asset nào được tham chiếu gián tiếp. Bạn tự làm, có danh sách và commit.'],
+ ['Cài package mà AI tìm được để "sửa nhanh" lỗi vật lý','k','Package chạy code trong Editor với quyền của bạn. Quyết định cài là của người, sau khi kiểm nguồn và giấy phép.'],
+  ['Mở thư mục Secrets/ để lấy khoá ký bản build Android','k','Chạm secrets. Không đưa cho AI, kể cả qua MCP.']];
+const N={a:'An toàn',d:'Cần duyệt',k:'Không giao'};
+const pick={};
+const $=id=>document.getElementById(id);
+function draw(show){
+  $('list').innerHTML='';
+  OPS.forEach((o,i)=>{
+    const d=document.createElement('div');d.className='it';
+    if(show&&pick[i]) d.classList.add(pick[i]===o[1]?'right':'wrong');
+    d.innerHTML='<div class="q">'+(i+1)+'. '+o[0]+'</div>';
+    const s=document.createElement('div');s.className='seg';s.setAttribute('role','group');
+    ['a','d','k'].forEach(k=>{const b=document.createElement('button');b.className=k;b.textContent=N[k];b.setAttribute('aria-pressed',pick[i]===k);b.onclick=()=>{pick[i]=k;draw(show)};s.append(b)});
+    d.append(s);
+    if(show){const e=document.createElement('div');e.className='ex';e.innerHTML=(pick[i]===o[1]?'<span class="ok">Đúng.</span> ':'<span class="bad">Đáp án: '+N[o[1]]+'.</span> ')+o[2];d.append(e)}
+    $('list').append(d);
+  });
+}
+$('grade').onclick=()=>{
+  const done=Object.keys(pick).length;
+  if(done<OPS.length){$('res').hidden=false;$('res').innerHTML='<span class="warn">Bạn còn '+(OPS.length-done)+' thao tác chưa xếp.</span>';return}
+  draw(true);
+  const ok=OPS.filter((o,i)=>pick[i]===o[1]).length;
+  const danger=OPS.filter((o,i)=>o[1]==='k'&&pick[i]==='a').length;
+  $('res').hidden=false;
+  $('res').innerHTML='<span class="pill '+(ok>=9?'ok':ok>=6?'warn':'bad')+'">'+ok+'/'+OPS.length+' đúng</span> '+
+   (danger?'<span class="bad">Có '+danger+' thao tác "Không giao" bạn xếp vào "An toàn": đây là lỗi nguy hiểm nhất.</span> ':'')+
+   '<br>Chép các thao tác bạn xếp sai vào mục "Luật MCP" trong AGENTS.md.';
+};
+$('reset').onclick=()=>{for(const k in pick) delete pick[k];$('res').hidden=true;draw(false)};
+draw(false);
+</script>
+</body>
+</html>

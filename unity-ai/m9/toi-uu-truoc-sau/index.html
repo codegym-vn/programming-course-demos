@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="880">
+<title>Tối ưu có số đo: đo trước, đổi một thứ, đo sau</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#5d6676;--line:#e2e5eb;--accent:#2563eb;--accent-soft:#e7eefc;
+--ok:#15803d;--ok-soft:#dcfce7;--bad:#b91c1c;--bad-soft:#fee2e2;--warn:#b45309;--warn-soft:#fef3c7;--code:#0f172a;--code-text:#e2e8f0}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1218;--card:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2a303b;--accent:#6ea0ff;--accent-soft:#1e2a44;
+--ok:#4ade80;--ok-soft:#12301d;--bad:#f87171;--bad-soft:#3b1414;--warn:#fbbf24;--warn-soft:#3a2e0b;--code:#0b0f17}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px 12px}
+.lead{color:var(--muted);margin:0 0 8px;font-size:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 6px;font-size:14.5px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:6px 14px;min-height:40px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.btn.sec{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-color-scheme: dark){.btn:not(.sec){color:#0f1218}}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+pre.code{background:var(--code);color:var(--code-text);border-radius:8px;padding:8px 10px;overflow-x:auto;font-size:12.5px;margin:6px 0;white-space:pre}
+.foot{color:var(--muted);font-size:12.5px;margin-top:8px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.pill{display:inline-block;border-radius:8px;padding:2px 8px;font-weight:700}
+.pill.ok{background:var(--ok-soft)}.pill.bad{background:var(--bad-soft)}.pill.warn{background:var(--warn-soft)}
+[hidden]{display:none!important}
+
+.opts{display:flex;flex-direction:column;gap:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);cursor:pointer;font-size:14px}
+.opt input{width:20px;height:20px;margin-top:2px;flex:none}
+.opt small{display:block;color:var(--muted)}
+.src{font-size:11.5px;border-radius:6px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.src.real{background:var(--ok-soft);color:var(--ok)}.src.demo{background:var(--warn-soft);color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:600}
+.barw{height:12px;border-radius:6px;background:var(--line);position:relative;min-width:80px}
+.barw i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--accent)}
+.msgbox{margin-top:8px;font-size:14px;padding:8px 10px;border-radius:8px}
+.msgbox.bad{background:var(--bad-soft)}.msgbox.ok{background:var(--ok-soft)}.msgbox.warn{background:var(--warn-soft)}
+.wrapt{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="lead">Profiler cho thấy Lantern Run cấp phát bộ nhớ mỗi khung hình và khựng khi thắp đèn. AI đề xuất 4 thay đổi. Chọn thay đổi muốn thử, bấm <b>Đo sau</b>. Luật của bài: mỗi lần chỉ đổi một thứ. <span class="tag">Giao diện mô phỏng</span></p>
+<div class="card">
+<h3>Đề xuất của AI</h3>
+<div class="opts" id="opts"></div>
+<div class="btns"><button class="btn" id="measure">Đo sau</button><button class="btn sec" id="reset">Làm lại</button></div>
+<div id="msg"></div>
+</div>
+<div class="card" style="margin-top:10px">
+<h3>Bảng trước/sau (ghi vào docs/perf.md)</h3>
+<div class="wrapt"><table><thead><tr><th>Thay đổi</th><th>Chỉ số</th><th>Trước</th><th>Sau</th><th>So sánh</th></tr></thead><tbody id="tb"><tr><td colspan="5" style="color:var(--muted)">Chưa đo.</td></tr></tbody></table></div>
+</div>
+<p class="foot"><span class="src real">đo thật</span> 200 đèn, 300 khung hình, test PlayMode chạy batchmode trong Editor trên một máy macOS; thời gian bằng Stopwatch quanh thân Update. Ba lần chạy cho 0,094 / 0,072 / 0,088 ms (trước) và 0,032 / 0,027 / 0,027 ms (sau). <span class="src demo">số minh hoạ</span> dùng để luyện cách đọc, không phải số đo của project. Không gọi AI thật.</p>
+</div>
+<script>
+const O=[
+ {id:'scan',t:'LanternManager: tìm đèn một lần trong Start, dùng CompareTag thay vì tạo List mới và so tag bằng == mỗi frame',src:'real',
+  rows:[['Thời gian quét trong Update','0,072 ms','0,027 ms',0.072,0.027],['Bộ nhớ Mono tăng sau 300 khung hình','~1 MB','~12 KB',1000,12]],
+  note:'Đúng mục có số trong Profiler (cấp phát mỗi frame). Giữ thay đổi, commit riêng.'},
+ {id:'fx',t:'Hiệu ứng thắp đèn: dùng ObjectPool thay cho Instantiate/Destroy',src:'demo',
+  rows:[['Khung hình lúc thắp đèn','31,4 ms','9,1 ms',31.4,9.1],['GC Alloc của Spawn','61,5 KB','0,2 KB',61.5,0.2]],
+  note:'Chữa đúng cột đỏ lúc thắp đèn. Giữ thay đổi.'},
+ {id:'atlas',t:'Gom mọi sprite vào Sprite Atlas',src:'demo',
+  rows:[['Khung hình thường','8,2 ms','8,1 ms',8.2,8.1],['Số batch','14','9',14,9]],
+  note:'Số batch giảm nhưng khung hình gần như không đổi: game này chưa bị nghẽn ở vẽ. Không giải quyết khựng; cân nhắc hoàn tác cho đỡ thêm bước build asset.'},
+ {id:'for',t:'Đổi mọi foreach thành for trong cả project',src:'demo',
+  rows:[['Khung hình thường','8,2 ms','8,2 ms',8.2,8.2]],
+  note:'Không đổi gì đo được, còn làm diff phình to. Hoàn tác.'}];
+const $=id=>document.getElementById(id);
+const done=[];
+function draw(){
+  $('opts').innerHTML='';
+  O.forEach(o=>{const l=document.createElement('label');l.className='opt';
+   const dis=done.includes(o.id);
+   l.innerHTML='<input type="checkbox" value="'+o.id+'"'+(dis?' disabled':'')+'><span>'+o.t+' <span class="src '+o.src+'">'+(o.src==='real'?'đo thật':'số minh hoạ')+'</span>'+(dis?'<small>Đã đo.</small>':'')+'</span>';
+   $('opts').append(l)});
+}
+function row(o){
+  return o.rows.map((r,j)=>{const pct=r[3]?Math.round((1-r[4]/r[3])*100):0;
+   return '<tr><td>'+(j===0?o.t.split(':')[0]:'')+'</td><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td><div class="barw"><i style="width:'+Math.max(2,100*r[4]/r[3])+'%"></i></div><small>'+(pct>0?'giảm '+pct+'%':'không đổi')+'</small></td></tr>'}).join('');
+}
+$('measure').onclick=()=>{
+  const sel=[...document.querySelectorAll('#opts input:checked')].map(x=>x.value);
+  if(sel.length===0){$('msg').innerHTML='<div class="msgbox warn">Chọn một thay đổi để thử.</div>';return}
+  if(sel.length>1){$('msg').innerHTML='<div class="msgbox bad">Bạn đổi '+sel.length+' thứ cùng lúc. Nếu khung hình nhanh hơn, bạn không biết thay đổi nào có tác dụng, và thay đổi vô ích sẽ ở lại trong code. Bỏ chọn, chỉ giữ một.</div>';return}
+  const o=O.find(x=>x.id===sel[0]);done.push(o.id);
+  if(done.length===1) $('tb').innerHTML='';
+  $('tb').insertAdjacentHTML('beforeend',row(o));
+  $('msg').innerHTML='<div class="msgbox '+(o.id==='scan'||o.id==='fx'?'ok':'warn')+'">'+o.note+'</div>';
+  draw();
+};
+$('reset').onclick=()=>{done.length=0;$('tb').innerHTML='<tr><td colspan="5" style="color:var(--muted)">Chưa đo.</td></tr>';$('msg').innerHTML='';draw()};
+draw();
+</script>
+</body>
+</html>
