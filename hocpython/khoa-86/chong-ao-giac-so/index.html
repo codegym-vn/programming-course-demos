@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="embed-height" content="530">
+<title>Phòng lab Chống ảo giác con số (Grounding Checker)</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --soft:#f1f5f9;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-t:#1e3a8a;
+  --green:#16a34a; --green-s:#dcfce7; --green-t:#14532d;
+  --red:#dc2626; --red-s:#fee2e2; --red-t:#991b1b;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-t:#92400e;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --soft:#0b1220;
+    --blue:#60a5fa; --blue-s:#1e3a8a; --blue-t:#dbeafe;
+    --green:#4ade80; --green-s:#14532d; --green-t:#dcfce7;
+    --red:#f87171; --red-s:#7f1d1d; --red-t:#fee2e2;
+    --amber:#fbbf24; --amber-s:#78350f; --amber-t:#fef3c7;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;
+  font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:8px 10px 10px;
+  accent-color:var(--blue);
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:7px 9px;margin-bottom:7px;min-width:0;
+}
+.card:last-child{margin-bottom:0}
+.chead{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:4px 8px;margin-bottom:5px;
+}
+.ptitle{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+
+.top-grid{
+  display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.25fr);gap:7px;margin-bottom:7px;
+}
+.top-grid .card{margin-bottom:0}
+
+table.sql-tbl{
+  width:100%;border-collapse:collapse;font-size:12px;
+}
+table.sql-tbl th,table.sql-tbl td{
+  text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);
+}
+table.sql-tbl th{font-size:11px;color:var(--muted);font-weight:700;background:var(--soft)}
+table.sql-tbl tr:last-child td{border-bottom:none}
+.num-cell{text-align:right !important;font-weight:700;color:var(--blue)}
+.vals-line{
+  margin-top:5px;padding:4px 6px;border-radius:6px;background:var(--soft);
+  font-size:11.3px;color:var(--muted);overflow-wrap:anywhere;
+}
+.vals-line strong{color:var(--ink)}
+
+.presets{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+.btn{
+  min-height:27px;padding:0 7px;border-radius:6px;border:1px solid var(--line);
+  background:var(--soft);color:var(--ink);font:600 11.3px/1 inherit;cursor:pointer;
+  transition:background .12s ease,border-color .12s ease;
+}
+.btn:hover{border-color:var(--blue)}
+.btn[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:focus-visible,textarea:focus-visible,input[type="range"]:focus-visible{
+  outline:2px solid var(--blue);outline-offset:2px;
+}
+
+textarea{
+  width:100%;min-height:58px;max-height:80px;resize:vertical;
+  border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;
+  background:var(--soft);color:var(--ink);
+  font:500 12.5px/1.42 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+
+.tol-bar{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:6px 9px;margin-bottom:7px;
+}
+.tol-lbl{font-size:12.3px;font-weight:700;color:var(--muted);white-space:nowrap}
+input[type="range"]{flex:1;min-width:110px;height:26px;cursor:pointer}
+.tol-pill{
+  min-width:68px;text-align:center;padding:2px 8px;border-radius:7px;
+  background:var(--blue-s);color:var(--blue-t);font-weight:800;font-size:12.5px;
+}
+.status-badge{
+  padding:3px 10px;border-radius:7px;font-weight:800;font-size:12px;white-space:nowrap;
+}
+.status-badge.ok{background:var(--green);color:#fff}
+.status-badge.warn{background:var(--red);color:#fff}
+
+.highlight-box{
+  background:var(--soft);border:1.5px solid var(--line);border-radius:8px;
+  padding:8px 10px;font-size:13.5px;line-height:1.65;overflow-wrap:anywhere;
+}
+.highlight-box.is-ok{border-color:var(--green)}
+.highlight-box.is-warn{border-color:var(--red)}
+
+mark.tok{
+  padding:1px 5px;border-radius:5px;font-weight:700;
+  border:1px solid transparent;display:inline;
+}
+mark.tok-ok{background:var(--green-s);color:var(--green-t);border-color:var(--green)}
+mark.tok-bad{background:var(--red-s);color:var(--red-t);border-color:var(--red);text-decoration:wavy underline var(--red)}
+
+.summary-line{
+  margin-top:5px;font-size:12px;font-weight:600;color:var(--muted);overflow-wrap:anywhere;
+}
+.summary-line.ok{color:var(--green-t)}
+.summary-line.warn{color:var(--red-t)}
+
+.tbl-wrap{width:100%;overflow-x:auto}
+table.chk-tbl{
+  width:100%;border-collapse:collapse;font-size:12px;
+}
+table.chk-tbl th,table.chk-tbl td{
+  padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;
+}
+table.chk-tbl th{font-size:11px;color:var(--muted);background:var(--soft)}
+table.chk-tbl tr:last-child td{border-bottom:none}
+.tag-ok,.tag-bad{
+  display:inline-block;padding:1px 6px;border-radius:999px;font-size:10.8px;font-weight:800;
+}
+.tag-ok{background:var(--green-s);color:var(--green-t)}
+.tag-bad{background:var(--red-s);color:var(--red-t)}
+.empty-note{
+  padding:8px;border-radius:7px;background:var(--red-s);color:var(--red-t);
+  font-size:12px;font-weight:600;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .btn{transition:none !important}
+}
+@media (max-width:560px){
+  .top-grid{grid-template-columns:1fr}
+  body{padding:6px 8px 8px}
+  table.chk-tbl{font-size:11px}
+  table.chk-tbl th,table.chk-tbl td{padding:4px 4px}
+  .tag-ok,.tag-bad{font-size:10px;padding:1px 5px}
+}
+</style>
+</head>
+<body>
+
+<div class="top-grid">
+  <div class="card" role="region" aria-label="Bảng kết quả SQL gốc">
+    <div class="chead">
+      <span class="ptitle">Bảng kết quả SQL gốc</span>
+      <span class="mono" style="font-size:11px;color:var(--muted)">3 dòng</span>
+    </div>
+    <table class="sql-tbl">
+      <thead>
+        <tr><th>Chỉ số</th><th class="num-cell">Giá trị SQL</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Doanh thu (triệu)</td><td class="num-cell mono">1,250</td></tr>
+        <tr><td>Tăng trưởng (%)</td><td class="num-cell mono">45.5</td></tr>
+        <tr><td>Đơn hoàn tất</td><td class="num-cell mono">320</td></tr>
+      </tbody>
+    </table>
+    <div class="vals-line mono">sql_vals = <strong>[1250.0, 45.5, 320.0]</strong></div>
+  </div>
+
+  <div class="card" role="region" aria-label="Câu trả lời AI tiếng Việt">
+    <div class="chead">
+      <span class="ptitle">Câu trả lời AI (sửa tự do hoặc chọn mẫu)</span>
+    </div>
+    <div class="presets" id="presetBar" role="group" aria-label="Các mẫu câu trả lời AI"></div>
+    <textarea id="aiInput" spellcheck="false" aria-label="Nhập hoặc sửa câu trả lời tiếng Việt của AI để kiểm tra ảo giác con số"></textarea>
+  </div>
+</div>
+
+<div class="tol-bar" role="region" aria-label="Điều chỉnh sai số tolerance và xem trạng thái kiểm chứng">
+  <label class="tol-lbl" for="tolSlider">Sai số <span class="mono">tolerance</span>:</label>
+  <input type="range" id="tolSlider" min="0" max="1" step="0.05" value="0.05" aria-label="Sai số tolerance từ 0.00 đến 1.00">
+  <span class="tol-pill mono" id="tolVal">0.05</span>
+  <span class="status-badge ok" id="statusBadge" role="status" aria-live="polite">OK</span>
+</div>
+
+<div class="card">
+  <div class="chead">
+    <span class="ptitle">Đánh dấu từng con số trong câu trả lời AI</span>
+    <span style="font-size:11px;color:var(--muted)">
+      <span class="tag-ok">Khớp SQL</span> &nbsp; <span class="tag-bad">Ảo giác / Lệch</span>
+    </span>
+  </div>
+  <div class="highlight-box" id="highlightBox"></div>
+  <div class="summary-line" id="summaryLine"></div>
+</div>
+
+<div class="card">
+  <div class="chead">
+    <span class="ptitle">Chi tiết chuẩn hoá parse_vn() &amp; đối chiếu float</span>
+    <span class="mono" style="font-size:11px;color:var(--muted)" id="tokCount"></span>
+  </div>
+  <div class="tbl-wrap" id="detailWrap"></div>
+</div>
+
+<script>
+(() => {
+  const SQL_VALS = [1250.0, 45.5, 320.0];
+
+  const PRESETS = [
+    {
+      id: "ok_vn",
+      label: "Định dạng VN chuẩn",
+      text: "Quý này đạt 1.250 triệu doanh thu, tăng trưởng 45.5% với tổng 320 đơn hoàn tất.",
+      tol: 0.05
+    },
+    {
+      id: "rounding",
+      label: "Làm tròn lệch 0.30",
+      text: "Doanh thu đạt 1,250 triệu, tăng trưởng khoảng 45.8% trên tổng 320 đơn.",
+      tol: 0.05
+    },
+    {
+      id: "hallucinate",
+      label: "Bịa số 1,400",
+      text: "Doanh thu đạt 1,400 triệu (tăng 45.5%) và hoàn tất 320 đơn hàng.",
+      tol: 0.05
+    },
+    {
+      id: "comma_dec",
+      label: "Phẩy thập phân 45,5",
+      text: "Tổng 1,250 triệu đồng, mức tăng 45,5% cùng 320 đơn thành công.",
+      tol: 0.05
+    },
+    {
+      id: "empty_nums",
+      label: "Không nêu con số",
+      text: "Doanh thu quý này tăng trưởng rất mạnh và vượt xa mục tiêu kế hoạch.",
+      tol: 0.05
+    }
+  ];
+
+  // Exact equivalent of Python parse_vn(tok) from activity 6510
+  function parseVn(tok) {
+    let s = tok;
+    if (s.includes(",") && s.includes(".")) {
+      if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+        s = s.replace(/\./g, "").replace(",", ".");
+      } else {
+        s = s.replace(/,/g, "");
+      }
+    } else if (s.includes(".")) {
+      const p = s.split(".");
+      if (p.length > 2 || p[p.length - 1].length === 3) {
+        s = s.replace(/\./g, "");
+      }
+    } else if (s.includes(",")) {
+      const p = s.split(",");
+      if (p.length > 2 || p[p.length - 1].length === 3) {
+        s = s.replace(/,/g, "");
+      } else {
+        s = s.replace(",", ".");
+      }
+    }
+    return parseFloat(s);
+  }
+
+  function verifyText(text, sqlVals, tol) {
+    const re = /\d+(?:[.,]\d+)*/g;
+    const items = [];
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const raw = m[0];
+      const val = parseVn(raw);
+      let nearest = sqlVals[0];
+      let minDiff = Math.abs(val - nearest);
+      for (let i = 1; i < sqlVals.length; i++) {
+        const d = Math.abs(val - sqlVals[i]);
+        if (d < minDiff) {
+          minDiff = d;
+          nearest = sqlVals[i];
+        }
+      }
+      // Small epsilon 1e-9 avoids IEEE-754 drift like 45.8 - 45.5 = 0.30000000000000426 > 0.3
+      const matched = minDiff <= tol + 1e-9;
+      items.push({
+        raw,
+        start: m.index,
+        end: m.index + raw.length,
+        val,
+        nearest,
+        diff: minDiff,
+        matched
+      });
+    }
+    const bad = items.filter((it) => !it.matched);
+    const ok = items.length > 0 && bad.length === 0;
+    return { ok, items, bad };
+  }
+
+  function escapeHtml(s) {
+    return s
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  const presetBar = document.getElementById("presetBar");
+  const aiInput = document.getElementById("aiInput");
+  const tolSlider = document.getElementById("tolSlider");
+  const tolVal = document.getElementById("tolVal");
+  const statusBadge = document.getElementById("statusBadge");
+  const highlightBox = document.getElementById("highlightBox");
+  const summaryLine = document.getElementById("summaryLine");
+  const detailWrap = document.getElementById("detailWrap");
+  const tokCount = document.getElementById("tokCount");
+
+  let activePresetId = PRESETS[0].id;
+
+  function renderPresets() {
+    presetBar.innerHTML = "";
+    PRESETS.forEach((p) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn";
+      b.textContent = p.label;
+      b.setAttribute("aria-pressed", String(p.id === activePresetId));
+      b.addEventListener("click", () => {
+        activePresetId = p.id;
+        aiInput.value = p.text;
+        tolSlider.value = String(p.tol);
+        renderPresets();
+        update();
+      });
+      presetBar.appendChild(b);
+    });
+  }
+
+  function update() {
+    const text = aiInput.value;
+    const tol = parseFloat(tolSlider.value);
+    tolVal.textContent = tol.toFixed(2);
+
+    const { ok, items, bad } = verifyText(text, SQL_VALS, tol);
+
+    statusBadge.className = `status-badge ${ok ? "ok" : "warn"}`;
+    statusBadge.textContent = ok ? "OK · Khớp SQL" : "Cảnh báo";
+
+    highlightBox.className = `highlight-box ${ok ? "is-ok" : "is-warn"}`;
+
+    if (items.length === 0) {
+      highlightBox.innerHTML = escapeHtml(text || "(Chưa nhập câu trả lời)");
+      summaryLine.className = "summary-line warn";
+      summaryLine.textContent = "Cảnh báo (ok = False): Không trích xuất được con số nào để đối chiếu với bảng SQL gốc.";
+      tokCount.textContent = "0 số trích xuất";
+      detailWrap.innerHTML = '<div class="empty-note">nums = [] → Trả ok = False vì câu trả lời chưa chứa số liệu có thể kiểm chứng.</div>';
+      return;
+    }
+
+    let html = "";
+    let cursor = 0;
+    for (const it of items) {
+      html += escapeHtml(text.slice(cursor, it.start));
+      const cls = it.matched ? "tok tok-ok" : "tok tok-bad";
+      const title = it.matched
+        ? `Khớp SQL ${it.nearest} (|Δ| = ${it.diff.toFixed(2)} ≤ ${tol.toFixed(2)})`
+        : `Ảo giác / lệch ${it.diff.toFixed(2)} so với số gần nhất ${it.nearest}`;
+      html += `<mark class="${cls}" title="${escapeHtml(title)}">${escapeHtml(it.raw)}</mark>`;
+      cursor = it.end;
+    }
+    html += escapeHtml(text.slice(cursor));
+    highlightBox.innerHTML = html;
+
+    const okCount = items.length - bad.length;
+    tokCount.textContent = `${okCount}/${items.length} số khớp`;
+
+    if (ok) {
+      summaryLine.className = "summary-line ok";
+      summaryLine.textContent = `OK (ok = True, bad = []): Cả ${items.length} con số đều nằm trong sai số tolerance = ${tol.toFixed(2)} so với SQL gốc.`;
+    } else {
+      const badList = bad.map((b) => b.val).join(", ");
+      summaryLine.className = "summary-line warn";
+      summaryLine.textContent = `Cảnh báo (ok = False, bad = [${badList}]): Phát hiện ${bad.length} số lệch quá tolerance = ${tol.toFixed(2)} — không khớp bảng SQL!`;
+    }
+
+    let rowsHtml = "";
+    for (const it of items) {
+      const tag = it.matched
+        ? '<span class="tag-ok">Khớp SQL</span>'
+        : '<span class="tag-bad">Ảo giác</span>';
+      rowsHtml += `<tr>
+        <td class="mono"><strong>${escapeHtml(it.raw)}</strong></td>
+        <td class="mono">${it.val}</td>
+        <td class="mono">${it.nearest}</td>
+        <td class="mono">${it.diff.toFixed(2)}</td>
+        <td>${tag}</td>
+      </tr>`;
+    }
+    detailWrap.innerHTML = `<table class="chk-tbl">
+      <thead>
+        <tr>
+          <th>Token AI</th>
+          <th>parse_vn()</th>
+          <th>SQL gốc</th>
+          <th>|Δ|</th>
+          <th>Kết luận</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>`;
+  }
+
+  aiInput.addEventListener("input", () => {
+    activePresetId = null;
+    Array.from(presetBar.children).forEach((b) => b.setAttribute("aria-pressed", "false"));
+    update();
+  });
+  tolSlider.addEventListener("input", update);
+
+  aiInput.value = PRESETS[0].text;
+  renderPresets();
+  update();
+})();
+</script>
+</body>
+</html>

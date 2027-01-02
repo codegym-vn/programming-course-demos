@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="embed-height" content="560">
+<title>Mô phỏng Biến đổi n8n items và Khử trùng Lead bằng Python</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --soft:#f1f5f9;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-t:#1e3a8a;
+  --green:#16a34a; --green-s:#dcfce7; --green-t:#14532d;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-t:#92400e;
+  --purple:#7c3aed; --purple-s:#ede9fe; --purple-t:#5b21b6;
+  --teal:#0d9488; --teal-s:#ccfbf1; --teal-t:#115e59;
+  --red:#dc2626; --red-s:#fee2e2; --red-t:#991b1b;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --soft:#0b1220;
+    --blue:#60a5fa; --blue-s:#1e3a8a; --blue-t:#dbeafe;
+    --green:#4ade80; --green-s:#14532d; --green-t:#dcfce7;
+    --amber:#fbbf24; --amber-s:#78350f; --amber-t:#fef3c7;
+    --purple:#a78bfa; --purple-s:#4c1d95; --purple-t:#ede9fe;
+    --teal:#2dd4bf; --teal-s:#134e4a; --teal-t:#ccfbf1;
+    --red:#f87171; --red-s:#7f1d1d; --red-t:#fee2e2;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;
+  font:13px/1.38 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:8px 10px 10px;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+.bar{
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:6px 8px;margin-bottom:6px;
+}
+.group{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.btn{
+  min-height:30px;padding:0 9px;border-radius:7px;border:1px solid var(--line);
+  background:var(--soft);color:var(--ink);font:600 12px/1 inherit;cursor:pointer;
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.btn:hover:not(:disabled){border-color:var(--blue)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.step-pill{
+  padding:4px 8px;border-radius:999px;background:var(--blue-s);color:var(--blue-t);
+  font-size:11.5px;font-weight:700;white-space:nowrap;
+}
+
+.say{
+  border-left:4px solid var(--blue);background:var(--blue-s);color:var(--ink);
+  border-radius:8px;padding:5px 9px;margin-bottom:6px;min-height:38px;
+  font-size:12.5px;line-height:1.36;overflow-wrap:anywhere;
+}
+.say.is-merge{border-left-color:var(--amber);background:var(--amber-s)}
+.say.is-new{border-left-color:var(--green);background:var(--green-s)}
+
+.grid{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.06fr);gap:7px;
+  align-items:start;
+}
+.col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:7px 8px;min-width:0;
+}
+.chead{
+  display:flex;justify-content:space-between;align-items:center;gap:6px;
+  margin-bottom:5px;flex-wrap:wrap;
+}
+.ptitle{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{
+  font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;
+  background:var(--soft);border:1px solid var(--line);color:var(--ink);
+}
+.chip.ok{background:var(--green-s);color:var(--green-t);border-color:var(--green)}
+.chip.warn{background:var(--amber-s);color:var(--amber-t);border-color:var(--amber)}
+
+.list{display:flex;flex-direction:column;gap:5px}
+.item{
+  border:1.5px solid var(--line);border-radius:8px;padding:4px 7px;
+  background:var(--soft);font-size:11.5px;line-height:1.32;
+  transition:border-color .15s ease,background .15s ease,opacity .15s ease;
+  overflow-wrap:anywhere;
+}
+.item.done{opacity:.72}
+.item.active{border-color:var(--blue);background:var(--blue-s);opacity:1}
+.item.active-merge{border-color:var(--amber);background:var(--amber-s);opacity:1}
+.item.active-new{border-color:var(--green);background:var(--green-s);opacity:1}
+.item-top{
+  display:flex;justify-content:space-between;align-items:center;gap:4px;
+  margin-bottom:2px;flex-wrap:wrap;
+}
+.idx{font-weight:700;color:var(--muted);font-size:10.5px}
+.tag{
+  display:inline-block;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;
+}
+.src-web{background:var(--blue-s);color:var(--blue-t)}
+.src-facebook{background:var(--purple-s);color:var(--purple-t)}
+.src-zalo{background:var(--teal-s);color:var(--teal-t)}
+.st-new{background:var(--green-s);color:var(--green-t)}
+.st-merge{background:var(--amber-s);color:var(--amber-t)}
+.st-wait{background:var(--card);color:var(--muted);border:1px solid var(--line)}
+
+.xform{
+  display:grid;grid-template-columns:1fr;gap:4px;font-size:11.5px;
+}
+.xrow{
+  background:var(--soft);border:1px solid var(--line);border-radius:7px;
+  padding:4px 7px;overflow-wrap:anywhere;
+}
+.xrow .k{color:var(--muted);font-weight:700}
+.xrow .arr{color:var(--blue);font-weight:700;padding:0 3px}
+.seen-wrap{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.seen-pill{
+  padding:1px 6px;border-radius:5px;font-size:11px;font-weight:600;
+  background:var(--card);border:1px solid var(--line);color:var(--ink);
+}
+.seen-pill.hit{background:var(--amber-s);border-color:var(--amber);color:var(--amber-t)}
+.seen-pill.added{background:var(--green-s);border-color:var(--green);color:var(--green-t)}
+
+.out-item{
+  border:1.5px solid var(--line);border-radius:8px;padding:5px 7px;
+  background:var(--soft);font-size:11.5px;line-height:1.38;overflow-wrap:anywhere;
+  transition:border-color .15s ease,background .15s ease;
+}
+.out-item.hl-new{border-color:var(--green);background:var(--green-s)}
+.out-item.hl-merge{border-color:var(--amber);background:var(--amber-s)}
+.src-list{display:inline-flex;flex-wrap:wrap;gap:3px;vertical-align:middle}
+.empty{color:var(--muted);font-style:italic;font-size:12px;padding:6px 2px}
+
+@media (prefers-reduced-motion: reduce){
+  .btn,.item,.out-item{transition:none !important}
+}
+@media (max-width:560px){
+  .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="bar" role="region" aria-label="Điều khiển bộ dữ liệu và từng bước mô phỏng">
+  <div class="group" id="presetBar" role="group" aria-label="Chọn bộ lead mẫu"></div>
+  <div class="group" role="group" aria-label="Điều khiển bước chạy">
+    <button type="button" class="btn" id="btnPrev">← Lùi</button>
+    <button type="button" class="btn primary" id="btnNext">Bước tiếp →</button>
+    <button type="button" class="btn" id="btnAll">Chạy hết</button>
+    <button type="button" class="btn" id="btnReset">Làm lại</button>
+    <span class="step-pill mono" id="stepBadge">0 / 5</span>
+  </div>
+</div>
+
+<div class="say" id="say" aria-live="polite"></div>
+
+<div class="grid">
+  <div class="col">
+    <div class="card">
+      <div class="chead">
+        <span class="ptitle">Đầu vào: items = [{"json": ...}]</span>
+        <span class="chip mono" id="inCount">5 items</span>
+      </div>
+      <div class="list" id="inList"></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <div class="chead">
+        <span class="ptitle">Bộ xử lý Python &amp; tập seen</span>
+        <span class="chip mono" id="seenCount">seen: 0</span>
+      </div>
+      <div class="xform" id="xformBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="chead">
+        <span class="ptitle">Đầu ra sạch: clean_items</span>
+        <div class="chips" id="outStats"></div>
+      </div>
+      <div class="list" id="outList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const PRESETS = [
+    {
+      id: "multi",
+      label: "Đa kênh (Web/FB/Zalo)",
+      items: [
+        { json: { name: "Lan Anh", email: " Lan.Anh@Cty.vn ", phone: "+84 912-345-678", source: "web" } },
+        { json: { name: "Minh Khôi", email: "minh.khoi@shop.vn", phone: "84987654321", source: "facebook" } },
+        { json: { name: "Lan Anh", email: "lan.anh@cty.vn", phone: "0912.345.678", source: "facebook" } },
+        { json: { name: "Thu Hà", email: " THU.HA@EDU.VN", phone: "(090) 321 4567", source: "zalo" } },
+        { json: { name: "Lan Anh", email: "LAN.ANH@cty.vn ", phone: "+84 (912) 345 678", source: "zalo" } }
+      ]
+    },
+    {
+      id: "samesrc",
+      label: "Trùng nguồn & SĐT",
+      items: [
+        { json: { name: "Đức Nam", email: "Nam.Le@X.vn", phone: "+84 908 111 222", source: "zalo" } },
+        { json: { name: "Đức Nam", email: " nam.le@x.vn ", phone: "0908-111-222", source: "zalo" } },
+        { json: { name: "Hải Yến", email: "Yen@Demo.vn", phone: "84 355.888.999", source: "web" } },
+        { json: { name: "Hải Yến", email: "yen@demo.vn", phone: "0355888999", source: "facebook" } }
+      ]
+    },
+    {
+      id: "unique",
+      label: "Không trùng",
+      items: [
+        { json: { name: "Quốc Bảo", email: " Bao@Cty.vn ", phone: "+84 911 222 333", source: "web" } },
+        { json: { name: "Ngọc Mai", email: "Mai@Cty.vn", phone: "84902333444", source: "facebook" } },
+        { json: { name: "Tuấn Kiệt", email: "KIET@CTY.VN", phone: "0977.444.555", source: "zalo" } }
+      ]
+    }
+  ];
+
+  // Exact Python equivalent:
+  // s = re.sub(r"\D", "", raw)
+  // return ("0" + s[2:]) if (s.startswith("84") and len(s) == 11) else s
+  function normalizePhone(raw) {
+    const s = String(raw).replace(/\D/g, "");
+    if (s.startsWith("84") && s.length === 11) {
+      return "0" + s.slice(2);
+    }
+    return s;
+  }
+
+  function normalizeEmail(raw) {
+    return String(raw).trim().toLowerCase();
+  }
+
+  function dedupItems(items, limit = items.length) {
+    const seen = new Set();
+    const byEmail = new Map();
+    const clean = [];
+    const stepLogs = [];
+    let mergedCount = 0;
+
+    const count = Math.max(0, Math.min(items.length, limit));
+    for (let i = 0; i < count; i++) {
+      const raw = items[i].json;
+      const email = normalizeEmail(raw.email);
+      const phone = normalizePhone(raw.phone);
+      const src = raw.source;
+
+      if (seen.has(email)) {
+        mergedCount++;
+        const rec = byEmail.get(email);
+        const addedSrc = !rec.json.sources.includes(src);
+        if (addedSrc) {
+          rec.json.sources.push(src);
+        }
+        stepLogs.push({
+          idx: i,
+          action: "merge",
+          rawEmail: raw.email,
+          email,
+          rawPhone: raw.phone,
+          phone,
+          source: src,
+          addedSrc,
+          sourcesAfter: [...rec.json.sources]
+        });
+      } else {
+        seen.add(email);
+        const entry = {
+          json: {
+            name: raw.name,
+            email,
+            phone,
+            sources: [src]
+          }
+        };
+        byEmail.set(email, entry);
+        clean.push(entry);
+        stepLogs.push({
+          idx: i,
+          action: "new",
+          rawEmail: raw.email,
+          email,
+          rawPhone: raw.phone,
+          phone,
+          source: src,
+          addedSrc: true,
+          sourcesAfter: [src]
+        });
+      }
+    }
+
+    return {
+      seen: Array.from(seen),
+      clean,
+      stepLogs,
+      mergedCount
+    };
+  }
+
+  window.__DEDUP_LAB__ = { normalizePhone, normalizeEmail, dedupItems, PRESETS };
+
+  let state = {
+    presetId: "multi",
+    step: 0
+  };
+
+  const $presetBar = document.getElementById("presetBar");
+  const $btnPrev = document.getElementById("btnPrev");
+  const $btnNext = document.getElementById("btnNext");
+  const $btnAll = document.getElementById("btnAll");
+  const $btnReset = document.getElementById("btnReset");
+  const $stepBadge = document.getElementById("stepBadge");
+  const $say = document.getElementById("say");
+  const $inCount = document.getElementById("inCount");
+  const $inList = document.getElementById("inList");
+  const $seenCount = document.getElementById("seenCount");
+  const $xformBox = document.getElementById("xformBox");
+  const $outStats = document.getElementById("outStats");
+  const $outList = document.getElementById("outList");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function getPreset() {
+    return PRESETS.find(p => p.id === state.presetId) || PRESETS[0];
+  }
+
+  function renderPresets() {
+    $presetBar.innerHTML = PRESETS.map(p =>
+      `<button type="button" class="btn" data-preset="${p.id}" aria-pressed="${p.id === state.presetId}">${p.label}</button>`
+    ).join("");
+  }
+
+  function srcBadge(src) {
+    const cls = src === "web" ? "src-web" : (src === "facebook" ? "src-facebook" : "src-zalo");
+    return `<span class="tag ${cls} mono">"${esc(src)}"</span>`;
+  }
+
+  function render() {
+    const preset = getPreset();
+    const items = preset.items;
+    const total = items.length;
+    const res = dedupItems(items, state.step);
+    const curLog = state.step > 0 ? res.stepLogs[state.step - 1] : null;
+
+    $presetBar.querySelectorAll("button[data-preset]").forEach(b => {
+      b.setAttribute("aria-pressed", String(b.dataset.preset === state.presetId));
+    });
+
+    $stepBadge.textContent = `${state.step} / ${total}`;
+    $btnPrev.disabled = state.step <= 0;
+    $btnNext.disabled = state.step >= total;
+    $btnAll.disabled = state.step >= total;
+    $inCount.textContent = `${total} items`;
+    $seenCount.textContent = `seen: ${res.seen.length}`;
+
+    // Narration
+    $say.className = "say" + (curLog ? (curLog.action === "merge" ? " is-merge" : " is-new") : "");
+    if (!curLog) {
+      $say.innerHTML = `Bấm <b>Bước tiếp →</b> hoặc <b>Chạy hết</b> để xem Python duyệt từng phần tử <span class="mono">items[i]["json"]</span>, chuẩn hoá SĐT VN &amp; email, tra tập <span class="mono">seen</span> và gộp mảng <span class="mono">sources</span>.`;
+    } else if (curLog.action === "new") {
+      $say.innerHTML = `<b>Bước ${state.step}:</b> <span class="mono">"${esc(curLog.email)}"</span> <b>chưa có</b> trong <span class="mono">seen</span> → thêm vào <span class="mono">seen</span> và tạo bản ghi sạch với <span class="mono">phone="${esc(curLog.phone)}"</span>, <span class="mono">sources=["${esc(curLog.source)}"]</span>.`;
+    } else if (curLog.addedSrc) {
+      $say.innerHTML = `<b>Bước ${state.step}:</b> <span class="mono">"${esc(curLog.email)}"</span> <b>đã có</b> trong <span class="mono">seen</span>! Không tạo lead trùng — gộp thêm nguồn <span class="mono">"${esc(curLog.source)}"</span> → <span class="mono">sources=[${curLog.sourcesAfter.map(s => '"' + esc(s) + '"').join(", ")}]</span>.`;
+    } else {
+      $say.innerHTML = `<b>Bước ${state.step}:</b> <span class="mono">"${esc(curLog.email)}"</span> <b>đã có</b> trong <span class="mono">seen</span> và nguồn <span class="mono">"${esc(curLog.source)}"</span> cũng đã tồn tại → bỏ qua bản ghi trùng.`;
+    }
+
+    // Input list
+    $inList.innerHTML = items.map((it, i) => {
+      const log = res.stepLogs[i];
+      let cls = "item";
+      let statusHtml = `<span class="tag st-wait">Chờ</span>`;
+      if (i === state.step - 1 && log) {
+        cls += log.action === "merge" ? " active-merge" : " active-new";
+        statusHtml = log.action === "merge"
+          ? `<span class="tag st-merge">⇄ Gộp nguồn</span>`
+          : `<span class="tag st-new">✓ Thêm mới</span>`;
+      } else if (log) {
+        cls += " done";
+        statusHtml = log.action === "merge"
+          ? `<span class="tag st-merge">Đã gộp</span>`
+          : `<span class="tag st-new">Đã thêm</span>`;
+      }
+      const j = it.json;
+      return `<div class="${cls}">
+        <div class="item-top">
+          <span class="idx mono">items[${i}] · ${esc(j.name)}</span>
+          <span>${srcBadge(j.source)} ${statusHtml}</span>
+        </div>
+        <div class="mono">email: "${esc(j.email)}"</div>
+        <div class="mono">phone: "${esc(j.phone)}"</div>
+      </div>`;
+    }).join("");
+
+    // Transform & seen box
+    if (!curLog) {
+      $xformBox.innerHTML = `
+        <div class="xrow"><span class="k">Chuẩn hoá:</span> <span class="mono">email.strip().lower()</span> · <span class="mono">+84/84 → 0</span></div>
+        <div class="xrow"><span class="k">Tập seen:</span> <span class="mono">set()</span> (chưa có email nào)</div>
+      `;
+    } else {
+      const seenHtml = res.seen.map(em => {
+        let pCls = "seen-pill mono";
+        if (em === curLog.email) pCls += curLog.action === "merge" ? " hit" : " added";
+        return `<span class="${pCls}">${esc(em)}</span>`;
+      }).join("");
+      $xformBox.innerHTML = `
+        <div class="xrow mono"><span class="k">email:</span> "${esc(curLog.rawEmail)}"<span class="arr">→</span><b>"${esc(curLog.email)}"</b></div>
+        <div class="xrow mono"><span class="k">phone:</span> "${esc(curLog.rawPhone)}"<span class="arr">→</span><b>"${esc(curLog.phone)}"</b></div>
+        <div class="xrow">
+          <span class="k">seen (${curLog.action === "merge" ? "trùng — tra O(1)" : "vừa thêm mới"}):</span>
+          <div class="seen-wrap">${seenHtml}</div>
+        </div>
+      `;
+    }
+
+    // Output stats & clean_items
+    $outStats.innerHTML = `
+      <span class="chip ok">Sạch: ${res.clean.length}</span>
+      <span class="chip warn">Gộp trùng: ${res.mergedCount}</span>
+    `;
+    if (res.clean.length === 0) {
+      $outList.innerHTML = `<div class="empty">Chưa có phần tử nào trong <span class="mono">clean_items</span>.</div>`;
+    } else {
+      $outList.innerHTML = res.clean.map((it, idx) => {
+        const j = it.json;
+        let oCls = "out-item";
+        if (curLog && curLog.email === j.email) {
+          oCls += curLog.action === "merge" ? " hl-merge" : " hl-new";
+        }
+        return `<div class="${oCls}">
+          <div class="item-top">
+            <span class="idx mono">clean[${idx}] · ${esc(j.name)}</span>
+            <span class="src-list">${j.sources.map(srcBadge).join("")}</span>
+          </div>
+          <div class="mono">email: "${esc(j.email)}" · phone: "${esc(j.phone)}"</div>
+        </div>`;
+      }).join("");
+    }
+  }
+
+  renderPresets();
+
+  $presetBar.addEventListener("click", e => {
+    const btn = e.target.closest("button[data-preset]");
+    if (!btn) return;
+    state.presetId = btn.dataset.preset;
+    state.step = 0;
+    render();
+  });
+
+  $btnPrev.addEventListener("click", () => {
+    if (state.step > 0) {
+      state.step--;
+      render();
+    }
+  });
+
+  $btnNext.addEventListener("click", () => {
+    const max = getPreset().items.length;
+    if (state.step < max) {
+      state.step++;
+      render();
+    }
+  });
+
+  $btnAll.addEventListener("click", () => {
+    state.step = getPreset().items.length;
+    render();
+  });
+
+  $btnReset.addEventListener("click", () => {
+    state.step = 0;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

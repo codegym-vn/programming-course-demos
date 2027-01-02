@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="530">
+<title>Mô phỏng duyệt đồ thị Local GraphRAG k-hop BFS có Pre-retrieval ACL</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --soft:#f1f5f9;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-t:#1e3a8a;
+  --teal:#0d9488; --teal-s:#ccfbf1; --teal-t:#115e59;
+  --purple:#7c3aed; --purple-s:#ede9fe; --purple-t:#5b21b6;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-t:#92400e;
+  --green:#16a34a; --green-s:#dcfce7; --green-t:#14532d;
+  --red:#dc2626; --red-s:#fee2e2; --red-t:#991b1b;
+  --node-idle:#ffffff; --node-idle-s:#94a3b8;
+  --edge-idle:#cbd5e1; --edge-sec:#fca5a5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --soft:#0b1220;
+    --blue:#60a5fa; --blue-s:#1e3a8a; --blue-t:#dbeafe;
+    --teal:#2dd4bf; --teal-s:#134e4a; --teal-t:#ccfbf1;
+    --purple:#a78bfa; --purple-s:#4c1d95; --purple-t:#ede9fe;
+    --amber:#fbbf24; --amber-s:#78350f; --amber-t:#fef3c7;
+    --green:#4ade80; --green-s:#14532d; --green-t:#dcfce7;
+    --red:#f87171; --red-s:#7f1d1d; --red-t:#fee2e2;
+    --node-idle:#0f172a; --node-idle-s:#475569;
+    --edge-idle:#475569; --edge-sec:#b91c1c;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;
+  font:13.5px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:8px 10px 10px;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.bar{
+  display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:6px 10px;margin-bottom:7px;
+}
+.grp{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.lbl{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+select.ctl{
+  height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);font:600 13px/1 inherit;cursor:pointer;
+}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
+.seg button{
+  min-height:32px;min-width:34px;padding:0 9px;border:0;border-radius:6px;
+  background:transparent;color:var(--muted);font:600 12.5px/1 inherit;cursor:pointer;
+}
+.seg button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.seg button.role-board[aria-pressed="true"]{background:var(--purple);color:#fff}
+.actions{
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:7px;
+}
+.btn{
+  min-height:36px;padding:0 11px;border-radius:8px;border:1px solid var(--blue);
+  background:var(--blue);color:#fff;font:600 13px/1 inherit;cursor:pointer;
+}
+.btn.ghost{background:var(--card);color:var(--blue)}
+.btn.neutral{background:var(--card);color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.hop-pill{
+  margin-left:auto;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:700;
+  background:var(--blue-s);color:var(--blue-t);white-space:nowrap;
+}
+.say{
+  border-left:4px solid var(--blue);background:var(--blue-s);color:var(--ink);
+  border-radius:8px;padding:7px 10px;margin-bottom:7px;min-height:50px;
+  font-size:13px;line-height:1.42;overflow-wrap:anywhere;
+}
+.say.warn{border-left-color:var(--red);background:var(--red-s)}
+.say.ok{border-left-color:var(--green);background:var(--green-s)}
+.main{
+  display:grid;grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);gap:8px;align-items:stretch;
+}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:8px 10px;min-width:0;display:flex;flex-direction:column;
+}
+.ptitle{
+  font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 5px;display:flex;justify-content:space-between;align-items:center;
+}
+.svg-wrap{width:100%;flex:1;display:flex;align-items:center}
+svg#graph{width:100%;height:auto;display:block;max-height:282px}
+.legend{
+  display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:6px;padding-top:6px;
+  border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);
+}
+.lg{display:inline-flex;align-items:center;gap:4px}
+.sw{width:10px;height:10px;border-radius:999px;display:inline-block;border:1.5px solid transparent}
+.kv{margin-bottom:7px}
+.kv:last-child{margin-bottom:0}
+.kvl{font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:3px}
+.pills{display:flex;flex-wrap:wrap;gap:4px;min-height:24px}
+.pill{
+  display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:6px;
+  font-size:12px;font-weight:600;background:var(--soft);border:1px solid var(--line);color:var(--ink);
+}
+.pill.d0{background:var(--blue-s);border-color:var(--blue);color:var(--blue-t)}
+.pill.d1{background:var(--teal-s);border-color:var(--teal);color:var(--teal-t)}
+.pill.d2{background:var(--purple-s);border-color:var(--purple);color:var(--purple-t)}
+.pill.d3{background:var(--amber-s);border-color:var(--amber);color:var(--amber-t)}
+.pill.blk{background:var(--red-s);border-color:var(--red);color:var(--red-t)}
+.empty{font-size:12px;color:var(--muted);font-style:italic}
+.stats{
+  margin-top:auto;padding-top:6px;border-top:1px solid var(--line);
+  display:grid;grid-template-columns:1fr 1fr;gap:6px;
+}
+.st{background:var(--soft);border-radius:7px;padding:5px 7px;text-align:center}
+.st b{display:block;font-size:15px;line-height:1.2}
+.st span{font-size:11px;color:var(--muted)}
+.pulse{transition:all .22s ease}
+@media (prefers-reduced-motion: reduce){
+  .pulse{transition:none !important}
+}
+@media (max-width:560px){
+  .main{grid-template-columns:1fr}
+  .hop-pill{margin-left:0}
+  .btn{flex:1 1 auto;text-align:center}
+}
+</style>
+</head>
+<body>
+<div class="bar" role="region" aria-label="Cấu hình truy xuất BFS và phân quyền ACL">
+  <div class="grp">
+    <label class="lbl" for="seedSel">Nút gốc:</label>
+    <select id="seedSel" class="ctl">
+      <option value="An">An (Kỹ sư)</option>
+      <option value="DuAnA">DuAnA (Dự án)</option>
+      <option value="HD_102">HD_102 (Hợp đồng)</option>
+      <option value="KH_Minh">KH_Minh (Khách hàng)</option>
+    </select>
+  </div>
+  <div class="grp">
+    <span class="lbl">Số bước k:</span>
+    <div class="seg" role="group" aria-label="Chọn số bước k" id="kGrp">
+      <button type="button" data-k="1" aria-pressed="false">1</button>
+      <button type="button" data-k="2" aria-pressed="true">2</button>
+      <button type="button" data-k="3" aria-pressed="false">3</button>
+    </div>
+  </div>
+  <div class="grp">
+    <span class="lbl">Vai trò ACL:</span>
+    <div class="seg" role="group" aria-label="Chọn vai trò người dùng" id="roleGrp">
+      <button type="button" data-role="sales" aria-pressed="true">sales</button>
+      <button type="button" data-role="board" class="role-board" aria-pressed="false">board</button>
+    </div>
+  </div>
+</div>
+
+<div class="actions">
+  <button type="button" class="btn ghost" id="btnBack">◀ Lùi</button>
+  <button type="button" class="btn" id="btnNext">Bước tiếp ▶</button>
+  <button type="button" class="btn ghost" id="btnAll">Chạy hết</button>
+  <button type="button" class="btn neutral" id="btnReset">Làm lại</button>
+  <span class="hop-pill mono" id="hopPill">Tầng 0 / 2</span>
+</div>
+
+<div class="say" id="say" aria-live="polite"></div>
+
+<div class="main">
+  <div class="card">
+    <div class="ptitle">
+      <span>Đồ thị tri thức (vô hướng khi duyệt k-hop)</span>
+      <span class="mono" id="roleTag" style="text-transform:none">role=sales</span>
+    </div>
+    <div class="svg-wrap">
+      <svg id="graph" viewBox="0 0 484 300" role="img" aria-label="Đồ thị thực thể với các tầng BFS và cạnh phân quyền ACL"></svg>
+    </div>
+    <div class="legend">
+      <span class="lg"><span class="sw" style="background:var(--blue-s);border-color:var(--blue)"></span>d=0 gốc</span>
+      <span class="lg"><span class="sw" style="background:var(--teal-s);border-color:var(--teal)"></span>d=1</span>
+      <span class="lg"><span class="sw" style="background:var(--purple-s);border-color:var(--purple)"></span>d=2</span>
+      <span class="lg"><span class="sw" style="background:var(--amber-s);border-color:var(--amber)"></span>d=3</span>
+      <span class="lg"><span class="sw" style="background:var(--red-s);border-color:var(--red)"></span>Mật [board] / Chặn ACL</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ptitle"><span>Trạng thái duyệt BFS</span></div>
+    <div class="kv">
+      <div class="kvl">Hàng đợi biên (deque):</div>
+      <div class="pills" id="queueBox"></div>
+    </div>
+    <div class="kv">
+      <div class="kvl">Nút đã thăm (dist):</div>
+      <div class="pills" id="distBox"></div>
+    </div>
+    <div class="kv">
+      <div class="kvl">Cạnh bị chặn Pre-retrieval ACL:</div>
+      <div class="pills" id="blockedBox"></div>
+    </div>
+    <div class="stats">
+      <div class="st"><b id="stNodes">1</b><span>Nút trích xuất</span></div>
+      <div class="st"><b id="stEdges">0</b><span>Cạnh hợp lệ</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const NODES = {
+    An:       { id: "An",       sub: "Kỹ sư",      x: 50,  y: 150, roles: ["sales","board"] },
+    DuAnA:    { id: "DuAnA",    sub: "Dự án",      x: 172, y: 84,  roles: ["sales","board"] },
+    KH_Minh:  { id: "KH_Minh",  sub: "Khách hàng", x: 172, y: 230, roles: ["sales","board"] },
+    Neo4j:    { id: "Neo4j",    sub: "CSDL",       x: 300, y: 38,  roles: ["sales","board"] },
+    HD_102:   { id: "HD_102",   sub: "Hợp đồng",   x: 300, y: 230, roles: ["sales","board"] },
+    Cypher:   { id: "Cypher",   sub: "Truy vấn",   x: 434, y: 38,  roles: ["sales","board"] },
+    NganSach: { id: "NganSach", sub: "Mật [board]",x: 430, y: 136, roles: ["board"] },
+    GiaVon:   { id: "GiaVon",   sub: "Mật [board]",x: 430, y: 256, roles: ["board"] }
+  };
+
+  const EDGES = [
+    { u: "An",       v: "DuAnA",    rel: "quan_ly",    roles: ["sales","board"], dx: -6, dy: -12 },
+    { u: "An",       v: "KH_Minh",  rel: "phu_trach",  roles: ["sales","board"], dx: -8, dy: 14 },
+    { u: "DuAnA",    v: "Neo4j",    rel: "dung",       roles: ["sales","board"], dx: -4, dy: -12 },
+    { u: "DuAnA",    v: "HD_102",   rel: "thuoc",      roles: ["sales","board"], dx: -16, dy: 4 },
+    { u: "KH_Minh",  v: "HD_102",   rel: "ky_ket",     roles: ["sales","board"], dx: 0,  dy: 16 },
+    { u: "Neo4j",    v: "Cypher",   rel: "ho_tro",     roles: ["sales","board"], dx: 0,  dy: -16 },
+    { u: "DuAnA",    v: "NganSach", rel: "ngan_sach",  roles: ["board"],         dx: 4,  dy: -2 },
+    { u: "HD_102",   v: "GiaVon",   rel: "gia_von",    roles: ["board"],         dx: 0,  dy: -15 },
+    { u: "NganSach", v: "GiaVon",   rel: "tong_hop",   roles: ["board"],         dx: 0,  dy: 0 }
+  ];
+
+  function canAccess(item, role) {
+    return item.roles.includes(role);
+  }
+
+  function buildAdjacency() {
+    const adj = {};
+    for (const id of Object.keys(NODES)) adj[id] = [];
+    EDGES.forEach((e, idx) => {
+      adj[e.u].push({ to: e.v, edgeIdx: idx });
+      adj[e.v].push({ to: e.u, edgeIdx: idx });
+    });
+    return adj;
+  }
+  const ADJ = buildAdjacency();
+
+  // Compute exact hop-by-hop BFS snapshots with Pre-retrieval ACL check before entering any edge/node
+  function simulateBFS(seed, maxK, role) {
+    const dist = { [seed]: 0 };
+    let frontier = [seed];
+    const usedEdges = new Set();
+    const blockedEdges = new Set();
+    const steps = [{
+      hop: 0,
+      dist: { ...dist },
+      frontier: [...frontier],
+      added: [seed],
+      newBlocked: [],
+      usedEdges: new Set(),
+      blockedEdges: new Set()
+    }];
+
+    for (let h = 1; h <= maxK; h++) {
+      const nextFrontier = [];
+      const added = [];
+      const newBlocked = [];
+      for (const cur of frontier) {
+        for (const nb of ADJ[cur]) {
+          const edge = EDGES[nb.edgeIdx];
+          const target = NODES[nb.to];
+          // Pre-retrieval ACL check BEFORE expanding neighbor
+          if (!canAccess(edge, role) || !canAccess(target, role)) {
+            if (!blockedEdges.has(nb.edgeIdx)) {
+              blockedEdges.add(nb.edgeIdx);
+              newBlocked.push(nb.edgeIdx);
+            }
+            continue;
+          }
+          if (!(nb.to in dist)) {
+            dist[nb.to] = h;
+            nextFrontier.push(nb.to);
+            added.push(nb.to);
+            usedEdges.add(nb.edgeIdx);
+          } else if (dist[nb.to] <= h) {
+            usedEdges.add(nb.edgeIdx);
+          }
+        }
+      }
+      frontier = nextFrontier;
+      steps.push({
+        hop: h,
+        dist: { ...dist },
+        frontier: [...frontier],
+        added,
+        newBlocked,
+        usedEdges: new Set(usedEdges),
+        blockedEdges: new Set(blockedEdges)
+      });
+    }
+    return steps;
+  }
+
+  // Expose pure logic for automated verification
+  window.__BFS_TEST__ = { simulateBFS, NODES, EDGES };
+
+  const params = new URLSearchParams(location.search);
+  let state = {
+    seed: NODES[params.get("seed")] && canAccess(NODES[params.get("seed")], "sales") ? params.get("seed") : "An",
+    k: [1, 2, 3].includes(Number(params.get("k"))) ? Number(params.get("k")) : 2,
+    role: ["sales", "board"].includes(params.get("role")) ? params.get("role") : "sales",
+    step: 0
+  };
+  let steps = simulateBFS(state.seed, state.k, state.role);
+  const initStep = Number(params.get("step"));
+  if (!Number.isNaN(initStep) && initStep >= 0 && initStep <= state.k) {
+    state.step = initStep;
+  }
+
+  const $seed = document.getElementById("seedSel");
+  const $kGrp = document.getElementById("kGrp");
+  const $roleGrp = document.getElementById("roleGrp");
+  const $back = document.getElementById("btnBack");
+  const $next = document.getElementById("btnNext");
+  const $all = document.getElementById("btnAll");
+  const $reset = document.getElementById("btnReset");
+  const $hopPill = document.getElementById("hopPill");
+  const $roleTag = document.getElementById("roleTag");
+  const $say = document.getElementById("say");
+  const $svg = document.getElementById("graph");
+  const $qBox = document.getElementById("queueBox");
+  const $dBox = document.getElementById("distBox");
+  const $bBox = document.getElementById("blockedBox");
+  const $stNodes = document.getElementById("stNodes");
+  const $stEdges = document.getElementById("stEdges");
+
+  const DEPTH_STYLE = [
+    { fill: "var(--blue-s)",   stroke: "var(--blue)",   text: "var(--blue-t)" },
+    { fill: "var(--teal-s)",   stroke: "var(--teal)",   text: "var(--teal-t)" },
+    { fill: "var(--purple-s)", stroke: "var(--purple)", text: "var(--purple-t)" },
+    { fill: "var(--amber-s)",  stroke: "var(--amber)",  text: "var(--amber-t)" }
+  ];
+
+  function rebuild(resetStep = true) {
+    steps = simulateBFS(state.seed, state.k, state.role);
+    if (resetStep) state.step = 0;
+    else state.step = Math.min(state.step, steps.length - 1);
+    render();
+  }
+
+  function render() {
+    $seed.value = state.seed;
+    $kGrp.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.k) === state.k)));
+    $roleGrp.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.role === state.role)));
+
+    const cur = steps[state.step];
+    $back.disabled = state.step === 0;
+    $next.disabled = state.step === steps.length - 1;
+    $all.disabled = state.step === steps.length - 1;
+    $hopPill.textContent = `Tầng ${cur.hop} / ${state.k}`;
+    $roleTag.textContent = `role=${state.role}`;
+
+    // Status message (clear cause-and-effect, max 2 short sentences)
+    $say.className = "say";
+    if (cur.hop === 0) {
+      $say.innerHTML = `Khởi tạo BFS từ <b class="mono">${state.seed}</b> (<span class="mono">dist=0</span>) với quyền <b class="mono">${state.role}</b>. Bấm <b>Bước tiếp</b> (hoặc phím →) để mở rộng từng tầng tới <span class="mono">k=${state.k}</span>.`;
+    } else if (cur.newBlocked.length > 0) {
+      $say.classList.add("warn");
+      const blkNames = cur.newBlocked.map(i => `${EDGES[i].u}—${EDGES[i].v}`).join(", ");
+      const addTxt = cur.added.length ? `Mở rộng tầng ${cur.hop} thêm <b class="mono">${cur.added.join(", ")}</b>. ` : `Tầng ${cur.hop} không thêm nút mới. `;
+      $say.innerHTML = `${addTxt}<b>Pre-retrieval ACL chặn ngay cạnh mật</b> <span class="mono">${blkNames}</span> vì vai trò <span class="mono">${state.role}</span> không thuộc <span class="mono">[board]</span>.`;
+    } else if (cur.added.length > 0) {
+      const secretReached = cur.added.filter(id => !NODES[id].roles.includes("sales"));
+      if (secretReached.length > 0) {
+        $say.classList.add("ok");
+        $say.innerHTML = `Tầng ${cur.hop} mở rộng tới <b class="mono">${cur.added.join(", ")}</b> (gồm nút mật <b class="mono">${secretReached.join(", ")}</b>) vì vai trò <span class="mono">board</span> có quyền truy cập.`;
+      } else {
+        $say.classList.add("ok");
+        $say.innerHTML = `Tầng ${cur.hop} thêm <b class="mono">${cur.added.join(", ")}</b> vào ngữ cảnh (<span class="mono">dist=${cur.hop}</span>). ${state.step === steps.length - 1 ? "Đã đạt giới hạn k-hop nên BFS dừng để giữ gọn ngân sách token." : "Bấm Bước tiếp để duyệt tầng kế."}`;
+      }
+    } else {
+      $say.innerHTML = `Tầng ${cur.hop} không còn nút hợp lệ mới để mở rộng. Duyệt <span class="mono">${state.k}-hop</span> hoàn tất với ${Object.keys(cur.dist).length} nút hợp lệ.`;
+    }
+
+    // Draw SVG graph
+    let html = "";
+    // Edges first
+    EDGES.forEach((e, idx) => {
+      const n1 = NODES[e.u], n2 = NODES[e.v];
+      const isSecret = !e.roles.includes("sales");
+      const isBlocked = cur.blockedEdges.has(idx);
+      const isUsed = cur.usedEdges.has(idx);
+      let stroke = isSecret ? "var(--edge-sec)" : "var(--edge-idle)";
+      let sw = 1.8;
+      let dash = isSecret ? "5,4" : "";
+      if (isBlocked) {
+        stroke = "var(--red)";
+        sw = 3;
+        dash = "6,4";
+      } else if (isUsed) {
+        stroke = isSecret ? "var(--purple)" : "var(--blue)";
+        sw = 2.8;
+        dash = "";
+      }
+      html += `<line class="pulse" x1="${n1.x}" y1="${n1.y}" x2="${n2.x}" y2="${n2.y}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+
+      const mx = (n1.x + n2.x) / 2 + (e.dx || 0);
+      const my = (n1.y + n2.y) / 2 + (e.dy || 0);
+      if (isBlocked) {
+        html += `<rect x="${mx - 26}" y="${my - 10}" width="52" height="19" rx="9" fill="var(--red)" />`;
+        html += `<text x="${mx}" y="${my + 3.5}" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="700">✕ ACL</text>`;
+      } else {
+        const lblBg = isUsed ? "var(--card)" : "var(--bg)";
+        const lblInk = isUsed ? (isSecret ? "var(--purple)" : "var(--blue)") : "var(--muted)";
+        const w = e.rel.length * 6.3 + 10;
+        html += `<rect x="${mx - w/2}" y="${my - 8.5}" width="${w}" height="16" rx="4" fill="${lblBg}" opacity="0.95"/>`;
+        html += `<text x="${mx}" y="${my + 3}" text-anchor="middle" fill="${lblInk}" class="mono" font-size="10.5" font-weight="${isUsed ? 700 : 500}">${e.rel}</text>`;
+      }
+    });
+
+    // Nodes on top
+    Object.values(NODES).forEach(n => {
+      const visited = n.id in cur.dist;
+      const depth = cur.dist[n.id];
+      const isSecret = !n.roles.includes("sales");
+      const inFrontier = cur.frontier.includes(n.id);
+      let fill = "var(--node-idle)", stroke = "var(--node-idle-s)", ink = "var(--ink)", sw = 1.8, dash = "";
+      if (visited) {
+        const ds = DEPTH_STYLE[Math.min(depth, 3)];
+        fill = ds.fill; stroke = ds.stroke; ink = ds.text; sw = inFrontier ? 3 : 2.2;
+      } else if (isSecret) {
+        fill = "var(--red-s)"; stroke = "var(--red)"; ink = "var(--red-t)"; dash = "4,3";
+      }
+      if (inFrontier) {
+        html += `<rect class="pulse" x="${n.x - 46}" y="${n.y - 24}" width="92" height="48" rx="13" fill="none" stroke="${stroke}" stroke-width="2" opacity="0.45"/>`;
+      }
+      html += `<rect class="pulse" x="${n.x - 42}" y="${n.y - 20}" width="84" height="40" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+      html += `<text x="${n.x}" y="${n.y - 3}" text-anchor="middle" fill="${ink}" class="mono" font-size="12" font-weight="700">${n.id}</text>`;
+      const subText = visited ? `d=${depth} · ${isSecret ? "board" : n.sub}` : n.sub;
+      html += `<text x="${n.x}" y="${n.y + 12}" text-anchor="middle" fill="${visited ? ink : "var(--muted)"}" font-size="10" font-weight="600">${subText}</text>`;
+    });
+    $svg.innerHTML = html;
+
+    // Right panel state
+    $qBox.innerHTML = cur.frontier.length
+      ? cur.frontier.map(id => `<span class="pill d${Math.min(cur.dist[id],3)} mono">${id}</span>`).join("")
+      : `<span class="empty">Rỗng (dừng duyệt)</span>`;
+
+    const distEntries = Object.entries(cur.dist).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+    $dBox.innerHTML = distEntries.map(([id, d]) =>
+      `<span class="pill d${Math.min(d,3)} mono">${id}:${d}</span>`
+    ).join("");
+
+    const blkArr = Array.from(cur.blockedEdges);
+    $bBox.innerHTML = blkArr.length
+      ? blkArr.map(i => `<span class="pill blk mono">✕ ${EDGES[i].u}—${EDGES[i].v}</span>`).join("")
+      : `<span class="empty">${state.role === "board" ? "Không bị chặn (quyền board)" : "Chưa chạm cạnh mật"}</span>`;
+
+    // Count induced valid subgraph edges among visited nodes
+    let validSubEdges = 0;
+    EDGES.forEach(e => {
+      if (canAccess(e, state.role) && (e.u in cur.dist) && (e.v in cur.dist)) validSubEdges++;
+    });
+    $stNodes.textContent = String(distEntries.length);
+    $stEdges.textContent = String(validSubEdges);
+  }
+
+  $seed.addEventListener("change", () => { state.seed = $seed.value; rebuild(true); });
+  $kGrp.addEventListener("click", e => {
+    const b = e.target.closest("button[data-k]");
+    if (!b) return;
+    state.k = Number(b.dataset.k);
+    rebuild(true);
+  });
+  $roleGrp.addEventListener("click", e => {
+    const b = e.target.closest("button[data-role]");
+    if (!b) return;
+    state.role = b.dataset.role;
+    rebuild(false);
+  });
+  $back.addEventListener("click", () => { if (state.step > 0) { state.step--; render(); } });
+  $next.addEventListener("click", () => { if (state.step < steps.length - 1) { state.step++; render(); } });
+  $all.addEventListener("click", () => { state.step = steps.length - 1; render(); });
+  $reset.addEventListener("click", () => { state.step = 0; render(); });
+
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "SELECT") return;
+    if (e.key === "ArrowRight" && state.step < steps.length - 1) { state.step++; render(); }
+    else if (e.key === "ArrowLeft" && state.step > 0) { state.step--; render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

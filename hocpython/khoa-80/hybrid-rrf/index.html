@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="545">
+<title>Mô phỏng hợp nhất 3 kênh BM25 + Dense + Graph qua RRF</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --soft:#f1f5f9;
+  --bm25:#2563eb; --bm25-s:#dbeafe; --bm25-t:#1e3a8a;
+  --dense:#0d9488; --dense-s:#ccfbf1; --dense-t:#115e59;
+  --graph:#7c3aed; --graph-s:#ede9fe; --graph-t:#5b21b6;
+  --gold:#d97706; --gold-s:#fef3c7; --gold-t:#92400e;
+  --green:#16a34a; --green-s:#dcfce7;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --soft:#0b1220;
+    --bm25:#60a5fa; --bm25-s:#1e3a8a; --bm25-t:#dbeafe;
+    --dense:#2dd4bf; --dense-s:#134e4a; --dense-t:#ccfbf1;
+    --graph:#a78bfa; --graph-s:#4c1d95; --graph-t:#ede9fe;
+    --gold:#fbbf24; --gold-s:#78350f; --gold-t:#fef3c7;
+    --green:#4ade80; --green-s:#14532d;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;
+  font:13.5px/1.38 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:8px 10px 10px;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.bar{
+  display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:6px 10px;margin-bottom:7px;
+}
+.k-wrap{display:flex;align-items:center;gap:8px;flex:1 1 250px;min-width:0}
+.lbl{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+input[type="range"]{flex:1;min-width:90px;accent-color:var(--bm25);height:28px;cursor:pointer}
+.k-val{
+  min-width:52px;text-align:center;padding:3px 8px;border-radius:7px;
+  background:var(--bm25-s);color:var(--bm25-t);font-weight:700;font-size:13px;
+}
+.presets{display:flex;gap:5px;flex-wrap:wrap}
+.btn{
+  min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);font:600 12.5px/1 inherit;cursor:pointer;
+}
+.btn[aria-pressed="true"]{background:var(--bm25);border-color:var(--bm25);color:#fff}
+.btn.reset{color:var(--bm25);border-color:var(--bm25)}
+.say{
+  border-left:4px solid var(--bm25);background:var(--bm25-s);color:var(--ink);
+  border-radius:8px;padding:6px 10px;margin-bottom:7px;min-height:46px;
+  font-size:13px;line-height:1.4;overflow-wrap:anywhere;
+}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;margin-bottom:7px;min-width:0;
+}
+.card:last-child{margin-bottom:0}
+.ed-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}
+.doc-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.dtab{
+  min-height:32px;padding:0 9px;border-radius:7px;border:1px solid var(--line);
+  background:var(--soft);color:var(--ink);font:700 12.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;cursor:pointer;
+}
+.dtab[aria-selected="true"]{background:var(--bm25);border-color:var(--bm25);color:#fff}
+.doc-desc{font-size:12px;color:var(--muted);margin-left:auto}
+.ed-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ch-ed{
+  background:var(--soft);border:1px solid var(--line);border-radius:8px;
+  padding:5px 7px;display:flex;align-items:center;justify-content:space-between;gap:4px;
+}
+.ch-name{font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:999px;display:inline-block}
+.rbtns{display:flex;gap:2px}
+.rbtn{
+  min-width:27px;min-height:30px;padding:0 4px;border-radius:6px;border:1px solid var(--line);
+  background:var(--card);color:var(--muted);font:700 11.5px/1 inherit;cursor:pointer;
+}
+.rbtn[aria-pressed="true"].c-bm25{background:var(--bm25);border-color:var(--bm25);color:#fff}
+.rbtn[aria-pressed="true"].c-dense{background:var(--dense);border-color:var(--dense);color:#fff}
+.rbtn[aria-pressed="true"].c-graph{background:var(--graph);border-color:var(--graph);color:#fff}
+.rbtn[aria-pressed="true"].c-none{background:var(--muted);border-color:var(--muted);color:#fff}
+
+.chs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:7px}
+.ch-card{
+  background:var(--card);border:1px solid var(--line);border-radius:9px;
+  padding:6px 8px;min-width:0;
+}
+.ch-card.bm25{border-top:3px solid var(--bm25)}
+.ch-card.dense{border-top:3px solid var(--dense)}
+.ch-card.graph{border-top:3px solid var(--graph)}
+.ch-ttl{font-size:11.5px;font-weight:700;color:var(--muted);margin:0 0 4px;display:flex;justify-content:space-between}
+.ch-list{display:flex;gap:4px;flex-wrap:wrap}
+.chip{
+  display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:6px;
+  font-size:12px;font-weight:700;background:var(--soft);color:var(--ink);border:1px solid var(--line);cursor:pointer;
+}
+.chip.sel{outline:2px solid var(--bm25);outline-offset:1px}
+.chip span{font-size:11px;color:var(--muted);font-weight:600}
+
+.tbl-head{
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;
+  margin-bottom:5px;
+}
+.ptitle{font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.leg{display:flex;gap:8px;font-size:11.5px;color:var(--muted)}
+.leg span{display:inline-flex;align-items:center;gap:4px}
+.rank-rows{display:flex;flex-direction:column;gap:4px}
+.rrow{
+  display:grid;grid-template-columns:30px 40px minmax(0,1fr) 70px 144px;
+  gap:6px;align-items:center;padding:3px 6px;border-radius:7px;
+  background:var(--soft);border:1px solid transparent;cursor:pointer;
+}
+.rrow.top1{background:var(--gold-s);border-color:var(--gold)}
+.rrow.sel{border-color:var(--bm25)}
+.rk{font-weight:800;font-size:12.5px;color:var(--muted)}
+.rrow.top1 .rk{color:var(--gold-t)}
+.did{font-weight:800;font-size:13px}
+.bar-track{
+  height:14px;background:var(--card);border:1px solid var(--line);border-radius:999px;
+  overflow:hidden;display:flex;
+}
+.seg-b{height:100%;transition:width .2s ease}
+.seg-bm25{background:var(--bm25)}
+.seg-dense{background:var(--dense)}
+.seg-graph{background:var(--graph)}
+.sc{text-align:right;font-weight:700;font-size:12.5px}
+.fml{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+@media (prefers-reduced-motion: reduce){
+  .seg-b{transition:none !important}
+}
+@media (max-width:580px){
+  .ed-grid,.chs{grid-template-columns:1fr}
+  .doc-desc{margin-left:0;width:100%}
+  .rrow{grid-template-columns:28px 36px minmax(0,1fr) 66px}
+  .fml{display:none}
+}
+</style>
+</head>
+<body>
+<div class="bar" role="region" aria-label="Điều chỉnh hằng số k của RRF">
+  <div class="k-wrap">
+    <label class="lbl" for="kSlider">Hằng số <span class="mono">k</span>:</label>
+    <input type="range" id="kSlider" min="10" max="100" step="5" value="60" aria-label="Hằng số làm mượt k từ 10 đến 100">
+    <span class="k-val mono" id="kVal">k = 60</span>
+  </div>
+  <div class="presets">
+    <button type="button" class="btn" data-k="10" aria-pressed="false">k=10</button>
+    <button type="button" class="btn" data-k="60" aria-pressed="true">k=60</button>
+    <button type="button" class="btn" data-k="100" aria-pressed="false">k=100</button>
+    <button type="button" class="btn reset" id="btnReset">Làm lại</button>
+  </div>
+</div>
+
+<div class="say" id="say" aria-live="polite"></div>
+
+<div class="card">
+  <div class="ed-head">
+    <span class="lbl">Đổi hạng tài liệu:</span>
+    <div class="doc-tabs" role="tablist" id="docTabs"></div>
+    <span class="doc-desc" id="docDesc"></span>
+  </div>
+  <div class="ed-grid" id="edGrid"></div>
+</div>
+
+<div class="chs" id="chCards"></div>
+
+<div class="card">
+  <div class="tbl-head">
+    <span class="ptitle">Bảng xếp hạng tổng hợp RRF = Σ 1 / (k + rank)</span>
+    <div class="leg">
+      <span><i class="dot" style="background:var(--bm25)"></i>BM25</span>
+      <span><i class="dot" style="background:var(--dense)"></i>Dense</span>
+      <span><i class="dot" style="background:var(--graph)"></i>Graph</span>
+    </div>
+  </div>
+  <div class="rank-rows" id="rankRows"></div>
+</div>
+
+<script>
+(() => {
+  const DOCS = [
+    { id: "d1", name: "Hợp đồng SP-10 (khớp từ khoá + đồ thị)" },
+    { id: "d2", name: "Biên bản bảo hành (đồng thuận cả 3 kênh)" },
+    { id: "d3", name: "Quy trình hỗ trợ (mạnh ngữ nghĩa Dense)" },
+    { id: "d4", name: "Danh mục thiết bị" },
+    { id: "d5", name: "Hướng dẫn kỹ thuật" },
+    { id: "d6", name: "Sơ đồ nhà cung cấp" }
+  ];
+
+  const DEFAULT_CHANNELS = {
+    bm25:  ["d1", "d2", "d4"],
+    dense: ["d3", "d2", "d5"],
+    graph: ["d2", "d1", "d6"]
+  };
+
+  const CH_META = [
+    { key: "bm25",  label: "BM25",  sub: "Từ khoá",   color: "var(--bm25)",  cls: "c-bm25" },
+    { key: "dense", label: "Dense", sub: "Vector",    color: "var(--dense)", cls: "c-dense" },
+    { key: "graph", label: "Graph", sub: "k-hop",     color: "var(--graph)", cls: "c-graph" }
+  ];
+
+  function cloneDefaults() {
+    return {
+      bm25:  [...DEFAULT_CHANNELS.bm25],
+      dense: [...DEFAULT_CHANNELS.dense],
+      graph: [...DEFAULT_CHANNELS.graph]
+    };
+  }
+
+  // Pure RRF calculation matching Python reference in activity 6260
+  function computeRRF(channels, k) {
+    const map = {};
+    DOCS.forEach(d => {
+      map[d.id] = { id: d.id, name: d.name, score: 0, ranks: { bm25: null, dense: null, graph: null }, parts: { bm25: 0, dense: 0, graph: 0 } };
+    });
+    for (const chKey of ["bm25", "dense", "graph"]) {
+      const arr = channels[chKey];
+      arr.forEach((docId, idx) => {
+        const rank = idx + 1;
+        const val = 1.0 / (k + rank);
+        map[docId].ranks[chKey] = rank;
+        map[docId].parts[chKey] = val;
+        map[docId].score += val;
+      });
+    }
+    const list = Object.values(map).filter(x => x.score > 0);
+    // Exact Python tie-break: (-round(score, 10), doc_id)
+    list.sort((a, b) => {
+      const ra = Math.round(a.score * 1e10);
+      const rb = Math.round(b.score * 1e10);
+      if (rb !== ra) return rb - ra;
+      return a.id.localeCompare(b.id);
+    });
+    return list;
+  }
+
+  // Pure rank mutation: assign docId to rank (1, 2, 3) or null (remove from Top-3)
+  function setDocRank(channels, chKey, docId, targetRank) {
+    const arr = [...channels[chKey]];
+    const curIdx = arr.indexOf(docId);
+    if (targetRank === null) {
+      if (curIdx !== -1) arr.splice(curIdx, 1);
+    } else {
+      const tgtIdx = targetRank - 1;
+      if (curIdx === tgtIdx) return channels;
+      if (curIdx !== -1) {
+        // Swap if target position exists, else move
+        if (tgtIdx < arr.length) {
+          const tmp = arr[tgtIdx];
+          arr[tgtIdx] = docId;
+          arr[curIdx] = tmp;
+        } else {
+          arr.splice(curIdx, 1);
+          arr.push(docId);
+        }
+      } else {
+        // Insert at target index and keep Top-3
+        if (tgtIdx >= arr.length) arr.push(docId);
+        else arr.splice(tgtIdx, 0, docId);
+        if (arr.length > 3) arr.length = 3;
+      }
+    }
+    return { ...channels, [chKey]: arr };
+  }
+
+  window.__RRF_TEST__ = { computeRRF, setDocRank, DEFAULT_CHANNELS };
+
+  const params = new URLSearchParams(location.search);
+  const initK = Number(params.get("k"));
+  let state = {
+    k: (!Number.isNaN(initK) && initK >= 10 && initK <= 100) ? initK : 60,
+    selDoc: DOCS.some(d => d.id === params.get("doc")) ? params.get("doc") : "d2",
+    channels: cloneDefaults(),
+    lastAction: ""
+  };
+
+  const $slider = document.getElementById("kSlider");
+  const $kVal = document.getElementById("kVal");
+  const $say = document.getElementById("say");
+  const $docTabs = document.getElementById("docTabs");
+  const $docDesc = document.getElementById("docDesc");
+  const $edGrid = document.getElementById("edGrid");
+  const $chCards = document.getElementById("chCards");
+  const $rankRows = document.getElementById("rankRows");
+  const $reset = document.getElementById("btnReset");
+  const $presets = document.querySelectorAll(".presets button[data-k]");
+
+  function fmtTerms(item, k) {
+    const t = [];
+    if (item.ranks.bm25)  t.push(`1/${k + item.ranks.bm25}`);
+    if (item.ranks.dense) t.push(`1/${k + item.ranks.dense}`);
+    if (item.ranks.graph) t.push(`1/${k + item.ranks.graph}`);
+    return t.join(" + ");
+  }
+
+  function render() {
+    $slider.value = state.k;
+    $kVal.textContent = `k = ${state.k}`;
+    $presets.forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.k) === state.k)));
+
+    const ranked = computeRRF(state.channels, state.k);
+    const maxScore = ranked.length ? ranked[0].score : 1;
+    const leader = ranked[0];
+    const selItem = ranked.find(r => r.id === state.selDoc);
+    const selMeta = DOCS.find(d => d.id === state.selDoc);
+
+    // Status message
+    if (leader) {
+      const chCount = ["bm25","dense","graph"].filter(c => leader.ranks[c] !== null).length;
+      const detail = selItem
+        ? `Đang chọn <b class="mono">${selItem.id}</b>: <span class="mono">${fmtTerms(selItem, state.k)} = ${selItem.score.toFixed(6)}</span>.`
+        : `<b class="mono">${state.selDoc}</b> hiện không nằm trong Top-3 kênh nào (<span class="mono">RRF = 0</span>).`;
+      const why = chCount >= 2
+        ? `xuất hiện đều ở <b>${chCount}/3 kênh</b> nên tổng điểm RRF vượt trội.`
+        : `đứng đầu kênh duy nhất ở <span class="mono">k=${state.k}</span>.`;
+      $say.innerHTML = `Hạng #1: <b class="mono">${leader.id}</b> (<span class="mono">${leader.score.toFixed(6)}</span>) — ${why} ${detail}`;
+    } else {
+      $say.innerHTML = `Cả 3 kênh đang trống. Hãy chọn thứ hạng #1–#3 cho ít nhất một tài liệu hoặc bấm <b>Làm lại</b>.`;
+    }
+
+    // Doc tabs
+    $docTabs.innerHTML = DOCS.map(d =>
+      `<button type="button" class="dtab" role="tab" data-doc="${d.id}" aria-selected="${d.id === state.selDoc}">${d.id}</button>`
+    ).join("");
+    $docDesc.textContent = selMeta.name;
+
+    // Channel rank buttons for selected doc
+    $edGrid.innerHTML = CH_META.map(ch => {
+      const idx = state.channels[ch.key].indexOf(state.selDoc);
+      const curRank = idx === -1 ? null : idx + 1;
+      const btns = [1, 2, 3, null].map(r => {
+        const pressed = curRank === r;
+        const label = r === null ? "—" : `#${r}`;
+        const cls = r === null ? "c-none" : ch.cls;
+        const title = r === null ? `Bỏ ${state.selDoc} khỏi ${ch.label}` : `Đặt ${state.selDoc} hạng #${r} ở ${ch.label}`;
+        return `<button type="button" class="rbtn ${cls}" data-ch="${ch.key}" data-r="${r === null ? 0 : r}" aria-pressed="${pressed}" title="${title}">${label}</button>`;
+      }).join("");
+      return `<div class="ch-ed"><span class="ch-name"><i class="dot" style="background:${ch.color}"></i>${ch.label}</span><div class="rbtns">${btns}</div></div>`;
+    }).join("");
+
+    // 3 Channel Top-3 cards
+    $chCards.innerHTML = CH_META.map(ch => {
+      const arr = state.channels[ch.key];
+      const chips = arr.length
+        ? arr.map((id, i) => `<button type="button" class="chip mono ${id === state.selDoc ? "sel" : ""}" data-pick="${id}"><span>#${i+1}</span>${id}</button>`).join("")
+        : `<span style="font-size:12px;color:var(--muted)">Trống</span>`;
+      return `<div class="ch-card ${ch.key}"><div class="ch-ttl"><span>${ch.label}</span><span>${ch.sub}</span></div><div class="ch-list">${chips}</div></div>`;
+    }).join("");
+
+    // Unified RRF ranking rows
+    $rankRows.innerHTML = ranked.map((item, i) => {
+      const wBm25  = (item.parts.bm25  / maxScore) * 100;
+      const wDense = (item.parts.dense / maxScore) * 100;
+      const wGraph = (item.parts.graph / maxScore) * 100;
+      const cls = ["rrow", i === 0 ? "top1" : "", item.id === state.selDoc ? "sel" : ""].filter(Boolean).join(" ");
+      return `<div class="${cls}" data-pick="${item.id}" role="button" tabindex="0" aria-label="Chọn tài liệu ${item.id}, điểm ${item.score.toFixed(6)}">
+        <span class="rk mono">#${i + 1}</span>
+        <span class="did mono">${item.id}</span>
+        <div class="bar-track" aria-hidden="true">
+          <div class="seg-b seg-bm25" style="width:${wBm25.toFixed(2)}%"></div>
+          <div class="seg-b seg-dense" style="width:${wDense.toFixed(2)}%"></div>
+          <div class="seg-b seg-graph" style="width:${wGraph.toFixed(2)}%"></div>
+        </div>
+        <span class="sc mono">${item.score.toFixed(6)}</span>
+        <span class="fml mono">${fmtTerms(item, state.k)}</span>
+      </div>`;
+    }).join("");
+  }
+
+  $slider.addEventListener("input", () => { state.k = Number($slider.value); render(); });
+  $presets.forEach(b => b.addEventListener("click", () => { state.k = Number(b.dataset.k); render(); }));
+  $reset.addEventListener("click", () => { state.k = 60; state.selDoc = "d2"; state.channels = cloneDefaults(); render(); });
+
+  $docTabs.addEventListener("click", e => {
+    const b = e.target.closest("button[data-doc]");
+    if (!b) return;
+    state.selDoc = b.dataset.doc;
+    render();
+  });
+
+  $edGrid.addEventListener("click", e => {
+    const b = e.target.closest("button[data-ch]");
+    if (!b) return;
+    const ch = b.dataset.ch;
+    const r = Number(b.dataset.r);
+    state.channels = setDocRank(state.channels, ch, state.selDoc, r === 0 ? null : r);
+    render();
+  });
+
+  function onPick(e) {
+    const el = e.target.closest("[data-pick]");
+    if (!el) return;
+    state.selDoc = el.dataset.pick;
+    render();
+  }
+  $chCards.addEventListener("click", onPick);
+  $rankRows.addEventListener("click", onPick);
+  $rankRows.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(e); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="embed-height" content="540">
+<title>Phòng lab Softmax ổn định số học, Nhiệt độ T & Cross-Entropy</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --soft:#f1f5f9;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-t:#1e3a8a;
+  --green:#16a34a; --green-s:#dcfce7; --green-t:#14532d;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-t:#92400e;
+  --red:#dc2626; --red-s:#fee2e2; --red-t:#991b1b;
+  --purple:#7c3aed; --purple-s:#ede9fe; --purple-t:#5b21b6;
+  --teal:#0d9488; --teal-s:#ccfbf1; --teal-t:#115e59;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --soft:#0b1220;
+    --blue:#60a5fa; --blue-s:#1e3a8a; --blue-t:#dbeafe;
+    --green:#4ade80; --green-s:#14532d; --green-t:#dcfce7;
+    --amber:#fbbf24; --amber-s:#78350f; --amber-t:#fef3c7;
+    --red:#f87171; --red-s:#7f1d1d; --red-t:#fee2e2;
+    --purple:#a78bfa; --purple-s:#4c1d95; --purple-t:#ede9fe;
+    --teal:#2dd4bf; --teal-s:#134e4a; --teal-t:#ccfbf1;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;
+  font:13px/1.38 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:8px 10px 10px;
+  accent-color:var(--blue);
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+.topbar{
+  display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:space-between;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:6px 9px;margin-bottom:6px;
+}
+.btn-group{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.btn{
+  min-height:30px;padding:0 8px;border-radius:7px;border:1px solid var(--line);
+  background:var(--soft);color:var(--ink);font:600 12px/1 inherit;cursor:pointer;
+  white-space:nowrap;
+}
+.btn:hover{border-color:var(--blue)}
+.btn[aria-pressed="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
+.btn.warn[aria-pressed="true"]{background:#b45309;border-color:#b45309;color:#fff}
+.btn:focus-visible,input[type="range"]:focus-visible,.switch-btn:focus-visible{
+  outline:2px solid var(--blue);outline-offset:2px;
+}
+
+.switch-btn{
+  display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:2px 9px;
+  border-radius:999px;border:1.5px solid var(--green);background:var(--green-s);color:var(--green-t);
+  font:700 12px/1 inherit;cursor:pointer;white-space:nowrap;
+}
+.switch-btn[aria-checked="false"]{
+  border-color:var(--red);background:var(--red-s);color:var(--red-t);
+}
+.sw-track{
+  width:28px;height:16px;border-radius:999px;background:var(--green);position:relative;flex-shrink:0;
+}
+.switch-btn[aria-checked="false"] .sw-track{background:var(--red)}
+.sw-knob{
+  position:absolute;top:2px;left:14px;width:12px;height:12px;border-radius:50%;background:#fff;
+}
+.switch-btn[aria-checked="false"] .sw-knob{left:2px}
+@media (prefers-reduced-motion: no-preference){
+  .sw-knob{transition:left .15s ease}
+}
+
+.say{
+  border-left:4px solid var(--blue);background:var(--blue-s);color:var(--ink);
+  border-radius:8px;padding:6px 9px;margin-bottom:6px;min-height:42px;
+  font-size:12.5px;line-height:1.36;overflow-wrap:anywhere;
+}
+.say.err{border-left-color:var(--red);background:var(--red-s);color:var(--red-t);font-weight:600}
+
+.main-grid{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:7px;margin-bottom:6px;
+}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:7px 9px;min-width:0;
+}
+.card-head{
+  display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;
+}
+.ptitle{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.tag{
+  font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;
+  background:var(--soft);color:var(--muted);border:1px solid var(--line);
+}
+.tag.ok{background:var(--green-s);color:var(--green-t);border-color:var(--green)}
+.tag.err{background:var(--red-s);color:var(--red-t);border-color:var(--red)}
+
+.ctrl-row{
+  display:grid;grid-template-columns:64px 1fr 56px;align-items:center;gap:6px;margin-bottom:5px;
+}
+.ctrl-row:last-of-type{margin-bottom:6px}
+.ctrl-lbl{font-size:12px;font-weight:700;white-space:nowrap}
+input[type="range"]{width:100%;height:24px;cursor:pointer;margin:0}
+.num-badge{
+  text-align:right;font-size:12px;font-weight:700;padding:2px 5px;border-radius:5px;
+  background:var(--soft);border:1px solid var(--line);
+}
+.t-sep{border-top:1px dashed var(--line);margin:6px 0;padding-top:6px}
+.t-hint{font-size:11.5px;color:var(--muted);margin:-2px 0 6px}
+
+.target-row{
+  display:flex;align-items:center;gap:5px;flex-wrap:wrap;
+  padding-top:5px;border-top:1px dashed var(--line);
+}
+.target-row .lbl{font-size:12px;font-weight:700;color:var(--muted);margin-right:2px}
+
+.chart-wrap{width:100%;overflow:hidden}
+svg.bars{display:block;width:100%;height:auto}
+svg.bars text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+svg.bars .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-reduced-motion: no-preference){
+  .bar-anim{transition:height .16s ease, y .16s ease}
+}
+
+.ce-box{
+  margin-top:6px;padding:6px 8px;border-radius:8px;
+  background:var(--soft);border:1px solid var(--line);
+}
+.ce-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:4px}
+.ce-val{font-size:16px;font-weight:800}
+.ce-bar-bg{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.ce-bar-fill{height:100%;border-radius:999px;background:var(--green)}
+@media (prefers-reduced-motion: no-preference){
+  .ce-bar-fill{transition:width .16s ease, background-color .16s ease}
+}
+
+.pipe{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:6px 9px;font-size:11.5px;line-height:1.45;overflow-wrap:anywhere;
+}
+.pipe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.p-cell{
+  background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:4px 7px;min-width:0;
+}
+.p-k{font-size:10.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:1px}
+.p-v{font-size:11.5px;font-weight:700;overflow-wrap:anywhere}
+
+@media (max-width:560px){
+  .main-grid{grid-template-columns:1fr}
+  .pipe-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="topbar" role="region" aria-label="Preset logits và công tắc ổn định số học">
+  <div class="btn-group" id="presetBar" role="group" aria-label="Chọn bộ logit mẫu">
+    <button type="button" class="btn" data-preset="default" aria-pressed="true">Mặc định [1, 2, 0]</button>
+    <button type="button" class="btn" data-preset="sharp" aria-pressed="false">Phân hoá [3, 0.5, -1]</button>
+    <button type="button" class="btn warn" data-preset="huge" aria-pressed="false">Logit cực lớn [1000, 1001, 1002]</button>
+    <button type="button" class="btn" id="btnReset">Làm lại</button>
+  </div>
+  <button type="button" class="switch-btn" id="btnSubMax" role="switch" aria-checked="true">
+    <span class="sw-track"><span class="sw-knob"></span></span>
+    <span id="subMaxTxt">Trừ max(z): Bật</span>
+  </button>
+</div>
+
+<div class="say" id="say" aria-live="polite"></div>
+
+<div class="main-grid">
+  <div class="card">
+    <div class="card-head">
+      <span class="ptitle">Logits z &amp; Nhiệt độ T</span>
+      <span class="tag mono" id="offsetTag">gốc +0</span>
+    </div>
+
+    <div class="ctrl-row">
+      <label class="ctrl-lbl" for="sl0" style="color:var(--blue)">Lớp 0 (<span class="mono">z₁</span>)</label>
+      <input type="range" id="sl0" min="-5" max="5" step="0.5" value="1" aria-label="Logit z1 của lớp 0">
+      <span class="num-badge mono" id="v0">1.0</span>
+    </div>
+    <div class="ctrl-row">
+      <label class="ctrl-lbl" for="sl1" style="color:var(--teal)">Lớp 1 (<span class="mono">z₂</span>)</label>
+      <input type="range" id="sl1" min="-5" max="5" step="0.5" value="2" aria-label="Logit z2 của lớp 1">
+      <span class="num-badge mono" id="v1">2.0</span>
+    </div>
+    <div class="ctrl-row">
+      <label class="ctrl-lbl" for="sl2" style="color:var(--purple)">Lớp 2 (<span class="mono">z₃</span>)</label>
+      <input type="range" id="sl2" min="-5" max="5" step="0.5" value="0" aria-label="Logit z3 của lớp 2">
+      <span class="num-badge mono" id="v2">0.0</span>
+    </div>
+
+    <div class="t-sep">
+      <div class="ctrl-row" style="margin-bottom:3px">
+        <label class="ctrl-lbl" for="slT" style="color:var(--amber)">Nhiệt độ <span class="mono">T</span></label>
+        <input type="range" id="slT" min="0.2" max="3.0" step="0.05" value="1.0" aria-label="Nhiệt độ T từ 0.2 đến 3.0">
+        <span class="num-badge mono" id="vT">1.00</span>
+      </div>
+      <div class="t-hint" id="tHint">T = 1.00: Softmax tiêu chuẩn.</div>
+    </div>
+
+    <div class="target-row" id="targetBar" role="group" aria-label="Chọn nhãn thật t để tính Cross-Entropy">
+      <span class="lbl">Nhãn thật <span class="mono">t</span>:</span>
+      <button type="button" class="btn" data-t="0" aria-pressed="false">Lớp 0</button>
+      <button type="button" class="btn" data-t="1" aria-pressed="true">Lớp 1</button>
+      <button type="button" class="btn" data-t="2" aria-pressed="false">Lớp 2</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="ptitle">Xác suất Softmax p = softmax(z / T)</span>
+      <span class="tag ok mono" id="sumTag">Σp = 1.0000</span>
+    </div>
+    <div class="chart-wrap">
+      <svg class="bars" id="barSvg" viewBox="0 0 326 168" role="img" aria-label="Biểu đồ cột xác suất Softmax cho 3 lớp Lớp 0, Lớp 1, Lớp 2"></svg>
+    </div>
+    <div class="ce-box">
+      <div class="ce-top">
+        <span style="font-size:12px;font-weight:700">Cross-Entropy <span class="mono" id="ceFormula">L = −ln(p₁)</span></span>
+        <span class="ce-val mono" id="ceVal">0.4076</span>
+      </div>
+      <div class="ce-bar-bg"><div class="ce-bar-fill" id="ceBar" style="width:15%"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="pipe" aria-label="Các bước tính toán trung gian của Softmax">
+  <div class="pipe-grid mono" id="pipeGrid"></div>
+</div>
+
+<script>
+(() => {
+  const EXP_MAX_FINITE = 709.782712893384; // IEEE-754 float64 overflow threshold (matches Python math.exp)
+  const EPS = 1e-15;
+
+  const PRESETS = {
+    default: { base: 0, dz: [1.0, 2.0, 0.0], T: 1.0, target: 1 },
+    sharp:   { base: 0, dz: [3.0, 0.5, -1.0], T: 1.0, target: 0 },
+    huge:    { base: 1000, dz: [0.0, 1.0, 2.0], T: 1.0, target: 2 }
+  };
+
+  function computeSoftmaxCE(logits, T, subtractMax, target) {
+    const scaled = logits.map(v => v / T);
+    const m = Math.max(...scaled);
+    const shifted = subtractMax ? scaled.map(v => v - m) : scaled.slice();
+
+    let overflow = false;
+    let overflowVal = null;
+    for (const x of shifted) {
+      if (x > EXP_MAX_FINITE) {
+        overflow = true;
+        overflowVal = x;
+        break;
+      }
+    }
+
+    if (overflow) {
+      return {
+        scaled, m, shifted,
+        exps: shifted.map(x => (x > EXP_MAX_FINITE ? Infinity : Math.exp(x))),
+        probs: [NaN, NaN, NaN],
+        sumP: NaN,
+        loss: NaN,
+        error: "OverflowError",
+        overflowVal
+      };
+    }
+
+    const exps = shifted.map(x => Math.exp(x));
+    const s = exps.reduce((a, b) => a + b, 0);
+    if (!Number.isFinite(s)) {
+      return {
+        scaled, m, shifted, exps,
+        probs: [NaN, NaN, NaN],
+        sumP: NaN,
+        loss: NaN,
+        error: "OverflowError",
+        overflowVal: Math.max(...shifted)
+      };
+    }
+    if (s === 0) {
+      return {
+        scaled, m, shifted, exps,
+        probs: [NaN, NaN, NaN],
+        sumP: 0,
+        loss: NaN,
+        error: "ZeroDivisionError",
+        overflowVal: null
+      };
+    }
+
+    const probs = exps.map(e => e / s);
+    const pt = Math.max(probs[target], EPS);
+    const loss = -Math.log(pt);
+    return {
+      scaled, m, shifted, exps, probs,
+      sumP: probs.reduce((a, b) => a + b, 0),
+      loss,
+      error: null,
+      overflowVal: null
+    };
+  }
+
+  window.__SOFTMAX_LAB__ = { computeSoftmaxCE, PRESETS };
+
+  let state = {
+    preset: "default",
+    base: 0,
+    dz: [1.0, 2.0, 0.0],
+    T: 1.0,
+    subtractMax: true,
+    target: 1
+  };
+
+  const $presetBar = document.getElementById("presetBar");
+  const $btnSubMax = document.getElementById("btnSubMax");
+  const $subMaxTxt = document.getElementById("subMaxTxt");
+  const $say = document.getElementById("say");
+  const $offsetTag = document.getElementById("offsetTag");
+  const $sliders = [document.getElementById("sl0"), document.getElementById("sl1"), document.getElementById("sl2")];
+  const $vals = [document.getElementById("v0"), document.getElementById("v1"), document.getElementById("v2")];
+  const $slT = document.getElementById("slT");
+  const $vT = document.getElementById("vT");
+  const $tHint = document.getElementById("tHint");
+  const $targetBar = document.getElementById("targetBar");
+  const $sumTag = document.getElementById("sumTag");
+  const $barSvg = document.getElementById("barSvg");
+  const $ceFormula = document.getElementById("ceFormula");
+  const $ceVal = document.getElementById("ceVal");
+  const $ceBar = document.getElementById("ceBar");
+  const $pipeGrid = document.getElementById("pipeGrid");
+
+  function fmtNum(x, digits = 2) {
+    if (!Number.isFinite(x)) return Number.isNaN(x) ? "NaN" : "∞";
+    if (Math.abs(x) >= 1e6 || (x !== 0 && Math.abs(x) < 1e-4)) return x.toExponential(1);
+    return x.toFixed(digits);
+  }
+
+  function renderBars(res) {
+    const colors = ["var(--blue)", "var(--teal)", "var(--purple)"];
+    const softs = ["var(--blue-s)", "var(--teal-s)", "var(--purple-s)"];
+    const names = ["Lớp 0", "Lớp 1", "Lớp 2"];
+    const baseY = 140, topY = 20, maxH = baseY - topY;
+    const parts = [];
+
+    // Gridlines at 0%, 50%, 100%
+    for (const frac of [0, 0.5, 1.0]) {
+      const gy = baseY - frac * maxH;
+      parts.push(`<line x1="34" y1="${gy.toFixed(1)}" x2="318" y2="${gy.toFixed(1)}" stroke="var(--line)" stroke-width="${frac === 0 ? 1.4 : 0.9}" ${frac > 0 ? 'stroke-dasharray="4,3"' : ''}/>`);
+      parts.push(`<text x="29" y="${(gy + 4).toFixed(1)}" text-anchor="end" class="mono" font-size="10" fill="var(--muted)">${Math.round(frac * 100)}%</text>`);
+    }
+
+    if (res.error) {
+      parts.push(`<rect x="44" y="34" width="268" height="86" rx="10" fill="var(--red-s)" stroke="var(--red)" stroke-width="1.8"/>`);
+      parts.push(`<text x="178" y="64" text-anchor="middle" class="mono" font-size="14" font-weight="800" fill="var(--red-t)">${res.error}!</text>`);
+      parts.push(`<text x="178" y="86" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--red-t)">exp(${fmtNum(res.overflowVal, 1)}) tràn số float64 (&gt; 709.8)</text>`);
+      parts.push(`<text x="178" y="106" text-anchor="middle" font-size="11" fill="var(--red-t)">Bật lại "Trừ max(z)" để ổn định ngay!</text>`);
+    } else {
+      const xs = [64, 154, 244];
+      const bw = 54;
+      for (let i = 0; i < 3; i++) {
+        const p = res.probs[i];
+        const h = Math.max(2, p * maxH);
+        const y = baseY - h;
+        const isTarget = i === state.target;
+
+        if (isTarget) {
+          parts.push(`<rect x="${xs[i] - 6}" y="12" width="${bw + 12}" height="${baseY - 12 + 24}" rx="8" fill="${softs[i]}" fill-opacity="0.45" stroke="${colors[i]}" stroke-width="1.4" stroke-dasharray="4,2"/>`);
+        }
+        parts.push(`<rect class="bar-anim" x="${xs[i]}" y="${y.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="5" fill="${colors[i]}"/>`);
+        parts.push(`<text x="${xs[i] + bw / 2}" y="${Math.max(14, y - 5).toFixed(1)}" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="var(--ink)">${(p * 100).toFixed(1)}%</text>`);
+        parts.push(`<text x="${xs[i] + bw / 2}" y="${baseY + 15}" text-anchor="middle" font-size="11.5" font-weight="${isTarget ? 800 : 600}" fill="${isTarget ? colors[i] : "var(--ink)"}">${names[i]}${isTarget ? " ★" : ""}</text>`);
+      }
+    }
+
+    $barSvg.innerHTML = parts.join("");
+  }
+
+  function render() {
+    const logits = state.dz.map(d => state.base + d);
+    const res = computeSoftmaxCE(logits, state.T, state.subtractMax, state.target);
+
+    $presetBar.querySelectorAll("button[data-preset]").forEach(b => {
+      b.setAttribute("aria-pressed", String(b.dataset.preset === state.preset));
+    });
+
+    $btnSubMax.setAttribute("aria-checked", String(state.subtractMax));
+    $subMaxTxt.textContent = state.subtractMax ? "Trừ max(z): Bật" : "Trừ max(z): Tắt";
+
+    $offsetTag.textContent = state.base === 0 ? "logit thường" : `nền +${state.base}`;
+
+    for (let i = 0; i < 3; i++) {
+      $sliders[i].value = state.dz[i];
+      $vals[i].textContent = logits[i].toFixed(1);
+    }
+    $slT.value = state.T.toFixed(2);
+    $vT.textContent = state.T.toFixed(2);
+
+    if (state.T < 0.7) {
+      $tHint.textContent = "T nhỏ → phân phối sắc nhọn, dồn xác suất vào lớp lớn nhất.";
+    } else if (state.T > 1.4) {
+      $tHint.textContent = "T lớn → làm phẳng xác suất, tiến dần về đều nhau (33.3%).";
+    } else {
+      $tHint.textContent = "T ≈ 1.0 → giữ nguyên độ chênh lệch của logits gốc.";
+    }
+
+    $targetBar.querySelectorAll("button[data-t]").forEach(b => {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.t) === state.target));
+    });
+
+    if (res.error === "OverflowError") {
+      $say.className = "say err";
+      $say.innerHTML = `<b>OverflowError: math range error!</b> Khi tắt "Trừ max(z)", <span class="mono">math.exp(${fmtNum(res.overflowVal, 1)})</span> vượt ngưỡng <span class="mono">≈ 709.8</span> của float64 → sinh <span class="mono">inf / inf = NaN</span>. Hãy bật lại <b>Trừ max(z)</b>!`;
+      $sumTag.className = "tag err mono";
+      $sumTag.textContent = "Overflow!";
+      $ceVal.textContent = "NaN";
+      $ceVal.style.color = "var(--red)";
+      $ceBar.style.width = "100%";
+      $ceBar.style.backgroundColor = "var(--red)";
+    } else if (res.error === "ZeroDivisionError") {
+      $say.className = "say err";
+      $say.innerHTML = `<b>ZeroDivisionError!</b> Mọi <span class="mono">exp(z/T)</span> đều bị làm tròn về 0 nên mẫu số bằng 0. Bật <b>Trừ max(z)</b> giúp giữ ít nhất một phần tử <span class="mono">e⁰ = 1</span>.`;
+      $sumTag.className = "tag err mono";
+      $sumTag.textContent = "sum = 0";
+      $ceVal.textContent = "NaN";
+      $ceVal.style.color = "var(--red)";
+      $ceBar.style.width = "100%";
+      $ceBar.style.backgroundColor = "var(--red)";
+    } else {
+      $say.className = "say";
+      const pt = res.probs[state.target];
+      const maxNote = state.subtractMax
+        ? `Trừ <span class="mono">m = ${fmtNum(res.m, 2)}</span> giữ mọi số mũ ≤ 0 nên không bao giờ tràn số.`
+        : `Đang tắt trừ <span class="mono">max(z)</span> — thử chọn <b>Logit cực lớn [1000, 1001, 1002]</b> để thấy <span class="mono">OverflowError</span>!`;
+      $say.innerHTML = `Lớp thật <b>Lớp ${state.target}</b> có <span class="mono">p = ${(pt * 100).toFixed(1)}%</span> → <span class="mono">Loss = ${res.loss.toFixed(4)}</span>. ${maxNote}`;
+
+      $sumTag.className = "tag ok mono";
+      $sumTag.textContent = `Σp = ${res.sumP.toFixed(4)}`;
+
+      $ceVal.textContent = res.loss.toFixed(4);
+      const pct = Math.min(100, (res.loss / 4.0) * 100);
+      const ceCol = res.loss < 0.5 ? "var(--green)" : (res.loss < 1.4 ? "var(--amber)" : "var(--red)");
+      $ceVal.style.color = ceCol;
+      $ceBar.style.width = `${Math.max(4, pct).toFixed(1)}%`;
+      $ceBar.style.backgroundColor = ceCol;
+    }
+
+    $ceFormula.textContent = `L = −ln(p${state.target})`;
+    renderBars(res);
+
+    const fmtArr = (arr, d = 2) => "[" + arr.map(v => fmtNum(v, d)).join(", ") + "]";
+    $pipeGrid.innerHTML = `
+      <div class="p-cell"><span class="p-k">1. Chia nhiệt độ (z / T)</span><span class="p-v">${fmtArr(res.scaled, 1)}</span></div>
+      <div class="p-cell"><span class="p-k">2. ${state.subtractMax ? `Trừ m = ${fmtNum(res.m, 1)}` : "Không trừ max(z)"}</span><span class="p-v">${fmtArr(res.shifted, 1)}</span></div>
+      <div class="p-cell"><span class="p-k">3. exp(...)</span><span class="p-v" style="color:${res.error ? "var(--red)" : "var(--ink)"}">${res.error ? "[∞, ∞, ∞] (Tràn!)" : fmtArr(res.exps, 2)}</span></div>
+    `;
+  }
+
+  $presetBar.addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.id === "btnReset") {
+      state = { preset: "default", base: 0, dz: [1.0, 2.0, 0.0], T: 1.0, subtractMax: true, target: 1 };
+      render();
+      return;
+    }
+    const key = btn.dataset.preset;
+    if (key && PRESETS[key]) {
+      const p = PRESETS[key];
+      state.preset = key;
+      state.base = p.base;
+      state.dz = p.dz.slice();
+      state.T = p.T;
+      state.target = p.target;
+      render();
+    }
+  });
+
+  $btnSubMax.addEventListener("click", () => {
+    state.subtractMax = !state.subtractMax;
+    render();
+  });
+
+  $sliders.forEach((sl, idx) => {
+    sl.addEventListener("input", () => {
+      state.preset = "custom";
+      state.dz[idx] = parseFloat(sl.value);
+      render();
+    });
+  });
+
+  $slT.addEventListener("input", () => {
+    state.T = parseFloat($slT.value);
+    render();
+  });
+
+  $targetBar.addEventListener("click", e => {
+    const btn = e.target.closest("button[data-t]");
+    if (!btn) return;
+    state.target = Number(btn.dataset.t);
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

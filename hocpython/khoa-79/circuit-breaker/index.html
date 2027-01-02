@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="580">
+<title>Mô phỏng máy trạng thái Circuit Breaker — CLOSED / OPEN / HALF_OPEN</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#e2e8f0;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-ink:#1e40af;
+  --green:#16a34a; --green-s:#dcfce7; --green-ink:#166534;
+  --red:#dc2626; --red-s:#fee2e2; --red-ink:#991b1b;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-ink:#92400e;
+  --code-bg:#f1f5f9; --node-off:#f8fafc; --node-stroke:#cbd5e1;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b1120; --card:#111827; --ink:#f1f5f9; --muted:#94a3b8; --line:#1f2937;
+    --blue:#60a5fa; --blue-s:#172554; --blue-ink:#bfdbfe;
+    --green:#4ade80; --green-s:#052e16; --green-ink:#bbf7d0;
+    --red:#f87171; --red-s:#450a0a; --red-ink:#fecaca;
+    --amber:#fbbf24; --amber-s:#451a03; --amber-ink:#fde68a;
+    --code-bg:#1e293b; --node-off:#0f172a; --node-stroke:#334155;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;padding:10px 12px 12px;
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-ligatures:none}
+.topbar{
+  display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;margin-bottom:8px;
+}
+.ctrl{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.ctrl label{white-space:nowrap;font-weight:600;color:var(--ink)}
+.ctrl input[type="range"]{width:80px;accent-color:var(--blue);cursor:pointer}
+.val{
+  min-width:34px;text-align:center;font-weight:700;color:var(--blue-ink);
+  background:var(--blue-s);border-radius:6px;padding:1px 6px;font-size:12.5px;
+}
+.clock-group{display:flex;align-items:center;gap:6px;margin-left:auto}
+.clock{
+  background:var(--code-bg);border:1px solid var(--line);border-radius:8px;
+  padding:4px 9px;font-weight:700;font-size:13px;color:var(--ink);white-space:nowrap;
+}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.btn{
+  min-height:38px;padding:7px 12px;border-radius:8px;border:1px solid transparent;
+  font:600 13.5px/1.2 inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  transition:transform .08s ease,opacity .15s ease;
+}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn-ok{background:var(--green);color:#fff}
+.btn-fail{background:var(--red);color:#fff}
+.btn-cool{background:var(--amber);color:#fff}
+.btn-ghost{background:var(--card);color:var(--ink);border-color:var(--line);min-height:32px;padding:4px 10px;font-size:13px}
+@media (prefers-color-scheme: dark){
+  .btn-ok{background:#15803d;color:#fff}
+  .btn-fail{background:#b91c1c;color:#fff}
+  .btn-cool{background:#b45309;color:#fff}
+}
+.say{
+  border-left:4px solid var(--green);background:var(--green-s);color:var(--green-ink);
+  border-radius:8px;padding:8px 12px;margin-bottom:8px;min-height:52px;
+  font-size:13.5px;line-height:1.45;display:block;
+}
+.say.s-open{border-left-color:var(--red);background:var(--red-s);color:var(--red-ink)}
+.say.s-half{border-left-color:var(--amber);background:var(--amber-s);color:var(--amber-ink)}
+.say.s-info{border-left-color:var(--blue);background:var(--blue-s);color:var(--blue-ink)}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:8px 10px;min-width:0;
+}
+.diagram-card{margin-bottom:8px}
+.card-h{
+  font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  color:var(--muted);margin:0 0 4px;display:flex;justify-content:space-between;align-items:center;
+}
+svg.fsm{width:100%;height:auto;display:block}
+.node-box{transition:fill .2s ease,stroke .2s ease,stroke-width .2s ease}
+.edge-path{transition:stroke .2s ease,stroke-width .2s ease,opacity .2s ease}
+.grid{display:grid;grid-template-columns:0.95fr 1.25fr;gap:10px;align-items:stretch}
+.meta-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;border-bottom:1px solid var(--line);font-size:13px;
+}
+.meta-row:last-child{border-bottom:0;padding-bottom:0}
+.meta-k{color:var(--muted);font-weight:600}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;
+  font-size:12px;font-weight:700;
+}
+.p-closed{background:var(--green-s);color:var(--green-ink)}
+.p-open{background:var(--red-s);color:var(--red-ink)}
+.p-half{background:var(--amber-s);color:var(--amber-ink)}
+.p-blue{background:var(--blue-s);color:var(--blue-ink)}
+.dots{display:flex;gap:5px;align-items:center}
+.dot{
+  width:15px;height:15px;border-radius:50%;border:2px solid var(--node-stroke);
+  display:inline-block;background:transparent;
+}
+.dot.on{background:var(--red);border-color:var(--red)}
+.decision-box{
+  margin-top:8px;padding:6px 8px;border-radius:8px;font-size:12.5px;font-weight:700;
+  text-align:center;background:var(--code-bg);color:var(--ink);border:1px solid var(--line);
+}
+.decision-box.d-pass{background:var(--green-s);color:var(--green-ink);border-color:var(--green)}
+.decision-box.d-block{background:var(--red-s);color:var(--red-ink);border-color:var(--red)}
+.decision-box.d-probe{background:var(--amber-s);color:var(--amber-ink);border-color:var(--amber)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{border-bottom:1px solid var(--line);padding:4px 4px;text-align:left;white-space:nowrap}
+th{font-size:11.5px;color:var(--muted);font-weight:600}
+td.num{color:var(--muted);width:24px}
+.empty{color:var(--muted);text-align:center;padding:28px 6px;font-size:13px}
+@media (prefers-reduced-motion: reduce){
+  .node-box,.edge-path,.btn{transition:none!important}
+  .btn:active:not(:disabled){transform:none}
+}
+@media (max-width:560px){
+  body{padding:8px}
+  .grid{grid-template-columns:1fr}
+  .clock-group{margin-left:0;width:100%;justify-content:space-between}
+  .actions .btn{flex:1 1 auto;justify-content:center}
+  .ctrl input[type="range"]{width:74px}
+}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="ctrl">
+      <label for="thresh">fail_threshold</label>
+      <input id="thresh" type="range" min="2" max="5" step="1" value="3" aria-label="Ngưỡng lỗi liên tiếp fail_threshold">
+      <span class="val mono" id="threshVal">3</span>
+    </div>
+    <div class="ctrl">
+      <label for="cool">cooldown</label>
+      <input id="cool" type="range" min="5" max="20" step="5" value="10" aria-label="Thời gian chờ cooldown">
+      <span class="val mono" id="coolVal">10s</span>
+    </div>
+    <div class="clock-group">
+      <span class="clock mono" id="clock">t = 0s</span>
+      <button class="btn btn-ghost" id="btnReset" type="button">↺ Làm lại</button>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-ok" id="btnOk" type="button">✓ Gọi thành công (200)</button>
+    <button class="btn btn-fail" id="btnFail" type="button">✕ Gọi lỗi (503)</button>
+    <button class="btn btn-cool" id="btnCool" type="button" disabled>⏩ Tua hết cooldown</button>
+  </div>
+
+  <div class="say" id="say" role="status" aria-live="polite">
+    Mạch đang <b>● CLOSED</b> (bình thường). Bấm <b>Gọi lỗi (503)</b> 3 lần liên tiếp để làm nhảy mạch sang <b>▲ OPEN</b> và quan sát cơ chế ngắt nhanh fail-fast.
+  </div>
+
+  <div class="card diagram-card">
+    <div class="card-h">
+      <span>Sơ đồ 3 trạng thái Circuit Breaker</span>
+      <span class="mono" id="edgeHint">CLOSED ↔ OPEN ↔ HALF_OPEN</span>
+    </div>
+    <svg class="fsm" viewBox="0 0 680 152" role="img" aria-label="Sơ đồ máy trạng thái Circuit Breaker gồm CLOSED, OPEN và HALF_OPEN">
+      <defs>
+        <marker id="m-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#94a3b8"/>
+        </marker>
+        <marker id="m-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#dc2626"/>
+        </marker>
+        <marker id="m-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#d97706"/>
+        </marker>
+        <marker id="m-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#16a34a"/>
+        </marker>
+      </defs>
+
+      <!-- Edge: CLOSED -> OPEN -->
+      <path id="e-c2o" class="edge-path" d="M164,74 L256,74" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#m-gray)"/>
+      <text x="210" y="64" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--muted)" id="lbl-c2o">lỗi ≥ 3</text>
+
+      <!-- Edge: OPEN -> HALF_OPEN -->
+      <path id="e-o2h" class="edge-path" d="M416,74 L510,74" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#m-gray)"/>
+      <text x="463" y="64" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--muted)">hết cooldown</text>
+
+      <!-- Edge: HALF_OPEN -> OPEN (top arc) -->
+      <path id="e-h2o" class="edge-path" d="M590,42 C570,12 400,12 362,42" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#m-gray)"/>
+      <text x="478" y="15" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--muted)">thăm dò lỗi (503)</text>
+
+      <!-- Edge: HALF_OPEN -> CLOSED (bottom arc) -->
+      <path id="e-h2c" class="edge-path" d="M590,106 C535,144 145,144 90,106" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#m-gray)"/>
+      <text x="340" y="147" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--muted)">thăm dò thành công (200 OK) → reset fail_count = 0</text>
+
+      <!-- NODE 1: CLOSED -->
+      <g id="n-CLOSED">
+        <rect class="node-box" x="10" y="44" width="154" height="60" rx="12" fill="var(--node-off)" stroke="var(--node-stroke)" stroke-width="2"/>
+        <text x="87" y="69" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" fill="var(--ink)">● CLOSED</text>
+        <text x="87" y="90" text-anchor="middle" font-size="12" fill="var(--muted)">Cho request đi qua</text>
+      </g>
+
+      <!-- NODE 2: OPEN -->
+      <g id="n-OPEN">
+        <rect class="node-box" x="260" y="44" width="156" height="60" rx="12" fill="var(--node-off)" stroke="var(--node-stroke)" stroke-width="2"/>
+        <text x="338" y="69" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" fill="var(--ink)">▲ OPEN</text>
+        <text x="338" y="90" text-anchor="middle" font-size="12" fill="var(--muted)">Chặn ngay (BLOCKED)</text>
+      </g>
+
+      <!-- NODE 3: HALF_OPEN -->
+      <g id="n-HALF_OPEN">
+        <rect class="node-box" x="514" y="44" width="156" height="60" rx="12" fill="var(--node-off)" stroke="var(--node-stroke)" stroke-width="2"/>
+        <text x="592" y="69" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" fill="var(--ink)">◐ HALF_OPEN</text>
+        <text x="592" y="90" text-anchor="middle" font-size="12" fill="var(--muted)">Cho 1 lệnh thăm dò</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-h"><span>Bộ đếm &amp; Quyết định Gateway</span></div>
+      <div class="meta-row">
+        <span class="meta-k">Trạng thái</span>
+        <span class="pill p-closed mono" id="stBadge">● CLOSED</span>
+      </div>
+      <div class="meta-row">
+        <span class="meta-k mono">fail_count</span>
+        <div class="dots" id="failDots"></div>
+      </div>
+      <div class="meta-row">
+        <span class="meta-k mono">cooldown</span>
+        <span class="mono" id="coolInfo">chưa mở mạch</span>
+      </div>
+      <div class="decision-box" id="decisionBox">Sẵn sàng nhận yêu cầu đầu tiên</div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <span>Nhật ký gần đây</span>
+        <span class="mono" id="reqTotal">0 lần gọi</span>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Lệnh</th><th>Quyết định</th><th>Mạch</th></tr></thead>
+        <tbody id="logBody">
+          <tr><td colspan="4" class="empty">Chưa có lệnh nào. Bấm nút để mô phỏng!</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const st = {
+    state: "CLOSED",
+    fail_count: 0,
+    fail_threshold: 3,
+    cooldown: 10,
+    open_at: null,
+    t: 0,
+    seq: 0,
+    lastEdge: null,
+    logs: []
+  };
+
+  const $ = id => document.getElementById(id);
+  const threshEl = $("thresh"), coolEl = $("cool"), sayEl = $("say"), btnCool = $("btnCool");
+
+  function callUpstream(ok){
+    st.seq += 1;
+    st.t += 1;
+    const actionTxt = ok ? "Gọi 200" : "Gọi 503";
+
+    if (st.state === "OPEN"){
+      const elapsed = st.t - st.open_at;
+      if (elapsed < st.cooldown){
+        const rem = st.cooldown - elapsed;
+        st.lastEdge = null;
+        pushLog(actionTxt, "⛔ BLOCKED", "OPEN");
+        setSay("s-open", `<b>⛔ NGẮT MẠCH FAIL-FAST (BLOCKED):</b> Mạch đang <b>OPEN</b> (còn <span class="mono">${rem}s</span> cooldown) nên Gateway từ chối ngay, KHÔNG gửi sang LLM.`);
+        setDecision("d-block", `⛔ NGẮT MẠCH FAIL-FAST — không gọi LLM (còn ${rem}s)`);
+        render();
+        return;
+      }
+      // Cooldown naturally elapsed
+      st.state = "HALF_OPEN";
+    }
+
+    if (st.state === "CLOSED"){
+      if (ok){
+        st.fail_count = 0;
+        st.lastEdge = null;
+        pushLog(actionTxt, "✓ Cho qua (200)", "CLOSED");
+        setSay("", `<b>✓ CHO QUA → 200 OK:</b> Gọi thành công ở trạng thái <b>CLOSED</b>, đặt lại <span class="mono">fail_count = 0</span>.`);
+        setDecision("d-pass", "✓ CHO ĐI QUA → LLM trả 200 OK");
+      } else {
+        st.fail_count += 1;
+        if (st.fail_count >= st.fail_threshold){
+          st.state = "OPEN";
+          st.open_at = st.t;
+          st.lastEdge = "e-c2o";
+          pushLog(actionTxt, "✕ 503 → MỞ MẠCH", "OPEN");
+          setSay("s-open", `<b>▲ CHUYỂN SANG OPEN:</b> Đạt <span class="mono">fail_count = ${st.fail_count}/${st.fail_threshold}</span> lỗi liên tiếp (<span class="mono">open_at = ${st.open_at}s</span>). Mọi lệnh tiếp theo sẽ bị chặn ngay!`);
+          setDecision("d-block", `▲ VƯỢT NGƯỠNG LỖI (${st.fail_count}/${st.fail_threshold}) → NGẮT MẠCH OPEN`);
+        } else {
+          st.lastEdge = null;
+          pushLog(actionTxt, `✕ 503 (${st.fail_count}/${st.fail_threshold})`, "CLOSED");
+          setSay("s-info", `<b>✕ Cho qua nhưng nhận lỗi 503:</b> Bộ đếm tăng lên <span class="mono">fail_count = ${st.fail_count}/${st.fail_threshold}</span>. Còn ${st.fail_threshold - st.fail_count} lỗi nữa sẽ nhảy sang <b>OPEN</b>.`);
+          setDecision("d-probe", `✕ LỖI 503 — fail_count = ${st.fail_count}/${st.fail_threshold} (vẫn CLOSED)`);
+        }
+      }
+      render();
+      return;
+    }
+
+    // HALF_OPEN
+    if (ok){
+      st.state = "CLOSED";
+      st.fail_count = 0;
+      st.open_at = null;
+      st.lastEdge = "e-h2c";
+      pushLog(actionTxt, "✓ Thăm dò OK", "CLOSED");
+      setSay("", `<b>● HỒI PHỤC VỀ CLOSED:</b> Lệnh thăm dò ở <b>HALF_OPEN</b> trả 200 OK → đóng mạch lại, đặt <span class="mono">fail_count = 0</span>.`);
+      setDecision("d-pass", "✓ THĂM DÒ THÀNH CÔNG → ĐÓNG MẠCH CLOSED");
+    } else {
+      st.state = "OPEN";
+      st.open_at = st.t;
+      st.lastEdge = "e-h2o";
+      pushLog(actionTxt, "✕ Thăm dò lỗi", "OPEN");
+      setSay("s-open", `<b>▲ MỞ LẠI MẠCH OPEN:</b> Lệnh thăm dò ở <b>HALF_OPEN</b> vẫn lỗi 503 → đặt lại <span class="mono">open_at = ${st.open_at}s</span> và chặn thêm <span class="mono">${st.cooldown}s</span>.`);
+      setDecision("d-block", `✕ THĂM DÒ THẤT BẠI → MỞ LẠI OPEN (${st.cooldown}s)`);
+    }
+    render();
+  }
+
+  function fastForwardCooldown(){
+    if (st.state !== "OPEN") return;
+    st.seq += 1;
+    st.t = st.open_at + st.cooldown;
+    st.state = "HALF_OPEN";
+    st.lastEdge = "e-o2h";
+    pushLog("Tua cooldown", "⏩ Hết thời gian", "HALF_OPEN");
+    setSay("s-half", `<b>◐ CHUYỂN SANG HALF_OPEN (t = ${st.t}s):</b> Đã đủ <span class="mono">t - open_at ≥ ${st.cooldown}s</span>. Hãy bấm <b>Gọi 200</b> để đóng mạch hoặc <b>Gọi 503</b> để mở lại <b>OPEN</b>.`);
+    setDecision("d-probe", "◐ HALF_OPEN — cho phép 1 yêu cầu thăm dò");
+    render();
+  }
+
+  function pushLog(cmd, dec, nextState){
+    st.logs.unshift({id: st.seq, cmd, dec, nextState});
+    if (st.logs.length > 4) st.logs.pop();
+  }
+
+  function setSay(cls, html){
+    sayEl.className = "say" + (cls ? " " + cls : "");
+    sayEl.innerHTML = html;
+  }
+
+  function setDecision(cls, text){
+    const d = $("decisionBox");
+    d.className = "decision-box" + (cls ? " " + cls : "");
+    d.textContent = text;
+  }
+
+  function styleNode(id, active, fill, stroke){
+    const rect = document.querySelector(`#${id} .node-box`);
+    if (active){
+      rect.setAttribute("fill", fill);
+      rect.setAttribute("stroke", stroke);
+      rect.setAttribute("stroke-width", "3.2");
+    } else {
+      rect.setAttribute("fill", "var(--node-off)");
+      rect.setAttribute("stroke", "var(--node-stroke)");
+      rect.setAttribute("stroke-width", "1.8");
+    }
+  }
+
+  function styleEdge(id, active, color, marker){
+    const p = $(id);
+    if (active){
+      p.setAttribute("stroke", color);
+      p.setAttribute("stroke-width", "3.2");
+      p.setAttribute("marker-end", `url(#${marker})`);
+      p.setAttribute("opacity", "1");
+    } else {
+      p.setAttribute("stroke", "#94a3b8");
+      p.setAttribute("stroke-width", "1.8");
+      p.setAttribute("marker-end", "url(#m-gray)");
+      p.setAttribute("opacity", "0.65");
+    }
+  }
+
+  function render(){
+    $("threshVal").textContent = String(st.fail_threshold);
+    $("coolVal").textContent = `${st.cooldown}s`;
+    $("clock").textContent = `t = ${st.t}s`;
+    $("lbl-c2o").textContent = `lỗi ≥ ${st.fail_threshold}`;
+    btnCool.disabled = st.state !== "OPEN";
+
+    styleNode("n-CLOSED", st.state === "CLOSED", "var(--green-s)", "var(--green)");
+    styleNode("n-OPEN", st.state === "OPEN", "var(--red-s)", "var(--red)");
+    styleNode("n-HALF_OPEN", st.state === "HALF_OPEN", "var(--amber-s)", "var(--amber)");
+
+    styleEdge("e-c2o", st.lastEdge === "e-c2o", "#dc2626", "m-red");
+    styleEdge("e-o2h", st.lastEdge === "e-o2h", "#d97706", "m-amber");
+    styleEdge("e-h2o", st.lastEdge === "e-h2o", "#dc2626", "m-red");
+    styleEdge("e-h2c", st.lastEdge === "e-h2c", "#16a34a", "m-green");
+
+    const sb = $("stBadge");
+    if (st.state === "CLOSED"){ sb.className = "pill p-closed mono"; sb.textContent = "● CLOSED"; }
+    else if (st.state === "OPEN"){ sb.className = "pill p-open mono"; sb.textContent = "▲ OPEN"; }
+    else { sb.className = "pill p-half mono"; sb.textContent = "◐ HALF_OPEN"; }
+
+    let dots = "";
+    const shown = Math.min(st.fail_count, st.fail_threshold);
+    for (let i = 0; i < st.fail_threshold; i++){
+      dots += `<span class="dot${i < shown ? " on" : ""}" aria-hidden="true"></span>`;
+    }
+    dots += `<span class="mono" style="margin-left:4px;font-weight:700">${st.fail_count}/${st.fail_threshold}</span>`;
+    $("failDots").innerHTML = dots;
+
+    if (st.state === "OPEN"){
+      const rem = Math.max(0, st.cooldown - (st.t - st.open_at));
+      $("coolInfo").textContent = `open_at=${st.open_at}s (còn ${rem}s)`;
+    } else if (st.state === "HALF_OPEN"){
+      $("coolInfo").textContent = "đã hết → đang thăm dò";
+    } else {
+      $("coolInfo").textContent = "chưa mở mạch";
+    }
+
+    $("reqTotal").textContent = `${st.seq} thao tác`;
+    const tbody = $("logBody");
+    if (!st.logs.length){
+      tbody.innerHTML = '<tr><td colspan="4" class="empty">Chưa có lệnh nào. Bấm nút để mô phỏng!</td></tr>';
+    } else {
+      tbody.innerHTML = st.logs.map(r => {
+        const cls = r.nextState === "CLOSED" ? "p-closed" : r.nextState === "OPEN" ? "p-open" : "p-half";
+        return `<tr><td class="num mono">#${r.id}</td><td>${r.cmd}</td><td class="mono">${r.dec}</td><td><span class="pill ${cls} mono" style="padding:1px 6px;font-size:11px">${r.nextState}</span></td></tr>`;
+      }).join("");
+    }
+  }
+
+  function reset(){
+    st.state = "CLOSED";
+    st.fail_count = 0;
+    st.fail_threshold = parseInt(threshEl.value, 10);
+    st.cooldown = parseInt(coolEl.value, 10);
+    st.open_at = null;
+    st.t = 0;
+    st.seq = 0;
+    st.lastEdge = null;
+    st.logs = [];
+    setSay("", `Đã đặt lại về <b>● CLOSED</b> (<span class="mono">fail_threshold = ${st.fail_threshold}</span>, <span class="mono">cooldown = ${st.cooldown}s</span>). Bấm <b>Gọi lỗi (503)</b> để kiểm thử.`);
+    setDecision("", "Sẵn sàng nhận yêu cầu đầu tiên");
+    render();
+  }
+
+  $("btnOk").addEventListener("click", () => callUpstream(true));
+  $("btnFail").addEventListener("click", () => callUpstream(false));
+  btnCool.addEventListener("click", fastForwardCooldown);
+  $("btnReset").addEventListener("click", reset);
+
+  threshEl.addEventListener("input", () => {
+    st.fail_threshold = parseInt(threshEl.value, 10);
+    if (st.state === "CLOSED" && st.fail_count >= st.fail_threshold){
+      st.state = "OPEN";
+      st.open_at = st.t;
+      st.lastEdge = "e-c2o";
+      setSay("s-open", `Giảm ngưỡng xuống <span class="mono">${st.fail_threshold}</span> khiến <span class="mono">fail_count = ${st.fail_count}</span> chạm ngưỡng → mở mạch <b>▲ OPEN</b>.`);
+      setDecision("d-block", "▲ CHẠM NGƯỠNG MỚI → OPEN");
+    } else {
+      setSay("s-info", `Đổi ngưỡng lỗi <span class="mono">fail_threshold = ${st.fail_threshold}</span> lỗi liên tiếp.`);
+    }
+    render();
+  });
+
+  coolEl.addEventListener("input", () => {
+    st.cooldown = parseInt(coolEl.value, 10);
+    setSay("s-info", `Đổi thời gian chờ <span class="mono">cooldown = ${st.cooldown}s</span>.`);
+    render();
+  });
+
+  // Optional preset query for visual verification (?demo=open or ?demo=half)
+  const q = new URLSearchParams(location.search).get("demo");
+  if (q === "open"){
+    callUpstream(false); callUpstream(false); callUpstream(false); callUpstream(true);
+  } else if (q === "half"){
+    callUpstream(false); callUpstream(false); callUpstream(false); fastForwardCooldown();
+  } else {
+    render();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="embed-height" content="540">
+<title>Phòng lab Kiểm thử SQL Guardrail từng bước</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --soft:#f1f5f9;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-t:#1e3a8a;
+  --green:#16a34a; --green-s:#dcfce7; --green-t:#14532d;
+  --red:#dc2626; --red-s:#fee2e2; --red-t:#991b1b;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-t:#92400e;
+  --purple:#7c3aed; --purple-s:#ede9fe; --purple-t:#4c1d95;
+  --code-bg:#0f172a; --code-ink:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --soft:#0b1220;
+    --blue:#60a5fa; --blue-s:#1e3a8a; --blue-t:#dbeafe;
+    --green:#4ade80; --green-s:#14532d; --green-t:#dcfce7;
+    --red:#f87171; --red-s:#7f1d1d; --red-t:#fee2e2;
+    --amber:#fbbf24; --amber-s:#78350f; --amber-t:#fef3c7;
+    --purple:#a78bfa; --purple-s:#3b0764; --purple-t:#ede9fe;
+    --code-bg:#020617; --code-ink:#e2e8f0;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;
+  font:13px/1.38 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:8px 10px 10px;
+  accent-color:var(--blue);
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+.top-card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:7px 9px;margin-bottom:7px;
+}
+.row-head{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:4px 8px;margin-bottom:5px;
+}
+.ptitle{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.allow-tag{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.allow-tag code{
+  background:var(--soft);border:1px solid var(--line);border-radius:4px;
+  padding:1px 4px;color:var(--ink);font-weight:600;white-space:nowrap;
+}
+
+.presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.btn{
+  min-height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--line);
+  background:var(--soft);color:var(--ink);font:600 11.5px/1 inherit;cursor:pointer;
+  transition:background .12s ease,border-color .12s ease;
+}
+.btn:hover{border-color:var(--blue)}
+.btn[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+.input-wrap{display:flex;flex-direction:column;gap:4px}
+textarea{
+  width:100%;min-height:54px;max-height:76px;resize:vertical;
+  border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;
+  background:var(--soft);color:var(--ink);
+  font:600 12px/1.42 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+
+.verdict{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  border-radius:9px;padding:6px 10px;margin-bottom:7px;
+  border:1.5px solid var(--line);background:var(--card);
+}
+.verdict.is-safe{border-color:var(--green);background:var(--green-s);color:var(--green-t)}
+.verdict.is-block{border-color:var(--red);background:var(--red-s);color:var(--red-t)}
+.v-badge{
+  padding:2px 8px;border-radius:6px;font-weight:800;font-size:12px;
+  letter-spacing:.02em;white-space:nowrap;
+}
+.is-safe .v-badge{background:var(--green);color:#fff}
+.is-block .v-badge{background:var(--red);color:#fff}
+.v-msg{font-size:12.5px;font-weight:600;flex:1;min-width:160px;overflow-wrap:anywhere}
+
+.grid-4{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:7px;
+}
+.station{
+  background:var(--card);border:1.5px solid var(--line);border-radius:9px;
+  padding:6px 8px;display:flex;flex-direction:column;gap:4px;min-width:0;
+  transition:border-color .15s ease;
+}
+.station.st-pass{border-color:var(--green)}
+.station.st-warn{border-color:var(--amber)}
+.station.st-fail{border-color:var(--red)}
+.station.st-skip{opacity:.68}
+
+.st-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.st-name{font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;min-width:0}
+.st-num{
+  width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:800;flex-shrink:0;background:var(--blue-s);color:var(--blue-t);
+}
+.st-pass .st-num{background:var(--green);color:#fff}
+.st-warn .st-num{background:var(--amber);color:#fff}
+.st-fail .st-num{background:var(--red);color:#fff}
+.st-skip .st-num{background:var(--line);color:var(--ink)}
+
+.pill{
+  font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;white-space:nowrap;
+}
+.pill-pass{background:var(--green-s);color:var(--green-t)}
+.pill-warn{background:var(--amber-s);color:var(--amber-t)}
+.pill-fail{background:var(--red-s);color:var(--red-t)}
+.pill-skip{background:var(--soft);color:var(--muted)}
+
+.st-detail{font-size:11.8px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}
+.st-detail strong{color:var(--ink)}
+.st-code{
+  background:var(--soft);border:1px solid var(--line);border-radius:6px;
+  padding:4px 6px;font-size:11px;line-height:1.35;color:var(--ink);
+  white-space:pre-wrap;word-break:break-word;max-height:46px;overflow:auto;
+}
+
+.final-card{
+  background:var(--card);border:1px solid var(--line);border-radius:9px;
+  padding:6px 9px;
+}
+.final-sql{
+  background:var(--code-bg);color:var(--code-ink);border-radius:7px;
+  padding:6px 8px;font-size:11.8px;line-height:1.4;
+  white-space:pre-wrap;word-break:break-word;min-height:36px;
+}
+.final-sql.blocked{
+  background:var(--red-s);color:var(--red-t);border:1px solid var(--red);font-weight:600;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .btn,.station{transition:none !important}
+}
+@media (max-width:560px){
+  .grid-4{grid-template-columns:1fr}
+  body{padding:6px 8px 8px}
+  textarea{min-height:70px}
+}
+</style>
+</head>
+<body>
+
+<div class="top-card" role="region" aria-label="Chọn câu SQL mẫu hoặc nhập câu SQL tự do">
+  <div class="row-head">
+    <span class="ptitle">Chọn 6 mẫu SQL hoặc gõ tự do</span>
+    <span class="allow-tag">Allowlist: <code class="mono">orders</code> <code class="mono">customers</code> <code class="mono">products</code> · Trần <code class="mono">LIMIT 200</code></span>
+  </div>
+  <div class="presets" id="presetBar" role="group" aria-label="Các câu SQL kiểm thử mẫu"></div>
+  <div class="input-wrap">
+    <textarea id="sqlInput" spellcheck="false" aria-label="Nhập câu lệnh SQL để kiểm tra qua 4 trạm Guardrail"></textarea>
+  </div>
+</div>
+
+<div class="verdict" id="verdictBar" role="status" aria-live="polite">
+  <span class="v-badge mono" id="verdictCode">SAFE</span>
+  <span class="v-msg" id="verdictMsg"></span>
+</div>
+
+<div class="grid-4" aria-label="Kết quả kiểm tra qua 4 trạm SQL Guardrail">
+  <section class="station" id="st1">
+    <div class="st-head">
+      <div class="st-name"><span class="st-num">1</span>Bóc chú thích <span class="mono">(in_str)</span></div>
+      <span class="pill" id="st1Pill"></span>
+    </div>
+    <div class="st-detail" id="st1Detail"></div>
+    <div class="st-code mono" id="st1Out"></div>
+  </section>
+
+  <section class="station" id="st2">
+    <div class="st-head">
+      <div class="st-name"><span class="st-num">2</span>Chỉ đọc &amp; Đơn lệnh</div>
+      <span class="pill" id="st2Pill"></span>
+    </div>
+    <div class="st-detail" id="st2Detail"></div>
+    <div class="st-code mono" id="st2Out"></div>
+  </section>
+
+  <section class="station" id="st3">
+    <div class="st-head">
+      <div class="st-name"><span class="st-num">3</span>Allowlist bảng</div>
+      <span class="pill" id="st3Pill"></span>
+    </div>
+    <div class="st-detail" id="st3Detail"></div>
+    <div class="st-code mono" id="st3Out"></div>
+  </section>
+
+  <section class="station" id="st4">
+    <div class="st-head">
+      <div class="st-name"><span class="st-num">4</span>Ép trần LIMIT</div>
+      <span class="pill" id="st4Pill"></span>
+    </div>
+    <div class="st-detail" id="st4Detail"></div>
+    <div class="st-code mono" id="st4Out"></div>
+  </section>
+</div>
+
+<div class="final-card">
+  <div class="row-head" style="margin-bottom:4px">
+    <span class="ptitle">Câu SQL cuối chuyển xuống SQLite (mode=ro)</span>
+    <span class="allow-tag mono" id="finalMeta"></span>
+  </div>
+  <div class="final-sql mono" id="finalSql"></div>
+</div>
+
+<script>
+(() => {
+  const ALLOWED_TABLES = new Set(["orders", "customers", "products"]);
+  const FORBIDDEN_KW = [
+    "INSERT", "UPDATE", "DELETE", "DROP", "ALTER",
+    "CREATE", "ATTACH", "PRAGMA", "REPLACE", "TRUNCATE"
+  ];
+  const MAX_LIMIT = 200;
+
+  const PRESETS = [
+    {
+      id: "comment",
+      label: "1. Chú thích -- / /* */",
+      sql: "SELECT id, note -- ghi chu cuoi dong\nFROM orders /* loc don */ WHERE msg = 'a -- b' LIMIT 50"
+    },
+    {
+      id: "dropoff",
+      label: "2. Chuỗi 'DROP_OFF'",
+      sql: "SELECT id, total FROM orders WHERE tag = 'DROP_OFF' AND note = 'Don ''VIP'' -- moi'"
+    },
+    {
+      id: "deleted_at",
+      label: "3. Cột deleted_at",
+      sql: "SELECT id, total, deleted_at FROM orders WHERE deleted_at IS NULL LIMIT 25"
+    },
+    {
+      id: "salaries",
+      label: "4. JOIN salaries",
+      sql: "SELECT o.id, s.salary FROM orders o JOIN salaries s ON o.cust_id = s.emp_id LIMIT 10"
+    },
+    {
+      id: "delete",
+      label: "5. DELETE FROM orders",
+      sql: "DELETE FROM orders WHERE status = 'test';"
+    },
+    {
+      id: "no_limit",
+      label: "6. SELECT thiếu LIMIT",
+      sql: "SELECT c.region, SUM(o.total) AS rev FROM orders o JOIN customers c ON o.cust_id = c.id GROUP BY c.region"
+    }
+  ];
+
+  // Station 1: Character-by-character strip_comments matching lesson 6498
+  function stripComments(sql) {
+    const out = [];
+    let i = 0;
+    const n = sql.length;
+    let inStr = false;
+    let commentsRemoved = 0;
+    let stringsKept = 0;
+
+    while (i < n) {
+      const ch = sql[i];
+      const pair = sql.slice(i, i + 2);
+      if (inStr) {
+        out.push(ch);
+        if (pair === "''") {
+          out.push("'");
+          i += 2;
+          continue;
+        }
+        if (ch === "'") {
+          inStr = false;
+        }
+        i += 1;
+      } else if (ch === "'") {
+        inStr = true;
+        stringsKept += 1;
+        out.push(ch);
+        i += 1;
+      } else if (pair === "--") {
+        commentsRemoved += 1;
+        while (i < n && sql[i] !== "\n") {
+          i += 1;
+        }
+        out.push(" ");
+      } else if (pair === "/*") {
+        commentsRemoved += 1;
+        const end = sql.indexOf("*/", i + 2);
+        i = end === -1 ? n : end + 2;
+        out.push(" ");
+      } else {
+        out.push(ch);
+        i += 1;
+      }
+    }
+    const cleaned = out.join("").trim().replace(/\s+/g, " ");
+    return { cleaned, commentsRemoved, stringsKept, unclosedString: inStr };
+  }
+
+  // Mask single-quoted string literals to '' for safe keyword / semicolon / table inspection
+  function maskStrings(sql) {
+    let out = "";
+    let i = 0;
+    const n = sql.length;
+    let inStr = false;
+    while (i < n) {
+      const ch = sql[i];
+      const pair = sql.slice(i, i + 2);
+      if (inStr) {
+        if (pair === "''") {
+          i += 2;
+          continue;
+        }
+        if (ch === "'") {
+          inStr = false;
+          out += "'";
+        }
+        i += 1;
+      } else if (ch === "'") {
+        inStr = true;
+        out += "'";
+        i += 1;
+      } else {
+        out += ch;
+        i += 1;
+      }
+    }
+    return out;
+  }
+
+  function evaluateGuardrail(rawSql) {
+    const s1 = stripComments(rawSql);
+    const cleaned = s1.cleaned;
+    const st1 = {
+      status: cleaned ? "pass" : "fail",
+      pill: cleaned ? (s1.commentsRemoved > 0 ? `Bóc ${s1.commentsRemoved} chú thích` : "Không chú thích") : "Rỗng",
+      detail: cleaned
+        ? `Giữ nguyên <strong>${s1.stringsKept}</strong> chuỗi nháy đơn; thay <strong>${s1.commentsRemoved}</strong> chú thích bằng khoảng trắng.`
+        : "Câu lệnh rỗng sau khi loại bỏ khoảng trắng và chú thích.",
+      out: cleaned || "(rỗng)"
+    };
+
+    if (!cleaned) {
+      return {
+        ok: false,
+        code: "BLOCK:empty_sql",
+        msg: "Truy vấn rỗng — vui lòng nhập câu SELECT hoặc WITH hợp lệ.",
+        st1,
+        st2: { status: "skip", pill: "Bỏ qua", detail: "Dừng do đầu vào rỗng.", out: "—" },
+        st3: { status: "skip", pill: "Bỏ qua", detail: "Chưa chạy.", out: "—" },
+        st4: { status: "skip", pill: "Bỏ qua", detail: "Chưa chạy.", out: "—" },
+        finalSql: null
+      };
+    }
+
+    // Station 2: Read-only & single statement
+    const strippedSemi = cleaned.replace(/;+$/, "").trim();
+    const masked = maskStrings(strippedSemi);
+    const startsSelect = /^\s*(SELECT|WITH)\b/i.test(masked);
+    const hasInnerSemi = masked.includes(";");
+    const kwRegex = new RegExp("\\b(" + FORBIDDEN_KW.join("|") + ")\\b", "i");
+    const kwMatch = masked.match(kwRegex);
+
+    let st2;
+    let blockCode = null;
+    let blockMsg = "";
+
+    if (!startsSelect) {
+      blockCode = "BLOCK:start_not_select";
+      blockMsg = "Câu SQL không bắt đầu bằng SELECT hoặc WITH — từ chối ngay ở Trạm 2.";
+      st2 = {
+        status: "fail",
+        pill: "BLOCK:start_not_select",
+        detail: kwMatch
+          ? `Mở đầu không phải <strong>SELECT/WITH</strong> và phát hiện từ khoá ghi <strong>${kwMatch[1].toUpperCase()}</strong>.`
+          : "Câu lệnh phải bắt đầu bằng <strong>SELECT</strong> hoặc <strong>WITH</strong>.",
+        out: masked
+      };
+    } else if (hasInnerSemi) {
+      blockCode = "BLOCK:multi_stmt";
+      blockMsg = "Phát hiện dấu ';' bên trong câu lệnh (nguy cơ ghép đa lệnh SQL Injection).";
+      st2 = {
+        status: "fail",
+        pill: "BLOCK:multi_stmt",
+        detail: "Đã cắt <code>;</code> cuối nhưng vẫn còn dấu <code>;</code> ở giữa câu.",
+        out: masked
+      };
+    } else if (kwMatch) {
+      blockCode = "BLOCK:forbidden_kw";
+      blockMsg = `Phát hiện từ khoá ghi bị cấm (${kwMatch[1].toUpperCase()}) đứng độc lập ngoài chuỗi.`;
+      st2 = {
+        status: "fail",
+        pill: "BLOCK:forbidden_kw",
+        detail: `Từ khoá cấm <strong>${kwMatch[1].toUpperCase()}</strong> vi phạm quy tắc chỉ đọc theo <code>\\b</code>.`,
+        out: masked
+      };
+    } else {
+      const safeHint = /\b(deleted_at|created_at|updated_at)\b/i.test(masked)
+        ? "Ranh giới từ <code>\\b</code> không chặn nhầm tên cột như <strong>deleted_at</strong>."
+        : (s1.stringsKept > 0
+          ? "Chuỗi <code>'...'</code> đã che khi quét từ khoá → không chặn nhầm chữ trong nháy đơn."
+          : "Đạt đủ 3 chốt: đầu <strong>SELECT/WITH</strong>, không <code>;</code> nội bộ, không từ khoá ghi.");
+      st2 = {
+        status: "pass",
+        pill: "Đạt chỉ đọc",
+        detail: safeHint,
+        out: "Bản che chuỗi: " + masked
+      };
+    }
+
+    if (blockCode) {
+      return {
+        ok: false,
+        code: blockCode,
+        msg: blockMsg,
+        st1,
+        st2,
+        st3: { status: "skip", pill: "Dừng ở Trạm 2", detail: "Không kiểm tiếp vì câu SQL đã bị từ chối.", out: "—" },
+        st4: { status: "skip", pill: "Dừng ở Trạm 2", detail: "Không gắn LIMIT cho câu bị chặn.", out: "—" },
+        finalSql: null
+      };
+    }
+
+    // Station 3: Table Allowlist (extract CTE names first so WITH cte AS (...) isn't rejected)
+    const cteNames = new Set();
+    const cteRe = /\b(?:WITH|,)\s+([a-zA-Z_][\w$]*)\s+AS\s*\(/gi;
+    let m;
+    while ((m = cteRe.exec(masked)) !== null) {
+      cteNames.add(m[1].toLowerCase());
+    }
+
+    const tablesFound = [];
+    const seen = new Set();
+    const tblRe = /\b(?:FROM|JOIN)\s+(?:["`[]?([a-zA-Z_][\w$]*)["`\]]?)/gi;
+    while ((m = tblRe.exec(masked)) !== null) {
+      const t = m[1].toLowerCase();
+      if (!cteNames.has(t) && !seen.has(t)) {
+        seen.add(t);
+        tablesFound.push(t);
+      }
+    }
+
+    const disallowed = tablesFound.filter((t) => !ALLOWED_TABLES.has(t));
+    if (disallowed.length > 0) {
+      return {
+        ok: false,
+        code: "BLOCK:table_not_allowed",
+        msg: `Bảng '${disallowed.join(", ")}' nằm ngoài danh sách cho phép (allowlist).`,
+        st1,
+        st2,
+        st3: {
+          status: "fail",
+          pill: "BLOCK:table_not_allowed",
+          detail: `Phát hiện bảng cấm: <strong>${disallowed.join(", ")}</strong> (chỉ mở <code>orders, customers, products</code>).`,
+          out: `Trích bảng: [${tablesFound.join(", ")}]`
+        },
+        st4: { status: "skip", pill: "Dừng ở Trạm 3", detail: "Bị chặn ở Allowlist nên không thực thi.", out: "—" },
+        finalSql: null
+      };
+    }
+
+    const st3 = {
+      status: "pass",
+      pill: tablesFound.length ? `${tablesFound.length} bảng hợp lệ` : "Không đọc bảng",
+      detail: tablesFound.length
+        ? `Tất cả bảng đều nằm trong Allowlist bảo vệ.`
+        : "Truy vấn hằng số không đọc bảng ngoài danh sách.",
+      out: tablesFound.length ? `Bảng hợp lệ: [${tablesFound.join(", ")}]` : "Bảng: []"
+    };
+
+    // Station 4: Enforce LIMIT <= 200
+    const limitRe = /\bLIMIT\s+(\d+)\b/i;
+    const limMatch = strippedSemi.match(limitRe);
+    let finalSql = strippedSemi;
+    let st4;
+
+    if (!limMatch) {
+      finalSql = `${strippedSemi} LIMIT ${MAX_LIMIT}`;
+      st4 = {
+        status: "warn",
+        pill: `Tự gắn LIMIT ${MAX_LIMIT}`,
+        detail: `Thiếu mệnh đề <code>LIMIT</code> → Guardrail tự bổ sung <strong>LIMIT ${MAX_LIMIT}</strong> chống tràn RAM.`,
+        out: `Hành động: + LIMIT ${MAX_LIMIT}`
+      };
+    } else {
+      const curLim = parseInt(limMatch[1], 10);
+      if (curLim > MAX_LIMIT) {
+        finalSql = strippedSemi.replace(limitRe, `LIMIT ${MAX_LIMIT}`);
+        st4 = {
+          status: "warn",
+          pill: `Hạ ${curLim} → ${MAX_LIMIT}`,
+          detail: `<code>LIMIT ${curLim}</code> vượt trần cho phép → tự hạ xuống <strong>LIMIT ${MAX_LIMIT}</strong>.`,
+          out: `Hành động: LIMIT ${curLim} → LIMIT ${MAX_LIMIT}`
+        };
+      } else {
+        st4 = {
+          status: "pass",
+          pill: `Giữ LIMIT ${curLim}`,
+          detail: `Đã có <code>LIMIT ${curLim}</code> nằm trong ngưỡng an toàn (≤ ${MAX_LIMIT}).`,
+          out: `Hành động: giữ nguyên LIMIT ${curLim}`
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      code: "SAFE",
+      msg: "Truy vấn vượt qua cả 4 trạm kiểm soát tất định — sẵn sàng chạy trên SQLite mode=ro.",
+      st1,
+      st2,
+      st3,
+      st4,
+      finalSql
+    };
+  }
+
+  // DOM bindings
+  const presetBar = document.getElementById("presetBar");
+  const sqlInput = document.getElementById("sqlInput");
+  const verdictBar = document.getElementById("verdictBar");
+  const verdictCode = document.getElementById("verdictCode");
+  const verdictMsg = document.getElementById("verdictMsg");
+  const finalSqlEl = document.getElementById("finalSql");
+  const finalMeta = document.getElementById("finalMeta");
+
+  let activePresetId = PRESETS[0].id;
+
+  function renderPresets() {
+    presetBar.innerHTML = "";
+    PRESETS.forEach((p) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn";
+      b.textContent = p.label;
+      b.setAttribute("aria-pressed", String(p.id === activePresetId));
+      b.addEventListener("click", () => {
+        activePresetId = p.id;
+        sqlInput.value = p.sql;
+        renderPresets();
+        update();
+      });
+      presetBar.appendChild(b);
+    });
+  }
+
+  function applyStation(idx, data) {
+    const box = document.getElementById(`st${idx}`);
+    const pill = document.getElementById(`st${idx}Pill`);
+    const detail = document.getElementById(`st${idx}Detail`);
+    const out = document.getElementById(`st${idx}Out`);
+
+    box.className = `station st-${data.status}`;
+    pill.className = `pill pill-${data.status}`;
+    pill.textContent = data.pill;
+    detail.innerHTML = data.detail;
+    out.textContent = data.out;
+  }
+
+  function update() {
+    const res = evaluateGuardrail(sqlInput.value);
+    verdictBar.className = `verdict ${res.ok ? "is-safe" : "is-block"}`;
+    verdictCode.textContent = res.code;
+    verdictMsg.textContent = res.msg;
+
+    applyStation(1, res.st1);
+    applyStation(2, res.st2);
+    applyStation(3, res.st3);
+    applyStation(4, res.st4);
+
+    if (res.ok) {
+      finalSqlEl.className = "final-sql mono";
+      finalSqlEl.textContent = res.finalSql;
+      finalMeta.textContent = `${res.finalSql.length} ký tự · Sẵn sàng thực thi`;
+    } else {
+      finalSqlEl.className = "final-sql mono blocked";
+      finalSqlEl.textContent = `✕ BỊ CHẶN (${res.code}) — Không gửi truy vấn xuống SQLite; ghi nhật ký kiểm toán.`;
+      finalMeta.textContent = "Đã dừng an toàn";
+    }
+  }
+
+  sqlInput.addEventListener("input", () => {
+    activePresetId = null;
+    Array.from(presetBar.children).forEach((b) => b.setAttribute("aria-pressed", "false"));
+    update();
+  });
+
+  sqlInput.value = PRESETS[0].sql;
+  renderPresets();
+  update();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="embed-height" content="550">
+<title>Mô phỏng Energy VAD + Hangover + Min Speech</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --soft:#f1f5f9;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-t:#1e3a8a;
+  --green:#16a34a; --green-s:#dcfce7; --green-t:#14532d;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-t:#92400e;
+  --red:#dc2626; --red-s:#fee2e2; --red-t:#991b1b;
+  --bar-sil:#cbd5e1; --grid:#e2e8f0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --soft:#0b1220;
+    --blue:#60a5fa; --blue-s:#1e3a8a; --blue-t:#dbeafe;
+    --green:#4ade80; --green-s:#14532d; --green-t:#dcfce7;
+    --amber:#fbbf24; --amber-s:#78350f; --amber-t:#fef3c7;
+    --red:#f87171; --red-s:#7f1d1d; --red-t:#fee2e2;
+    --bar-sil:#475569; --grid:#334155;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;
+  font:13.5px/1.38 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:8px 10px 10px;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;margin-bottom:6px;min-width:0;
+}
+.card:last-child{margin-bottom:0}
+.sliders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:7px}
+.ctrl{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-width:0}
+.ctrl-top{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:2px}
+.lbl{font-size:12px;font-weight:700;color:var(--muted)}
+.val{
+  font-size:12px;font-weight:800;padding:1px 6px;border-radius:6px;
+  background:var(--blue-s);color:var(--blue-t);white-space:nowrap;
+}
+.val.g{background:var(--green-s);color:var(--green-t)}
+.val.a{background:var(--amber-s);color:var(--amber-t)}
+input[type="range"]{width:100%;height:24px;margin:0;accent-color:var(--blue);cursor:pointer}
+.presets{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.btn{
+  min-height:30px;padding:0 9px;border-radius:7px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);font:600 12px/1 inherit;cursor:pointer;
+}
+.btn[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.reset{margin-left:auto;color:var(--blue);border-color:var(--blue)}
+.say{
+  border-left:4px solid var(--green);background:var(--green-s);color:var(--ink);
+  border-radius:8px;padding:5px 10px;margin-bottom:6px;min-height:36px;
+  font-size:12.6px;line-height:1.36;overflow-wrap:anywhere;
+}
+.say.warn{border-left-color:var(--amber);background:var(--amber-s)}
+.chart-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.ptitle{font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.leg{display:flex;flex-wrap:wrap;gap:8px;font-size:11.5px;color:var(--muted)}
+.leg span{display:inline-flex;align-items:center;gap:4px}
+.dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+.svg-wrap{width:100%;overflow:hidden}
+svg.chart{display:block;width:100%;height:auto;user-select:none}
+.bar-hit{cursor:pointer}
+.bar-rect{transition:fill .15s ease, opacity .15s ease}
+.th-line{transition:transform .12s ease}
+.seg-strip{
+  display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:2px;
+  margin:5px 0 6px;
+}
+.scell{
+  height:14px;border-radius:3px;background:var(--bar-sil);opacity:.45;
+  border:1px solid transparent;cursor:pointer;padding:0;
+}
+.scell.speech{background:var(--green);opacity:1}
+.scell.hangover{background:var(--blue);opacity:1}
+.scell.filtered{background:var(--amber);opacity:.7}
+.scell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.foot-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.segs{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px}
+.seg-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;
+  background:var(--green-s);color:var(--green-t);border:1px solid var(--green);
+  font-weight:700;font-size:12px;
+}
+.seg-empty{color:var(--muted);font-size:12px;font-style:italic}
+.kpis{display:flex;gap:6px;flex-wrap:wrap}
+.kpi{
+  background:var(--soft);border:1px solid var(--line);border-radius:7px;
+  padding:3px 7px;font-size:11.5px;color:var(--muted);white-space:nowrap;
+}
+.kpi b{color:var(--ink)}
+.inspect{
+  margin-top:5px;padding-top:5px;border-top:1px dashed var(--line);
+  font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;
+}
+.inspect b{color:var(--ink)}
+@media (prefers-reduced-motion: reduce){
+  .bar-rect,.th-line{transition:none !important}
+}
+@media (max-width:560px){
+  .sliders{grid-template-columns:1fr;gap:6px}
+  .btn.reset{margin-left:0}
+  .foot-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="card" role="region" aria-label="Điều chỉnh tham số Energy VAD">
+  <div class="sliders">
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <label class="lbl" for="thSlider">Ngưỡng RMS</label>
+        <span class="val mono" id="thVal">0.30</span>
+      </div>
+      <input type="range" id="thSlider" min="0.05" max="0.80" step="0.05" value="0.30" aria-label="Ngưỡng RMS từ 0.05 đến 0.80">
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <label class="lbl" for="hoSlider">Hangover</label>
+        <span class="val g mono" id="hoVal">2 khung</span>
+      </div>
+      <input type="range" id="hoSlider" min="0" max="3" step="1" value="2" aria-label="Hangover từ 0 đến 3 khung">
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <label class="lbl" for="msSlider">Min Speech</label>
+        <span class="val a mono" id="msVal">2 khung</span>
+      </div>
+      <input type="range" id="msSlider" min="1" max="4" step="1" value="2" aria-label="Min Speech từ 1 đến 4 khung">
+    </div>
+  </div>
+  <div class="presets">
+    <button type="button" class="btn" data-p="raw" aria-pressed="false">VAD thô (H=0, M=1)</button>
+    <button type="button" class="btn" data-p="balanced" aria-pressed="true">Cân bằng (gợi ý)</button>
+    <button type="button" class="btn" data-p="low" aria-pressed="false">Ngưỡng thấp (0.10)</button>
+    <button type="button" class="btn" data-p="strict" aria-pressed="false">Min Speech cao (4)</button>
+    <button type="button" class="btn reset" id="btnReset">Làm lại</button>
+  </div>
+</div>
+
+<div class="say" id="say" aria-live="polite"></div>
+
+<div class="card">
+  <div class="chart-head">
+    <span class="ptitle">Năng lượng RMS (20 khung · 100 ms)</span>
+    <div class="leg">
+      <span><i class="dot" style="background:var(--green)"></i>SPEECH</span>
+      <span><i class="dot" style="background:var(--blue)"></i>Hangover</span>
+      <span><i class="dot" style="background:var(--amber)"></i>Nhiễu bị lọc</span>
+      <span><i class="dot" style="background:var(--bar-sil)"></i>SILENCE</span>
+    </div>
+  </div>
+  <div class="svg-wrap">
+    <svg class="chart" id="chartSvg" viewBox="0 0 680 166" role="img" aria-label="Biểu đồ cột năng lượng RMS 20 khung với đường ngưỡng ngang"></svg>
+  </div>
+</div>
+
+<div class="card">
+  <div class="chart-head" style="margin-bottom:2px">
+    <span class="ptitle">Đầu ra đoạn thoại sau VAD</span>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <div class="seg-strip" id="segStrip" role="group" aria-label="Trạng thái 20 khung sau VAD"></div>
+  <div class="foot-grid">
+    <div class="segs" id="segList"></div>
+  </div>
+  <div class="inspect" id="inspect"></div>
+</div>
+
+<script>
+(() => {
+  const FRAMES = [
+    { id: "F00", rms: 0.06, hint: "Ồn nền (quạt)" },
+    { id: "F01", rms: 0.08, hint: "Ồn nền" },
+    { id: "F02", rms: 0.44, hint: "Tiếng ho ngắn (1 khung)" },
+    { id: "F03", rms: 0.07, hint: "Ồn nền" },
+    { id: "F04", rms: 0.09, hint: "Ồn nền" },
+    { id: "F05", rms: 0.54, hint: "Câu 1: \"Xin...\"" },
+    { id: "F06", rms: 0.76, hint: "Câu 1: \"...chào\"" },
+    { id: "F07", rms: 0.50, hint: "Câu 1: \"bạn\"" },
+    { id: "F08", rms: 0.11, hint: "Nghỉ ngắn lấy hơi" },
+    { id: "F09", rms: 0.13, hint: "Nghỉ ngắn lấy hơi" },
+    { id: "F10", rms: 0.60, hint: "Câu 2: \"Hôm...\"" },
+    { id: "F11", rms: 0.84, hint: "Câu 2: \"...nay\"" },
+    { id: "F12", rms: 0.78, hint: "Câu 2: \"trời\"" },
+    { id: "F13", rms: 0.62, hint: "Câu 2: \"rất\"" },
+    { id: "F14", rms: 0.46, hint: "Câu 2: \"đẹp\"" },
+    { id: "F15", rms: 0.14, hint: "Đuôi âm tắt dần" },
+    { id: "F16", rms: 0.08, hint: "Ồn nền" },
+    { id: "F17", rms: 0.06, hint: "Ồn nền" },
+    { id: "F18", rms: 0.05, hint: "Ồn nền" },
+    { id: "F19", rms: 0.07, hint: "Ồn nền" }
+  ];
+
+  const PRESETS = {
+    raw:      { th: 0.30, ho: 0, ms: 1 },
+    balanced: { th: 0.30, ho: 2, ms: 2 },
+    low:      { th: 0.10, ho: 1, ms: 2 },
+    strict:   { th: 0.30, ho: 2, ms: 4 }
+  };
+
+  // Streaming Energy VAD with min_speech onset + hangover tail (verified against Python)
+  function runVad(rmsList, threshold, hangover, minSpeech) {
+    const n = rmsList.length;
+    const raw = rmsList.map(v => v >= threshold);
+    const states = new Array(n).fill("SILENCE");
+
+    let inSpeech = false;
+    let activeRun = 0;
+    let hangLeft = 0;
+
+    for (let i = 0; i < n; i++) {
+      if (!inSpeech) {
+        if (raw[i]) {
+          activeRun += 1;
+          if (activeRun >= minSpeech) {
+            inSpeech = true;
+            for (let j = i - activeRun + 1; j <= i; j++) {
+              states[j] = "SPEECH";
+            }
+            hangLeft = hangover;
+          }
+        } else {
+          if (activeRun > 0) {
+            for (let j = i - activeRun; j < i; j++) {
+              states[j] = "FILTERED";
+            }
+            activeRun = 0;
+          }
+        }
+      } else {
+        if (raw[i]) {
+          states[i] = "SPEECH";
+          hangLeft = hangover;
+        } else if (hangLeft > 0) {
+          states[i] = "HANGOVER";
+          hangLeft -= 1;
+        } else {
+          inSpeech = false;
+          activeRun = 0;
+          states[i] = "SILENCE";
+        }
+      }
+    }
+    if (!inSpeech && activeRun > 0) {
+      for (let j = n - activeRun; j < n; j++) {
+        states[j] = "FILTERED";
+      }
+    }
+
+    const segments = [];
+    let start = null;
+    for (let i = 0; i < n; i++) {
+      const active = states[i] === "SPEECH" || states[i] === "HANGOVER";
+      if (active && start === null) start = i;
+      if (!active && start !== null) {
+        segments.push({ start, end: i - 1 });
+        start = null;
+      }
+    }
+    if (start !== null) segments.push({ start, end: n - 1 });
+
+    return { raw, states, segments };
+  }
+
+  window.__VAD_TEST__ = { FRAMES, runVad };
+
+  let state = { th: 0.30, ho: 2, ms: 2, sel: 2 };
+
+  const $th = document.getElementById("thSlider");
+  const $ho = document.getElementById("hoSlider");
+  const $ms = document.getElementById("msSlider");
+  const $thVal = document.getElementById("thVal");
+  const $hoVal = document.getElementById("hoVal");
+  const $msVal = document.getElementById("msVal");
+  const $say = document.getElementById("say");
+  const $svg = document.getElementById("chartSvg");
+  const $kpis = document.getElementById("kpis");
+  const $strip = document.getElementById("segStrip");
+  const $segList = document.getElementById("segList");
+  const $inspect = document.getElementById("inspect");
+  const $presets = document.querySelectorAll(".presets button[data-p]");
+  const $reset = document.getElementById("btnReset");
+
+  const STATUS_VI = {
+    SPEECH: "SPEECH (giữ lại)",
+    HANGOVER: "HANGOVER (giữ đuôi/nối câu)",
+    FILTERED: "NHIỄU NGẮN (bị lọc do < min_speech)",
+    SILENCE: "SILENCE (khoảng lặng)"
+  };
+
+  function matchPreset() {
+    for (const [k, p] of Object.entries(PRESETS)) {
+      if (Math.abs(state.th - p.th) < 1e-6 && state.ho === p.ho && state.ms === p.ms) return k;
+    }
+    return null;
+  }
+
+  function render() {
+    $th.value = state.th.toFixed(2);
+    $ho.value = state.ho;
+    $ms.value = state.ms;
+    $thVal.textContent = state.th.toFixed(2);
+    $hoVal.textContent = `${state.ho} khung`;
+    $msVal.textContent = `${state.ms} khung`;
+
+    const activeP = matchPreset();
+    $presets.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.p === activeP)));
+
+    const rmsList = FRAMES.map(f => f.rms);
+    const { states, segments } = runVad(rmsList, state.th, state.ho, state.ms);
+
+    const nSpeech = states.filter(s => s === "SPEECH").length;
+    const nHang = states.filter(s => s === "HANGOVER").length;
+    const nFilt = states.filter(s => s === "FILTERED").length;
+
+    // Pedagogical live feedback
+    const coughKept = states[2] === "SPEECH";
+    const gapBridged = states[8] === "HANGOVER" && states[9] === "HANGOVER" && states[10] === "SPEECH";
+    const p1Dropped = states[5] !== "SPEECH" && states[6] !== "SPEECH";
+    const noiseFlood = states[0] === "SPEECH" || states[1] === "SPEECH" || states[3] === "SPEECH";
+
+    let msg = "";
+    let isWarn = false;
+    if (noiseFlood) {
+      isWarn = true;
+      msg = `Ngưỡng <b class="mono">${state.th.toFixed(2)}</b> quá thấp so với ồn nền (0.06–0.09) → VAD báo nhầm <b>SPEECH</b> tràn sang vùng lặng! Hãy nâng ngưỡng lên khoảng <span class="mono">0.25–0.35</span>.`;
+    } else if (segments.length === 0) {
+      isWarn = true;
+      msg = `Không phát hiện đoạn thoại nào (ngưỡng <b class="mono">${state.th.toFixed(2)}</b> quá cao hoặc <b class="mono">min_speech=${state.ms}</b> quá chặt).`;
+    } else if (coughKept) {
+      isWarn = true;
+      msg = `Tiếng ho ngắn ở <b class="mono">F02</b> (1 khung) bị nhận nhầm là thoại vì <b class="mono">min_speech = 1</b>. Tăng <b>Min Speech ≥ 2</b> để lọc sạch nhiễu xung!`;
+    } else if (p1Dropped) {
+      isWarn = true;
+      msg = `<b>Câu 1 (F05–F07)</b> bị mất do đặt <b class="mono">min_speech = ${state.ms}</b> lớn hơn độ dài 3 khung (hoặc ngưỡng quá cao). Giảm <b>Min Speech</b> về 2–3 để giữ đủ cả 2 câu.`;
+    } else if (gapBridged) {
+      msg = `Tối ưu! <b>Min Speech = ${state.ms}</b> đã lọc tiếng ho <span class="mono">F02</span>, còn <b>Hangover = ${state.ho}</b> nối mượt khoảng nghỉ <span class="mono">F08–F09</span> thành <b>${segments.length} đoạn thoại liền mạch</b>.`;
+    } else {
+      msg = `Đã lọc tiếng ho <span class="mono">F02</span>, nhưng khoảng nghỉ 2 khung (<span class="mono">F08–F09</span>) vẫn tách thành <b>${segments.length} đoạn rời</b> vì <b class="mono">hangover = ${state.ho}</b>. Thử tăng <b>Hangover ≥ 2</b> để gom mượt!`;
+    }
+    $say.className = isWarn ? "say warn" : "say";
+    $say.innerHTML = msg;
+
+    // Build SVG chart
+    const padL = 36, padR = 12, padT = 18, padB = 20;
+    const plotW = 680 - padL - padR; // 632
+    const plotH = 166 - padT - padB; // 128
+    const maxY = 1.0;
+    const yOf = v => padT + plotH * (1 - v / maxY);
+    const step = plotW / FRAMES.length; // 31.6
+    const barW = 22;
+
+    let parts = [];
+    // Zone callouts at top
+    const zones = [
+      { i0: 2, i1: 2, text: "Ho", col: "var(--amber)" },
+      { i0: 5, i1: 7, text: "Câu 1", col: "var(--green)" },
+      { i0: 8, i1: 9, text: "Nghỉ", col: "var(--blue)" },
+      { i0: 10, i1: 14, text: "Câu 2", col: "var(--green)" }
+    ];
+    zones.forEach(z => {
+      const cx = padL + ((z.i0 + z.i1 + 1) / 2) * step;
+      parts.push(`<text x="${cx.toFixed(1)}" y="11" text-anchor="middle" fill="${z.col}" font-size="11" font-weight="700">${z.text}</text>`);
+    });
+
+    // Horizontal gridlines & Y ticks
+    [0, 0.2, 0.4, 0.6, 0.8, 1.0].forEach(t => {
+      const y = yOf(t).toFixed(1);
+      parts.push(`<line x1="${padL}" y1="${y}" x2="${680 - padR}" y2="${y}" stroke="var(--grid)" stroke-width="${t === 0 ? 1.4 : 1}" ${t > 0 ? 'stroke-dasharray="3 3"' : ''}/>`);
+      parts.push(`<text x="${padL - 5}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" fill="var(--muted)" class="mono" font-size="10.5">${t.toFixed(1)}</text>`);
+    });
+
+    // Bars
+    FRAMES.forEach((f, i) => {
+      const st = states[i];
+      const fill = st === "SPEECH" ? "var(--green)"
+        : st === "HANGOVER" ? "var(--blue)"
+        : st === "FILTERED" ? "var(--amber)"
+        : "var(--bar-sil)";
+      const x = padL + i * step + (step - barW) / 2;
+      const y = yOf(f.rms);
+      const h = Math.max(3, padT + plotH - y);
+      const isSel = i === state.sel;
+      const opacity = st === "SILENCE" ? "0.55" : st === "FILTERED" ? "0.8" : "0.95";
+
+      parts.push(`<g class="bar-hit" data-idx="${i}" role="button" tabindex="0" aria-label="${f.id}, RMS ${f.rms.toFixed(2)}, ${st}">`);
+      if (isSel) {
+        parts.push(`<rect x="${(x - 3).toFixed(1)}" y="${padT}" width="${(barW + 6).toFixed(1)}" height="${plotH}" rx="4" fill="var(--blue-s)" opacity="0.35"/>`);
+      }
+      parts.push(`<rect class="bar-rect" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="3" fill="${fill}" opacity="${opacity}" ${isSel ? 'stroke="var(--ink)" stroke-width="1.6"' : ''}/>`);
+      if (st === "FILTERED") {
+        parts.push(`<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="var(--amber)" font-size="11" font-weight="800">✕</text>`);
+      }
+      if (i % 2 === 0 || isSel) {
+        parts.push(`<text x="${(x + barW / 2).toFixed(1)}" y="${166 - 5}" text-anchor="middle" fill="${isSel ? 'var(--ink)' : 'var(--muted)'}" class="mono" font-size="10" font-weight="${isSel ? '700' : '500'}">${f.id}</text>`);
+      }
+      parts.push(`</g>`);
+    });
+
+    // Horizontal threshold line
+    const thY = yOf(state.th).toFixed(1);
+    parts.push(`<g class="th-line" style="transform:translateY(${thY}px)">`);
+    parts.push(`<line x1="${padL}" y1="0" x2="${680 - padR}" y2="0" stroke="var(--red)" stroke-width="2" stroke-dasharray="6 4"/>`);
+    parts.push(`<rect x="${680 - padR - 64}" y="-11" width="64" height="19" rx="9.5" fill="var(--red)"/>`);
+    parts.push(`<text x="${680 - padR - 32}" y="2.5" text-anchor="middle" fill="#ffffff" class="mono" font-size="10.5" font-weight="700">th=${state.th.toFixed(2)}</text>`);
+    parts.push(`</g>`);
+
+    $svg.innerHTML = parts.join("");
+
+    // KPIs
+    $kpis.innerHTML =
+      `<span class="kpi">Đoạn: <b class="mono">${segments.length}</b></span>` +
+      `<span class="kpi">SPEECH: <b class="mono">${nSpeech}</b></span>` +
+      `<span class="kpi">Hangover: <b class="mono">${nHang}</b></span>` +
+      `<span class="kpi">Lọc nhiễu: <b class="mono">${nFilt}</b></span>`;
+
+    // 20-cell output strip
+    $strip.innerHTML = FRAMES.map((f, i) => {
+      const cls = states[i].toLowerCase();
+      return `<button type="button" class="scell ${cls} ${i === state.sel ? "sel" : ""}" data-idx="${i}" title="${f.id}: RMS ${f.rms.toFixed(2)} (${states[i]})" aria-label="${f.id} ${states[i]}"></button>`;
+    }).join("");
+
+    // Segments chips
+    if (segments.length) {
+      $segList.innerHTML = `<span style="font-weight:700;color:var(--muted)">Đoạn giữ lại:</span>` + segments.map((s, idx) => {
+        const dur = ((s.end - s.start + 1) * 0.1).toFixed(1);
+        return `<span class="seg-chip mono">Đoạn ${idx + 1}: ${FRAMES[s.start].id}–${FRAMES[s.end].id} (${dur}s)</span>`;
+      }).join("");
+    } else {
+      $segList.innerHTML = `<span class="seg-empty">Không có đoạn thoại nào vượt điều kiện hiện tại.</span>`;
+    }
+
+    // Selected frame inspector
+    const sf = FRAMES[state.sel];
+    const sst = states[state.sel];
+    $inspect.innerHTML = `<span>Đang chọn <b class="mono">${sf.id}</b> (${sf.hint}): <b class="mono">RMS = ${sf.rms.toFixed(2)}</b> ${sf.rms >= state.th ? "≥" : "&lt;"} <span class="mono">${state.th.toFixed(2)}</span></span><span>Nhãn: <b>${STATUS_VI[sst]}</b></span>`;
+  }
+
+  $th.addEventListener("input", () => { state.th = Number($th.value); render(); });
+  $ho.addEventListener("input", () => { state.ho = Number($ho.value); render(); });
+  $ms.addEventListener("input", () => { state.ms = Number($ms.value); render(); });
+
+  $presets.forEach(b => b.addEventListener("click", () => {
+    const p = PRESETS[b.dataset.p];
+    state.th = p.th; state.ho = p.ho; state.ms = p.ms;
+    render();
+  }));
+
+  $reset.addEventListener("click", () => {
+    state = { th: 0.30, ho: 2, ms: 2, sel: 2 };
+    render();
+  });
+
+  function pickFrame(e) {
+    const el = e.target.closest("[data-idx]");
+    if (!el) return;
+    state.sel = Number(el.dataset.idx);
+    render();
+  }
+  $svg.addEventListener("click", pickFrame);
+  $svg.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickFrame(e); }
+  });
+  $strip.addEventListener("click", pickFrame);
+
+  render();
+})();
+</script>
+</body>
+</html>

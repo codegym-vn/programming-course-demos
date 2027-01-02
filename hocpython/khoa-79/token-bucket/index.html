@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="560">
+<title>Mô phỏng Token Bucket — Rate Limiting cho AI Gateway</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#e2e8f0;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-ink:#1e40af;
+  --green:#16a34a; --green-s:#dcfce7; --green-ink:#166534;
+  --red:#dc2626; --red-s:#fee2e2; --red-ink:#991b1b;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-ink:#92400e;
+  --water:#3b82f6; --water-top:#60a5fa; --tank:#f1f5f9; --tank-stroke:#64748b;
+  --code-bg:#f1f5f9;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b1120; --card:#111827; --ink:#f1f5f9; --muted:#94a3b8; --line:#1f2937;
+    --blue:#60a5fa; --blue-s:#172554; --blue-ink:#bfdbfe;
+    --green:#4ade80; --green-s:#052e16; --green-ink:#bbf7d0;
+    --red:#f87171; --red-s:#450a0a; --red-ink:#fecaca;
+    --amber:#fbbf24; --amber-s:#451a03; --amber-ink:#fde68a;
+    --water:#2563eb; --water-top:#60a5fa; --tank:#0f172a; --tank-stroke:#64748b;
+    --code-bg:#1e293b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;padding:10px 12px 12px;
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-ligatures:none}
+.topbar{
+  display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:8px 10px;margin-bottom:8px;
+}
+.ctrl{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.ctrl label{white-space:nowrap;font-weight:600;color:var(--ink)}
+.ctrl input[type="range"]{width:92px;accent-color:var(--blue);cursor:pointer}
+.val{
+  min-width:34px;text-align:center;font-weight:700;color:var(--blue-ink);
+  background:var(--blue-s);border-radius:6px;padding:1px 6px;font-size:12.5px;
+}
+.clock-group{display:flex;align-items:center;gap:6px;margin-left:auto}
+.clock{
+  background:var(--code-bg);border:1px solid var(--line);border-radius:8px;
+  padding:4px 9px;font-weight:700;font-size:13px;color:var(--ink);white-space:nowrap;
+}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.btn{
+  min-height:38px;padding:7px 12px;border-radius:8px;border:1px solid transparent;
+  font:600 13.5px/1.2 inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  transition:transform .08s ease,opacity .15s ease,background-color .15s ease;
+}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-burst{background:var(--amber);color:#fff}
+.btn-tick{background:var(--green);color:#fff}
+.btn-ghost{background:var(--card);color:var(--ink);border-color:var(--line);min-height:32px;padding:4px 10px;font-size:13px}
+@media (prefers-color-scheme: dark){
+  .btn-primary{background:#2563eb;color:#fff}
+  .btn-burst{background:#b45309;color:#fff}
+  .btn-tick{background:#15803d;color:#fff}
+}
+.say{
+  border-left:4px solid var(--blue);background:var(--blue-s);color:var(--blue-ink);
+  border-radius:8px;padding:8px 12px;margin-bottom:8px;min-height:52px;
+  font-size:13.5px;line-height:1.45;display:block;
+}
+.say.ok{border-left-color:var(--green);background:var(--green-s);color:var(--green-ink)}
+.say.err{border-left-color:var(--red);background:var(--red-s);color:var(--red-ink)}
+.say.tick{border-left-color:var(--amber);background:var(--amber-s);color:var(--amber-ink)}
+.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;align-items:stretch}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:9px 11px;min-width:0;display:flex;flex-direction:column;
+}
+.card-h{
+  font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  color:var(--muted);margin:0 0 6px;display:flex;justify-content:space-between;align-items:center;
+}
+.bucket-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1}
+svg.bucket{width:100%;max-width:280px;height:auto;display:block}
+.water-rect{transition:y .28s ease,height .28s ease}
+.drip{opacity:0;transition:opacity .25s ease}
+.drip.on{opacity:1}
+.readout{
+  margin-top:6px;text-align:center;font-size:15px;font-weight:700;color:var(--ink);
+}
+.readout small{font-weight:500;color:var(--muted);font-size:12.5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.stat{
+  background:var(--code-bg);border:1px solid var(--line);border-radius:8px;
+  padding:5px 6px;text-align:center;min-width:0;
+}
+.stat .k{font-size:11px;color:var(--muted);display:block}
+.stat .v{font-size:14px;font-weight:700;display:block;margin-top:1px}
+.stat.s-ok .v{color:var(--green)}
+.stat.s-err .v{color:var(--red)}
+.stat.s-wait .v{color:var(--amber)}
+.log-box{flex:1;min-height:192px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{border-bottom:1px solid var(--line);padding:5px 5px;text-align:left;white-space:nowrap}
+th{font-size:11.5px;color:var(--muted);font-weight:600}
+td.num{color:var(--muted);width:26px}
+.badge{
+  display:inline-block;padding:1px 6px;border-radius:999px;font-size:11.5px;font-weight:700;
+}
+.b-ok{background:var(--green-s);color:var(--green-ink)}
+.b-err{background:var(--red-s);color:var(--red-ink)}
+.empty{color:var(--muted);text-align:center;padding:34px 8px;font-size:13px}
+.formula{
+  margin-top:6px;padding:5px 8px;border-radius:7px;background:var(--code-bg);
+  font-size:12px;color:var(--muted);text-align:center;overflow-wrap:anywhere;
+}
+.formula b{color:var(--ink)}
+@media (prefers-reduced-motion: reduce){
+  .water-rect,.drip,.btn{transition:none!important}
+  .btn:active{transform:none}
+}
+@media (max-width:560px){
+  body{padding:8px}
+  .grid{grid-template-columns:1fr}
+  .clock-group{margin-left:0;width:100%;justify-content:space-between}
+  .actions .btn{flex:1 1 auto;justify-content:center}
+  .ctrl input[type="range"]{width:84px}
+}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="ctrl">
+      <label for="cap">capacity</label>
+      <input id="cap" type="range" min="2" max="10" step="1" value="5" aria-label="Sức chứa capacity">
+      <span class="val mono" id="capVal">5</span>
+    </div>
+    <div class="ctrl">
+      <label for="rate">refill_rate</label>
+      <input id="rate" type="range" min="0.5" max="4.0" step="0.5" value="1.0" aria-label="Tốc độ nạp refill_rate">
+      <span class="val mono" id="rateVal">1.0/s</span>
+    </div>
+    <div class="clock-group">
+      <span class="clock mono" id="clock">t = 0s</span>
+      <button class="btn btn-ghost" id="btnReset" type="button">↺ Làm lại</button>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="btnOne" type="button">▶ Gửi 1 request</button>
+    <button class="btn btn-burst" id="btnBurst" type="button">⚡ Gửi burst 3 request</button>
+    <button class="btn btn-tick" id="btnTick" type="button">⏩ Tua +1 giây</button>
+  </div>
+
+  <div class="say" id="say" role="status" aria-live="polite">
+    Thùng đang đầy 5.0/5 token (mỗi request tốn 1 token). Bấm <b>Gửi burst 3 request</b> hai lần để thấy <b>429 Too Many Requests</b> kèm <span class="mono">retry_after</span>.
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-h">
+        <span>Thùng Token Bucket</span>
+        <span class="mono" id="costTag">cost = 1 / req</span>
+      </div>
+      <div class="bucket-wrap">
+        <svg class="bucket" viewBox="0 0 280 248" role="img" aria-label="Minh hoạ mực token trong thùng Token Bucket">
+          <defs>
+            <clipPath id="tankClip">
+              <rect x="64" y="54" width="152" height="176" rx="10"/>
+            </clipPath>
+          </defs>
+          <!-- Faucet & refill stream -->
+          <rect x="128" y="6" width="24" height="18" rx="4" fill="var(--tank-stroke)"/>
+          <rect x="122" y="20" width="36" height="7" rx="3" fill="var(--tank-stroke)"/>
+          <text x="166" y="22" class="mono" font-size="12.5" font-weight="700" fill="var(--green)" id="rateSvg">+1.0/s</text>
+          <g class="drip" id="drip">
+            <line x1="140" y1="29" x2="140" y2="52" stroke="var(--water-top)" stroke-width="3" stroke-dasharray="4,3"/>
+            <circle cx="140" cy="44" r="4" fill="var(--water-top)"/>
+          </g>
+          <!-- Tank background -->
+          <rect x="64" y="54" width="152" height="176" rx="10" fill="var(--tank)" stroke="var(--tank-stroke)" stroke-width="2.5"/>
+          <!-- Liquid fill -->
+          <g clip-path="url(#tankClip)">
+            <rect id="waterRect" class="water-rect" x="64" y="54" width="152" height="176" fill="var(--water)" opacity="0.28"/>
+            <rect id="waterTop" class="water-rect" x="64" y="54" width="152" height="5" fill="var(--water-top)"/>
+            <g id="tokenDots"></g>
+          </g>
+          <!-- Threshold line for cost = 1 -->
+          <line id="costLine" x1="60" y1="195" x2="222" y2="195" stroke="var(--red)" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text id="costLbl" x="226" y="199" class="mono" font-size="11.5" font-weight="700" fill="var(--red)">cost=1</text>
+          <!-- Graduation ticks -->
+          <g id="ticks" font-size="11.5" fill="var(--muted)" text-anchor="end"></g>
+          <!-- Tank outline on top -->
+          <rect x="64" y="54" width="152" height="176" rx="10" fill="none" stroke="var(--tank-stroke)" stroke-width="2.5"/>
+        </svg>
+        <div class="readout mono" id="readout">5.0 / 5 <small>token</small></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <span>Nhật ký yêu cầu</span>
+        <span class="mono" id="totalTag">0 req</span>
+      </div>
+      <div class="stats">
+        <div class="stat s-ok"><span class="k">✓ 200 OK</span><span class="v mono" id="okCount">0</span></div>
+        <div class="stat s-err"><span class="k">✕ 429 Chặn</span><span class="v mono" id="errCount">0</span></div>
+        <div class="stat s-wait"><span class="k">retry_after</span><span class="v mono" id="lastWait">0.00s</span></div>
+      </div>
+      <div class="log-box">
+        <table>
+          <thead><tr><th>#</th><th>t</th><th>Kết quả</th><th>Còn / Chờ</th></tr></thead>
+          <tbody id="logBody">
+            <tr><td colspan="4" class="empty">Chưa có request nào. Hãy bấm nút phía trên để thử!</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="formula mono" id="formulaBox">
+        <b>retry_after</b> = (1 - tokens) / refill_rate
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const COST = 1.0;
+  const round6 = x => Math.round(x * 1e6) / 1e6;
+  const fmt1 = x => x.toFixed(1);
+  const fmt2 = x => x.toFixed(2);
+
+  const state = {
+    capacity: 5.0,
+    refill_rate: 1.0,
+    tokens: 5.0,
+    t: 0,
+    reqId: 0,
+    ok: 0,
+    err: 0,
+    lastRetry: 0,
+    logs: []
+  };
+
+  function stepRequest(){
+    state.reqId += 1;
+    if (state.tokens + 1e-9 >= COST){
+      state.tokens = round6(Math.max(0, state.tokens - COST));
+      state.ok += 1;
+      state.lastRetry = 0;
+      const entry = {id: state.reqId, t: state.t, status: 200, tokens: state.tokens, retry_after: 0};
+      state.logs.unshift(entry);
+      if (state.logs.length > 6) state.logs.pop();
+      return entry;
+    } else {
+      const retry = round6((COST - state.tokens) / state.refill_rate);
+      state.err += 1;
+      state.lastRetry = retry;
+      const entry = {id: state.reqId, t: state.t, status: 429, tokens: state.tokens, retry_after: retry};
+      state.logs.unshift(entry);
+      if (state.logs.length > 6) state.logs.pop();
+      return entry;
+    }
+  }
+
+  function advanceOneSec(){
+    const before = state.tokens;
+    state.t += 1;
+    state.tokens = round6(Math.min(state.capacity, state.tokens + state.refill_rate));
+    return round6(state.tokens - before);
+  }
+
+  const $ = id => document.getElementById(id);
+  const capEl = $("cap"), rateEl = $("rate"), sayEl = $("say");
+  let dripTimer = null;
+
+  function renderBucket(){
+    const cap = state.capacity;
+    const ratio = Math.max(0, Math.min(1, state.tokens / cap));
+    const tankTop = 54, tankH = 176;
+    const h = ratio * tankH;
+    const y = tankTop + (tankH - h);
+
+    $("waterRect").setAttribute("y", y.toFixed(1));
+    $("waterRect").setAttribute("height", h.toFixed(1));
+    $("waterTop").setAttribute("y", Math.min(tankTop + tankH - 2, y).toFixed(1));
+    $("waterTop").setAttribute("opacity", h > 1 ? "0.95" : "0");
+
+    const costY = tankTop + tankH - (COST / cap) * tankH;
+    $("costLine").setAttribute("y1", costY.toFixed(1));
+    $("costLine").setAttribute("y2", costY.toFixed(1));
+    $("costLbl").setAttribute("y", (costY + 4).toFixed(1));
+
+    // Ticks
+    const ticksG = $("ticks");
+    let tHtml = "";
+    const step = cap <= 6 ? 1 : 2;
+    for (let v = 0; v <= cap; v += step){
+      const ty = tankTop + tankH - (v / cap) * tankH;
+      tHtml += `<line x1="58" y1="${ty.toFixed(1)}" x2="64" y2="${ty.toFixed(1)}" stroke="var(--tank-stroke)" stroke-width="1.5"/>` +
+               `<text x="54" y="${(ty + 4).toFixed(1)}" class="mono">${v}</text>`;
+    }
+    if (cap % step !== 0){
+      tHtml += `<line x1="58" y1="${tankTop}" x2="64" y2="${tankTop}" stroke="var(--tank-stroke)" stroke-width="1.5"/>` +
+               `<text x="54" y="${tankTop + 4}" class="mono">${cap}</text>`;
+    }
+    ticksG.innerHTML = tHtml;
+
+    // Discrete token coins inside bucket
+    const dotsG = $("tokenDots");
+    const full = Math.floor(state.tokens + 1e-9);
+    const frac = round6(state.tokens - full);
+    let dHtml = "";
+    const cols = 5;
+    for (let i = 0; i < full; i++){
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const cx = 82 + col * 29;
+      const cy = 214 - row * 28;
+      dHtml += `<circle cx="${cx}" cy="${cy}" r="10.5" fill="var(--blue)" opacity="0.9"/>` +
+               `<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">T</text>`;
+    }
+    if (frac > 0.01){
+      const i = full;
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const cx = 82 + col * 29;
+      const cy = 214 - row * 28;
+      dHtml += `<circle cx="${cx}" cy="${cy}" r="10.5" fill="none" stroke="var(--blue)" stroke-width="2" stroke-dasharray="4,2"/>` +
+               `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="var(--blue-ink)">${fmt1(frac)}</text>`;
+    }
+    dotsG.innerHTML = dHtml;
+
+    $("readout").innerHTML = `${fmt1(state.tokens)} / ${cap} <small>token</small>`;
+    $("rateSvg").textContent = `+${fmt1(state.refill_rate)}/s`;
+    $("capVal").textContent = String(cap);
+    $("rateVal").textContent = `${fmt1(state.refill_rate)}/s`;
+    $("clock").textContent = `t = ${state.t}s`;
+    $("okCount").textContent = String(state.ok);
+    $("errCount").textContent = String(state.err);
+    $("lastWait").textContent = `${fmt2(state.lastRetry)}s`;
+    $("totalTag").textContent = `${state.reqId} req`;
+  }
+
+  function renderLog(){
+    const tbody = $("logBody");
+    if (!state.logs.length){
+      tbody.innerHTML = '<tr><td colspan="4" class="empty">Chưa có request nào. Hãy bấm nút phía trên để thử!</td></tr>';
+      return;
+    }
+    tbody.innerHTML = state.logs.map(r => {
+      const badge = r.status === 200
+        ? '<span class="badge b-ok">✓ 200 OK</span>'
+        : '<span class="badge b-err">✕ 429</span>';
+      const detail = r.status === 200
+        ? `còn ${fmt1(r.tokens)} token`
+        : `chờ ${fmt2(r.retry_after)}s`;
+      return `<tr><td class="num mono">#${r.id}</td><td class="mono">${r.t}s</td><td>${badge}</td><td class="mono">${detail}</td></tr>`;
+    }).join("");
+  }
+
+  function setSay(cls, html){
+    sayEl.className = "say" + (cls ? " " + cls : "");
+    sayEl.innerHTML = html;
+  }
+
+  function renderAll(){
+    renderBucket();
+    renderLog();
+    if (state.tokens + 1e-9 < COST){
+      const w = round6((COST - state.tokens) / state.refill_rate);
+      $("formulaBox").innerHTML = `<b>retry_after</b> = (1 - ${fmt1(state.tokens)}) / ${fmt1(state.refill_rate)} = <b>${fmt2(w)}s</b>`;
+    } else {
+      $("formulaBox").innerHTML = `<b>tokens</b> = min(${state.capacity}, ${fmt1(state.tokens)} + Δt × ${fmt1(state.refill_rate)})`;
+    }
+  }
+
+  function handleOne(){
+    const r = stepRequest();
+    if (r.status === 200){
+      setSay("ok", `<b>✓ 200 OK (#${r.id}):</b> Đủ token (≥ 1), cho request đi qua và trừ 1 token. Thùng còn <span class="mono">${fmt1(r.tokens)}/${state.capacity}</span>.`);
+    } else {
+      setSay("err", `<b>✕ 429 Too Many Requests (#${r.id}):</b> Thùng chỉ còn <span class="mono">${fmt1(r.tokens)}</span> &lt; 1 token → từ chối ngay, chờ <span class="mono">retry_after = ${fmt2(r.retry_after)}s</span>.`);
+    }
+    renderAll();
+  }
+
+  function handleBurst(){
+    const res = [stepRequest(), stepRequest(), stepRequest()];
+    const okN = res.filter(x => x.status === 200).length;
+    const errN = 3 - okN;
+    if (errN === 0){
+      setSay("ok", `<b>✓ Burst 3/3 thành công (200 OK):</b> Trừ 3 token, thùng còn <span class="mono">${fmt1(state.tokens)}/${state.capacity}</span> token.`);
+    } else {
+      const wait = res.find(x => x.status === 429).retry_after;
+      setSay("err", `<b>Burst 3 request: ${okN} lượt 200 OK, ${errN} lượt 429.</b> Cạn token (còn <span class="mono">${fmt1(state.tokens)}</span>) → trả <span class="mono">retry_after = ${fmt2(wait)}s</span>.`);
+    }
+    renderAll();
+  }
+
+  function handleTick(){
+    const added = advanceOneSec();
+    const drip = $("drip");
+    drip.classList.add("on");
+    clearTimeout(dripTimer);
+    dripTimer = setTimeout(() => drip.classList.remove("on"), 450);
+    if (added <= 0){
+      setSay("tick", `<b>⏩ Tua tới t = ${state.t}s:</b> Thùng đã đầy trần <span class="mono">${state.capacity}/${state.capacity}</span> token (không tràn thêm).`);
+    } else {
+      setSay("tick", `<b>⏩ Tua tới t = ${state.t}s:</b> Nạp thêm <span class="mono">+${fmt1(added)}</span> token (tốc độ ${fmt1(state.refill_rate)}/s) → hiện có <span class="mono">${fmt1(state.tokens)}/${state.capacity}</span>.`);
+    }
+    renderAll();
+  }
+
+  function handleReset(){
+    state.capacity = parseFloat(capEl.value);
+    state.refill_rate = parseFloat(rateEl.value);
+    state.tokens = state.capacity;
+    state.t = 0;
+    state.reqId = 0;
+    state.ok = 0;
+    state.err = 0;
+    state.lastRetry = 0;
+    state.logs = [];
+    setSay("", `Đã đặt lại thùng đầy <span class="mono">${fmt1(state.tokens)}/${state.capacity}</span> token, tốc độ nạp <span class="mono">${fmt1(state.refill_rate)}/s</span>. Hãy gửi request hoặc tua thời gian.`);
+    renderAll();
+  }
+
+  $("btnOne").addEventListener("click", handleOne);
+  $("btnBurst").addEventListener("click", handleBurst);
+  $("btnTick").addEventListener("click", handleTick);
+  $("btnReset").addEventListener("click", handleReset);
+
+  capEl.addEventListener("input", () => {
+    state.capacity = parseFloat(capEl.value);
+    if (state.tokens > state.capacity) state.tokens = state.capacity;
+    setSay("", `Đổi sức chứa <span class="mono">capacity = ${state.capacity}</span>. Số token hiện giữ: <span class="mono">${fmt1(state.tokens)}/${state.capacity}</span>.`);
+    renderAll();
+  });
+
+  rateEl.addEventListener("input", () => {
+    state.refill_rate = parseFloat(rateEl.value);
+    setSay("", `Đổi tốc độ nạp <span class="mono">refill_rate = ${fmt1(state.refill_rate)}</span> token/giây. Bấm <b>Tua +1 giây</b> để xem mức nạp mới.`);
+    renderAll();
+  });
+
+  // Optional preset query for visual inspection (?demo=429 or ?demo=refill)
+  const q = new URLSearchParams(location.search).get("demo");
+  if (q === "429"){
+    handleBurst(); handleBurst();
+  } else if (q === "refill"){
+    rateEl.value = "1.5"; state.refill_rate = 1.5;
+    handleBurst(); handleBurst(); handleTick(); handleOne();
+  } else {
+    renderAll();
+  }
+})();
+</script>
+</body>
+</html>

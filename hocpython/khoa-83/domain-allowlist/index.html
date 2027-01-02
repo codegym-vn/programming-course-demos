@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="embed-height" content="525">
+<title>Phòng lab so sánh startswith và urlparse Domain Allowlist</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --soft:#f1f5f9;
+  --blue:#2563eb; --blue-s:#dbeafe; --blue-t:#1e3a8a;
+  --green:#16a34a; --green-s:#dcfce7; --green-t:#14532d;
+  --amber:#d97706; --amber-s:#fef3c7; --amber-t:#92400e;
+  --red:#dc2626; --red-s:#fee2e2; --red-t:#991b1b;
+  --purple:#7c3aed; --purple-s:#ede9fe; --purple-t:#5b21b6;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --soft:#0b1220;
+    --blue:#60a5fa; --blue-s:#1e3a8a; --blue-t:#dbeafe;
+    --green:#4ade80; --green-s:#14532d; --green-t:#dcfce7;
+    --amber:#fbbf24; --amber-s:#78350f; --amber-t:#fef3c7;
+    --red:#f87171; --red-s:#7f1d1d; --red-t:#fee2e2;
+    --purple:#a78bfa; --purple-s:#4c1d95; --purple-t:#ede9fe;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;
+  font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:8px 10px 10px;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* Top input & presets */
+.bar{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:8px 10px;margin-bottom:7px;display:flex;flex-direction:column;gap:7px;
+}
+.input-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.allow-pill{
+  padding:4px 8px;border-radius:7px;background:var(--blue-s);color:var(--blue-t);
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
+.url-inp{
+  flex:1 1 220px;min-width:0;height:34px;padding:0 10px;border-radius:8px;
+  border:1.5px solid var(--line);background:var(--bg);color:var(--ink);
+  font:600 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+.url-inp:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
+.presets{display:flex;flex-wrap:wrap;gap:5px}
+.pbtn{
+  min-height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--line);
+  background:var(--soft);color:var(--ink);font:600 11.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.pbtn:hover{border-color:var(--blue)}
+.pbtn[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.pbtn.atk:not([aria-pressed="true"]){border-color:var(--red);color:var(--red-t);background:var(--red-s)}
+.pbtn.ok:not([aria-pressed="true"]){border-color:var(--green);color:var(--green-t);background:var(--green-s)}
+
+/* Parsed parts strip */
+.parse-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:7px;
+}
+.pcell{
+  background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-width:0;
+}
+.pcell.ok{border-color:var(--green)}
+.pcell.bad{border-color:var(--red);background:var(--red-s)}
+.plbl{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}
+.pval{
+  font-size:12.5px;font-weight:700;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.pcell.bad .pval{color:var(--red-t)}
+
+/* Status banner */
+.say{
+  border-left:4px solid var(--blue);background:var(--blue-s);color:var(--ink);
+  border-radius:8px;padding:7px 10px;margin-bottom:7px;font-size:12.5px;line-height:1.4;
+  min-height:48px;overflow-wrap:anywhere;
+}
+.say.ok{border-left-color:var(--green);background:var(--green-s)}
+.say.warn{border-left-color:var(--amber);background:var(--amber-s)}
+.say.bad{border-left-color:var(--red);background:var(--red-s)}
+
+/* Comparison 2 columns */
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card{
+  background:var(--card);border:1.5px solid var(--line);border-radius:10px;
+  padding:9px 10px;min-width:0;display:flex;flex-direction:column;gap:7px;
+}
+.card.danger{border-color:var(--red)}
+.card.safe{border-color:var(--green)}
+.card.warn{border-color:var(--amber)}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.ctitle{font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+.verdict{
+  padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;
+}
+.verdict.ok{background:var(--green);color:#fff}
+.verdict.bad{background:var(--red);color:#fff}
+.verdict.warn{background:var(--amber);color:#fff}
+
+.code-snip{
+  background:var(--soft);border:1px solid var(--line);border-radius:7px;
+  padding:6px 8px;font-size:11.5px;line-height:1.45;overflow-wrap:anywhere;
+}
+.hl-match{background:var(--amber-s);color:var(--amber-t);font-weight:700;padding:0 2px;border-radius:3px}
+.hl-match.good{background:var(--green-s);color:var(--green-t)}
+.hl-trap{background:var(--red-s);color:var(--red-t);font-weight:700;text-decoration:underline wavy var(--red);padding:0 2px;border-radius:3px}
+
+.checks{display:flex;flex-direction:column;gap:5px}
+.chk{
+  display:flex;align-items:flex-start;gap:6px;padding:5px 7px;border-radius:7px;
+  background:var(--soft);border:1px solid var(--line);font-size:12px;line-height:1.35;
+}
+.chk.pass{border-color:var(--green);background:var(--green-s);color:var(--green-t)}
+.chk.fail{border-color:var(--red);background:var(--red-s);color:var(--red-t)}
+.chk-ico{font-weight:700;flex:0 0 14px;text-align:center}
+.chk-body{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+
+.callout{
+  margin-top:auto;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;
+  background:var(--soft);color:var(--muted);line-height:1.35;
+}
+.callout.bad{background:var(--red-s);color:var(--red-t)}
+.callout.ok{background:var(--green-s);color:var(--green-t)}
+.callout.warn{background:var(--amber-s);color:var(--amber-t)}
+
+@media (prefers-reduced-motion: no-preference){
+  .card,.pbtn,.pcell,.chk{transition:background-color .15s ease, border-color .15s ease}
+}
+@media (max-width:560px){
+  .parse-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cmp{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="bar" role="region" aria-label="Nhập hoặc chọn URL kiểm thử Domain Allowlist">
+  <div class="input-row">
+    <span class="allow-pill mono">allow = {"shop.vn"}</span>
+    <label for="urlInp" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Nhập URL cần kiểm tra</label>
+    <input id="urlInp" class="url-inp" type="text" value="https://shop.vn.evil.com/" spellcheck="false" autocomplete="off" placeholder="Nhập URL bất kỳ, vd: https://m.shop.vn/pay">
+  </div>
+  <div class="presets" id="presetBar" role="group" aria-label="Chọn URL mẫu"></div>
+</div>
+
+<div class="parse-grid" role="region" aria-label="Kết quả phân tích urlparse">
+  <div class="pcell" id="cellScheme">
+    <div class="plbl mono">p.scheme</div>
+    <div class="pval mono" id="valScheme"></div>
+  </div>
+  <div class="pcell" id="cellNetloc">
+    <div class="plbl mono">p.netloc</div>
+    <div class="pval mono" id="valNetloc"></div>
+  </div>
+  <div class="pcell" id="cellUser">
+    <div class="plbl mono">userinfo (@)</div>
+    <div class="pval mono" id="valUser"></div>
+  </div>
+  <div class="pcell" id="cellHost">
+    <div class="plbl mono">p.hostname</div>
+    <div class="pval mono" id="valHost"></div>
+  </div>
+</div>
+
+<div class="say" id="say" aria-live="polite"></div>
+
+<div class="cmp">
+  <div class="card" id="naiveCard">
+    <div class="chead">
+      <span class="ctitle">1. Ngây thơ: startswith()</span>
+      <span class="verdict mono" id="naiveBadge"></span>
+    </div>
+    <div class="code-snip mono" id="naiveCode"></div>
+    <div class="code-snip mono" id="naiveVisual"></div>
+    <div class="callout" id="naiveCallout"></div>
+  </div>
+
+  <div class="card" id="strictCard">
+    <div class="chead">
+      <span class="ctitle">2. Chuẩn: urlparse()</span>
+      <span class="verdict mono" id="strictBadge"></span>
+    </div>
+    <div class="checks" id="strictChecks"></div>
+    <div class="callout" id="strictCallout"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ALLOW = ["shop.vn"];
+  const PREFIX = "https://shop.vn";
+
+  const PRESETS = [
+    { label: "shop.vn/cart",        url: "https://shop.vn/cart",        kind: "ok"  },
+    { label: "api.shop.vn",         url: "https://api.shop.vn/orders",  kind: "ok"  },
+    { label: "shop.vn.evil.com",    url: "https://shop.vn.evil.com/",   kind: "atk" },
+    { label: "shop.vn@evil.com",    url: "https://shop.vn@evil.com/",   kind: "atk" },
+    { label: "shop.vn-login.net",   url: "https://shop.vn-login.net/",  kind: "atk" },
+    { label: "http://shop.vn",      url: "http://shop.vn/cart",         kind: "atk" },
+    { label: "javascript:alert(1)", url: "javascript:alert(1)",         kind: "atk" },
+    { label: "file:///etc/passwd",  url: "file:///etc/passwd",          kind: "atk" }
+  ];
+
+  // Exact RFC 3986 parser matching Python 3.11 urllib.parse.urlparse behavior
+  function urlparsePy(rawUrl) {
+    let url = String(rawUrl || "").replace(/[\t\r\n]/g, "");
+    let scheme = "";
+    let netloc = "";
+    let path = url;
+
+    // Extract scheme per RFC 3986 / Python urllib.parse
+    const colon = url.indexOf(":");
+    if (colon > 0) {
+      const cand = url.slice(0, colon);
+      if (/^[A-Za-z][A-Za-z0-9+.-]*$/.test(cand)) {
+        scheme = cand.toLowerCase();
+        path = url.slice(colon + 1);
+      }
+    }
+
+    // Strip fragment and query before netloc split
+    const hashIdx = path.indexOf("#");
+    if (hashIdx >= 0) path = path.slice(0, hashIdx);
+    const qIdx = path.indexOf("?");
+    if (qIdx >= 0) path = path.slice(0, qIdx);
+
+    if (path.startsWith("//")) {
+      const rest = path.slice(2);
+      const slashIdx = rest.indexOf("/");
+      if (slashIdx >= 0) {
+        netloc = rest.slice(0, slashIdx);
+        path = rest.slice(slashIdx);
+      } else {
+        netloc = rest;
+        path = "";
+      }
+    }
+
+    // Extract userinfo and hostname exactly like Python ParseResult.hostname
+    let userinfo = "";
+    let hostport = netloc;
+    const atIdx = netloc.lastIndexOf("@");
+    if (atIdx >= 0) {
+      userinfo = netloc.slice(0, atIdx);
+      hostport = netloc.slice(atIdx + 1);
+    }
+
+    let hostname = "";
+    if (hostport.startsWith("[")) {
+      const endBracket = hostport.indexOf("]");
+      if (endBracket > 0) {
+        hostname = hostport.slice(1, endBracket).toLowerCase();
+      }
+    } else if (hostport.length > 0) {
+      const portColon = hostport.indexOf(":");
+      const hostRaw = portColon >= 0 ? hostport.slice(0, portColon) : hostport;
+      hostname = hostRaw.toLowerCase();
+    }
+
+    return {
+      scheme,
+      netloc,
+      userinfo,
+      hasAt: netloc.includes("@"),
+      hostname
+    };
+  }
+
+  function evaluateUrl(rawUrl, allowList = ALLOW) {
+    const u = String(rawUrl || "");
+    const p = urlparsePy(u);
+    const naiveOk = u.startsWith(PREFIX);
+
+    const checkScheme = p.scheme === "https";
+    const checkNoAt = !p.hasAt;
+    const checkHost = allowList.some(d => p.hostname === d || p.hostname.endsWith("." + d));
+    const strictOk = checkScheme && checkNoAt && checkHost;
+
+    return {
+      url: u,
+      parsed: p,
+      naiveOk,
+      strictOk,
+      checks: { checkScheme, checkNoAt, checkHost }
+    };
+  }
+
+  window.__LAB__ = { ALLOW, urlparsePy, evaluateUrl };
+
+  const $inp = document.getElementById("urlInp");
+  const $presetBar = document.getElementById("presetBar");
+  const $cellScheme = document.getElementById("cellScheme");
+  const $cellNetloc = document.getElementById("cellNetloc");
+  const $cellUser = document.getElementById("cellUser");
+  const $cellHost = document.getElementById("cellHost");
+  const $valScheme = document.getElementById("valScheme");
+  const $valNetloc = document.getElementById("valNetloc");
+  const $valUser = document.getElementById("valUser");
+  const $valHost = document.getElementById("valHost");
+  const $say = document.getElementById("say");
+  const $naiveCard = document.getElementById("naiveCard");
+  const $naiveBadge = document.getElementById("naiveBadge");
+  const $naiveCode = document.getElementById("naiveCode");
+  const $naiveVisual = document.getElementById("naiveVisual");
+  const $naiveCallout = document.getElementById("naiveCallout");
+  const $strictCard = document.getElementById("strictCard");
+  const $strictBadge = document.getElementById("strictBadge");
+  const $strictChecks = document.getElementById("strictChecks");
+  const $strictCallout = document.getElementById("strictCallout");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // Render preset buttons
+  $presetBar.innerHTML = PRESETS.map((pr, i) =>
+    `<button type="button" class="pbtn ${pr.kind}" data-idx="${i}" aria-pressed="false">${esc(pr.label)}</button>`
+  ).join("");
+
+  function render() {
+    const raw = $inp.value;
+    const res = evaluateUrl(raw);
+    const { parsed: p, naiveOk, strictOk, checks } = res;
+
+    // Update active preset button
+    $presetBar.querySelectorAll("button[data-idx]").forEach(btn => {
+      const pr = PRESETS[Number(btn.dataset.idx)];
+      btn.setAttribute("aria-pressed", String(pr.url === raw));
+    });
+
+    // Parsed strip
+    $valScheme.textContent = p.scheme ? `'${p.scheme}'` : "'' (trống)";
+    $cellScheme.className = `pcell ${checks.checkScheme ? "ok" : "bad"}`;
+
+    $valNetloc.textContent = p.netloc ? `'${p.netloc}'` : "'' (trống)";
+    $cellNetloc.className = `pcell ${p.netloc && !p.hasAt ? "" : (p.hasAt ? "bad" : "")}`;
+
+    $valUser.textContent = p.hasAt ? `'${p.userinfo}@'` : "Không có";
+    $cellUser.className = `pcell ${p.hasAt ? "bad" : "ok"}`;
+
+    $valHost.textContent = p.hostname ? `'${p.hostname}'` : "'' (trống)";
+    $cellHost.className = `pcell ${checks.checkHost ? "ok" : "bad"}`;
+
+    // Main explanation banner
+    $say.className = "say";
+    if (naiveOk && !strictOk) {
+      $say.classList.add("bad");
+      if (p.hasAt) {
+        $say.innerHTML = `<b>Bẫy userinfo (@)!</b> Chuỗi mở đầu bằng <span class="mono">https://shop.vn</span> nên <span class="mono">startswith</span> trả <b>True</b>, nhưng trình duyệt thực sự đi tới máy chủ <b class="mono">${esc(p.hostname)}</b>!`;
+      } else {
+        $say.innerHTML = `<b>Lọt qua startswith!</b> Chuỗi bắt đầu bằng <span class="mono">https://shop.vn</span> nên bị cho qua, nhưng tên miền thật sự là <b class="mono">${esc(p.hostname || "(không hợp lệ)")}</b> (ngoài allowlist).`;
+      }
+    } else if (!naiveOk && strictOk) {
+      $say.classList.add("warn");
+      $say.innerHTML = `<b>Subdomain hợp lệ:</b> <span class="mono">${esc(p.hostname)}</span> khớp <span class="mono">.shop.vn</span> nên Allowlist <b>cho phép</b>, trong khi <span class="mono">startswith("https://shop.vn")</span> lại chặn nhầm.`;
+    } else if (strictOk) {
+      $say.classList.add("ok");
+      $say.innerHTML = `<b>URL an toàn:</b> Giao thức <span class="mono">https</span>, không chứa <span class="mono">@</span> và <span class="mono">hostname='${esc(p.hostname)}'</span> khớp đúng allowlist <span class="mono">{"shop.vn"}</span>.`;
+    } else {
+      $say.classList.add("bad");
+      if (!checks.checkScheme) {
+        $say.innerHTML = `<b>Chặn giao thức nguy hiểm:</b> <span class="mono">scheme='${esc(p.scheme || "trống")}'</span> khác <span class="mono">'https'</span>. Allowlist chặn ngay để tránh chạy mã <span class="mono">javascript:</span> hoặc đọc tệp <span class="mono">file:</span>.`;
+      } else if (!checks.checkNoAt) {
+        $say.innerHTML = `<b>Chặn ký tự @ trong netloc:</b> URL chứa phần <span class="mono">userinfo</span> (<span class="mono">${esc(p.userinfo)}@</span>) có thể đánh lừa tên miền hiển thị.`;
+      } else {
+        $say.innerHTML = `<b>Ngoài danh sách cho phép:</b> <span class="mono">hostname='${esc(p.hostname || "trống")}'</span> không bằng <span class="mono">'shop.vn'</span> và không kết thúc bằng <span class="mono">'.shop.vn'</span>.`;
+      }
+    }
+
+    // Left card: Naive startswith
+    $naiveCode.innerHTML = `url.startswith("${PREFIX}") → <b>${naiveOk ? "True" : "False"}</b>`;
+    if (naiveOk) {
+      const tail = raw.slice(PREFIX.length);
+      if (!strictOk) {
+        $naiveVisual.innerHTML = `<span class="hl-match">${esc(PREFIX)}</span><span class="hl-trap">${esc(tail)}</span>`;
+        $naiveCard.className = "card danger";
+        $naiveBadge.className = "verdict bad mono";
+        $naiveBadge.textContent = "True · LỌT BẪY!";
+        $naiveCallout.className = "callout bad";
+        $naiveCallout.textContent = "Nguy hiểm! Đích thực tế không thuộc shop.vn nhưng vẫn lọt kiểm tra tiền tố.";
+      } else {
+        $naiveVisual.innerHTML = `<span class="hl-match good">${esc(PREFIX)}</span>${esc(tail)}`;
+        $naiveCard.className = "card safe";
+        $naiveBadge.className = "verdict ok mono";
+        $naiveBadge.textContent = "True · Khớp";
+        $naiveCallout.className = "callout ok";
+        $naiveCallout.textContent = "URL này tình cờ đúng cả tiền tố lẫn tên miền thật.";
+      }
+    } else if (strictOk) {
+      $naiveVisual.innerHTML = `<span>${esc(raw || "(rỗng)")}</span>`;
+      $naiveCard.className = "card warn";
+      $naiveBadge.className = "verdict warn mono";
+      $naiveBadge.textContent = "False · Chặn nhầm";
+      $naiveCallout.className = "callout warn";
+      $naiveCallout.textContent = "Không hỗ trợ subdomain hợp lệ (api.shop.vn) vì chỉ so chuỗi cố định.";
+    } else {
+      $naiveVisual.innerHTML = `<span>${esc(raw || "(rỗng)")}</span>`;
+      $naiveCard.className = "card";
+      $naiveBadge.className = "verdict bad mono";
+      $naiveBadge.textContent = "False · Chặn";
+      $naiveCallout.className = "callout";
+      $naiveCallout.textContent = "Tiền tố không khớp chuỗi cứng, nhưng vẫn không đảm bảo an toàn cho mọi biến thể.";
+    }
+
+    // Right card: Strict urlparse Allowlist
+    $strictCard.className = `card ${strictOk ? "safe" : "danger"}`;
+    $strictBadge.className = `verdict ${strictOk ? "ok" : "bad"} mono`;
+    $strictBadge.textContent = strictOk ? "True · CHO PHÉP" : "False · CHẶN";
+
+    const items = [
+      {
+        pass: checks.checkScheme,
+        text: `<b>1. p.scheme == "https"</b> → <span class="mono">'${esc(p.scheme)}'</span>`
+      },
+      {
+        pass: checks.checkNoAt,
+        text: `<b>2. "@" not in p.netloc</b> → ${checks.checkNoAt ? "sạch userinfo" : `<span class="mono">chứa '${esc(p.userinfo)}@'</span>`}`
+      },
+      {
+        pass: checks.checkHost,
+        text: `<b>3. host == "shop.vn" / .shop.vn</b> → <span class="mono">'${esc(p.hostname)}'</span>`
+      }
+    ];
+    $strictChecks.innerHTML = items.map(it =>
+      `<div class="chk ${it.pass ? "pass" : "fail"}">
+        <span class="chk-ico">${it.pass ? "✓" : "✕"}</span>
+        <span class="chk-body">${it.text}</span>
+      </div>`
+    ).join("");
+
+    if (strictOk) {
+      $strictCallout.className = "callout ok";
+      $strictCallout.textContent = `Đạt đủ 3 lớp kiểm tra: cho phép Playwright điều hướng tới ${p.hostname}.`;
+    } else {
+      $strictCallout.className = "callout bad";
+      $strictCallout.textContent = "Từ chối điều hướng ngay trước khi gửi lệnh sang Playwright.";
+    }
+  }
+
+  $presetBar.addEventListener("click", e => {
+    const btn = e.target.closest("button[data-idx]");
+    if (!btn) return;
+    $inp.value = PRESETS[Number(btn.dataset.idx)].url;
+    render();
+  });
+
+  $inp.addEventListener("input", render);
+
+  render();
+})();
+</script>
+</body>
+</html>

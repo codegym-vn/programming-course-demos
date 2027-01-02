@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="embed-height" content="570">
+<title>Checkpointer và Time-Travel theo thread_id</title>
+<style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+  --blue:#2563eb; --blue-s:#dbeafe; --green:#16a34a; --green-s:#dcfce7;
+  --purple:#7c3aed; --purple-s:#ede9fe; --teal:#0d9488; --teal-s:#ccfbf1;
+  --red:#dc2626; --red-s:#fee2e2; --amber:#d97706; --amber-s:#fef3c7;
+  --code-bg:#f1f5f9;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155;
+    --blue:#60a5fa; --blue-s:#1e3a5f; --green:#4ade80; --green-s:#143626;
+    --purple:#c084fc; --purple-s:#2e1d4a; --teal:#2dd4bf; --teal-s:#133836;
+    --red:#f87171; --red-s:#451a1a; --amber:#fbbf24; --amber-s:#3f2d0c;
+    --code-bg:#0b1120;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  max-width:720px;margin:0 auto;padding:10px 12px 12px;
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-ligatures:none}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.btn{
+  min-height:38px;padding:6px 11px;border-radius:8px;cursor:pointer;
+  font:600 13px/1.2 inherit;border:1.5px solid var(--blue);
+  background:var(--card);color:var(--blue);transition:background .15s,transform .1s;
+}
+.btn.primary{background:var(--purple);border-color:var(--purple);color:#fff}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn:active:not(:disabled){transform:scale(.98)}
+.thread-pill{
+  margin-left:auto;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;
+  background:var(--code-bg);border:1px solid var(--line);color:var(--muted);
+}
+.say{
+  display:block;border-left:4px solid var(--blue);background:var(--blue-s);border-radius:8px;
+  padding:7px 11px;margin-bottom:8px;min-height:46px;font-size:13.5px;line-height:1.45;
+}
+.say.forked{border-left-color:var(--purple);background:var(--purple-s)}
+.say.warn{border-left-color:var(--amber);background:var(--amber-s)}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:11px;
+  padding:8px 10px;min-width:0;
+}
+.tl-card{margin-bottom:8px;padding:8px 8px 6px}
+.card-hd{
+  display:flex;justify-content:space-between;align-items:center;gap:6px;
+  margin-bottom:6px;font-size:11.5px;font-weight:700;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.03em;flex-wrap:wrap;
+}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.badge{
+  display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;
+}
+.b-blue{background:var(--blue-s);color:var(--blue)}
+.b-purple{background:var(--purple-s);color:var(--purple)}
+.b-green{background:var(--green-s);color:var(--green)}
+.b-red{background:var(--red-s);color:var(--red)}
+.b-mute{background:var(--code-bg);color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{border:1px solid var(--line);padding:4px 7px;text-align:left;vertical-align:top}
+th{background:var(--code-bg);color:var(--muted);font-size:11.5px;width:82px}
+td{overflow-wrap:anywhere}
+tr.diff td{background:var(--purple-s);font-weight:600}
+.tag-new{
+  display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;
+  font-size:10.5px;font-weight:700;background:var(--purple);color:#fff;vertical-align:middle;
+}
+.empty-box{
+  border:1.5px dashed var(--line);border-radius:8px;padding:12px 10px;
+  text-align:center;color:var(--muted);font-size:12.5px;min-height:112px;
+  display:flex;flex-direction:column;justify-content:center;gap:6px;
+}
+
+/* SVG timeline styles */
+svg{display:block;width:100%;height:auto}
+.cp-node{cursor:pointer}
+.cp-node:focus{outline:none}
+.cp-node:focus .cp-rect{stroke-width:3.5}
+.cp-rect{fill:var(--card);stroke:var(--line);stroke-width:2;transition:stroke .15s,fill .15s}
+.cp-rect.sel{stroke:var(--blue);stroke-width:3;fill:var(--blue-s)}
+.cp-rect.rej{stroke:var(--red);fill:var(--red-s)}
+.cp-rect.rej.sel{stroke:var(--red);stroke-width:3.2}
+.cp-rect.fork-origin{stroke:var(--purple);stroke-width:3;fill:var(--purple-s)}
+.cp-rect.new-cp{stroke:var(--purple);stroke-width:2;fill:var(--purple-s)}
+.cp-rect.new-cp.sel{stroke:var(--purple);stroke-width:3.2}
+.cp-rect.ok-cp{stroke:var(--green);stroke-width:2.5;fill:var(--green-s)}
+.cp-rect.ok-cp.sel{stroke:var(--green);stroke-width:3.4}
+.cp-id{fill:var(--ink);font-weight:700}
+.cp-sub{fill:var(--muted)}
+.tl-edge{fill:none;stroke:var(--muted);stroke-width:2;opacity:.65}
+.tl-fork{fill:none;stroke:var(--purple);stroke-width:2.6}
+
+@media (prefers-reduced-motion: reduce){
+  *{transition:none !important;animation:none !important}
+}
+@media (max-width:600px){
+  .grid{grid-template-columns:1fr}
+  .thread-pill{margin-left:0}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="btn" id="btnPrev" type="button">◀ cp trước</button>
+  <button class="btn" id="btnNext" type="button">cp sau ▶</button>
+  <button class="btn primary" id="btnFork" type="button">⏱ Time-Travel &amp; Rẽ nhánh</button>
+  <button class="btn" id="btnReset" type="button">Làm lại</button>
+  <span class="thread-pill mono" id="threadPill">thread: bao-cao-q4</span>
+</div>
+
+<div class="say" id="say" role="status" aria-live="polite"></div>
+
+<div class="card tl-card">
+  <div class="card-hd">
+    <span>Chuỗi Checkpoint (bấm trực tiếp từng nút cp-1 → cp-4)</span>
+    <span class="mono" id="tlHint">deepcopy() bảo vệ lịch sử</span>
+  </div>
+  <svg id="tlSvg" viewBox="0 0 676 164" aria-label="Sơ đồ chuỗi Checkpoint cp-1 đến cp-4 và nhánh Time-Travel"></svg>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <div class="card-hd">
+      <span>Nhánh gốc (<span class="mono">bao-cao-q4</span>)</span>
+      <span class="badge b-blue" id="origBadge">cp-2</span>
+    </div>
+    <table><tbody id="origBody"></tbody></table>
+  </div>
+  <div class="card">
+    <div class="card-hd">
+      <span>Nhánh mới (<span class="mono">bao-cao-q4-v2</span>)</span>
+      <span class="badge b-mute" id="forkBadge">Chưa rẽ nhánh</span>
+    </div>
+    <div id="forkPanel"></div>
+  </div>
+</div>
+
+<script>
+const ORIG_THREAD = "bao-cao-q4";
+const FORK_THREAD = "bao-cao-q4-v2";
+
+// Deep copy mirroring Python copy.deepcopy
+function deepCopy(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+// Build original 4-step checkpoint chain
+function buildOriginalChain() {
+  const hist = [];
+  const state = { topic: "CRM", sources: [], draft: "", review: "none" };
+  const save = (id, node) => hist.push({ id, step: hist.length + 1, node, state: deepCopy(state) });
+
+  save("cp-1", "init");
+
+  state.sources.push("q4.pdf", "kpi.csv");
+  save("cp-2", "researcher");
+
+  state.draft = "Nháp v1 (thiếu số liệu KPI)";
+  save("cp-3", "writer");
+
+  state.review = "rejected";
+  save("cp-4", "reviewer");
+
+  return hist;
+}
+
+// Pure rollback + fork function mirroring Python rollback(thread_id, step)
+function forkFromStep(origChain, stepNum) {
+  const base = deepCopy(origChain[stepNum - 1].state);
+  const branch = [];
+  const pushCp = (id, node) => branch.push({ id, node, state: deepCopy(base) });
+
+  if (stepNum === 1) {
+    base.sources.push("q4.pdf", "data-q4.xlsx");
+    pushCp("cp-2'", "researcher_v2");
+    base.draft = "Nháp v2 (dùng số liệu Q4)";
+    pushCp("cp-3'", "writer_v2");
+    base.review = "approved";
+    pushCp("cp-4'", "reviewer_v2");
+  } else if (stepNum === 2) {
+    // Reuses researched sources from cp-2 without re-running researcher!
+    base.draft = "Nháp v2 (kèm bảng KPI)";
+    pushCp("cp-3'", "writer_v2");
+    base.review = "approved";
+    pushCp("cp-4'", "reviewer_v2");
+  } else if (stepNum === 3) {
+    base.draft = "Nháp v2 (bổ sung nguồn)";
+    pushCp("cp-3'", "writer_fix");
+    base.review = "approved";
+    pushCp("cp-4'", "reviewer_v2");
+  } else {
+    // Forking from cp-4 (rejected): retries writing from latest failed state
+    base.draft = "Nháp v2 (sửa sau từ chối)";
+    base.review = "approved";
+    pushCp("cp-5'", "writer+review");
+  }
+  return branch;
+}
+
+const origChain = buildOriginalChain();
+const params = new URLSearchParams(location.search);
+let selStep = Math.max(1, Math.min(4, parseInt(params.get("cp") || "2", 10) || 2));
+let forkOriginStep = null;
+let forkChain = [];
+let selForkIdx = 0;
+
+if (params.get("fork") === "1") {
+  forkOriginStep = selStep;
+  forkChain = forkFromStep(origChain, forkOriginStep);
+  selForkIdx = forkChain.length - 1;
+  selStep = 4; // compare original final cp-4 (rejected) vs forked branch
+}
+
+const $say = document.getElementById("say");
+const $tlSvg = document.getElementById("tlSvg");
+const $origBody = document.getElementById("origBody");
+const $origBadge = document.getElementById("origBadge");
+const $forkPanel = document.getElementById("forkPanel");
+const $forkBadge = document.getElementById("forkBadge");
+const $threadPill = document.getElementById("threadPill");
+const $btnPrev = document.getElementById("btnPrev");
+const $btnNext = document.getElementById("btnNext");
+const $btnFork = document.getElementById("btnFork");
+const $btnReset = document.getElementById("btnReset");
+
+function fmtReview(val) {
+  if (val === "approved") return `<span class="badge b-green mono">"approved" ✓</span>`;
+  if (val === "rejected") return `<span class="badge b-red mono">"rejected" ✗</span>`;
+  return `<span class="badge b-mute mono">"none"</span>`;
+}
+
+function fmtSources(arr) {
+  if (!arr.length) return `<span class="mono" style="color:var(--muted)">[]</span>`;
+  return `<span class="mono">[${arr.map(s => `"${s}"`).join(", ")}]</span>`;
+}
+
+function renderStateTable(cp, compareTo) {
+  const s = cp.state;
+  const rows = [
+    ["node", `<span class="mono">${cp.node}</span>`, false],
+    ["sources", fmtSources(s.sources), compareTo && JSON.stringify(s.sources) !== JSON.stringify(compareTo.sources)],
+    ["draft", s.draft ? `<span class="mono">"${s.draft}"</span>` : `<span class="mono" style="color:var(--muted)">""</span>`, compareTo && s.draft !== compareTo.draft],
+    ["review", fmtReview(s.review), compareTo && s.review !== compareTo.review]
+  ];
+  return rows.map(([k, val, isDiff]) =>
+    `<tr class="${isDiff ? "diff" : ""}"><th class="mono">${k}</th><td>${val}${isDiff ? '<span class="tag-new">Mới</span>' : ""}</td></tr>`
+  ).join("");
+}
+
+function renderSvg() {
+  const xPos = [166, 314, 462, 610];
+  let html = `
+    <defs>
+      <marker id="ma-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#64748b"/></marker>
+      <marker id="ma-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#7c3aed"/></marker>
+    </defs>
+    <text x="6" y="34" fill="var(--blue)" font-size="11.5" font-weight="700">Nhánh gốc</text>
+    <text x="6" y="50" class="mono" fill="var(--muted)" font-size="10.5">bao-cao-q4</text>
+    <text x="6" y="124" fill="var(--purple)" font-size="11.5" font-weight="700">Nhánh mới</text>
+    <text x="6" y="140" class="mono" fill="var(--muted)" font-size="10.5">bao-cao-q4-v2</text>
+  `;
+
+  // Original edges
+  for (let i = 0; i < 3; i++) {
+    html += `<line class="tl-edge" x1="${xPos[i] + 54}" y1="38" x2="${xPos[i + 1] - 58}" y2="38" marker-end="url(#ma-g)"/>`;
+  }
+
+  // Original nodes cp-1..cp-4
+  origChain.forEach((cp, i) => {
+    const cx = xPos[i];
+    const isSel = cp.step === selStep;
+    const isOrigin = cp.step === forkOriginStep;
+    let cls = "cp-rect";
+    if (cp.step === 4) cls += " rej";
+    if (isOrigin) cls += " fork-origin";
+    else if (isSel) cls += " sel";
+    const mark = cp.step === 4 ? " ✗" : (isOrigin ? " ⑂" : "");
+    html += `
+      <g class="cp-node" data-orig="${cp.step}" role="button" tabindex="0" aria-label="Chọn ${cp.id} (${cp.node})">
+        <rect class="${cls}" x="${cx - 52}" y="13" width="104" height="50" rx="10"/>
+        <text class="cp-id mono" x="${cx}" y="35" text-anchor="middle" font-size="12.5">${cp.id}${mark}</text>
+        <text class="cp-sub mono" x="${cx}" y="53" text-anchor="middle" font-size="11">${cp.node}</text>
+      </g>
+    `;
+  });
+
+  // Bottom track: either guide rail or forked branch
+  if (!forkOriginStep) {
+    html += `
+      <rect x="114" y="106" width="548" height="44" rx="10" fill="none" stroke="var(--line)" stroke-width="1.8" stroke-dasharray="6 4"/>
+      <text x="388" y="133" text-anchor="middle" fill="var(--muted)" font-size="12">Chọn cp-1..cp-3 rồi bấm "Rẽ nhánh" để Time-Travel bằng copy.deepcopy()</text>
+    `;
+  } else {
+    const ox = xPos[forkOriginStep - 1];
+    const fxList = forkChain.map((_, idx) => {
+      if (forkOriginStep === 4) return xPos[3];
+      return xPos[Math.min(3, forkOriginStep + idx)];
+    });
+    if (forkOriginStep === 3) { fxList[0] = xPos[2]; fxList[1] = xPos[3]; }
+
+    const x0 = fxList[0];
+    html += `
+      <path class="tl-fork" d="M ${ox} 63 C ${ox} 90, ${x0} 80, ${x0} 100" marker-end="url(#ma-p)"/>
+      <rect x="${Math.min(ox, x0) - 42}" y="72" width="88" height="19" rx="9" fill="var(--purple)"/>
+      <text x="${Math.min(ox, x0) + 2}" y="85" text-anchor="middle" fill="#fff" class="mono" font-size="10.5" font-weight="700">deepcopy()</text>
+    `;
+
+    for (let i = 0; i < forkChain.length - 1; i++) {
+      html += `<line class="tl-fork" x1="${fxList[i] + 54}" y1="129" x2="${fxList[i + 1] - 58}" y2="129" marker-end="url(#ma-p)"/>`;
+    }
+
+    forkChain.forEach((fcp, i) => {
+      const fx = fxList[i];
+      const isOk = fcp.state.review === "approved";
+      const isSelF = i === selForkIdx;
+      const cls = `cp-rect ${isOk ? "ok-cp" : "new-cp"}${isSelF ? " sel" : ""}`;
+      html += `
+        <g class="cp-node" data-fork="${i}" role="button" tabindex="0" aria-label="Xem ${fcp.id} trên nhánh mới">
+          <rect class="${cls}" x="${fx - 52}" y="104" width="104" height="50" rx="10"/>
+          <text class="cp-id mono" x="${fx}" y="126" text-anchor="middle" font-size="12.5">${fcp.id}${isOk ? " ✓" : ""}</text>
+          <text class="cp-sub mono" x="${fx}" y="144" text-anchor="middle" font-size="10.5">${fcp.node}</text>
+        </g>
+      `;
+    });
+  }
+
+  $tlSvg.innerHTML = html;
+
+  // Bind click & keyboard events
+  $tlSvg.querySelectorAll("[data-orig]").forEach(g => {
+    const pick = () => { selStep = Number(g.dataset.orig); render(); };
+    g.addEventListener("click", pick);
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  });
+  $tlSvg.querySelectorAll("[data-fork]").forEach(g => {
+    const pick = () => { selForkIdx = Number(g.dataset.fork); render(); };
+    g.addEventListener("click", pick);
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  });
+}
+
+function render() {
+  const origCp = origChain[selStep - 1];
+  $btnPrev.disabled = selStep === 1;
+  $btnNext.disabled = selStep === 4;
+  $btnFork.textContent = `⏱ Rẽ nhánh từ ${origCp.id}`;
+
+  if (!forkOriginStep) {
+    $threadPill.textContent = `thread: ${ORIG_THREAD}`;
+    $say.className = selStep === 4 ? "say warn" : "say";
+    if (selStep === 2) {
+      $say.innerHTML = `Đang xem <b>cp-2 (researcher)</b>: đã có 2 nguồn nhưng chưa viết nháp. Bấm <b>Rẽ nhánh từ cp-2</b> để Time-Travel thử hướng viết mới mà không tốn phí nghiên cứu lại!`;
+    } else if (selStep === 4) {
+      $say.innerHTML = `Đang xem <b>cp-4 (reviewer)</b>: bản nháp bị từ chối (<span class="mono">rejected</span>). Hãy chọn <b>cp-2</b> (hoặc <b>cp-3</b>) để quay lui Time-Travel và rẽ nhánh mới.`;
+    } else {
+      $say.innerHTML = `Đang xem <b>${origCp.id} (${origCp.node})</b> trên <span class="mono">${ORIG_THREAD}</span>. Bấm <b>Rẽ nhánh từ ${origCp.id}</b> để tạo nhánh độc lập <span class="mono">${FORK_THREAD}</span>.`;
+    }
+    $origBadge.className = selStep === 4 ? "badge b-red mono" : "badge b-blue mono";
+    $origBadge.textContent = `${origCp.id} · bước ${origCp.step}`;
+    $origBody.innerHTML = renderStateTable(origCp, null);
+
+    $forkBadge.className = "badge b-mute";
+    $forkBadge.textContent = "Chưa rẽ nhánh";
+    $forkPanel.innerHTML = `
+      <div class="empty-box">
+        <div>Sẵn sàng gọi <span class="mono">rollback("${ORIG_THREAD}", ${selStep})</span></div>
+        <div>Ảnh chụp <span class="mono">${origCp.id}</span> sẽ được sao chép sâu (<span class="mono">copy.deepcopy</span>) sang <span class="mono">${FORK_THREAD}</span>.</div>
+      </div>
+    `;
+  } else {
+    const fcp = forkChain[selForkIdx];
+    const latestOrig = origChain[3];
+    $threadPill.textContent = `${ORIG_THREAD} ⑂ ${FORK_THREAD}`;
+    $say.className = "say forked";
+    const savedMsg = forkOriginStep === 2
+      ? "Giữ nguyên 2 nguồn của <span class=\"mono\">cp-2</span> (không phải chạy lại Researcher), "
+      : "";
+    $say.innerHTML = `<b>Đã Time-Travel từ cp-${forkOriginStep}!</b> ${savedMsg}Nhánh <span class="mono">${FORK_THREAD}</span> đạt <span class="mono">approved</span>, trong khi <b>cp-4 của nhánh gốc vẫn giữ nguyên <span class="mono">rejected</span></b> (quá khứ không bị ghi đè).`;
+
+    $origBadge.className = "badge b-green";
+    $origBadge.textContent = `${origCp.id} · Bất biến ✓`;
+    $origBody.innerHTML = renderStateTable(origCp, null);
+
+    $forkBadge.className = fcp.state.review === "approved" ? "badge b-green mono" : "badge b-purple mono";
+    $forkBadge.textContent = `${fcp.id} (từ cp-${forkOriginStep})`;
+    $forkPanel.innerHTML = `<table><tbody>${renderStateTable(fcp, latestOrig.state)}</tbody></table>`;
+  }
+
+  renderSvg();
+}
+
+$btnPrev.addEventListener("click", () => { if (selStep > 1) { selStep--; render(); } });
+$btnNext.addEventListener("click", () => { if (selStep < 4) { selStep++; render(); } });
+$btnFork.addEventListener("click", () => {
+  forkOriginStep = selStep;
+  forkChain = forkFromStep(origChain, forkOriginStep);
+  selForkIdx = forkChain.length - 1;
+  selStep = 4;
+  render();
+});
+$btnReset.addEventListener("click", () => {
+  selStep = 2;
+  forkOriginStep = null;
+  forkChain = [];
+  selForkIdx = 0;
+  render();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" && selStep > 1) { selStep--; render(); }
+  else if (e.key === "ArrowRight" && selStep < 4) { selStep++; render(); }
+});
+
+render();
+</script>
+</body>
+</html>

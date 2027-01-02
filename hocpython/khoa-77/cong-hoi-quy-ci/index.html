@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="embed-height" content="580">
+  <title>Mô phỏng Cổng hồi quy CI (Regression Gate v1 vs v2)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --soft: #e2e8f0;
+      --blue: #2563eb;
+      --blue-bg: #dbeafe;
+      --green: #15803d;
+      --green-bg: #dcfce7;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+      --term-bg: #0f172a;
+      --term-ink: #e2e8f0;
+      --accent: #2563eb;
+      accent-color: var(--accent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --card: #111827;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --line: #334155;
+        --soft: #1e293b;
+        --blue: #60a5fa;
+        --blue-bg: #1e3a8a;
+        --green: #4ade80;
+        --green-bg: #14532d;
+        --red: #f87171;
+        --red-bg: #7f1d1d;
+        --amber: #fbbf24;
+        --amber-bg: #78350f;
+        --term-bg: #020617;
+        --term-ink: #e2e8f0;
+        --accent: #60a5fa;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 13.5px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    body {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 8px 12px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .say {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-left: 4px solid var(--green);
+      border-radius: 10px;
+      padding: 7px 11px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.38;
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+    }
+    .say.block {
+      border-left-color: var(--red);
+      background: color-mix(in srgb, var(--red-bg) 35%, var(--surface));
+    }
+
+    /* Quick presets bar */
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    @media (max-width: 560px) {
+      .presets { grid-template-columns: repeat(2, 1fr); }
+    }
+    .presets button {
+      min-height: 38px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: 600 12px/1.2 inherit;
+      cursor: pointer;
+    }
+    .presets button[aria-pressed="true"] {
+      border-color: var(--blue);
+      background: var(--blue-bg);
+      color: var(--blue);
+      font-weight: 700;
+    }
+    button:focus-visible, input:focus-visible {
+      outline: 2.5px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Main 2-column grid */
+    .grid {
+      display: grid;
+      grid-template-columns: 1.02fr 0.98fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+    @media (max-width: 639px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+    .card-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .base-pill {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Sliders */
+    .ctrl {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+    .ctrl-lbl { font-weight: 600; }
+    .ctrl-val { font-weight: 800; color: var(--blue); }
+    .ctrl-val.bad { color: var(--red); }
+    .ctrl-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    input[type="range"] {
+      width: 100%;
+      margin: 2px 0;
+      height: 22px;
+      cursor: pointer;
+    }
+    @supports not (accent-color: #2563eb) {
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        background: transparent;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 4px;
+        background: var(--soft);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--accent);
+        margin-top: -5px;
+      }
+    }
+
+    /* Verdict Banner */
+    .verdict {
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border: 2px solid var(--green);
+      background: var(--green-bg);
+      color: var(--green);
+    }
+    .verdict.block {
+      border-color: var(--red);
+      background: var(--red-bg);
+      color: var(--red);
+    }
+    .verdict-main {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+    .verdict-sub {
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0.92;
+    }
+    .exit-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.08);
+      white-space: nowrap;
+    }
+    @media (prefers-color-scheme: dark) {
+      .exit-tag { background: rgba(255, 255, 255, 0.12); }
+    }
+
+    /* 4 Rules checklist */
+    .rules {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .rule {
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 5px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .rule.fail {
+      border-color: var(--red);
+      background: color-mix(in srgb, var(--red-bg) 45%, var(--surface));
+    }
+    .rule-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .rule-name { font-weight: 700; }
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green);
+      white-space: nowrap;
+    }
+    .tag.fail {
+      background: var(--red-bg);
+      color: var(--red);
+    }
+    .rule-detail {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+      gap: 6px;
+    }
+    .meter {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--soft);
+      overflow: hidden;
+    }
+    .meter > span {
+      display: block;
+      height: 100%;
+      background: var(--green);
+    }
+    .rule.fail .meter > span {
+      background: var(--red);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .meter > span { transition: width 0.2s ease-out; }
+    }
+
+    /* Terminal reasons output */
+    .term {
+      background: var(--term-bg);
+      color: var(--term-ink);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      overflow-x: auto;
+      word-break: break-word;
+    }
+    .term .ok-txt { color: #4ade80; font-weight: 700; }
+    .term .bad-txt { color: #f87171; font-weight: 700; }
+    .term .dim { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div id="say" class="say" role="status" aria-live="polite"></div>
+
+  <div class="presets" role="group" aria-label="Kịch bản mẫu">
+    <button type="button" data-preset="pass" aria-pressed="true">✓ Vượt cổng (PASS)</button>
+    <button type="button" data-preset="crit" aria-pressed="false">✕ Tụt 1 critical</button>
+    <button type="button" data-preset="slow" aria-pressed="false">✕ Chậm &amp; đắt</button>
+    <button type="button" data-preset="all" aria-pressed="false">✕ Vi phạm cả 4</button>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: v2 Sliders -->
+    <section class="card" aria-label="Điều chỉnh chỉ số phiên bản v2">
+      <div class="card-hd">
+        <div class="card-title">1. Thông số phiên bản <span class="mono">v2</span></div>
+        <span class="mono" style="font-size:11.5px;color:var(--muted)">So với <strong style="color:var(--ink)">v1</strong></span>
+      </div>
+
+      <div class="base-pill mono">
+        <span>v1: Đạt <strong>86%</strong></span>
+        <span>p95 <strong>400 ms</strong></span>
+        <span>Chi phí <strong>$0.0100</strong></span>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-rate">Tỉ lệ đạt tổng (<span class="mono">v2_rate</span>)</label>
+          <span id="val-rate" class="ctrl-val mono">87%</span>
+        </div>
+        <input type="range" id="sl-rate" min="50" max="100" step="1" value="87">
+        <div class="ctrl-sub mono">
+          <span id="sub-rate">v1 − v2 = −0.01</span>
+          <span>chặn &gt; 0.05 (&lt; 81%)</span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-crit">Số ca <span class="mono">critical</span> tụt (v1 đạt → v2 trượt)</label>
+          <span id="val-crit" class="ctrl-val mono">0 ca</span>
+        </div>
+        <input type="range" id="sl-crit" min="0" max="5" step="1" value="0">
+        <div class="ctrl-sub mono">
+          <span>Bắt buộc = 0</span>
+          <span>chặn khi ≥ 1 ca</span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-p95">Độ trễ <span class="mono">p95_v2</span></label>
+          <span id="val-p95" class="ctrl-val mono">420 ms</span>
+        </div>
+        <input type="range" id="sl-p95" min="250" max="750" step="10" value="420">
+        <div class="ctrl-sub mono">
+          <span id="sub-p95">1.05× v1</span>
+          <span>chặn &gt; 500 ms (1.25×)</span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-cost">Chi phí trung bình (<span class="mono">cost_v2</span>)</label>
+          <span id="val-cost" class="ctrl-val mono">$0.0105</span>
+        </div>
+        <input type="range" id="sl-cost" min="50" max="180" step="5" value="105">
+        <div class="ctrl-sub mono">
+          <span id="sub-cost">1.05× v1</span>
+          <span>chặn &gt; $0.0130 (1.30×)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Gate Verdict & Reasons -->
+    <section class="card" aria-label="Kết quả Cổng hồi quy CI">
+      <div class="card-hd">
+        <div class="card-title">2. Phán quyết Regression Gate</div>
+        <span id="cnt-pill" class="mono" style="font-size:11.5px;font-weight:700;color:var(--green)">0/4 vi phạm</span>
+      </div>
+
+      <div id="verdict" class="verdict">
+        <div>
+          <div id="v-main" class="verdict-main">✓ PASS</div>
+          <div id="v-sub" class="verdict-sub">Cho phép merge Pull Request</div>
+        </div>
+        <span id="v-exit" class="exit-tag mono">pytest exit 0</span>
+      </div>
+
+      <div class="rules">
+        <div id="r-crit" class="rule">
+          <div class="rule-top">
+            <span class="rule-name mono">critical_regression</span>
+            <span id="t-crit" class="tag">✓ Đạt</span>
+          </div>
+          <div class="rule-detail mono">
+            <span id="d-crit">crit_loss = 0</span>
+            <span>yêu cầu = 0</span>
+          </div>
+          <div class="meter"><span id="m-crit" style="width:0%"></span></div>
+        </div>
+
+        <div id="r-rate" class="rule">
+          <div class="rule-top">
+            <span class="rule-name mono">pass_rate_drop</span>
+            <span id="t-rate" class="tag">✓ Đạt</span>
+          </div>
+          <div class="rule-detail mono">
+            <span id="d-rate">v1 − v2 = −0.01</span>
+            <span>ngưỡng ≤ 0.05</span>
+          </div>
+          <div class="meter"><span id="m-rate" style="width:10%"></span></div>
+        </div>
+
+        <div id="r-lat" class="rule">
+          <div class="rule-top">
+            <span class="rule-name mono">latency_spike</span>
+            <span id="t-lat" class="tag">✓ Đạt</span>
+          </div>
+          <div class="rule-detail mono">
+            <span id="d-lat">420 ms (1.05×)</span>
+            <span>ngưỡng ≤ 500 ms</span>
+          </div>
+          <div class="meter"><span id="m-lat" style="width:84%"></span></div>
+        </div>
+
+        <div id="r-cost" class="rule">
+          <div class="rule-top">
+            <span class="rule-name mono">cost_spike</span>
+            <span id="t-cost" class="tag">✓ Đạt</span>
+          </div>
+          <div class="rule-detail mono">
+            <span id="d-cost">$0.0105 (1.05×)</span>
+            <span>ngưỡng ≤ $0.0130</span>
+          </div>
+          <div class="meter"><span id="m-cost" style="width:81%"></span></div>
+        </div>
+      </div>
+
+      <div id="term" class="term mono"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Baseline v1
+      const BASE = {
+        v1_rate: 0.86,
+        p95_v1: 400,
+        cost_v1: 0.0100
+      };
+
+      const PRESETS = {
+        pass: { v2_pct: 87, crit_loss: 0, p95_v2: 420, cost_cents: 105 },
+        crit: { v2_pct: 89, crit_loss: 1, p95_v2: 390, cost_cents: 95 },
+        slow: { v2_pct: 85, crit_loss: 0, p95_v2: 540, cost_cents: 140 },
+        all:  { v2_pct: 78, crit_loss: 2, p95_v2: 560, cost_cents: 145 }
+      };
+
+      const state = {
+        v2_pct: 87,
+        crit_loss: 0,
+        p95_v2: 420,
+        cost_cents: 105, // * 0.0001 USD => $0.0105
+        preset: "pass"
+      };
+
+      // Pure gate evaluator matching exact formulas in activity 6151
+      function evaluateGate(v2_pct, crit_loss, p95_v2, cost_cents) {
+        const v2_rate = v2_pct / 100;
+        const cost_v2 = cost_cents / 10000;
+        const drop = Number((BASE.v1_rate - v2_rate).toFixed(4));
+        const max_p95 = BASE.p95_v1 * 1.25;      // 500 ms
+        const max_cost = Number((BASE.cost_v1 * 1.30).toFixed(6)); // 0.0130
+
+        const failCrit = crit_loss >= 1;
+        const failRate = drop > 0.05;
+        const failLat = p95_v2 > max_p95;
+        const failCost = cost_v2 > max_cost;
+
+        const reasons = [];
+        if (failCrit) reasons.push("critical_regression");
+        if (failRate) reasons.push("pass_rate_drop");
+        if (failLat) reasons.push("latency_spike");
+        if (failCost) reasons.push("cost_spike");
+
+        return {
+          status: reasons.length === 0 ? "PASS" : "BLOCK",
+          reasons: reasons,
+          drop: drop,
+          cost_v2: cost_v2,
+          latRatio: p95_v2 / BASE.p95_v1,
+          costRatio: cost_v2 / BASE.cost_v1,
+          failCrit: failCrit,
+          failRate: failRate,
+          failLat: failLat,
+          failCost: failCost
+        };
+      }
+
+      const elSay = document.getElementById("say");
+      const presetBtns = document.querySelectorAll(".presets button");
+      const elSlRate = document.getElementById("sl-rate");
+      const elSlCrit = document.getElementById("sl-crit");
+      const elSlP95 = document.getElementById("sl-p95");
+      const elSlCost = document.getElementById("sl-cost");
+      const elValRate = document.getElementById("val-rate");
+      const elValCrit = document.getElementById("val-crit");
+      const elValP95 = document.getElementById("val-p95");
+      const elValCost = document.getElementById("val-cost");
+      const elSubRate = document.getElementById("sub-rate");
+      const elSubP95 = document.getElementById("sub-p95");
+      const elSubCost = document.getElementById("sub-cost");
+
+      const elCntPill = document.getElementById("cnt-pill");
+      const elVerdict = document.getElementById("verdict");
+      const elVMain = document.getElementById("v-main");
+      const elVSub = document.getElementById("v-sub");
+      const elVExit = document.getElementById("v-exit");
+      const elTerm = document.getElementById("term");
+
+      function setRule(id, failed, detailText, pct) {
+        const box = document.getElementById("r-" + id);
+        const tag = document.getElementById("t-" + id);
+        const det = document.getElementById("d-" + id);
+        const met = document.getElementById("m-" + id);
+        box.className = "rule" + (failed ? " fail" : "");
+        tag.className = "tag" + (failed ? " fail" : "");
+        tag.textContent = failed ? "✕ Chặn" : "✓ Đạt";
+        det.textContent = detailText;
+        met.style.width = Math.max(4, Math.min(100, pct)).toFixed(0) + "%";
+      }
+
+      function render() {
+        const res = evaluateGate(state.v2_pct, state.crit_loss, state.p95_v2, state.cost_cents);
+
+        presetBtns.forEach(function (b) {
+          b.setAttribute("aria-pressed", b.dataset.preset === state.preset ? "true" : "false");
+        });
+
+        // Inputs
+        elSlRate.value = String(state.v2_pct);
+        elSlCrit.value = String(state.crit_loss);
+        elSlP95.value = String(state.p95_v2);
+        elSlCost.value = String(state.cost_cents);
+
+        elValRate.textContent = state.v2_pct + "%";
+        elValRate.className = "ctrl-val mono" + (res.failRate ? " bad" : "");
+        elSubRate.textContent = "v1 − v2 = " + (res.drop >= 0 ? "+" : "") + res.drop.toFixed(2);
+
+        elValCrit.textContent = state.crit_loss + " ca";
+        elValCrit.className = "ctrl-val mono" + (res.failCrit ? " bad" : "");
+
+        elValP95.textContent = state.p95_v2 + " ms";
+        elValP95.className = "ctrl-val mono" + (res.failLat ? " bad" : "");
+        elSubP95.textContent = res.latRatio.toFixed(2) + "× v1 (400 ms)";
+
+        elValCost.textContent = "$" + res.cost_v2.toFixed(4);
+        elValCost.className = "ctrl-val mono" + (res.failCost ? " bad" : "");
+        elSubCost.textContent = res.costRatio.toFixed(2) + "× v1 ($0.0100)";
+
+        // Verdict
+        const blocked = res.status === "BLOCK";
+        elVerdict.className = "verdict" + (blocked ? " block" : "");
+        elVMain.textContent = blocked ? "✕ BLOCK" : "✓ PASS";
+        elVSub.textContent = blocked ? "Chặn merge Pull Request" : "Cho phép merge Pull Request";
+        elVExit.textContent = blocked ? "pytest exit 1" : "pytest exit 0";
+        elCntPill.textContent = res.reasons.length + "/4 vi phạm";
+        elCntPill.style.color = blocked ? "var(--red)" : "var(--green)";
+
+        // 4 Rules
+        setRule("crit", res.failCrit, "crit_loss = " + state.crit_loss, state.crit_loss === 0 ? 0 : Math.min(100, 35 + state.crit_loss * 16));
+        setRule("rate", res.failRate, "v1 − v2 = " + (res.drop >= 0 ? "+" : "") + res.drop.toFixed(2), res.drop <= 0 ? 8 : (res.drop / 0.05) * 100);
+        setRule("lat", res.failLat, state.p95_v2 + " ms (" + res.latRatio.toFixed(2) + "×)", (state.p95_v2 / 500) * 100);
+        setRule("cost", res.failCost, "$" + res.cost_v2.toFixed(4) + " (" + res.costRatio.toFixed(2) + "×)", (res.cost_v2 / 0.0130) * 100);
+
+        // Terminal snippet
+        const listStr = res.reasons.length === 0
+          ? "[]"
+          : "[" + res.reasons.map(function (r) { return "'" + r + "'"; }).join(", ") + "]";
+        elTerm.innerHTML =
+          '<span class="dim">$ pytest test_regression_gate.py -q</span><br>' +
+          'status = <span class="' + (blocked ? "bad-txt" : "ok-txt") + '">"' + res.status + '"</span><br>' +
+          'reasons = <span class="' + (blocked ? "bad-txt" : "ok-txt") + '">' + listStr + '</span>';
+
+        // Dynamic .say banner
+        elSay.className = "say" + (blocked ? " block" : "");
+        if (!blocked) {
+          elSay.textContent = "PASS: v2 không làm tụt ca critical nào, tỉ lệ đạt, p95 và chi phí đều nằm trong ngưỡng cho phép so với v1.";
+        } else if (res.failCrit && !res.failRate && !res.failLat && !res.failCost) {
+          elSay.textContent = "BLOCK vì critical_regression: dù tỉ lệ đạt chung của v2 đạt " + state.v2_pct + "% (không tụt quá 5%), chỉ 1 ca critical tụt đã đủ chặn PR!";
+        } else {
+          elSay.textContent = "BLOCK với " + res.reasons.length + " lý do (" + res.reasons.join(", ") + "): cổng CI tự động dừng phát hành cho tới khi xử lý hết hồi quy.";
+        }
+      }
+
+      presetBtns.forEach(function (b) {
+        b.addEventListener("click", function () {
+          const p = PRESETS[b.dataset.preset];
+          if (!p) return;
+          state.v2_pct = p.v2_pct;
+          state.crit_loss = p.crit_loss;
+          state.p95_v2 = p.p95_v2;
+          state.cost_cents = p.cost_cents;
+          state.preset = b.dataset.preset;
+          render();
+        });
+      });
+
+      elSlRate.addEventListener("input", function (e) { state.v2_pct = Number(e.target.value); state.preset = ""; render(); });
+      elSlCrit.addEventListener("input", function (e) { state.crit_loss = Number(e.target.value); state.preset = ""; render(); });
+      elSlP95.addEventListener("input", function (e) { state.p95_v2 = Number(e.target.value); state.preset = ""; render(); });
+      elSlCost.addEventListener("input", function (e) { state.cost_cents = Number(e.target.value); state.preset = ""; render(); });
+
+      // URL param support for testing/screenshots
+      const params = new URLSearchParams(window.location.search);
+      const pr = params.get("preset");
+      if (pr && PRESETS[pr]) {
+        const p = PRESETS[pr];
+        state.v2_pct = p.v2_pct;
+        state.crit_loss = p.crit_loss;
+        state.p95_v2 = p.p95_v2;
+        state.cost_cents = p.cost_cents;
+        state.preset = pr;
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>

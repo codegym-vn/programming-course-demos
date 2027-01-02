@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="embed-height" content="580">
+  <title>Mô phỏng phân vị độ trễ p50/p95/p99 và hạch toán chi phí token</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --soft: #e2e8f0;
+      --blue: #2563eb;
+      --blue-bg: #dbeafe;
+      --teal: #0d9488;
+      --teal-bg: #ccfbf1;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --purple: #7c3aed;
+      --purple-bg: #ede9fe;
+      --accent: #2563eb;
+      accent-color: var(--accent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --card: #111827;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --line: #334155;
+        --soft: #1e293b;
+        --blue: #60a5fa;
+        --blue-bg: #1e3a8a;
+        --teal: #2dd4bf;
+        --teal-bg: #134e4a;
+        --amber: #fbbf24;
+        --amber-bg: #78350f;
+        --red: #f87171;
+        --red-bg: #7f1d1d;
+        --green: #4ade80;
+        --green-bg: #14532d;
+        --purple: #a78bfa;
+        --purple-bg: #4c1d95;
+        --accent: #60a5fa;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 13.5px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    body {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 10px 12px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Status banner */
+    .say {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-left: 4px solid var(--blue);
+      border-radius: 10px;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.4;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+    }
+    .say.warn {
+      border-left-color: var(--red);
+      background: color-mix(in srgb, var(--red-bg) 35%, var(--surface));
+    }
+
+    /* Two-column layout at 720px, single-column at 360px */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+    @media (max-width: 639px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .card-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin: 0;
+    }
+    .pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--blue-bg);
+      color: var(--blue);
+      white-space: nowrap;
+    }
+    .pill.err {
+      background: var(--red-bg);
+      color: var(--red);
+    }
+
+    /* Controls */
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button.btn {
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: 600 12.5px/1.2 inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex: 1;
+    }
+    button.btn:focus-visible,
+    input:focus-visible {
+      outline: 2.5px solid var(--accent);
+      outline-offset: 2px;
+    }
+    button.btn.primary {
+      border-color: var(--red);
+      background: var(--red-bg);
+      color: var(--red);
+    }
+    button.btn.active-err {
+      border-color: #dc2626;
+      background: #dc2626;
+      color: #ffffff;
+    }
+    button.btn.ghost {
+      flex: 0 0 auto;
+      padding: 6px 11px;
+    }
+
+    /* Segmented tier selector */
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .seg button {
+      min-height: 38px;
+      border-radius: 8px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: 700 12.5px/1.1 inherit;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+    .seg button[aria-pressed="true"] {
+      border-color: var(--blue);
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .rate-strip {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface);
+      border-radius: 7px;
+      padding: 5px 8px;
+      text-align: center;
+    }
+
+    /* Sliders */
+    .ctrl {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12.5px;
+      gap: 6px;
+    }
+    .ctrl-lbl { font-weight: 600; }
+    .ctrl-val { font-weight: 700; color: var(--blue); }
+    input[type="range"] {
+      width: 100%;
+      margin: 2px 0;
+      height: 22px;
+      cursor: pointer;
+    }
+    @supports not (accent-color: #2563eb) {
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        background: transparent;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 4px;
+        background: var(--soft);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--accent);
+        margin-top: -5px;
+      }
+    }
+
+    /* Latency SVG chart */
+    .chart-wrap {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 6px 6px 4px;
+    }
+    .chart-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .bar-rect {
+      shape-rendering: crispEdges;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .bar-rect, .seg-bar > span {
+        transition: all 0.2s ease-out;
+      }
+    }
+
+    /* KPI grid */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 8px;
+      min-width: 0;
+    }
+    .kpi.hi-p99 {
+      border-color: var(--red);
+      background: color-mix(in srgb, var(--red-bg) 55%, var(--surface));
+    }
+    .kpi.hi-cost {
+      border-color: var(--blue);
+      background: color-mix(in srgb, var(--blue-bg) 45%, var(--surface));
+    }
+    .kpi-k {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .kpi-v {
+      font-size: 16px;
+      font-weight: 800;
+      margin-top: 1px;
+      white-space: nowrap;
+    }
+    .kpi.hi-p99 .kpi-v { color: var(--red); }
+    .kpi.hi-cost .kpi-v { color: var(--blue); }
+
+    /* Batch switch row */
+    .batch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 38px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      cursor: pointer;
+      user-select: none;
+    }
+    .batch-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      cursor: pointer;
+    }
+    .batch-lbl {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+    .badge-save {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green);
+      white-space: nowrap;
+    }
+
+    /* Stacked cost breakdown bar */
+    .seg-bar {
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: var(--soft);
+    }
+    .seg-in { background: var(--blue); }
+    .seg-ca { background: var(--teal); }
+    .seg-out { background: var(--amber); }
+    .legend {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+    .foot-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+  </style>
+</head>
+<body>
+  <div id="say" class="say" role="status" aria-live="polite"></div>
+
+  <div class="grid">
+    <!-- LEFT: Latency Percentiles -->
+    <section class="card" aria-label="Phân vị độ trễ nearest-rank">
+      <div class="card-hd">
+        <div class="card-title">1. Phân vị độ trễ (nearest-rank)</div>
+        <span id="lat-pill" class="pill mono">n=20 · 0 lỗi</span>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" id="btn-err" class="btn primary" aria-pressed="false">+ Bật 1 lượt lỗi 1500 ms</button>
+        <button type="button" id="btn-reset" class="btn ghost">Đặt lại</button>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-err">Độ trễ lượt lỗi (<span class="mono">error</span>)</label>
+          <span id="val-err" class="ctrl-val mono">1500 ms</span>
+        </div>
+        <input type="range" id="sl-err" min="800" max="2800" step="100" value="1500">
+      </div>
+
+      <div class="chart-wrap">
+        <svg id="lat-svg" viewBox="0 0 320 156" role="img" aria-label="Biểu đồ cột độ trễ đã sắp xếp tăng dần với đánh dấu p50, p95, p99"></svg>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-k"><span>Trung bình</span><span class="mono">avg</span></div>
+          <div id="k-avg" class="kpi-v mono">254.2 ms</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-k"><span>p50 (trung vị)</span><span id="i-p50" class="mono">idx 9</span></div>
+          <div id="k-p50" class="kpi-v mono">240 ms</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-k"><span>p95</span><span id="i-p95" class="mono">idx 18</span></div>
+          <div id="k-p95" class="kpi-v mono">340 ms</div>
+        </div>
+        <div id="box-p99" class="kpi">
+          <div class="kpi-k"><span>p99 (đuôi dài)</span><span id="i-p99" class="mono">idx 19</span></div>
+          <div id="k-p99" class="kpi-v mono">350 ms</div>
+        </div>
+      </div>
+
+      <div class="foot-note">
+        Sắp xếp tăng dần <strong>cả lượt <span class="mono">ok</span> và <span class="mono">error</span></strong>; chỉ số <span class="mono">max(0, ceil(p/100×n)−1)</span>.
+      </div>
+    </section>
+
+    <!-- RIGHT: Token Cost Calculator -->
+    <section class="card" aria-label="Máy tính chi phí token 3 tầng">
+      <div class="card-hd">
+        <div class="card-title">2. Chi phí token (MINH HOẠ)</div>
+        <span class="pill mono">USD / 1M tok</span>
+      </div>
+
+      <div class="seg" role="group" aria-label="Chọn tầng mô hình">
+        <button type="button" data-tier="nho" aria-pressed="false" class="mono">nho</button>
+        <button type="button" data-tier="vua" aria-pressed="true" class="mono">vua</button>
+        <button type="button" data-tier="lon" aria-pressed="false" class="mono">lon</button>
+      </div>
+
+      <div id="rate-strip" class="rate-strip mono"></div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-in"><span class="mono">input_new</span> (input mới)</label>
+          <span id="val-in" class="ctrl-val mono">1.500</span>
+        </div>
+        <input type="range" id="sl-in" min="0" max="10000" step="100" value="1500">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-ca"><span class="mono">cache_read</span> (đọc prefix)</label>
+          <span id="val-ca" class="ctrl-val mono">6.000</span>
+        </div>
+        <input type="range" id="sl-ca" min="0" max="20000" step="500" value="6000">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-out"><span class="mono">output</span> (trả lời)</label>
+          <span id="val-out" class="ctrl-val mono">350</span>
+        </div>
+        <input type="range" id="sl-out" min="0" max="3000" step="50" value="350">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label class="ctrl-lbl" for="sl-reas"><span class="mono">reasoning</span> (suy luận = giá output)</label>
+          <span id="val-reas" class="ctrl-val mono">450</span>
+        </div>
+        <input type="range" id="sl-reas" min="0" max="3000" step="50" value="450">
+      </div>
+
+      <label class="batch-row" for="chk-batch">
+        <span class="batch-lbl">
+          <input type="checkbox" id="chk-batch">
+          <span>Batch API (chạy theo lô)</span>
+        </span>
+        <span id="batch-badge" class="badge-save">Giảm 50%</span>
+      </label>
+
+      <div>
+        <div class="seg-bar" aria-label="Tỉ trọng chi phí theo loại token">
+          <span id="sb-in" class="seg-in"></span>
+          <span id="sb-ca" class="seg-ca"></span>
+          <span id="sb-out" class="seg-out"></span>
+        </div>
+        <div id="cost-legend" class="legend mono"></div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi hi-cost">
+          <div class="kpi-k"><span>Chi phí / 1 lượt</span><span id="batch-tag" class="mono">Thường</span></div>
+          <div id="k-one" class="kpi-v mono">$0.01220</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-k"><span>10.000 lượt</span><span class="mono">/tháng</span></div>
+          <div id="k-10k" class="kpi-v mono">$122.00</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Bảng giá MINH HOẠ (USD / 1 triệu token) khớp bài 6155
+      const RATES = {
+        nho: { input_new: 0.20, cache_read: 0.02, output: 0.80 },
+        vua: { input_new: 2.00, cache_read: 0.20, output: 10.00 },
+        lon: { input_new: 8.00, cache_read: 0.80, output: 40.00 }
+      };
+
+      // 20 lượt ok mẫu (ms)
+      const BASE_OK = [
+        180, 190, 200, 204, 210, 215, 220, 225, 230, 240,
+        250, 260, 270, 280, 290, 300, 310, 320, 340, 350
+      ];
+
+      const state = {
+        hasError: false,
+        errMs: 1500,
+        tier: "vua",
+        input_new: 1500,
+        cache_read: 6000,
+        output: 350,
+        reasoning: 450,
+        batch: false,
+        lastAction: "init"
+      };
+
+      // Pure calculation helpers (also verified against Python 3.11)
+      function nearestRank(sortedItems, p) {
+        const n = sortedItems.length;
+        const idx = Math.max(0, Math.ceil((p * n) / 100) - 1);
+        return { idx: idx, ms: sortedItems[idx].ms };
+      }
+
+      function computeLatency(hasError, errMs) {
+        const items = BASE_OK.map(function (ms) { return { ms: ms, status: "ok" }; });
+        if (hasError) {
+          items.push({ ms: errMs, status: "error" });
+        }
+        items.sort(function (a, b) { return a.ms - b.ms; });
+        let sum = 0;
+        for (let i = 0; i < items.length; i++) sum += items[i].ms;
+        const avg = sum / items.length;
+        const p50 = nearestRank(items, 50);
+        const p95 = nearestRank(items, 95);
+        const p99 = nearestRank(items, 99);
+        return { items: items, avg: avg, p50: p50, p95: p95, p99: p99 };
+      }
+
+      function computeCost(tier, input_new, cache_read, output, reasoning, batch) {
+        const r = RATES[tier];
+        const cIn = (input_new * r.input_new) / 1e6;
+        const cCa = (cache_read * r.cache_read) / 1e6;
+        const cOut = ((output + reasoning) * r.output) / 1e6;
+        const stdTotal = cIn + cCa + cOut;
+        const factor = batch ? 0.5 : 1.0;
+        const total = stdTotal * factor;
+        return {
+          cIn: cIn * factor,
+          cCa: cCa * factor,
+          cOut: cOut * factor,
+          total: total,
+          tenK: total * 10000
+        };
+      }
+
+      function fmtInt(n) {
+        return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      }
+
+      // DOM refs
+      const elSay = document.getElementById("say");
+      const elLatPill = document.getElementById("lat-pill");
+      const elBtnErr = document.getElementById("btn-err");
+      const elBtnReset = document.getElementById("btn-reset");
+      const elSlErr = document.getElementById("sl-err");
+      const elValErr = document.getElementById("val-err");
+      const elSvg = document.getElementById("lat-svg");
+      const elKAvg = document.getElementById("k-avg");
+      const elKP50 = document.getElementById("k-p50");
+      const elKP95 = document.getElementById("k-p95");
+      const elKP99 = document.getElementById("k-p99");
+      const elIP50 = document.getElementById("i-p50");
+      const elIP95 = document.getElementById("i-p95");
+      const elIP99 = document.getElementById("i-p99");
+      const elBoxP99 = document.getElementById("box-p99");
+
+      const tierBtns = document.querySelectorAll(".seg button");
+      const elRateStrip = document.getElementById("rate-strip");
+      const elSlIn = document.getElementById("sl-in");
+      const elSlCa = document.getElementById("sl-ca");
+      const elSlOut = document.getElementById("sl-out");
+      const elSlReas = document.getElementById("sl-reas");
+      const elValIn = document.getElementById("val-in");
+      const elValCa = document.getElementById("val-ca");
+      const elValOut = document.getElementById("val-out");
+      const elValReas = document.getElementById("val-reas");
+      const elChkBatch = document.getElementById("chk-batch");
+      const elBatchBadge = document.getElementById("batch-badge");
+      const elBatchTag = document.getElementById("batch-tag");
+      const elSbIn = document.getElementById("sb-in");
+      const elSbCa = document.getElementById("sb-ca");
+      const elSbOut = document.getElementById("sb-out");
+      const elLegend = document.getElementById("cost-legend");
+      const elKOne = document.getElementById("k-one");
+      const elK10k = document.getElementById("k-10k");
+
+      function renderChart(lat) {
+        const items = lat.items;
+        const n = items.length;
+        const maxVal = Math.max(400, items[n - 1].ms);
+        const padL = 28, padR = 6, padT = 18, padB = 18;
+        const plotW = 320 - padL - padR;
+        const plotH = 156 - padT - padB;
+        const gap = 2;
+        const barW = (plotW - gap * (n - 1)) / n;
+
+        const svgNS = "http://www.w3.org/2000/svg";
+        elSvg.innerHTML = "";
+
+        function mk(tag, attrs, text) {
+          const el = document.createElementNS(svgNS, tag);
+          for (const k in attrs) el.setAttribute(k, attrs[k]);
+          if (text !== undefined) el.textContent = text;
+          return el;
+        }
+
+        // Y-axis ticks (0, half, max)
+        const ticks = [0, Math.round(maxVal / 2), maxVal];
+        ticks.forEach(function (v) {
+          const y = padT + plotH - (v / maxVal) * plotH;
+          elSvg.appendChild(mk("line", {
+            x1: padL, y1: y.toFixed(1), x2: 320 - padR, y2: y.toFixed(1),
+            stroke: "var(--line)", "stroke-width": "0.8", "stroke-dasharray": v === 0 ? "" : "3,3"
+          }));
+          elSvg.appendChild(mk("text", {
+            x: padL - 4, y: (y + 3).toFixed(1),
+            "text-anchor": "end", "font-size": "9.5", fill: "var(--muted)", class: "mono"
+          }, String(v)));
+        });
+
+        // Bars
+        items.forEach(function (it, i) {
+          const h = Math.max(2, (it.ms / maxVal) * plotH);
+          const x = padL + i * (barW + gap);
+          const y = padT + plotH - h;
+          const isP50 = i === lat.p50.idx;
+          const isP95 = i === lat.p95.idx;
+          const isP99 = i === lat.p99.idx;
+          let fill = it.status === "error" ? "var(--red)" : "var(--blue)";
+          if (isP95 && it.status !== "error") fill = "var(--amber)";
+          if (isP50 && it.status !== "error") fill = "var(--teal)";
+
+          elSvg.appendChild(mk("rect", {
+            x: x.toFixed(1), y: y.toFixed(1),
+            width: barW.toFixed(1), height: h.toFixed(1),
+            rx: "2", fill: fill, opacity: (isP50 || isP95 || isP99 || it.status === "error") ? "1" : "0.45",
+            class: "bar-rect"
+          }));
+
+          // Labels for p50, p95, p99
+          if (isP50) {
+            elSvg.appendChild(mk("text", {
+              x: (x + barW / 2).toFixed(1), y: (padT + plotH + 12).toFixed(1),
+              "text-anchor": "middle", "font-size": "9.5", "font-weight": "700", fill: "var(--teal)", class: "mono"
+            }, "p50"));
+          }
+          if (isP95) {
+            elSvg.appendChild(mk("text", {
+              x: (x + barW / 2 - 4).toFixed(1), y: (padT + plotH + 12).toFixed(1),
+              "text-anchor": "middle", "font-size": "9.5", "font-weight": "700", fill: "var(--amber)", class: "mono"
+            }, "p95"));
+          }
+          if (isP99) {
+            const lbl = it.status === "error" ? "p99 ERR" : "p99";
+            elSvg.appendChild(mk("text", {
+              x: Math.min(312, x + barW / 2).toFixed(1), y: Math.max(11, y - 4).toFixed(1),
+              "text-anchor": "end", "font-size": "9.5", "font-weight": "700",
+              fill: it.status === "error" ? "var(--red)" : "var(--blue)", class: "mono"
+            }, lbl));
+          }
+        });
+
+        // Average dashed line
+        const avgY = padT + plotH - (lat.avg / maxVal) * plotH;
+        elSvg.appendChild(mk("line", {
+          x1: padL, y1: avgY.toFixed(1), x2: 320 - padR, y2: avgY.toFixed(1),
+          stroke: "var(--purple)", "stroke-width": "1.4", "stroke-dasharray": "4,3"
+        }));
+        elSvg.appendChild(mk("text", {
+          x: padL + 3, y: Math.max(11, avgY - 3).toFixed(1),
+          "font-size": "9.5", "font-weight": "700", fill: "var(--purple)", class: "mono"
+        }, "avg=" + lat.avg.toFixed(0)));
+      }
+
+      function render() {
+        // 1. Latency
+        const lat = computeLatency(state.hasError, state.errMs);
+        elLatPill.textContent = "n=" + lat.items.length + " · " + (state.hasError ? "1 lỗi (4.8%)" : "0 lỗi");
+        elLatPill.className = "pill mono" + (state.hasError ? " err" : "");
+
+        elBtnErr.setAttribute("aria-pressed", state.hasError ? "true" : "false");
+        elBtnErr.className = "btn " + (state.hasError ? "active-err" : "primary");
+        elBtnErr.textContent = state.hasError
+          ? "✓ Đang bật 1 lượt lỗi " + state.errMs + " ms"
+          : "+ Bật 1 lượt lỗi " + state.errMs + " ms";
+
+        elSlErr.value = String(state.errMs);
+        elValErr.textContent = state.errMs + " ms";
+        elKAvg.textContent = lat.avg.toFixed(1) + " ms";
+        elKP50.textContent = lat.p50.ms + " ms";
+        elKP95.textContent = lat.p95.ms + " ms";
+        elKP99.textContent = lat.p99.ms + " ms";
+        elIP50.textContent = "idx " + lat.p50.idx;
+        elIP95.textContent = "idx " + lat.p95.idx;
+        elIP99.textContent = "idx " + lat.p99.idx;
+        elBoxP99.className = "kpi" + (state.hasError ? " hi-p99" : "");
+        renderChart(lat);
+
+        // 2. Cost
+        tierBtns.forEach(function (b) {
+          b.setAttribute("aria-pressed", b.dataset.tier === state.tier ? "true" : "false");
+        });
+        const r = RATES[state.tier];
+        elRateStrip.textContent =
+          "Input $" + r.input_new.toFixed(2) +
+          " · Cache $" + r.cache_read.toFixed(2) +
+          " · Out/Reas $" + r.output.toFixed(2);
+
+        elSlIn.value = String(state.input_new);
+        elSlCa.value = String(state.cache_read);
+        elSlOut.value = String(state.output);
+        elSlReas.value = String(state.reasoning);
+        elValIn.textContent = fmtInt(state.input_new);
+        elValCa.textContent = fmtInt(state.cache_read);
+        elValOut.textContent = fmtInt(state.output);
+        elValReas.textContent = fmtInt(state.reasoning);
+        elChkBatch.checked = state.batch;
+        elBatchTag.textContent = state.batch ? "Batch −50%" : "Thường";
+        elBatchBadge.textContent = state.batch ? "Đang giảm 50%" : "Giảm 50%";
+
+        const cost = computeCost(
+          state.tier, state.input_new, state.cache_read,
+          state.output, state.reasoning, state.batch
+        );
+        elKOne.textContent = "$" + cost.total.toFixed(5);
+        elK10k.textContent = "$" + cost.tenK.toFixed(2);
+
+        const pIn = cost.total > 0 ? (cost.cIn / cost.total) * 100 : 0;
+        const pCa = cost.total > 0 ? (cost.cCa / cost.total) * 100 : 0;
+        const pOut = cost.total > 0 ? (cost.cOut / cost.total) * 100 : 0;
+        elSbIn.style.width = pIn.toFixed(1) + "%";
+        elSbCa.style.width = pCa.toFixed(1) + "%";
+        elSbOut.style.width = pOut.toFixed(1) + "%";
+        elLegend.innerHTML =
+          '<span><i class="dot" style="background:var(--blue)"></i>In ' + pIn.toFixed(0) + '%</span>' +
+          '<span><i class="dot" style="background:var(--teal)"></i>Cache ' + pCa.toFixed(0) + '%</span>' +
+          '<span><i class="dot" style="background:var(--amber)"></i>Out+Reas ' + pOut.toFixed(0) + '%</span>';
+
+        // 3. Dynamic status explanation (.say)
+        elSay.className = "say" + (state.hasError ? " warn" : "");
+        if (state.lastAction === "err" || (state.lastAction === "init" && state.hasError)) {
+          if (state.hasError) {
+            elSay.textContent = "Thêm 1 lượt lỗi " + state.errMs + " ms khiến trung bình chỉ tăng lên " +
+              lat.avg.toFixed(1) + " ms, nhưng p99 nhảy vọt từ 350 ms lên " + lat.p99.ms + " ms vì nearest-rank tính cả lượt error.";
+          } else {
+            elSay.textContent = "Khi bỏ lượt lỗi, 20 lượt ok đều ổn định (p50 = " + lat.p50.ms +
+              " ms, p99 = " + lat.p99.ms + " ms). Thử bật 1 lượt lỗi 1500 ms để xem đuôi dài lộ rõ.";
+          }
+        } else if (state.lastAction === "cost") {
+          const outPct = pOut.toFixed(0);
+          elSay.textContent = "Tầng " + state.tier + (state.batch ? " (Batch −50%)" : "") +
+            ": $" + cost.total.toFixed(5) + "/lượt ($" + cost.tenK.toFixed(2) +
+            "/10.000 lượt). Output + reasoning chiếm " + outPct + "% tổng chi phí do đơn giá gấp 5× input mới.";
+        } else {
+          elSay.textContent = "Bấm \"+ Bật 1 lượt lỗi 1500 ms\" bên trái để xem p99 nhảy vọt so với trung bình, hoặc đổi tầng mô hình & Batch bên phải.";
+        }
+      }
+
+      // Events
+      elBtnErr.addEventListener("click", function () {
+        state.hasError = !state.hasError;
+        state.lastAction = "err";
+        render();
+      });
+      elSlErr.addEventListener("input", function (e) {
+        state.errMs = Number(e.target.value);
+        state.hasError = true;
+        state.lastAction = "err";
+        render();
+      });
+      elBtnReset.addEventListener("click", function () {
+        state.hasError = false;
+        state.errMs = 1500;
+        state.tier = "vua";
+        state.input_new = 1500;
+        state.cache_read = 6000;
+        state.output = 350;
+        state.reasoning = 450;
+        state.batch = false;
+        state.lastAction = "init";
+        render();
+      });
+
+      tierBtns.forEach(function (b) {
+        b.addEventListener("click", function () {
+          state.tier = b.dataset.tier;
+          state.lastAction = "cost";
+          render();
+        });
+      });
+      elSlIn.addEventListener("input", function (e) { state.input_new = Number(e.target.value); state.lastAction = "cost"; render(); });
+      elSlCa.addEventListener("input", function (e) { state.cache_read = Number(e.target.value); state.lastAction = "cost"; render(); });
+      elSlOut.addEventListener("input", function (e) { state.output = Number(e.target.value); state.lastAction = "cost"; render(); });
+      elSlReas.addEventListener("input", function (e) { state.reasoning = Number(e.target.value); state.lastAction = "cost"; render(); });
+      elChkBatch.addEventListener("change", function (e) { state.batch = e.target.checked; state.lastAction = "cost"; render(); });
+
+      // Query params for deterministic testing/screenshots
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("err") === "1") { state.hasError = true; state.lastAction = "err"; }
+      if (params.get("errMs")) { state.errMs = Number(params.get("errMs")) || 1500; }
+      if (RATES[params.get("tier")]) { state.tier = params.get("tier"); }
+      if (params.get("batch") === "1") { state.batch = true; state.lastAction = "cost"; }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
